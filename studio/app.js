@@ -207,18 +207,44 @@
   try { fetch('https://open.er-api.com/v6/latest/USD').then((r) => r.json()).then((j) => { if (j && j.rates) { FX = j.rates; if ($('#ways')) renderSupport(); } }).catch(() => {}); } catch (e) {}
   const nice = (v) => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); const n = Math.round(v / p) * p; return n >= 100 ? Math.round(n / 50) * 50 || n : n; };
   const money = (v, c) => { try { return new Intl.NumberFormat(lang, { style: 'currency', currency: c, maximumFractionDigits: 0 }).format(v); } catch (e) { return v + ' ' + c; } };
+  // «спасибо» (29 ноя, владелец: «красивая анимация, когда человек поддержал»): из точки нажатия вылетают пиксельные сердца, монеты и звёзды,
+  // в центре — пиксельная надпись «СПАСИБО!» с маскотом в короне. Без звука, ~2,5 с, не мешает перейти на страницу оплаты
+  function thanks(x, y) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const old = document.getElementById('thx'); if (old) old.remove();
+    const W = innerWidth, H = innerHeight, cv = document.createElement('canvas'), dpr = Math.min(2, devicePixelRatio || 1);
+    cv.id = 'thx'; cv.width = W * dpr; cv.height = H * dpr; cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:9999;pointer-events:none';
+    document.body.appendChild(cv); const g = cv.getContext('2d'); g.scale(dpr, dpr); g.imageSmoothingEnabled = false;
+    const HEART = ['01100110', '11111111', '11111111', '01111110', '00111100', '00011000'], COIN = ['0011100', '0111110', '1101011', '1101011', '1101011', '0111110', '0011100'], STAR = ['0001000', '0011100', '1111111', '0111110', '0110110', '1100011'];
+    const SPR = [[HEART, '#ff3b5c'], [HEART, '#ff7a90'], [COIN, '#ffd23f'], [STAR, '#ffffff'], [STAR, '#7cf2ff']];
+    x = x || W / 2; y = y || H / 2; const P = [];
+    for (let i = 0; i < 70; i++) { const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 9; const s = SPR[i % SPR.length];
+      P.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 6, px: 2 + (Math.random() * 3 | 0), sp: s[0], c: s[1], r: (Math.random() - .5) * .3, life: 1 }); }
+    const draw = (sp, c, px, X, Y) => { g.fillStyle = c; for (let j = 0; j < sp.length; j++) for (let i = 0; i < sp[j].length; i++) if (sp[j][i] === '1') g.fillRect(Math.round(X + i * px), Math.round(Y + j * px), px, px); };
+    const T0 = performance.now(), word = t('thanks'), sub = t('thanks_d');
+    (function frame(tm) { const k = (tm - T0) / 1000; g.clearRect(0, 0, W, H);
+      for (const p of P) { p.vy += .32; p.vx *= .985; p.x += p.vx; p.y += p.vy; if (k > 1.6) p.life -= .04; if (p.life > 0) { g.globalAlpha = Math.max(0, p.life); draw(p.sp, p.c, p.px, p.x, p.y); } }
+      const a = Math.min(1, k * 4) * (k > 2 ? Math.max(0, 1 - (k - 2) * 2.5) : 1), sc = 1 + Math.max(0, .35 - k) * 1.6;   // надпись: «впрыгивает» и гаснет
+      g.globalAlpha = a; g.save(); g.translate(W / 2, H * .42); g.scale(sc, sc); g.textAlign = 'center';
+      const fs = Math.min(56, W / 9); g.fillStyle = 'rgba(8,8,12,.82)'; g.fillRect(-Math.min(W * .46, fs * 6.5), -fs * 2.4, Math.min(W * .92, fs * 13), fs * 3.9); g.strokeStyle = '#ffd23f'; g.lineWidth = 3; g.strokeRect(-Math.min(W * .46, fs * 6.5), -fs * 2.4, Math.min(W * .92, fs * 13), fs * 3.9); g.font = fs + 'px "Press Start 2P", monospace'; g.fillStyle = '#000'; g.fillText(word, 4, 4); g.fillStyle = '#ffd23f'; g.fillText(word, 0, Math.sin(k * 10) * 3);
+      g.font = Math.max(12, fs * .32) + 'px Inter, sans-serif'; g.fillStyle = '#fff'; g.fillText(sub, 0, fs * .95);
+      const cr = ['1010101', '1111111', '1111111'], hop = Math.abs(Math.sin(k * 7)) * 14; draw(cr, '#ffd23f', Math.max(4, fs / 10), -Math.max(4, fs / 10) * 3.5, -fs * 1.7 - hop);   // корона маскота подпрыгивает
+      g.restore(); g.globalAlpha = 1;
+      if (k < 2.6) requestAnimationFrame(frame); else cv.remove(); })(T0);
+  }
   function renderSupport() {
     const way = (href, ic, k, main) => '<a class="way' + (main ? ' main pxc' : '') + '" href="' + href + '" target="_blank" rel="noopener"><div class="ic">' + ic + '</div><div><b>' + t('w_' + k) + '</b><span>' + t('w_' + k + '_d') + '</span></div><div class="arr">→</div></a>';
-    const wallets = [['USDT · TRC20', SUPPORT.usdt_trc20], ['USDT / TON', SUPPORT.usdt_ton], ['SOL', SUPPORT.sol]].filter((x) => x[1]);
+    const wallets = [['USDT · TRC20', SUPPORT.usdt_trc20], ['TON · USDT (TON)', SUPPORT.usdt_ton], ['SOL', SUPPORT.sol]].filter((x) => x[1]);
     const W = {
       mono: () => SUPPORT.mono && way(SUPPORT.mono, '₴', 'mono'),
       world: () => SUPPORT.world && way(SUPPORT.world, '💳', 'world'),
       stars: () => SUPPORT.stars && way(SUPPORT.stars, '★', 'stars'),
       buy: () => SUPPORT.buy && way(SUPPORT.buy, '▶', 'buy'),
       channel: () => SUPPORT.channel && way(SUPPORT.channel, '✈', 'free'),
-      pp: () => { if (!SUPPORT.paypal) return ''; const c = PP_OK.indexOf(myCur) >= 0 ? myCur : 'USD', r = FX[c] || 1, base = SUPPORT.paypal.replace(/\/+$/, '');
-        const chips = [3, 5, 10, 25].map((u) => { const v = c === 'USD' ? u : nice(u * r); return '<a class="amt" href="' + base + '/' + v + c + '" target="_blank" rel="noopener">' + money(v, c) + '</a>'; }).join('') +
-          '<a class="amt" href="' + base + '" target="_blank" rel="noopener">' + t('w_pp_other') + '</a>';
+      pp: () => { if (!SUPPORT.paypal) return ''; const c = PP_OK.indexOf(myCur) >= 0 ? myCur : 'USD', r = FX[c] || 1, mail = /^mailto:/.test(SUPPORT.paypal) ? SUPPORT.paypal.slice(7) : '', base = SUPPORT.paypal.replace(/\/+$/, '');
+        const ppUrl = (v) => mail ? 'https://www.paypal.com/cgi-bin/webscr?cmd=_xclick&business=' + encodeURIComponent(mail) + '&item_name=' + encodeURIComponent('Yompix Games — support') + '&no_shipping=1&currency_code=' + c + (v ? '&amount=' + v : '') : base + (v ? '/' + v + c : '');
+        const chips = [3, 5, 10, 25].map((u) => { const v = c === 'USD' ? u : nice(u * r); return '<a class="amt" href="' + esc(ppUrl(v)) + '" target="_blank" rel="noopener">' + money(v, c) + '</a>'; }).join('') +
+          '<a class="amt" href="' + esc(ppUrl(0)) + '" target="_blank" rel="noopener">' + t('w_pp_other') + '</a>';
         return '<div class="way pp"><div class="ic">P</div><div><b>' + t('w_pp') + '</b><span>' + t('w_pp_d') + '</span><div class="amts">' + chips + '</div></div></div>'; },
       crypto: () => wallets.length && '<div class="way crypto"><div class="ic">◈</div><div><b>' + t('w_crypto') + '</b><span>' + (supReg === 'cis' ? t('w_crypto_cis') + ' ' : '') + t('w_crypto_d') + '</span></div><div class="addr">' +
         wallets.map((x) => '<div><em>' + x[0] + '</em><code title="' + esc(x[1]) + '">' + esc(x[1]) + '</code><button data-copy="' + esc(x[1]) + '">' + t('copy') + '</button></div>').join('') + '</div></div>',
@@ -227,6 +253,7 @@
     if (list.length) list[0] = list[0].replace('class="way"', 'class="way main pxc"');   // первый способ своей страны — крупно
     const tabs = '<div class="supreg">' + ['ua', 'cis', 'world'].map((r) => '<button data-supreg="' + r + '" class="' + (r === supReg ? 'on' : '') + '">' + t('reg_' + r) + '</button>').join('') + '</div><p class="supregh">' + t('reg_hint') + '</p>';
     $('#ways').innerHTML = tabs + list.join('');
+    $('#ways').querySelectorAll('a.way, a.amt, [data-copy]').forEach((a) => a.addEventListener('click', (e) => thanks(e.clientX, e.clientY)));
     $('#ways').querySelectorAll('[data-supreg]').forEach((b) => { b.onclick = () => { supReg = b.dataset.supreg; localStorage.setItem('yg_supreg', supReg); renderSupport(); }; });
   }
   function renderWall() {

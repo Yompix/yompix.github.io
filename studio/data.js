@@ -6,11 +6,11 @@ const SUPPORT = {
   stars: 'https://t.me/officedream1_bot?start=games',
   sponsorsApi: 'https://office-dreams-production.up.railway.app/api/games/sponsors',
   sol: '8oqrJrimPonh7F83C6pU3gxQjhV9qo5sVScbrLsWZVw1',
-  usdt_trc20: '',   // USDT в сети TRON (TRC20)
-  usdt_ton: '',     // USDT / TON в сети TON
+  usdt_trc20: 'TL3n9GXYecjaM92ywPDkUiagv6CBMfGvuH',   // USDT в сети TRON (TRC20)
+  usdt_ton: 'UQA4LBt3vfMHr4biOI0sB1umdf2T6o2KKss2HI2yyiSeEA9x',     // USDT / TON в сети TON
   mono: '',         // банка Monobank: https://send.monobank.ua/jar/...  (Украина — карта любого банка)
   world: '',        // для других стран: ссылка Ko-fi / PayPal.me / Buy Me a Coffee (карта Visa/Mastercard)
-  paypal: '',       // PayPal.me владельца, напр. 'https://paypal.me/yompix' — посетитель платит в своей валюте (кнопки сумм: ¥, €, zł, $…)
+  paypal: 'mailto:yompixgames01@gmail.com',       // PayPal владельца: почта (mailto:…) — платёж через paypal.com в валюте посетителя; или ссылка PayPal.me, напр. 'https://paypal.me/yompix' — посетитель платит в своей валюте (кнопки сумм: ¥, €, zł, $…)
   buy: 'https://play.google.com/store/apps/details?id=com.yompix.hushtillsix',   // купить игру — тоже поддержка
   channel: 'https://t.me/yompixgames',
   discord: 'yompixgames',   // ник в Discord для связи (ссылки на профиль нет — показываем ник с кнопкой «Скопировать»)
@@ -48,6 +48,8 @@ const UI = {
   reg_hint: { ru: 'Способы для вашей страны — первыми.', uk: 'Способи для вашої країни — першими.', en: 'Options for your country come first.' },
   w_pp: { ru: 'PayPal — в вашей валюте', uk: 'PayPal — у вашій валюті', en: 'PayPal — in your currency' },
   w_pp_d: { ru: 'Выберите сумму — оплата картой или PayPal, в местной валюте.', uk: 'Оберіть суму — оплата карткою або PayPal, у місцевій валюті.', en: 'Pick an amount — pay by card or PayPal in your local currency.' },
+  thanks: { ru: 'СПАСИБО!', uk: 'ДЯКУЮ!', en: 'THANK YOU!' },
+  thanks_d: { ru: 'Ты делаешь эти игры возможными ❤', uk: 'Ти робиш ці ігри можливими ❤', en: 'You make these games possible ❤' },
   w_pp_other: { ru: 'другая сумма', uk: 'інша сума', en: 'other amount' },
   w_world: { ru: 'Картой Visa / Mastercard', uk: 'Карткою Visa / Mastercard', en: 'Visa / Mastercard' },
   w_world_d: { ru: 'Разовая поддержка из любой страны.', uk: 'Разова підтримка з будь-якої країни.', en: 'One-time support from anywhere in the world.' },
