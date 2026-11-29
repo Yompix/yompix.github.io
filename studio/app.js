@@ -192,7 +192,21 @@
   // Страна — по часовому поясу (REGION); вкладками можно переключить. Пустой способ в data.js не показывается
   const SUP_REG = { ua: 'ua', ru: 'cis', kz: 'cis', by: 'cis', kg: 'cis', uz: 'cis', tj: 'cis', tm: 'cis', am: 'cis', az: 'cis', md: 'cis' };
   let supReg = (() => { const s = localStorage.getItem('yg_supreg'); return s === 'ua' || s === 'cis' || s === 'world' ? s : SUP_REG[REGION] || 'world'; })();
-  const SUP_ORDER = { ua: ['mono', 'stars', 'buy', 'crypto', 'channel'], cis: ['crypto', 'stars', 'channel'], world: ['world', 'stars', 'buy', 'crypto', 'channel'] };
+  const SUP_ORDER = { ua: ['mono', 'stars', 'pp', 'buy', 'crypto', 'channel'], cis: ['crypto', 'stars', 'channel'], world: ['pp', 'world', 'stars', 'buy', 'crypto', 'channel'] };
+  // валюта посетителя (29 ноя, владелец: «японец платит в иенах»): страна — из языка браузера (ja-JP → JP), иначе из часового пояса; суммы — 3/5/10/25 $ по курсу
+  const CUR = { JP: 'JPY', US: 'USD', GB: 'GBP', CA: 'CAD', AU: 'AUD', NZ: 'NZD', CH: 'CHF', PL: 'PLN', CZ: 'CZK', HU: 'HUF', SE: 'SEK', NO: 'NOK', DK: 'DKK', BR: 'BRL', MX: 'MXN', CN: 'CNY', HK: 'HKD',
+    TW: 'TWD', SG: 'SGD', MY: 'MYR', TH: 'THB', PH: 'PHP', IL: 'ILS', KR: 'KRW', TR: 'TRY', IN: 'INR', UA: 'UAH', KZ: 'KZT', ID: 'IDR', VN: 'VND', AR: 'ARS', CL: 'CLP', CO: 'COP', ZA: 'ZAR', AE: 'AED', SA: 'SAR', RO: 'RON', BG: 'BGN', GE: 'GEL', MD: 'MDL' };
+  const EUR = 'AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK'.split(' ');
+  const PP_OK = 'AUD BRL CAD CNY CZK DKK EUR HKD HUF ILS JPY MYR MXN TWD NZD NOK PHP PLN GBP SGD SEK CHF THB USD'.split(' ');   // валюты, в которых платит PayPal
+  const TZC = { 'Asia/Tokyo': 'JP', 'Asia/Seoul': 'KR', 'Asia/Shanghai': 'CN', 'Asia/Hong_Kong': 'HK', 'Asia/Taipei': 'TW', 'Asia/Singapore': 'SG', 'Asia/Kolkata': 'IN', 'Europe/London': 'GB', 'Europe/Warsaw': 'PL', 'Europe/Prague': 'CZ',
+    'Europe/Budapest': 'HU', 'Europe/Stockholm': 'SE', 'Europe/Oslo': 'NO', 'Europe/Copenhagen': 'DK', 'Europe/Zurich': 'CH', 'Europe/Istanbul': 'TR', 'America/Sao_Paulo': 'BR', 'America/Mexico_City': 'MX', 'Australia/Sydney': 'AU', 'Europe/Kyiv': 'UA', 'Europe/Kiev': 'UA' };
+  const country = (() => { for (const l of navigator.languages || [navigator.language || '']) { const m = /-([A-Za-z]{2})$/.exec(l || ''); if (m) return m[1].toUpperCase(); }
+    try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; if (TZC[z]) return TZC[z]; if (/^Europe\//.test(z)) return 'DE'; if (/^America\//.test(z)) return 'US'; } catch (e) {} return 'US'; })();
+  const myCur = EUR.indexOf(country) >= 0 ? 'EUR' : CUR[country] || 'USD';
+  let FX = { USD: 1, EUR: .92, JPY: 150, GBP: .79, PLN: 4, CZK: 23, HUF: 360, SEK: 10.5, NOK: 10.7, DKK: 6.9, CHF: .88, CAD: 1.37, AUD: 1.52, NZD: 1.68, BRL: 5.6, MXN: 18, CNY: 7.2, HKD: 7.8, TWD: 32, SGD: 1.34, MYR: 4.5, THB: 35, PHP: 57, ILS: 3.7, KRW: 1380, TRY: 34, INR: 84, UAH: 41.5, KZT: 500 };   // запасной курс; свежий — с open.er-api.com
+  try { fetch('https://open.er-api.com/v6/latest/USD').then((r) => r.json()).then((j) => { if (j && j.rates) { FX = j.rates; if ($('#ways')) renderSupport(); } }).catch(() => {}); } catch (e) {}
+  const nice = (v) => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); const n = Math.round(v / p) * p; return n >= 100 ? Math.round(n / 50) * 50 || n : n; };
+  const money = (v, c) => { try { return new Intl.NumberFormat(lang, { style: 'currency', currency: c, maximumFractionDigits: 0 }).format(v); } catch (e) { return v + ' ' + c; } };
   function renderSupport() {
     const way = (href, ic, k, main) => '<a class="way' + (main ? ' main pxc' : '') + '" href="' + href + '" target="_blank" rel="noopener"><div class="ic">' + ic + '</div><div><b>' + t('w_' + k) + '</b><span>' + t('w_' + k + '_d') + '</span></div><div class="arr">→</div></a>';
     const wallets = [['USDT · TRC20', SUPPORT.usdt_trc20], ['USDT / TON', SUPPORT.usdt_ton], ['SOL', SUPPORT.sol]].filter((x) => x[1]);
@@ -202,6 +216,10 @@
       stars: () => SUPPORT.stars && way(SUPPORT.stars, '★', 'stars'),
       buy: () => SUPPORT.buy && way(SUPPORT.buy, '▶', 'buy'),
       channel: () => SUPPORT.channel && way(SUPPORT.channel, '✈', 'free'),
+      pp: () => { if (!SUPPORT.paypal) return ''; const c = PP_OK.indexOf(myCur) >= 0 ? myCur : 'USD', r = FX[c] || 1, base = SUPPORT.paypal.replace(/\/+$/, '');
+        const chips = [3, 5, 10, 25].map((u) => { const v = c === 'USD' ? u : nice(u * r); return '<a class="amt" href="' + base + '/' + v + c + '" target="_blank" rel="noopener">' + money(v, c) + '</a>'; }).join('') +
+          '<a class="amt" href="' + base + '" target="_blank" rel="noopener">' + t('w_pp_other') + '</a>';
+        return '<div class="way pp"><div class="ic">P</div><div><b>' + t('w_pp') + '</b><span>' + t('w_pp_d') + '</span><div class="amts">' + chips + '</div></div></div>'; },
       crypto: () => wallets.length && '<div class="way crypto"><div class="ic">◈</div><div><b>' + t('w_crypto') + '</b><span>' + (supReg === 'cis' ? t('w_crypto_cis') + ' ' : '') + t('w_crypto_d') + '</span></div><div class="addr">' +
         wallets.map((x) => '<div><em>' + x[0] + '</em><code title="' + esc(x[1]) + '">' + esc(x[1]) + '</code><button data-copy="' + esc(x[1]) + '">' + t('copy') + '</button></div>').join('') + '</div></div>',
     };

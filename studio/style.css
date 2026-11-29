@@ -376,3 +376,8 @@ a.way:hover .arr { animation: nudge .9s ease-in-out infinite; }
 .supreg button { flex: 1 1 auto; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .supreg button.on { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.5); }
 .supregh { margin: 0 0 12px; opacity: .6; font-size: .9em; }
+
+/* суммы PayPal в валюте посетителя */
+.way.pp .amts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.way.pp .amt { padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.3); text-decoration: none; color: inherit; font-weight: 700; }
+.way.pp .amt:hover { background: rgba(255,255,255,.12); }
