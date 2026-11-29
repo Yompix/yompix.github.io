@@ -191,7 +191,7 @@
   // способы поддержки по странам (28 ноя, владелец): Украина — банка Monobank первой; Россия и СНГ — крипта (USDT) и звёзды Telegram; другие страны — карта (Ko-fi/PayPal).
   // Страна — по часовому поясу (REGION); вкладками можно переключить. Пустой способ в data.js не показывается
   const SUP_REG = { ua: 'ua', ru: 'cis', kz: 'cis', by: 'cis', kg: 'cis', uz: 'cis', tj: 'cis', tm: 'cis', am: 'cis', az: 'cis', md: 'cis' };
-  let supReg = (() => { const s = localStorage.getItem('yg_supreg'); return s === 'ua' || s === 'cis' || s === 'world' ? s : SUP_REG[REGION] || 'world'; })();
+  let supReg = SUP_REG[REGION] || 'world';   // пока страна по IP не пришла — по часовому поясу
   const SUP_ORDER = { ua: ['mono', 'stars', 'pp', 'buy', 'crypto', 'channel'], cis: ['crypto', 'stars', 'channel'], world: ['pp', 'world', 'stars', 'buy', 'crypto', 'channel'] };
   // валюта посетителя (29 ноя, владелец: «японец платит в иенах»): страна — из языка браузера (ja-JP → JP), иначе из часового пояса; суммы — 3/5/10/25 $ по курсу
   const CUR = { JP: 'JPY', US: 'USD', GB: 'GBP', CA: 'CAD', AU: 'AUD', NZ: 'NZD', CH: 'CHF', PL: 'PLN', CZ: 'CZK', HU: 'HUF', SE: 'SEK', NO: 'NOK', DK: 'DKK', BR: 'BRL', MX: 'MXN', CN: 'CNY', HK: 'HKD',
@@ -202,7 +202,14 @@
     'Europe/Budapest': 'HU', 'Europe/Stockholm': 'SE', 'Europe/Oslo': 'NO', 'Europe/Copenhagen': 'DK', 'Europe/Zurich': 'CH', 'Europe/Istanbul': 'TR', 'America/Sao_Paulo': 'BR', 'America/Mexico_City': 'MX', 'Australia/Sydney': 'AU', 'Europe/Kyiv': 'UA', 'Europe/Kiev': 'UA' };
   const country = (() => { for (const l of navigator.languages || [navigator.language || '']) { const m = /-([A-Za-z]{2})$/.exec(l || ''); if (m) return m[1].toUpperCase(); }
     try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; if (TZC[z]) return TZC[z]; if (/^Europe\//.test(z)) return 'DE'; if (/^America\//.test(z)) return 'US'; } catch (e) {} return 'US'; })();
-  const myCur = EUR.indexOf(country) >= 0 ? 'EUR' : CUR[country] || 'USD';
+  let myCur = EUR.indexOf(country) >= 0 ? 'EUR' : CUR[country] || 'USD';
+  // 29 ноя (владелец: «по айпи же»): страна посетителя — по IP (api.country.is, запасной ipapi.co); от неё — способы поддержки и валюта. Вкладок нет: каждый видит только своё
+  const CIS = 'RU BY KZ KG UZ TJ TM AM AZ MD'.split(' ');
+  const setCountry = (cc) => { cc = String(cc || '').toUpperCase(); if (!/^[A-Z]{2}$/.test(cc)) return false;
+    supReg = cc === 'UA' ? 'ua' : CIS.indexOf(cc) >= 0 ? 'cis' : 'world'; myCur = EUR.indexOf(cc) >= 0 ? 'EUR' : CUR[cc] || 'USD'; if ($('#ways')) renderSupport(); return true; };
+  const geoGet = (u, f) => { const ctl = window.AbortController ? new AbortController() : null; if (ctl) setTimeout(() => ctl.abort(), 3000); return fetch(u, ctl ? { signal: ctl.signal } : {}).then(f); };
+  try { geoGet('https://api.country.is/', (r) => r.json()).then((j) => { if (!setCountry(j && j.country)) throw 0; })
+    .catch(() => geoGet('https://ipapi.co/country/', (r) => r.text()).then((c) => setCountry(c.trim())).catch(() => {})); } catch (e) {}
   let FX = { USD: 1, EUR: .92, JPY: 150, GBP: .79, PLN: 4, CZK: 23, HUF: 360, SEK: 10.5, NOK: 10.7, DKK: 6.9, CHF: .88, CAD: 1.37, AUD: 1.52, NZD: 1.68, BRL: 5.6, MXN: 18, CNY: 7.2, HKD: 7.8, TWD: 32, SGD: 1.34, MYR: 4.5, THB: 35, PHP: 57, ILS: 3.7, KRW: 1380, TRY: 34, INR: 84, UAH: 41.5, KZT: 500 };   // запасной курс; свежий — с open.er-api.com
   try { fetch('https://open.er-api.com/v6/latest/USD').then((r) => r.json()).then((j) => { if (j && j.rates) { FX = j.rates; if ($('#ways')) renderSupport(); } }).catch(() => {}); } catch (e) {}
   const nice = (v) => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); const n = Math.round(v / p) * p; return n >= 100 ? Math.round(n / 50) * 50 || n : n; };
@@ -251,10 +258,8 @@
     };
     const list = SUP_ORDER[supReg].map((k) => W[k]()).filter(Boolean);
     if (list.length) list[0] = list[0].replace('class="way"', 'class="way main pxc"');   // первый способ своей страны — крупно
-    const tabs = '<div class="supreg">' + ['ua', 'cis', 'world'].map((r) => '<button data-supreg="' + r + '" class="' + (r === supReg ? 'on' : '') + '">' + t('reg_' + r) + '</button>').join('') + '</div><p class="supregh">' + t('reg_hint') + '</p>';
-    $('#ways').innerHTML = tabs + list.join('');
+    $('#ways').innerHTML = list.join('');
     $('#ways').querySelectorAll('a.way, a.amt, [data-copy]').forEach((a) => a.addEventListener('click', (e) => thanks(e.clientX, e.clientY)));
-    $('#ways').querySelectorAll('[data-supreg]').forEach((b) => { b.onclick = () => { supReg = b.dataset.supreg; localStorage.setItem('yg_supreg', supReg); renderSupport(); }; });
   }
   function renderWall() {
     const list = sponsors && sponsors.list ? sponsors.list : [];
