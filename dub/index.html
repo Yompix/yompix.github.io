@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Дубляж — Yompix</title>
+<meta name="theme-color" content="#0b0e11">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root { --bg: #0b0e11; --card: #141920; --line: #2a323c; --tx: #ece8dc; --dim: #8b95a1; --red: #ff3048; --green: #53fc18; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--tx); font: 15px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 14px 14px calc(30px + env(safe-area-inset-bottom)); }
+header { display: flex; align-items: center; gap: 10px; margin: 4px 0 14px; } header img { width: 34px; height: 34px; border-radius: 8px; }
+header h1 { font-size: 20px; margin: 0; letter-spacing: .04em; } header small { color: var(--dim); display: block; font-size: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 0 0 12px; }
+.btn { display: block; width: 100%; padding: 14px; border-radius: 12px; border: 0; background: var(--red); color: #fff; font: 700 16px system-ui, sans-serif; cursor: pointer; margin: 8px 0 0; }
+.btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--tx); } .btn:disabled { opacity: .4; }
+.row { display: flex; gap: 8px; align-items: center; } .row > * { flex: 1; }
+video { width: 100%; max-height: 46vh; background: #000; border-radius: 10px; display: block; }
+.bar { height: 10px; background: #222a33; border-radius: 6px; overflow: hidden; margin: 10px 0 6px; } .bar i { display: block; height: 100%; width: 0; background: var(--green); transition: width .3s; }
+.muted { color: var(--dim); font-size: 13px; } h2 { font-size: 16px; margin: 0 0 8px; }
+#tl { width: 100%; height: 54px; display: block; border-radius: 8px; background: #0f1318; touch-action: none; margin: 10px 0 4px; }
+.ctl { display: flex; gap: 8px; justify-content: center; align-items: center; margin: 8px 0; }
+.ctl button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: #1b222b; color: var(--tx); font-size: 20px; cursor: pointer; }
+.ctl #rec { width: 76px; height: 76px; background: #2a0d12; border: 3px solid var(--red); font-size: 30px; }
+.ctl #rec.on { background: var(--red); animation: pulse 1s infinite; } @keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(255,48,72,.25); } }
+.time { text-align: center; font-variant-numeric: tabular-nums; color: var(--dim); }
+label.sl { display: grid; grid-template-columns: 120px 1fr 44px; gap: 8px; align-items: center; margin: 6px 0; } label.sl input { width: 100%; accent-color: var(--red); } label.sl b { font-weight: 500; text-align: right; color: var(--dim); }
+.clip { display: flex; gap: 6px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); } .clip:first-child { border-top: 0; }
+.clip span { flex: 1; font-variant-numeric: tabular-nums; } .clip select { background: #1b222b; color: var(--tx); border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
+.clip button { background: #1b222b; color: var(--tx); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+.tabs { display: flex; gap: 6px; } .tabs button { flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--tx); cursor: pointer; } .tabs button.on { background: #2a323c; }
+.hide { display: none !important; } .warn { color: #ffcf5a; font-size: 13px; }
+a { color: var(--green); }
+</style>
+</head>
+<body>
+<main>
+  <header><img src="icon.png" alt=""><div><h1 data-t="title">ДУБЛЯЖ</h1><small data-t="sub">Своя озвучка поверх любого видео</small></div></header>
+
+  <section class="card" id="sPick">
+    <h2 data-t="s1">1. Выбери видео</h2>
+    <p class="muted" data-t="s1d">Нейросеть уберёт оригинальные голоса, а фон, музыку и звуки оставит. Всё считается прямо на телефоне — видео никуда не отправляется.</p>
+    <input type="file" id="file" accept="video/*,audio/*" class="hide">
+    <button class="btn" id="bPick" data-t="pick">Выбрать видео</button>
+    <p class="muted" id="fInfo"></p>
+  </section>
+
+  <section class="card hide" id="sSep">
+    <h2 data-t="s2">2. Убрать голоса</h2>
+    <p class="muted" id="sepHint"></p>
+    <div class="bar"><i id="sepBar"></i></div><p class="muted" id="sepTxt"></p>
+    <button class="btn" id="bSep" data-t="sep">Убрать оригинальные голоса</button>
+    <button class="btn ghost" id="bSkip" data-t="skip">Не убирать — озвучить поверх</button>
+  </section>
+
+  <section class="card hide" id="sStudio">
+    <h2 data-t="s3">3. Озвучка</h2>
+    <video id="vid" playsinline muted></video>
+    <canvas id="tl"></canvas>
+    <div class="time" id="tm">0:00.0 / 0:00.0</div>
+    <div class="ctl"><button id="bBack" title="-5">⏪</button><button id="bPlay">▶</button><button id="rec" title="REC">🎙</button><button id="bFwd" title="+5">⏩</button></div>
+    <p class="muted" style="text-align:center" id="recHint" data-t="recHint">Нажми 🎙 — видео пойдёт, говори свою реплику; нажми ещё раз — стоп. Лучше в наушниках.</p>
+    <div class="tabs"><button data-mon="mix" class="on" data-t="mMix">Итог</button><button data-mon="bg" data-t="mBg">Фон</button><button data-mon="orig" data-t="mOrig">Оригинал</button></div>
+    <label class="sl"><span data-t="vBg">Фон</span><input type="range" id="vBg" min="0" max="150" value="100"><b id="vBgV">100%</b></label>
+    <label class="sl"><span data-t="vMe">Мой голос</span><input type="range" id="vMe" min="0" max="200" value="120"><b id="vMeV">120%</b></label>
+    <label class="sl"><span data-t="vOrig">Ориг. голоса</span><input type="range" id="vOrig" min="0" max="100" value="0"><b id="vOrigV">0%</b></label>
+    <label class="sl"><span data-t="vSync">Сдвиг, мс</span><input type="range" id="vSync" min="-400" max="400" step="10" value="0"><b id="vSyncV">0</b></label>
+  </section>
+
+  <section class="card hide" id="sClips"><h2 data-t="s4">Мои реплики</h2><div id="clips"></div><p class="muted" id="noClips" data-t="noClips">Пока пусто — запиши первую реплику.</p></section>
+
+  <section class="card hide" id="sOut">
+    <h2 data-t="s5">4. Сохранить</h2>
+    <button class="btn" id="bVid" data-t="saveV">Сохранить видео</button>
+    <button class="btn ghost" id="bWav" data-t="saveA">Сохранить только звук (WAV)</button>
+    <div class="bar hide" id="outBarW"><i id="outBar"></i></div><p class="muted" id="outTxt"></p>
+  </section>
+
+  <p class="muted" style="text-align:center"><span data-t="credit">Нейросеть разделения голоса — MDX-Net «Kim Vocal 2» (сообщество Ultimate Vocal Remover). Сделано</span> <a href="https://yompix.github.io/studio/">Yompix Games</a></p>
+</main>
+<script src="app.js?v=2"></script>
+</body>
+</html>
