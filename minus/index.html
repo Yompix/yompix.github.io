@@ -58,13 +58,13 @@ input.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 2
   <footer><span data-t="cr">Нейросеть — MDX-Net «Kim Inst» (сообщество Ultimate Vocal Remover).</span><br><a href="https://yompix.github.io/studio/">Yompix Games</a></footer>
 </main>
 <script src="audio.js?v=1"></script>
-<script src="i18n.js?v=2"></script>
+<script src="i18n.js?v=3"></script>
 <script>
 (() => {
 'use strict';
 const $ = (id) => document.getElementById(id), L = window.MIN_LANG || 'ru', I = (window.MIN_I18N || {})[L];   /* тексты — i18n.js (13 языков) */
 const T = I ? { [L]: I.T } : {};
-const S = I ? I.S : { dl: 'Загружаю нейросеть (один раз, 67 МБ)… ', run: 'Отделяю голос… ', left: 'осталось ~', done: 'Готово!', err: 'Не получилось: ', bad: 'Не удалось прочитать этот файл. Попробуй MP3 или MP4.', s: ' с', m: ' мин' };
+const S = I ? I.S : { dl: 'Загружаю нейросеть (один раз, 67 МБ)… ', run: 'Отделяю голос… ', left: 'осталось ~', done: 'Готово!', net: 'Связь оборвалась. Нажми кнопку ещё раз — скачанное не пропадёт, продолжит с того же места.', err: 'Не получилось: ', bad: 'Не удалось прочитать этот файл. Попробуй MP3 или MP4.', s: ' с', m: ' мин' };
 if (T[L]) document.querySelectorAll('[data-t]').forEach((e) => { const v = T[L][e.dataset.t]; if (v) e.textContent = v; });
 document.documentElement.lang = L; if (I) document.title = I.T.t + ' — Yompix';
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(() => { if (!window.crossOriginIsolated && !sessionStorage.getItem('mCoi')) { sessionStorage.setItem('mCoi', '1'); navigator.serviceWorker.ready.then(() => location.reload()); } }).catch(() => {});
@@ -80,14 +80,14 @@ $('file').onchange = async () => {
 $('bGo').onclick = async () => {
   if (!mix) return; $('bGo').disabled = true; $('barW').classList.remove('hide'); $('bar').style.width = '0';
   try { if ('wakeLock' in navigator) wl = await navigator.wakeLock.request('screen'); } catch (e) {}
-  const w = new Worker('sep.worker.js?v=3'), Lc = mix.getChannelData(0).slice(), Rc = mix.getChannelData(1).slice();
+  const w = new Worker('sep.worker.js?v=4'), Lc = mix.getChannelData(0).slice(), Rc = mix.getChannelData(1).slice();
   const r = await new Promise((ok) => { w.onmessage = (e) => { const d = e.data;
     if (d.t === 'dl') { $('bar').style.width = (d.p * 100) + '%'; $('st').textContent = S.dl + Math.round(d.p * 100) + '%'; }
     else if (d.t === 'prog') { $('bar').style.width = (d.p * 100) + '%'; const s = Math.round(d.eta); $('st').textContent = S.run + Math.round(d.p * 100) + '% · ' + S.left + (s >= 90 ? Math.round(s / 60) + S.m : s + S.s); }
     else if (d.t === 'done' || d.t === 'err') ok(d); };
     w.postMessage({ model: MODEL, L: Lc, R: Rc, hq: $('hq').checked ? 1 : 0, ortBase: new URLSearchParams(location.search).get('ortbase') || undefined }, [Lc.buffer, Rc.buffer]); });
   w.terminate(); try { if (wl) wl.release(); } catch (e) {} $('bGo').disabled = false;
-  if (r.t === 'err') { $('st').textContent = S.err + r.msg; return; }
+  if (r.t === 'err') { $('st').textContent = /network|fetch|HTTP|model/i.test(r.msg) && S.net ? S.net : S.err + r.msg; return; }   /* 4 дек: обрыв связи — понятный текст */
   const mk = (a, b) => { const x = new AudioBuffer({ numberOfChannels: 2, length: a.length, sampleRate: 44100 }); x.copyToChannel(a, 0); x.copyToChannel(b, 1); return x; };
   out = { bg: mk(r.bgL, r.bgR), voc: mk(r.vocL, r.vocR) }; const base = file.name.replace(/\.[^.]+$/, '');
   $('st').textContent = S.done; $('res').classList.remove('hide');   /* сначала показать — у скрытого холста ширина 0 */

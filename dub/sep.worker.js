@@ -64,6 +64,24 @@ function istftChunk(out, vL, vR) {
   const pad = NFFT / 2; for (let i = 0; i < CH; i++) { const w = Math.max(wsum[i + pad], 1e-8); vL[i] = olaL[i + pad] / w; vR[i] = olaR[i + pad] / w; }
 }
 
+/* 4 дек: модель (66 МБ) качаем кусками по 4 МБ с повторами; каждый кусок сразу в кэш — после обрыва связи
+   (даже после перезагрузки) докачка с того же места, а не с нуля. Сервер без кусков — обычная загрузка целиком. */
+const PART = 4 << 20, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function tryFetch(url, opt, ok) { let last; for (let k = 0; k < 8; k++) { try { const r = await fetch(url, opt); if (ok(r)) return r; last = new Error('HTTP ' + r.status); } catch (e) { last = e; } await sleep(Math.min(15000, 800 * 2 ** k)); } throw last; }
+async function grab(urls, post) {
+  let url = null, total = 0;
+  for (const u of urls) { try { const h = await tryFetch(u, { headers: { Range: 'bytes=0-0' } }, (r) => r.status === 206 || r.status === 200); total = +((h.headers.get('content-range') || '').split('/')[1] || 0);
+    try { await h.body.cancel(); } catch (e) {} if (h.status === 200 && !total) total = -1; url = u; break; } catch (e) {} }
+  if (!url) throw new Error('network: model');
+  if (total <= 0) { const r = await tryFetch(url, {}, (x) => x.ok), b = await r.arrayBuffer(); post({ t: 'dl', p: 1 }); return b; }
+  const pc = await caches.open('dub-dl'), n = Math.ceil(total / PART), key = (i) => 'https://dub.local/part/sep-' + total + '/' + PART + '/' + i, out = new Uint8Array(total);
+  for (let i = 0; i < n; i++) { const a = i * PART, b = Math.min(total, a + PART); let hit = await pc.match(key(i)), ab = hit ? await hit.arrayBuffer() : null;
+    if (!ab || ab.byteLength !== b - a) { const r = await tryFetch(url, { headers: { Range: `bytes=${a}-${b - 1}` } }, (x) => x.status === 206); ab = await r.arrayBuffer();
+      if (ab.byteLength !== b - a) { i--; await sleep(1000); continue; } try { await pc.put(key(i), new Response(ab.slice(0))); } catch (e) {} }
+    out.set(new Uint8Array(ab), a); post({ t: 'dl', p: b / total }); }
+  for (let i = 0; i < n; i++) pc.delete(key(i)).catch(() => {});
+  return out.buffer;
+}
 async function load(modelUrl, post, base) {
   base = base || `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VER}/dist/`;   // base — для проверки без сети
   if (!ORT) { importScripts(base + "ort.min.js"); ORT = self.ort; ORT.env.wasm.wasmPaths = base; ORT.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(8, navigator.hardwareConcurrency || 4) : 1; }   // с изоляцией (sw.js) — на всех ядрах
@@ -72,9 +90,7 @@ async function load(modelUrl, post, base) {
   const ck = 'https://dub.local/Kim_Inst.onnx';   // ключ кэша — один, откуда бы ни скачали
   try { cache = await caches.open('dub-model-v2'); caches.delete('dub-model-v1').catch(() => {}); const hit = await cache.match(ck); if (hit) buf = await hit.arrayBuffer(); } catch (e) { cache = null; }
   if (!buf) {   // первая загрузка (66 МБ) — с полосой; потом лежит в кэше браузера
-    let r = null; for (const u of [].concat(modelUrl)) { try { r = await fetch(u); if (r.ok) break; } catch (e) { r = null; } } if (!r || !r.ok) throw new Error('model ' + (r ? r.status : 'net')); const tot = +r.headers.get('content-length') || 66759214, rd = r.body.getReader(), parts = []; let got = 0;
-    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; post({ t: 'dl', p: got / tot }); }
-    const b = new Uint8Array(got); let o = 0; for (const p of parts) { b.set(p, o); o += p.length; } buf = b.buffer;
+    buf = await grab([].concat(modelUrl), post);
     try { if (cache) await cache.put(ck, new Response(buf.slice(0))); } catch (e) {}
   }
   const eps = (self.navigator && navigator.gpu) ? ['webgpu', 'wasm'] : ['wasm'];

@@ -107,7 +107,7 @@ $('bGo').onclick = async () => {
   } catch (e) { keep(false); $('bGo').disabled = false; const m = String(e.message || e); row(doSep && !bgBuf ? 'pSep' : 'pAsr', '', /network|fetch|HTTP|load/i.test(m) ? M.net : M.err + m); }   /* обрыв связи — понятный текст; скачанное не пропадает */
 };
 async function separate() {
-  const b44 = await resample(mixBuf, SR), w = new Worker('sep.worker.js?v=3'), L = b44.getChannelData(0).slice(), R = b44.getChannelData(1).slice();
+  const b44 = await resample(mixBuf, SR), w = new Worker('sep.worker.js?v=4'), L = b44.getChannelData(0).slice(), R = b44.getChannelData(1).slice();
   const res = await new Promise((ok) => { w.onmessage = (e) => { const d = e.data;
     if (d.t === 'dl') { row('pDl', 'run', Math.round(d.p * 100) + '%'); $('pBar').style.width = (d.p * 100) + '%'; }
     else if (d.t === 'prog') { if (!$('pDl').classList.contains('hide')) row('pDl', 'ok', ''); const s = Math.round(d.eta); row('pSep', 'run', Math.round(d.p * 100) + '% · ~' + (s >= 90 ? Math.round(s / 60) + ' min' : s + ' s')); $('pBar').style.width = (d.p * 100) + '%'; }
