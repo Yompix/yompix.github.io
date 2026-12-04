@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Минусовка — Yompix</title>
+<meta name="description" content="Минус и акапелла из любой песни за пару минут: нейросеть отделяет голос от музыки прямо на телефоне.">
+<meta name="theme-color" content="#0b0a10">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<style>
+:root { --bg: #0b0a10; --card: #15131d; --line: rgba(255,255,255,.08); --tx: #efeaf7; --dim: #958fa6; --pink: #ff4fa0; --vio: #b07bff; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; color: var(--tx); font: 15px/1.45 Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); }
+body { background: radial-gradient(900px 500px at 85% -10%, rgba(176,123,255,.18), transparent 60%), radial-gradient(700px 400px at -10% 40%, rgba(255,79,160,.12), transparent 60%), var(--bg); min-height: 100vh; }
+main { max-width: 560px; margin: 0 auto; padding: 0 16px calc(30px + env(safe-area-inset-bottom)); }
+.hero { text-align: center; padding: 7vh 4px 0; } .ic { width: 88px; height: 88px; margin: 0 auto 16px; border-radius: 24px; background: linear-gradient(135deg, var(--vio), var(--pink)); display: grid; place-items: center; box-shadow: 0 14px 40px rgba(176,123,255,.35); }
+h1 { font-size: 30px; margin: 0 0 8px; letter-spacing: .02em; } h1 b { color: var(--pink); } .hero p { color: var(--dim); margin: 0 auto 24px; max-width: 400px; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 16px; border-radius: 16px; border: 0; background: linear-gradient(135deg, var(--vio), var(--pink)); color: #fff; font: 800 17px Inter, system-ui, sans-serif; cursor: pointer; box-shadow: 0 8px 24px rgba(255,79,160,.25); text-decoration: none; }
+.btn.ghost { background: rgba(255,255,255,.05); border: 1px solid var(--line); box-shadow: none; font-weight: 700; } .btn:disabled { opacity: .45; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin: 14px 0 0; }
+.file { display: flex; align-items: center; gap: 12px; } .file b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .file small { display: block; color: var(--dim); }
+.opt { display: flex; align-items: center; gap: 12px; padding: 12px 0 2px; } .opt .t { flex: 1; } .opt small { display: block; color: var(--dim); font-size: 12.5px; }
+input.sw { appearance: none; -webkit-appearance: none; width: 48px; height: 28px; border-radius: 28px; background: rgba(255,255,255,.14); position: relative; flex: none; cursor: pointer; margin: 0; }
+input.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: left .2s; } input.sw:checked { background: var(--pink); } input.sw:checked::after { left: 23px; }
+.bar { height: 8px; background: rgba(255,255,255,.07); border-radius: 6px; overflow: hidden; margin: 14px 0 6px; } .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--vio), var(--pink)); transition: width .3s; }
+.muted { color: var(--dim); font-size: 13px; }
+.stem { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255,255,255,.03); margin: 10px 0 0; }
+.stem .pl { width: 52px; height: 52px; border-radius: 50%; border: 0; background: linear-gradient(135deg, var(--vio), var(--pink)); color: #fff; font-size: 20px; cursor: pointer; flex: none; }
+.stem .t { flex: 1; min-width: 0; } .stem .t b { display: block; font-size: 16px; } .stem canvas { width: 100%; height: 34px; display: block; margin-top: 6px; }
+.stem a { flex: none; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); color: var(--tx); text-decoration: none; font-weight: 700; font-size: 13px; }
+.hide { display: none !important; } footer { text-align: center; color: var(--dim); font-size: 12px; margin-top: 26px; } footer a { color: var(--pink); }
+</style>
+</head>
+<body>
+<main>
+  <div class="hero"><div class="ic"><svg width="42" height="42" viewBox="0 0 24 24" fill="#fff"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg></div>
+    <h1 data-t="t">Минусовка<b>.</b></h1><p data-t="d">Минус и акапелла из любой песни. Нейросеть отделяет голос от музыки прямо на телефоне — файл никуда не загружается.</p></div>
+  <input type="file" id="file" accept="audio/*,video/*" class="hide">
+  <button class="btn" id="bPick" data-t="pick">Выбрать песню</button>
+  <div class="card hide" id="cFile">
+    <div class="file"><span style="font-size:26px">🎵</span><div style="flex:1;min-width:0"><b id="fName"></b><small id="fInfo"></small></div></div>
+    <div class="opt"><div class="t"><b data-t="hq">Макс. качество</b><small data-t="hqD">чище, но вдвое дольше</small></div><input type="checkbox" class="sw" id="hq"></div>
+    <div class="bar hide" id="barW"><i id="bar"></i></div><p class="muted" id="st"></p>
+    <button class="btn" id="bGo" data-t="go">Сделать минус</button>
+  </div>
+  <div class="hide" id="res">
+    <div class="stem"><button class="pl" data-k="bg">▶</button><div class="t"><b data-t="minus">Минус</b><small class="muted" data-t="minusD">музыка без голоса</small><canvas id="wBg"></canvas></div><a id="dBg" download>WAV</a></div>
+    <div class="stem"><button class="pl" data-k="voc">▶</button><div class="t"><b data-t="aca">Акапелла</b><small class="muted" data-t="acaD">только голос</small><canvas id="wVoc"></canvas></div><a id="dVoc" download>WAV</a></div>
+    <p class="muted" style="text-align:center;margin-top:14px" data-t="tip">Нужна своя озвучка видео? Попробуй «Дубляж».</p>
+    <a class="btn ghost" href="../dub/" data-t="toDub">Открыть «Дубляж»</a>
+  </div>
+  <footer><span data-t="cr">Нейросеть — MDX-Net «Kim Vocal 2» (сообщество Ultimate Vocal Remover).</span><br><a href="https://yompix.github.io/studio/">Yompix Games</a></footer>
+</main>
+<script src="audio.js?v=1"></script>
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id), L = /^uk/i.test(navigator.language) ? 'uk' : /^(ru|be|kk)/i.test(navigator.language) ? 'ru' : 'en';
+const T = { en: { t: 'Minus', d: 'Backing track and a cappella from any song. The AI separates the voice from the music right on your phone — nothing is uploaded.', pick: 'Pick a song', hq: 'Max quality', hqD: 'cleaner, but twice as long', go: 'Make the backing track',
+    minus: 'Backing track', minusD: 'music without the voice', aca: 'A cappella', acaD: 'voice only', tip: 'Want to dub a video with your own voice? Try Dubbing.', toDub: 'Open Dubbing', cr: 'AI — MDX-Net “Kim Vocal 2” (Ultimate Vocal Remover community).' },
+  uk: { t: 'Мінусовка', d: 'Мінус і акапела з будь-якої пісні. Нейромережа відокремлює голос від музики прямо на телефоні — файл нікуди не завантажується.', pick: 'Обрати пісню', hq: 'Макс. якість', hqD: 'чистіше, але вдвічі довше', go: 'Зробити мінус',
+    minus: 'Мінус', minusD: 'музика без голосу', aca: 'Акапела', acaD: 'тільки голос', tip: 'Потрібна своя озвучка відео? Спробуй «Дубляж».', toDub: 'Відкрити «Дубляж»', cr: 'Нейромережа — MDX-Net «Kim Vocal 2» (спільнота Ultimate Vocal Remover).' } };
+const S = { ru: { dl: 'Загружаю нейросеть (один раз, 67 МБ)… ', run: 'Отделяю голос… ', left: 'осталось ~', done: 'Готово!', err: 'Не получилось: ', bad: 'Не удалось прочитать этот файл. Попробуй MP3 или MP4.', s: ' с', m: ' мин' },
+  uk: { dl: 'Завантажую нейромережу (один раз, 67 МБ)… ', run: 'Відокремлюю голос… ', left: 'залишилось ~', done: 'Готово!', err: 'Не вийшло: ', bad: 'Не вдалося прочитати цей файл. Спробуй MP3 або MP4.', s: ' с', m: ' хв' },
+  en: { dl: 'Downloading the AI (once, 67 MB)… ', run: 'Separating the voice… ', left: '~', done: 'Done!', err: 'Failed: ', bad: 'Could not read this file. Try MP3 or MP4.', s: ' s left', m: ' min left' } }[L];
+if (T[L]) document.querySelectorAll('[data-t]').forEach((e) => { const v = T[L][e.dataset.t]; if (v) e.textContent = v; });
+document.documentElement.lang = L;
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(() => { if (!window.crossOriginIsolated && !sessionStorage.getItem('mCoi')) { sessionStorage.setItem('mCoi', '1'); navigator.serviceWorker.ready.then(() => location.reload()); } }).catch(() => {});
+const MODEL = ['../dub/model/Kim_Vocal_2.onnx', 'https://huggingface.co/seanghay/uvr_models/resolve/main/Kim_Vocal_2.onnx'];   // та же модель, что у «Дубляжа» (и тот же кэш браузера)
+let ctx = null, file = null, mix = null, out = {}, cur = null, wl = null;
+$('bPick').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0]; if (!f) return; file = f; ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); $('res').classList.add('hide'); $('st').textContent = '';
+  $('cFile').classList.remove('hide'); $('fName').textContent = f.name; $('fInfo').textContent = (f.size / 1048576).toFixed(1) + ' MB'; $('bGo').disabled = false;
+  try { const b = await ctx.decodeAudioData(await f.arrayBuffer()); const o = new OfflineAudioContext(2, Math.ceil(b.duration * 44100), 44100), s = o.createBufferSource(); s.buffer = b; s.connect(o.destination); s.start(); mix = await o.startRendering();
+    const m = Math.floor(mix.duration / 60), sec = Math.round(mix.duration % 60); $('fInfo').textContent += ' · ' + m + ':' + String(sec).padStart(2, '0'); } catch (e) { $('st').textContent = S.bad; $('bGo').disabled = true; }
+};
+$('bGo').onclick = async () => {
+  if (!mix) return; $('bGo').disabled = true; $('barW').classList.remove('hide'); $('bar').style.width = '0';
+  try { if ('wakeLock' in navigator) wl = await navigator.wakeLock.request('screen'); } catch (e) {}
+  const w = new Worker('sep.worker.js?v=2'), Lc = mix.getChannelData(0).slice(), Rc = mix.getChannelData(1).slice();
+  const r = await new Promise((ok) => { w.onmessage = (e) => { const d = e.data;
+    if (d.t === 'dl') { $('bar').style.width = (d.p * 100) + '%'; $('st').textContent = S.dl + Math.round(d.p * 100) + '%'; }
+    else if (d.t === 'prog') { $('bar').style.width = (d.p * 100) + '%'; const s = Math.round(d.eta); $('st').textContent = S.run + Math.round(d.p * 100) + '% · ' + S.left + (s >= 90 ? Math.round(s / 60) + S.m : s + S.s); }
+    else if (d.t === 'done' || d.t === 'err') ok(d); };
+    w.postMessage({ model: MODEL, L: Lc, R: Rc, hq: $('hq').checked ? 1 : 0, ortBase: new URLSearchParams(location.search).get('ortbase') || undefined }, [Lc.buffer, Rc.buffer]); });
+  w.terminate(); try { if (wl) wl.release(); } catch (e) {} $('bGo').disabled = false;
+  if (r.t === 'err') { $('st').textContent = S.err + r.msg; return; }
+  const mk = (a, b) => { const x = new AudioBuffer({ numberOfChannels: 2, length: a.length, sampleRate: 44100 }); x.copyToChannel(a, 0); x.copyToChannel(b, 1); return x; };
+  out = { bg: mk(r.bgL, r.bgR), voc: mk(r.vocL, r.vocR) }; const base = file.name.replace(/\.[^.]+$/, '');
+  $('st').textContent = S.done; $('res').classList.remove('hide');   /* сначала показать — у скрытого холста ширина 0 */
+  for (const [k, id, cv, suf] of [['bg', 'dBg', 'wBg', '_minus'], ['voc', 'dVoc', 'wVoc', '_acapella']]) { $(id).href = URL.createObjectURL(window.DubDSP.wav(out[k])); $(id).download = base + suf + '.wav'; wave($(cv), out[k]); }
+  $('res').scrollIntoView({ behavior: 'smooth' });
+};
+function wave(c, buf) { const d = Math.min(2, devicePixelRatio || 1), W = c.width = c.clientWidth * d, H = c.height = 34 * d, g = c.getContext('2d'), x = buf.getChannelData(0), n = x.length / W;
+  g.fillStyle = '#b07bff'; for (let i = 0; i < W; i++) { let m = 0; for (let j = Math.floor(i * n); j < (i + 1) * n; j += 16) m = Math.max(m, Math.abs(x[j] || 0)); const h = Math.max(1, Math.min(1, m * 1.4) * H); g.fillRect(i, (H - h) / 2, 1, h); } }
+document.querySelectorAll('.pl').forEach((b) => b.onclick = () => {
+  if (cur) { try { cur.s.stop(); } catch (e) {} const was = cur.k; cur.b.textContent = '▶'; cur = null; if (was === b.dataset.k) return; }
+  const s = ctx.createBufferSource(); s.buffer = out[b.dataset.k]; s.connect(ctx.destination); s.start(); b.textContent = '⏸'; cur = { s, b, k: b.dataset.k }; s.onended = () => { if (cur && cur.s === s) { b.textContent = '▶'; cur = null; } };
+});
+window.__minus = { get out() { return out; } };
+})();
+</script>
+</body>
+</html>
