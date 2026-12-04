@@ -99,7 +99,7 @@ async function separate() {
   bgBuf = await resample(mk(res.bgL, res.bgR), ctx.sampleRate); vocBuf = await resample(mk(res.vocL, res.vocR), ctx.sampleRate);
 }
 async function recognize() {   // Whisper по чистым голосам (если убраны) — точнее
-  const a16 = await resample(vocBuf || mixBuf, 16000, 1), w = new Worker('asr.worker.js?v=1', { type: 'module' });
+  const a16 = await resample(vocBuf || mixBuf, 16000, 1), w = new Worker('asr.worker.js?v=2', { type: 'module' });
   const res = await new Promise((ok) => { w.onmessage = (e) => { const d = e.data;
     if (d.t === 'dl') { row('pDl', 'run', Math.round(d.p * 100) + '%'); $('pBar').style.width = (d.p * 100) + '%'; }
     else if (d.t === 'run') { if (!$('pDl').classList.contains('hide')) row('pDl', 'ok', ''); row('pAsr', 'run', '…'); $('pBar').style.width = '100%'; }

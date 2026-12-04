@@ -2,6 +2,8 @@
    Вход: Float32Array 16 кГц моно (лучше — уже выделенные голоса). Выход: [{ s, e, text }]. Модель кэшируется браузером после первой загрузки (~77 МБ). */
 import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2';
 env.allowLocalModels = false;
+/* 4 дек: при COOP/COEP onnxruntime сам запускает потоки-Worker'ы со скриптом с CDN — телефон не даёт (SecurityError: Failed to construct 'Worker'). Один поток — без лишних Worker'ов. */
+env.backends.onnx.wasm.numThreads = 1; env.backends.onnx.wasm.proxy = false;
 let asr = null;
 self.onmessage = async (e) => {
   const post = (m) => self.postMessage(m);
