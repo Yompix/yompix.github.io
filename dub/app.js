@@ -10,7 +10,7 @@ const M = I18 ? I18.M : {
  char: 'Персонаж', chars: 'персонажей', all: 'Все', chHint: 'Цвет — это персонаж. Нейросеть ошиблась — нажми на имя у фразы.', trErr: 'перевод не загрузился — проверь интернет',
  prep: 'Подготовка', studio: 'Озвучка', save: 'Сохранить', phrases: 'фраз', of: 'из', noText: 'фраза без текста', cached: 'уже готово', err: 'Не получилось: ', long: 'Видео длиннее 10 минут — телефону может не хватить памяти.',
     mic: 'Нет доступа к микрофону. Разреши его в настройках браузера.', fx: { none: 'Обычный', low: 'Монстр', high: 'Высокий', radio: 'Рация', robot: 'Робот', echo: 'Эхо', hall: 'Зал' }, noAudio: 'Не удалось прочитать звук этого файла. Попробуй другое видео (MP4).',
-    mux: 'Собираю видео…', ffdl: 'Загружаю модуль видео (один раз, 32 МБ)…', saved: 'Сохранено! Файл — в «Загрузках».', share: 'Поделиться', voiced: 'Озвучено', hint: 'Выбери фразу и нажми 🎙 — отсчёт 3-2-1, и говори. Запись сама остановится в конце фразы.' };
+    mux: 'Собираю видео…', reenc: 'Перекодирую видео в MP4 (дольше, зато откроется везде)…', ffdl: 'Загружаю модуль видео (один раз, 32 МБ)…', saved: 'Сохранено! Файл — в «Загрузках».', share: 'Поделиться', voiced: 'Озвучено', hint: 'Выбери фразу и нажми 🎙 — отсчёт 3-2-1, и говори. Запись сама остановится в конце фразы.' };
 if (D[LANG]) document.querySelectorAll('[data-t]').forEach((e) => { const v = D[LANG][e.dataset.t]; if (v) e.textContent = v; });
 document.documentElement.lang = LANG; if (I18) document.title = I18.D.title + ' — Yompix';
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(() => { if (!window.crossOriginIsolated && !sessionStorage.getItem('dubCoi')) { sessionStorage.setItem('dubCoi', '1'); navigator.serviceWorker.ready.then(() => location.reload()); } }).catch(() => {});
@@ -28,15 +28,19 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 /* ---------- экраны ---------- */
 const SCR = ['scrPick', 'scrPrep', 'scrStudio', 'scrSave'];
 function show(id) {
-  if (playing) pause(); SCR.forEach((s) => $(s).classList.toggle('on', s === id)); const i = SCR.indexOf(id);
+  if (playing) pause(); pvStop(); SCR.forEach((s) => $(s).classList.toggle('on', s === id)); const i = SCR.indexOf(id);
   $('bBackScr').classList.toggle('hide', i === 0); $('bSet').classList.toggle('hide', i < 2); $('dock').classList.toggle('hide', id !== 'scrStudio');
   $('ttlSub').textContent = i === 0 ? ((D[LANG] || {}).sub || 'Студия озвучки в телефоне') : [M.prep, M.studio, M.save][i - 1] + (file ? ' · ' + file.name : '');
   if (id === 'scrStudio') { fitTl(); renderPh(); } scrollTo(0, 0);
 }
 $('bBackScr').onclick = () => { const i = SCR.findIndex((s) => $(s).classList.contains('on')); show(SCR[i === 3 ? 2 : i === 2 ? 1 : 0]); };
-$('bSet').onclick = () => $('sheet').classList.add('on'); $('bSetX').onclick = () => $('sheet').classList.remove('on');
-$('sheet').onclick = (e) => { if (e.target === $('sheet')) $('sheet').classList.remove('on'); };
-for (const id of ['vBg', 'vMe', 'vOrig', 'vRoom', 'vSync']) { const v = LS.get(id, null); if (v != null) $(id).value = v; }   // настройки помнятся
+const setMon = (m) => { mon = m; document.querySelectorAll('#monSeg [data-mon]').forEach((x) => x.classList.toggle('on', x.dataset.mon === m)); setGains(); };
+/* закрыли настройки — слушаем снова «Итог» (раньше «Оригинал» залипал, и казалось, что голоса не убраны) */
+const sheetX = () => { $('sheet').classList.remove('on'); if (mon !== 'mix') setMon('mix'); };
+$('bSet').onclick = () => $('sheet').classList.add('on'); $('bSetX').onclick = sheetX;
+$('sheet').onclick = (e) => { if (e.target === $('sheet')) sheetX(); };
+for (const id of ['vBg', 'vMe', 'vRoom', 'vSync']) { const v = LS.get(id, null); if (v != null) $(id).value = v; }   // настройки помнятся
+/* 4 дек: «старые голоса» НЕ запоминаются — раз сдвинутый ползунок тихо добавлял оригинальные голоса в каждое видео */
 for (const id of ['tFit', 'tStudio', 'tNs', 'tLoud', 'tHq', 'tDuck', 'oSep', 'oAsr']) { const v = LS.get(id, null); if (v != null) $(id).checked = v; }
 $('oLang').value = LS.get('lang', 'auto');
 
@@ -46,11 +50,11 @@ const AC = () => { if (!ctx) { ctx = new (window.AudioContext || window.webkitAu
   gBg = ctx.createGain(); gOrig = ctx.createGain(); gMe = ctx.createGain(); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .003; lim.release.value = .15; lim.connect(ctx.destination);
   for (const g of [gBg, gOrig, gMe]) g.connect(lim); setGains(); } if (ctx.state === 'suspended') ctx.resume(); return ctx; };
 const vol = (id) => +$(id).value / 100;
-function setGains() { for (const id of ['vBg', 'vMe', 'vOrig', 'vRoom']) $(id + 'V').textContent = $(id).value + '%'; $('vSyncV').textContent = $('vSync').value; if (!ctx) return;
+function setGains() { for (const id of ['vBg', 'vMe', 'vOrig', 'vRoom']) $(id + 'V').textContent = $(id).value + '%'; $('vOrig').closest('.sl').classList.toggle('warn', +$('vOrig').value > 0); $('vSyncV').textContent = $('vSync').value; if (!ctx) return;
   if (recMute) { gBg.gain.value = gOrig.gain.value = gMe.gain.value = 0; return; }   /* 4 дек: при записи динамик молчит — иначе фильм из динамика попадает в микрофон и в миксе звучит «как под водой» */
   gBg.gain.value = mon === 'orig' ? 1 : vol('vBg'); gOrig.gain.value = mon === 'orig' ? 1 : mon === 'bg' ? 0 : vol('vOrig'); gMe.gain.value = mon === 'mix' ? vol('vMe') : 0; }
 setGains();
-for (const id of ['vBg', 'vMe', 'vOrig', 'vRoom', 'vSync']) $(id).addEventListener('input', () => { LS.set(id, +$(id).value); setGains(); drawTl(); });
+for (const id of ['vBg', 'vMe', 'vOrig', 'vRoom', 'vSync']) $(id).addEventListener('input', () => { if (id !== 'vOrig') LS.set(id, +$(id).value); setGains(); drawTl(); });
 for (const id of ['tFit', 'tStudio', 'tNs', 'tLoud', 'tHq', 'tDuck', 'oSep', 'oAsr']) $(id).addEventListener('change', () => LS.set(id, $(id).checked));
 $('oLang').onchange = () => LS.set('lang', $('oLang').value);
 /* 4 дек: перевод фраз (суфлёр на языке озвучки) и персонажи по голосу */
@@ -63,7 +67,7 @@ const langVis = () => { $('langRow').classList.toggle('hide', !$('oAsr').checked
 let reT = 0; const reFxAll = () => { clearTimeout(reT); reT = setTimeout(() => phrases.forEach((p) => p.take && render(p)), 250); };
 $('vRoom').addEventListener('change', reFxAll); $('tStudio').addEventListener('change', reFxAll); $('tFit').addEventListener('change', reFxAll);
 $('tNs').addEventListener('change', () => { if (mic) { try { mic.mediaStream.getTracks().forEach((t) => t.stop()); } catch (e) {} mic.disconnect(); mic = null; } });
-document.querySelectorAll('#monSeg [data-mon]').forEach((b) => b.onclick = () => { mon = b.dataset.mon; document.querySelectorAll('#monSeg [data-mon]').forEach((x) => x.classList.toggle('on', x === b)); setGains(); });
+document.querySelectorAll('#monSeg [data-mon]').forEach((b) => b.onclick = () => setMon(b.dataset.mon));
 
 /* ---------- 1. файл ---------- */
 $('bPick').onclick = () => $('file').click();
@@ -148,7 +152,10 @@ async function recognize() {   // Whisper по чистым голосам (ес
   res.segs = res.segs.filter((s, i, a) => !JUNK.test(s.text) && !(i && s.text === a[i - 1].text && s.s - a[i - 1].e < 1) && !/^[\s.,!?…♪-]*$/.test(s.text));
   // длинные куски (> 7 с) делим по паузам в голосе: дубль удобнее писать короткими фразами
   const out = [], v = vocBuf ? DSP.vad(vocBuf) : [];
-  for (const s of res.segs) { const sub = v.filter((x) => x.e > s.s && x.s < s.e); if (s.e - s.s <= 7 || sub.length < 2) { out.push(s); continue; }
+  for (const s of res.segs) { let sub = v.filter((x) => x.e > s.s && x.s < s.e).map((x) => ({ s: x.s, e: x.e }));
+    /* 4 дек: куски короче 1,6 с склеиваем с соседом — раньше фраза дробилась по слову («Security,» / «come» / «in.») */
+    for (let i = 0; i < sub.length - 1;) { if (sub[i].e - sub[i].s < 1.6 || sub[i + 1].e - sub[i + 1].s < 1.6 || sub[i + 1].s - sub[i].e < .45) { sub[i].e = sub[i + 1].e; sub.splice(i + 1, 1); } else i++; }
+    if (s.e - s.s <= 7 || sub.length < 2 || s.text.split(/\s+/).length < 6) { out.push(s); continue; }
     const words = s.text.split(/\s+/), tot = s.e - s.s; let wi = 0;
     sub.forEach((x, i) => { const a = Math.max(s.s, x.s), b = i === sub.length - 1 ? s.e : Math.min(s.e, x.e), n = i === sub.length - 1 ? words.length - wi : Math.max(1, Math.round(words.length * (b - a) / tot));
       out.push({ s: a, e: b, text: words.slice(wi, wi + n).join(' ') }); wi += n; }); }
@@ -161,14 +168,14 @@ const now = () => playing ? ctx.currentTime - playT0 : pausedT;
 function stopSrc() { for (const s of srcs) try { s.stop(); } catch (e) {} srcs = []; }
 /* 4 дек: пока звучит реплика оригинала, фон (музыка/шумы) тише на 5 дБ с плавными склейками 0,12 с —
    остатки старых голосов, которые нейросеть не дочистила, тонут под твоим голосом, как в настоящем дубляже */
-const DUCK = Math.pow(10, -5 / 20), DR = .12;
+const DUCK = Math.pow(10, -6 / 20), DUCK0 = Math.pow(10, -9 / 20), DR = .12, TAIL = .35;   /* под твоей репликой −6 дБ, под неозвученной −9 дБ; хвост 0,35 с — эхо голоса */
 function duck(param, base, from) {
   param.setValueAtTime(1, base); let last = base;
   for (const p of phrases) {
-    if (p.e + .15 + DR < from) continue;
-    const a = base + (p.s - .1 - from), b = base + (p.e + .15 - from);
-    if (a - DR > last) { param.setValueAtTime(1, a - DR); param.linearRampToValueAtTime(DUCK, a); } else param.setValueAtTime(DUCK, Math.max(last, base));
-    param.setValueAtTime(DUCK, Math.max(b, last)); param.linearRampToValueAtTime(1, Math.max(b, last) + DR); last = Math.max(b, last) + DR;
+    if (p.e + TAIL + DR < from) continue;
+    const g = p.take && p.take.out ? DUCK : DUCK0, a = base + (p.s - .1 - from), b = base + (p.e + TAIL - from);
+    if (a - DR > last) { param.setValueAtTime(1, a - DR); param.linearRampToValueAtTime(g, a); } else param.setValueAtTime(g, Math.max(last, base));
+    param.setValueAtTime(g, Math.max(b, last)); param.linearRampToValueAtTime(1, Math.max(b, last) + DR); last = Math.max(b, last) + DR;
   }
 }
 function startAudio(t) {
@@ -183,7 +190,7 @@ function play(from, until) {
   if (isVideo) { vid.currentTime = t; const pr = vid.play(); if (pr) pr.catch(() => {}); }
   startAudio(t); playing = true; $('bPlay').textContent = '⏸';
 }
-function pause() { if (!playing) return; pausedT = now(); playing = false; stopSrc(); if (isVideo) vid.pause(); $('bPlay').textContent = '▶'; stopAt = null; if (recOn || counting) recStop(); }
+function pause() { if (!playing) return; pausedT = now(); playing = false; stopSrc(); if (isVideo) { vid.pause(); vid.playbackRate = 1; } $('bPlay').textContent = '▶'; stopAt = null; if (recOn || counting) recStop(); }
 $('bPlay').onclick = () => { if (playing) pause(); else play(); };
 function selPh(i, seekTo = true) { sel = i; if (seekTo && phrases[i]) { if (playing) pause(); pausedT = Math.max(0, phrases[i].s - .3); if (isVideo) vid.currentTime = pausedT; } renderPh(); drawTl(); const el = document.querySelector(`.ph[data-i="${i}"]`); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 $('bPrev').onclick = () => { if (phrases.length) selPh(Math.max(0, sel - 1)); else { pausedT = Math.max(0, now() - 5); if (isVideo) vid.currentTime = pausedT; } };
@@ -191,7 +198,8 @@ $('bNext').onclick = () => { if (phrases.length) selPh(Math.min(phrases.length -
 $('bDone').onclick = () => { show('scrSave'); prepSave(); };
 (function tick() {
   if (playing) { const t = now();
-    if (isVideo && Math.abs(vid.currentTime - t) > .15 && !vid.seeking) startAudio(vid.currentTime);
+    /* 4 дек: часы — звук, картинка догоняет. Раньше при отставании видео перезапускался звук — щелчки и «ломаный» монтаж */
+    if (isVideo && !vid.seeking && vid.readyState >= 2) { const dr = vid.currentTime - t; if (Math.abs(dr) > .3) vid.currentTime = t; else vid.playbackRate = Math.abs(dr) > .04 ? (dr > 0 ? .97 : 1.03) : 1; }
     if (recOn && stopAt != null && t >= stopAt) recStop(); else if (!recOn && !counting && stopAt != null && t >= stopAt) pause();
     if (playing && t >= dur() - .02) { pause(); pausedT = 0; } }
   if (mixBuf && $('scrStudio').classList.contains('on')) { $('tNow').textContent = fmt(now()); $('tAll').textContent = fmt(dur()); promptUpd(); drawTl(); }
@@ -269,23 +277,46 @@ function recStop() {
   p.take = { raw, recAt, fx: p.take ? p.take.fx : 'none', out: null, at: recAt };
   render(p).then(() => { sel = recPh; if (recPh + 1 < phrases.length && !phrases[recPh + 1].take) selPh(recPh + 1); else renderPh(); drawTl(); });   // следующая фраза — сразу наготове
 }
+/* громкость звучащей части (верхняя половина кадров 50 мс по энергии) — тишина и паузы не в счёт */
+function actRms(buf, t0, t1) { const r = buf.sampleRate, F = Math.round(r * .05), a = Math.max(0, Math.floor(t0 * r)), b = Math.min(buf.length, Math.ceil(t1 * r)), e = [];
+  for (let i = a; i + F <= b; i += F) { let s = 0; for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let j = i; j < i + F; j += 2) s += d[j] * d[j]; } e.push(s / (F / 2) / buf.numberOfChannels); }
+  if (!e.length) return 0; e.sort((x, y) => y - x); const k = Math.max(1, Math.ceil(e.length / 2)); let s = 0; for (let i = 0; i < k; i++) s += e[i]; return Math.sqrt(s / k); }
 // дубль → обрезка тишины → подгонка под длину фразы → студийная цепочка и эффект
 async function render(p) {
   const r = ctx.sampleRate, tk = p.take, [a, b] = DSP.trim(tk.raw, r); let d = tk.raw.subarray(a, b), at = tk.recAt + a / r;
   if ($('tFit').checked && !p.free && p.e > p.s) { const k = Math.max(.75, Math.min(1.35, (p.e - p.s) / (d.length / r)));
     if (Math.abs(k - 1) > .03) d = DSP.stretch(d, r, k); at = p.s; }   // ложится точно на место оригинальной фразы
   const buf = ctx.createBuffer(1, d.length, r); buf.copyToChannel(d, 0);
-  tk.out = await DSP.fx(buf, tk.fx, { studio: $('tStudio').checked, amb: +$('vRoom').value / 100 }); tk.at = at; return tk;
+  tk.out = await DSP.fx(buf, tk.fx, { studio: $('tStudio').checked, amb: +$('vRoom').value / 100 }); tk.at = at;
+  /* 4 дек: громкость дубля — как у голоса оригинала в этой фразе (шёпот остаётся шёпотом, крик — криком), как в настоящем дубляже */
+  if (vocBuf && !p.free && p.e > p.s) { const o = actRms(vocBuf, p.s, p.e), m = actRms(tk.out, 0, tk.out.duration);
+    if (o > 1e-4 && m > 1e-4) { const g = Math.max(.25, Math.min(1.6, o / m * 1.12)), d = tk.out.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] *= g; } }
+  return tk;
 }
 
 /* ---------- 4. сохранить ---------- */
-let prevURL = null, prevAu = null;
+/* 4 дек: предпросмотр итога — свой плеер. Раньше был обычный видеоплеер: нажал в нём звук — играла ОРИГИНАЛЬНАЯ дорожка со всеми голосами
+   поверх озвучки и расходилась с ней. Теперь картинка всегда без звука, звук — только готовый микс, часы — звук, картинка догоняет. */
+let pvMix = null, pvSrc = null, pvT0 = 0, pvOn = false, pvAt = 0;
+const v2 = $('vid2');
+const pvNow = () => pvOn ? ctx.currentTime - pvT0 : pvAt;
+function pvStop() { if (pvSrc) { try { pvSrc.stop(); } catch (e) {} pvSrc = null; } if (pvOn) pvAt = pvNow(); pvOn = false; v2.pause(); v2.playbackRate = 1; $('pvPlay').textContent = '▶'; }
+function pvPlay(t) { if (!pvMix) return; AC(); pvStop(); t = Math.max(0, Math.min(pvMix.duration - .05, t)); const s = ctx.createBufferSource(); s.buffer = pvMix; s.connect(ctx.destination);
+  const at = ctx.currentTime + .08; s.start(at, t); pvSrc = s; pvT0 = at - t; pvOn = true; $('pvPlay').textContent = '⏸';
+  if (isVideo) { v2.muted = true; v2.currentTime = t; const pr = v2.play(); if (pr) pr.catch(() => {}); } }
+$('pvPlay').onclick = () => { if (pvOn) pvStop(); else pvPlay(pvAt >= (pvMix ? pvMix.duration - .1 : 0) ? 0 : pvAt); };
+$('pvSeek').oninput = () => { const t = +$('pvSeek').value / 1000 * (pvMix ? pvMix.duration : 0); if (pvOn) pvPlay(t); else { pvAt = t; if (isVideo) v2.currentTime = t; } };
+(function pvTick() {
+  if (pvMix && $('scrSave').classList.contains('on')) { const t = pvNow();
+    if (pvOn) { if (t >= pvMix.duration - .03) { pvStop(); pvAt = 0; }
+      else if (isVideo && !v2.seeking && v2.readyState >= 2) { const dr = v2.currentTime - t; if (Math.abs(dr) > .3) v2.currentTime = t; else v2.playbackRate = Math.abs(dr) > .04 ? (dr > 0 ? .97 : 1.03) : 1; } }
+    $('pvSeek').value = Math.round(t / pvMix.duration * 1000); $('pvTime').textContent = fmt(t) + ' / ' + fmt(pvMix.duration); }
+  requestAnimationFrame(pvTick);
+})();
 async function prepSave() {
   const done = phrases.filter((p) => p.take).length; $('sumTxt').textContent = phrases.length ? `${M.voiced} ${done} ${M.of} ${phrases.length}` : ''; $('outTxt').textContent = ''; $('outBarW').classList.add('hide');
-  const v2 = $('vid2'); v2.parentNode.classList.toggle('hide', !isVideo); if (!isVideo) return;
-  v2.src = vid.src; v2.muted = true; const mix = await renderMix(); if (prevURL) URL.revokeObjectURL(prevURL); if (prevAu) prevAu.pause();
-  const au = prevAu = new Audio(prevURL = URL.createObjectURL(DSP.wav(mix)));   // предпросмотр итога: картинка + новый звук
-  v2.onplay = () => { au.currentTime = v2.currentTime; au.play().catch(() => {}); }; v2.onpause = () => au.pause(); v2.onseeked = () => { au.currentTime = v2.currentTime; };
+  v2.parentNode.classList.toggle('hide', !isVideo); if (isVideo && v2.src !== vid.src) v2.src = vid.src; v2.muted = true;
+  pvMix = null; pvAt = 0; $('pv').classList.add('busy'); pvMix = await renderMix(); $('pv').classList.remove('busy');
 }
 async function renderMix() {
   const r = ctx.sampleRate, T = dur(), o = new OfflineAudioContext(2, Math.ceil(T * r), r), sync = +$('vSync').value / 1000;
@@ -304,7 +335,7 @@ function save(blob, name) {
   if (navigator.canShare && navigator.canShare({ files: [f] })) { const b = document.createElement('button'); b.className = 'btn ghost'; b.style.marginTop = '10px'; b.textContent = M.share; b.onclick = () => navigator.share({ files: [f] }).catch(() => {}); $('outTxt').appendChild(b); }
 }
 const base = () => file.name.replace(/\.[^.]+$/, '') + '_dub';
-$('bWav').onclick = async () => { save(DSP.wav(await renderMix()), base() + '.wav'); };
+$('bWav').onclick = async () => { save(DSP.wav(pvMix || await renderMix()), base() + '.wav'); };
 let ff = null;
 async function ffLoad() {
   if (ff) return ff; $('outTxt').textContent = M.ffdl; $('outBarW').classList.remove('hide');
@@ -318,16 +349,19 @@ async function ffLoad() {
   return (ff = f);
 }
 $('bVid').onclick = async () => {
-  if (!isVideo) return save(DSP.wav(await renderMix()), base() + '.wav');
+  pvStop(); if (!isVideo) return save(DSP.wav(pvMix || await renderMix()), base() + '.wav');
   $('bVid').disabled = true; keep(true);
   try {
-    const a = DSP.wav(await renderMix()), f = await ffLoad(), ext = (file.name.match(/\.([a-z0-9]+)$/i) || [, 'mp4'])[1].toLowerCase();
-    $('outTxt').textContent = M.mux; $('outBar').style.width = '0'; f.on('progress', ({ progress }) => { $('outBar').style.width = Math.min(100, progress * 100).toFixed(0) + '%'; });
+    const a = DSP.wav(pvMix || await renderMix()), f = await ffLoad(), ext = (file.name.match(/\.([a-z0-9]+)$/i) || [, 'mp4'])[1].toLowerCase();
+    $('outTxt').textContent = M.mux; $('outBar').style.width = '0'; if (!f.__p) { f.__p = 1; f.on('progress', ({ progress }) => { $('outBar').style.width = Math.max(0, Math.min(100, progress * 100)).toFixed(0) + '%'; }); }
     await f.writeFile('in.' + ext, new Uint8Array(await file.arrayBuffer())); await f.writeFile('a.wav', new Uint8Array(await a.arrayBuffer()));
-    let out = 'out.mp4', rc = await f.exec(['-i', 'in.' + ext, '-i', 'a.wav', '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', out]);
-    if (rc !== 0) { out = 'out.mkv'; rc = await f.exec(['-i', 'in.' + ext, '-i', 'a.wav', '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', out]); }   /* видео не влезло в MP4 без перекодирования */
+    /* картинка копируется как есть (без потери качества); звук — только новый микс. Не влезла в MP4 (WebM, старые кодеки) —
+       4 дек: перекодируем в H.264 MP4, который играет любой телефон (раньше получался MKV, а его многие телефоны не открывают) */
+    const out = 'out.mp4', A = ['-i', 'in.' + ext, '-i', 'a.wav', '-map', '0:v:0', '-map', '1:a:0', '-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-shortest', '-movflags', '+faststart'];
+    let rc = /^(mp4|mov|m4v)$/.test(ext) ? await f.exec([...A.slice(0, 8), '-c:v', 'copy', ...A.slice(8), out]) : 1;
+    if (rc !== 0) { $('outTxt').textContent = M.reenc; $('outBar').style.width = '0'; rc = await f.exec([...A.slice(0, 8), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', ...A.slice(8), out]); }
     if (rc !== 0) throw new Error('ffmpeg ' + rc);
-    const data = await f.readFile(out); save(new Blob([data.buffer], { type: out.endsWith('mp4') ? 'video/mp4' : 'video/x-matroska' }), base() + out.slice(3));
+    const data = await f.readFile(out); save(new Blob([data.buffer], { type: 'video/mp4' }), base() + '.mp4');
     for (const n of ['in.' + ext, 'a.wav', out]) try { await f.deleteFile(n); } catch (e) {}
   } catch (e) { $('outTxt').textContent = M.err + (e.message || e); }
   $('bVid').disabled = false; keep(false);
