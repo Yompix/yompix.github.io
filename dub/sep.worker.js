@@ -91,6 +91,9 @@ self.onmessage = async (e) => {
     for (let i = 0; i < tot - 2 * TRIM; i += GEN, k++) {
       stftChunk(L.subarray(i, i + CH), R.subarray(i, i + CH), inp);
       const res = await sess.run({ input: new ORT.Tensor('float32', inp, [1, 4, DF, DT]) }); const out = res.output.data;
+      if (d.hq) {   // «максимальное качество» (как denoise в UVR): второй прогон на перевёрнутом сигнале, среднее — шум сети гасится, вдвое дольше
+        const neg = new Float32Array(inp.length); for (let q = 0; q < inp.length; q++) neg[q] = -inp[q];
+        const o2 = (await sess.run({ input: new ORT.Tensor('float32', neg, [1, 4, DF, DT]) })).output.data; for (let q = 0; q < out.length; q++) out[q] = (out[q] - o2[q]) / 2; }
       istftChunk(out, cL, cR2);
       for (let j = 0; j < GEN; j++) { const p = i + j; if (p < len) { vocL[p] = cL[TRIM + j] * COMP; vocR[p] = cR2[TRIM + j] * COMP; } }
       const el = (Date.now() - t0) / 1000; post({ t: 'prog', p: (k + 1) / n, eta: el / (k + 1) * (n - k - 1) });
