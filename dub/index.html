@@ -10,6 +10,12 @@
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <style>
+/* 8 дек: свои шрифты Yompix (tools/font/yompix_font.py); иероглифы — системным */
+@font-face { font-family: 'Yompix Display'; src: url(fonts/YompixDisplay.woff2?v=1) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Yompix Pixel'; src: url(fonts/YompixPixel.woff2?v=1) format('woff2'); font-display: swap; }
+.top h1, .hero h2, h2, h3, .count, .recdot { font-family: 'Yompix Display', system-ui, sans-serif !important; letter-spacing: .03em; font-weight: 400 !important; }
+.btn, .dock .done, .seg button, .fxrow button, .opt .t b, .ph .st { font-family: 'Yompix Pixel', system-ui, sans-serif !important; letter-spacing: .05em; font-weight: 400 !important; font-size: 1.32em; }
+.top h1 small, .opt .t small { font-family: Inter, system-ui, sans-serif !important; letter-spacing: 0; }
 :root { --bg: #08090c; --card: #12161c; --line: rgba(255,255,255,.08); --tx: #eeeae0; --dim: #8b95a1; --red: #ff3048; --red2: #ff6b7d; --blue: #4fb3ff; --green: #53fc18; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; color: var(--tx); font: 15px/1.45 Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); }

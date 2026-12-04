@@ -1,0 +1,5 @@
+Yompix Display, Yompix Pixel — шрифты Yompix Games (2026).
+Пиксельная сетка и пиксель со срезанным углом — свои; форма букв снята с DejaVu Sans Bold.
+DejaVu: Copyright (c) 2003 Bitstream, Inc. (Bitstream Vera), DejaVu changes are in public domain.
+Производные шрифты распространяются под другим именем, как требует лицензия Bitstream Vera.
+Генератор: office-dreams/tools/font/yompix_font.py

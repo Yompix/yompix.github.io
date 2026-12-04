@@ -1,5 +1,7 @@
-@font-face { font-family: Arcade; src: url(fonts/PressStart2P.woff2) format("woff2"); font-display: swap; }
-@font-face { font-family: Pixel; src: url(fonts/Handjet.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+/* 8 дек: свои шрифты Yompix (tools/font/yompix_font.py) вместо Press Start 2P и Handjet; имена Arcade/Pixel оставлены — их уже использует весь CSS.
+   Иероглифы (zh/ja/ko) — запасным системным шрифтом. */
+@font-face { font-family: Arcade; src: url(fonts/YompixDisplay.woff2?v=1) format("woff2"); font-display: swap; }
+@font-face { font-family: Pixel; src: url(fonts/YompixPixel.woff2?v=1) format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: Inter; src: url(fonts/Inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 
 /* Монохром: чёрный, графит, белый. Цвет появляется только в кадрах проектов — при наведении и в галерее. */
@@ -381,3 +383,10 @@ a.way:hover .arr { animation: nudge .9s ease-in-out infinite; }
 .way.pp .amts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .way.pp .amt { padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.3); text-decoration: none; color: inherit; font-weight: 700; }
 .way.pp .amt:hover { background: rgba(255,255,255,.12); }
+
+/* 8 дек: подвал на телефоне не шире экрана — строки переносятся (было 376 px при ширине 312) */
+.foot { grid-template-columns: minmax(0, auto) minmax(0, 1fr); }
+.foot > * { min-width: 0; }
+.foot-links { flex-wrap: wrap; row-gap: 12px; }
+.foot-small, .foot-small span, #dc { overflow-wrap: anywhere; }
+@media (max-width: 760px) { .foot { grid-template-columns: minmax(0, 1fr); } .foot .logo { white-space: normal; } }

@@ -150,3 +150,5 @@ Object.assign(window.WORLD, {
       (p.links || []).forEach((l, i) => { if (t.links && t.links[i] && l.t && typeof l.t === 'object') l.t[lang] = t.links[i]; }); });
   });
 })();
+// шрифты сайта — свои (Yompix), подпись одна на всех языках
+if (window.UI && UI.foot_fonts) UI.foot_fonts = 'Yompix Display · Yompix Pixel · Inter (SIL OFL)';

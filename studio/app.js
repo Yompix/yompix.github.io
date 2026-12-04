@@ -238,7 +238,7 @@
       for (const p of P) { p.vy += .32; p.vx *= .985; p.x += p.vx; p.y += p.vy; if (k > 1.6) p.life -= .04; if (p.life > 0) { g.globalAlpha = Math.max(0, p.life); draw(p.sp, p.c, p.px, p.x, p.y); } }
       const a = Math.min(1, k * 4) * (k > 2 ? Math.max(0, 1 - (k - 2) * 2.5) : 1), sc = 1 + Math.max(0, .35 - k) * 1.6;   // надпись: «впрыгивает» и гаснет
       g.globalAlpha = a; g.save(); g.translate(W / 2, H * .42); g.scale(sc, sc); g.textAlign = 'center';
-      const fs = Math.min(56, W / 9); g.fillStyle = 'rgba(8,8,12,.82)'; g.fillRect(-Math.min(W * .46, fs * 6.5), -fs * 2.4, Math.min(W * .92, fs * 13), fs * 3.9); g.strokeStyle = '#ffd23f'; g.lineWidth = 3; g.strokeRect(-Math.min(W * .46, fs * 6.5), -fs * 2.4, Math.min(W * .92, fs * 13), fs * 3.9); g.font = fs + 'px "Press Start 2P", monospace'; g.fillStyle = '#000'; g.fillText(word, 4, 4); g.fillStyle = '#ffd23f'; g.fillText(word, 0, Math.sin(k * 10) * 3);
+      const fs = Math.min(56, W / 9); g.fillStyle = 'rgba(8,8,12,.82)'; g.fillRect(-Math.min(W * .46, fs * 6.5), -fs * 2.4, Math.min(W * .92, fs * 13), fs * 3.9); g.strokeStyle = '#ffd23f'; g.lineWidth = 3; g.strokeRect(-Math.min(W * .46, fs * 6.5), -fs * 2.4, Math.min(W * .92, fs * 13), fs * 3.9); g.font = fs + 'px Arcade, monospace'; g.fillStyle = '#000'; g.fillText(word, 4, 4); g.fillStyle = '#ffd23f'; g.fillText(word, 0, Math.sin(k * 10) * 3);
       g.font = Math.max(12, fs * .32) + 'px Inter, sans-serif'; g.fillStyle = '#fff'; g.fillText(sub, 0, fs * .95);
       const cr = ['1010101', '1111111', '1111111'], hop = Math.abs(Math.sin(k * 7)) * 14; draw(cr, '#ffd23f', Math.max(4, fs / 10), -Math.max(4, fs / 10) * 3.5, -fs * 1.7 - hop);   // корона маскота подпрыгивает
       g.restore(); g.globalAlpha = 1;
