@@ -141,7 +141,7 @@ Object.assign(window.WORLD, {
 // применить: строки интерфейса → UI[key][lang], проекты → поля PROJECTS (name — если есть перевод названия)
 (function () {
   const W = window.WORLD;
-  Object.keys(W).forEach((lang) => {
+  ['pl', 'tr', 'zh', 'ja', 'ko'].forEach((lang) => { if (!W[lang]) return;
     const d = W[lang];
     Object.keys(d.ui).forEach((k) => { if (UI[k]) UI[k][lang] = d.ui[k]; });
     PROJECTS.forEach((p) => { const t = d.p[p.id]; if (!t) return;
@@ -150,5 +150,3 @@ Object.assign(window.WORLD, {
       (p.links || []).forEach((l, i) => { if (t.links && t.links[i] && l.t && typeof l.t === 'object') l.t[lang] = t.links[i]; }); });
   });
 })();
-// шрифты сайта — свои (Yompix), подпись одна на всех языках
-if (window.UI && UI.foot_fonts) UI.foot_fonts = 'Yompix Display · Yompix Pixel · Inter (SIL OFL)';

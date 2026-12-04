@@ -37,6 +37,7 @@
   const navPick = LANGS.filter((x) => navLangs.indexOf(x[0]) >= 0).map((x) => x[0])[0];
   let lang = LANGS.some((x) => x[0] === saved) ? saved : navPick || LANGS[0][0];
 
+  if (UI.foot_fonts) UI.foot_fonts = 'Yompix Display · Yompix Pixel · Inter (SIL OFL)';
   const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cat = 'all';
   let slide = 0;
@@ -147,14 +148,35 @@
   }
 
   /* ---------- библиотека ---------- */
+  // моды — с выбором игры (пока одна — Minecraft) и карточкой «Сделал свой мод? Отправь»
+  let game = 'all';
+  const GAMES = () => [...new Set(PROJECTS.filter((p) => p.game).map((p) => p.game))];
+  const shown = (p) => (cat === 'all' || p.cat === cat) && (cat !== 'mods' || game === 'all' || p.game === game);
+  function renderGames() { const g = $('#gchips'); if (!g) return; g.hidden = cat !== 'mods';
+    g.innerHTML = ['all'].concat(GAMES()).map((x) => '<button class="' + (x === game ? 'on' : '') + '" data-game="' + esc(x) + '">' + (x === 'all' ? t('mods_all') : esc(x)) + '</button>').join(''); }
   function renderGrid() {
     $('#chips').innerHTML = CATS.map((c) => '<button class="' + (c === cat ? 'on' : '') + '" data-cat="' + c + '">' + t('cat_' + c) + '</button>').join('');
+    renderGames();
     $('#grid').innerHTML = PROJECTS.map((p) =>
-      '<article class="tile reveal' + (cat !== 'all' && p.cat !== cat ? ' hide' : '') + '" data-open="' + p.id + '" tabindex="0">' +
+      '<article class="tile reveal' + (shown(p) ? '' : ' hide') + '" data-open="' + p.id + '" data-cat="' + p.cat + '" data-g="' + esc(p.game || '') + '" tabindex="0">' +
         '<div class="tile-media">' + media(p, true) + '<div class="tags">' + status(p) + '</div></div>' +
         '<div class="tile-body"><div class="tile-type">' + esc(T(p.type)) + '</div><h3' + nl(p) + '>' + esc(T(p.name)) + '</h3><p>' + esc(T(p.hook)) + '</p>' +
         '<div class="tile-foot"><span>' + t('version') + ' <b>' + p.version + '</b></span><span class="go">' + t('more') + ' →</span></div></div>' +
-      '</article>').join('');
+      '</article>').join('') +
+      '<article class="tile submit reveal' + (cat === 'all' || cat === 'mods' ? '' : ' hide') + '" data-submit tabindex="0"><div class="tile-body"><div class="tile-type">' + t('cat_mods') + '</div><h3>' + esc(t('sub_title')) + '</h3><p>' + esc(t('sub_d')) + '</p>' +
+      '<div class="tile-foot"><span></span><span class="go">' + esc(t('sub_btn')) + ' →</span></div></div></article>';
+  }
+  const SUB_API = 'https://office-dreams-production.up.railway.app/api/studio/mod-submit';
+  function openSubmit() {
+    const card = $('#sheetcard'), f = (k, type, req) => '<label class="sf"><span>' + esc(t(k)) + (req ? ' *' : '') + '</span>' + (type === 'area' ? '<textarea name="' + k.slice(2) + '" rows="3" maxlength="1500"></textarea>' : '<input name="' + k.slice(2) + '" maxlength="300"' + (req ? ' required' : '') + (k === 'f_game' ? ' value="Minecraft"' : '') + '>') + '</label>';
+    card.innerHTML = '<button class="sheet-x" data-close aria-label="' + t('close') + '">×</button><div class="sheet-body subform"><div class="tile-type">' + t('cat_mods') + '</div><h2>' + esc(t('sub_title')) + '</h2><p>' + esc(t('sub_d')) + '</p>' +
+      '<form id="subf">' + f('f_mod', 'in', 1) + f('f_game', 'in') + f('f_link', 'in', 1) + f('f_about', 'area') + f('f_name', 'in') + f('f_contact', 'in', 1) +
+      '<input name="hp" tabindex="-1" autocomplete="off" style="position:absolute;left:-5000px" aria-hidden="true"><button class="btn sub-go" type="submit">' + esc(t('f_send')) + '</button><p class="sub-msg" id="submsg"></p></form></div>';
+    $('#sheet').hidden = false; document.body.classList.add('lock');
+    $('#subf').onsubmit = async (e) => { e.preventDefault(); const fd = Object.fromEntries(new FormData(e.target)); fd.lang = lang; const b = e.target.querySelector('.sub-go'); b.disabled = true;
+      try { const r = await fetch(SUB_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(fd) }); const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) throw new Error(); $('#submsg').textContent = t('f_ok'); e.target.reset(); thanks(innerWidth / 2, innerHeight / 2); }
+      catch (err) { $('#submsg').textContent = t('f_err'); b.disabled = false; } };
   }
 
   /* ---------- страница проекта ---------- */
@@ -353,18 +375,22 @@
       const w = (4 + Math.floor(hash(k, 3) * 14)) * C, h = (3 + Math.floor(hash(3, k) * 10)) * C;
       g.strokeRect(x + 0.5, y + 0.5, w, h);
     }
-    // зерно поверх
-    const id = g.getImageData(0, 0, base.width, base.height), dt = id.data;
-    for (let i = 0; i < dt.length; i += 4) { const r = (Math.random() - 0.5) * 22; dt[i] += r; dt[i + 1] += r; dt[i + 2] += r; }
-    g.putImageData(id, 0, 0);
+    // зерно поверх — плиткой 128×128 (раньше считалось по каждому пикселю экрана: на слабом ПК это 0,5–1 с «зависания» при открытии)
+    const tile = document.createElement('canvas'); tile.width = tile.height = 128; const tg2 = tile.getContext('2d'), tid = tg2.createImageData(128, 128), td = tid.data;
+    for (let i = 0; i < td.length; i += 4) { const r = Math.random() < 0.5 ? 0 : 255; td[i] = td[i + 1] = td[i + 2] = r; td[i + 3] = Math.random() * 22; }
+    tg2.putImageData(tid, 0, 0); g.fillStyle = g.createPattern(tile, 'repeat'); g.fillRect(0, 0, base.width, base.height);
     bg.base = base;
     bg.ctx.drawImage(base, 0, 0);          // фон рисуется один раз и больше не трогается при прокрутке
     bg.crosses = [];
     for (let k = 0; k < (W < 700 ? 8 : 26); k++) bg.crosses.push({ x: Math.random() * W, y: Math.random() * H, s: 2 + Math.floor(Math.random() * 3), ph: Math.random() * 6, sp: 0.5 + Math.random() * 1.5 });
   }
+  // слабый ПК/телефон (≤ 4 ядер или ≤ 4 ГБ памяти): мерцание фона — 20 кадров в секунду вместо 60
+  const LOW = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+  let bgLast = 0;
   function drawBg(ts) {
     requestAnimationFrame(drawBg);
     if (!bg.fctx) return;
+    if (LOW && ts - bgLast < 48) return; bgLast = ts;
     const ctx = bg.fctx, W = bg.W, H = bg.H;
     ctx.clearRect(0, 0, W, H);
     // мерцающие пиксельные крестики
@@ -458,11 +484,12 @@
     const g = (s) => e.target.closest(s);
     if (g('[data-l]')) { lang = g('[data-l]').dataset.l; localStorage.setItem('yg_lang', lang); render(); return; }
     if (g('[data-slide]')) { const i = +g('[data-slide]').dataset.slide; if (i !== slide) go(i); return; }
-    if (g('[data-cat]')) {
-      cat = g('[data-cat]').dataset.cat;
-      $('#chips').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.cat === cat));
-      document.querySelectorAll('.tile').forEach((el, k) => {
-        const show = cat === 'all' || PROJECTS[k].cat === cat;
+    if (g('[data-submit]')) { openSubmit(); return; }
+    if (g('#chips [data-cat]') || g('[data-game]')) {
+      if (g('[data-game]')) game = g('[data-game]').dataset.game; else { cat = g('[data-cat]').dataset.cat; game = 'all'; }
+      $('#chips').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.cat === cat)); renderGames();
+      document.querySelectorAll('.tile').forEach((el) => {
+        const show = el.hasAttribute('data-submit') ? (cat === 'all' || cat === 'mods') : shown(P(el.dataset.open));
         el.classList.toggle('hide', !show);
         if (show) { el.classList.remove('in'); void el.offsetWidth; el.style.animationDelay = '0s'; el.classList.add('in'); }
       });
@@ -508,9 +535,8 @@
 
   $('#year').textContent = new Date().getFullYear();
   if ($('#dcnick')) $('#dcnick').textContent = SUPPORT.discord;
-  buildBg();
-  requestAnimationFrame(drawBg);
-  render();
+  render();   /* сначала текст и карточки, фон — следующим кадром (на слабом ПК страница видна раньше) */
+  requestAnimationFrame(() => setTimeout(() => { buildBg(); requestAnimationFrame(drawBg); }, 0));
   loader();
   loadSponsors();
   if (P(location.hash.slice(1))) openSheet(location.hash.slice(1), false);

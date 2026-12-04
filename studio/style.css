@@ -2,7 +2,8 @@
    Иероглифы (zh/ja/ko) — запасным системным шрифтом. */
 @font-face { font-family: Arcade; src: url(fonts/YompixDisplay.woff2?v=1) format("woff2"); font-display: swap; }
 @font-face { font-family: Pixel; src: url(fonts/YompixPixel.woff2?v=1) format("woff2"); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: Inter; src: url(fonts/Inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Inter; src: url(fonts/Inter-400.woff2) format("woff2"); font-weight: 100 500; font-display: swap; }   /* 9 дек: две обычные толщины вместо переменного шрифта (178 КБ → меньше) */
+@font-face { font-family: Inter; src: url(fonts/Inter-600.woff2) format("woff2"); font-weight: 501 900; font-display: swap; }
 
 /* Монохром: чёрный, графит, белый. Цвет появляется только в кадрах проектов — при наведении и в галерее. */
 :root {
@@ -390,3 +391,14 @@ a.way:hover .arr { animation: nudge .9s ease-in-out infinite; }
 .foot-links { flex-wrap: wrap; row-gap: 12px; }
 .foot-small, .foot-small span, #dc { overflow-wrap: anywhere; }
 @media (max-width: 760px) { .foot { grid-template-columns: minmax(0, 1fr); } .foot .logo { white-space: normal; } }
+
+/* 9 дек: выбор игры в «Модах» и заявка на публикацию */
+.gchips { margin-top: 10px; } .gchips button { font-size: .9em; opacity: .85; }
+.tile.submit { border: 1px dashed var(--line2); background: repeating-linear-gradient(135deg, rgba(255,255,255,.02) 0 12px, transparent 12px 24px); cursor: pointer; display: flex; align-items: flex-end; min-height: 220px; }
+.tile.submit h3 { margin-top: 6px; }
+.subform form { display: grid; gap: 12px; margin-top: 16px; position: relative; }
+.subform .sf { display: grid; gap: 6px; } .subform .sf span { font: 500 18px/1 Pixel, Inter, sans-serif; color: #cfcfcb; }
+.subform input, .subform textarea { width: 100%; box-sizing: border-box; background: #0c0c0c; color: #f0eee6; border: 1px solid var(--line2); padding: 12px; font: 16px Inter, sans-serif; border-radius: 0; }
+.subform input:focus, .subform textarea:focus { outline: 2px solid #fff; outline-offset: -2px; }
+.subform .sub-go { margin-top: 6px; } .sub-msg { min-height: 1.2em; color: #cfcfcb; }
+.subform { padding: 56px 22px 28px; } @media (min-width: 760px) { .subform { padding: 64px 48px 40px; max-width: 720px; } }

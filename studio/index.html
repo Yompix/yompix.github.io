@@ -14,7 +14,7 @@
 <link rel="icon" href="img/favicon.png">
 <link rel="preload" href="fonts/YompixDisplay.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/YompixPixel.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=27">
 </head>
 <body>
 
@@ -53,6 +53,7 @@
     <div class="block-head reveal">
       <h2 data-t="projects_title"></h2>
       <div class="chips" id="chips"></div>
+      <div class="chips gchips" id="gchips" hidden></div>
     </div>
     <div class="grid" id="grid"></div>
   </section>
@@ -92,9 +93,16 @@
 <noscript><p style="padding:120px 24px;text-align:center;color:#fff">Включите JavaScript, чтобы увидеть проекты. · Enable JavaScript to see the projects.</p></noscript>
 <!-- версии и ссылки на скачивание — всегда свежие, даже если браузер помнит старую страницу -->
 <script>document.write('<script src="data.js?t=' + Math.floor(Date.now() / 60000) + '"><\/script>')</script>
-<script src="i18n-cis.js?v=21"></script>
-<script src="i18n-world1.js?v=1"></script>
-<script src="i18n-world2.js?v=2"></script>
-<script src="app.js?v=26"></script>
+<script>/* 9 дек: переводы — только нужные этому посетителю (раньше качались все: 157 КБ) */
+(function () { var L = (navigator.languages || [navigator.language || '']).map(function (x) { return String(x).slice(0, 2).toLowerCase(); }), tz = '';
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+  var q = (/[?&]lang=([a-z]{2})/.exec(location.search) || [])[1]; if (q) L.unshift(q);
+  var has = function (re) { return L.some(function (c) { return re.test(c); }); };
+  var cis = /^(Asia\/(Almaty|Qostanay|Aqtobe|Aqtau|Atyrau|Oral|Qyzylorda|Bishkek|Tashkent|Samarkand|Dushanbe|Ashgabat|Yerevan|Baku)|Europe\/(Minsk|Chisinau))$/.test(tz) || has(/^(kk|be|ky|uz|tg|tk|hy|az|ro)$/);
+  if (cis) document.write('<script src="i18n-cis.js?v=21"><\/script>');
+  if (has(/^(de|es|fr|it|pt)$/)) document.write('<script src="i18n-world1.js?v=3"><\/script>');
+  if (has(/^(pl|tr|zh|ja|ko)$/)) document.write('<script src="i18n-world2.js?v=3"><\/script>'); })();
+</script>
+<script src="app.js?v=28"></script>
 </body>
 </html>

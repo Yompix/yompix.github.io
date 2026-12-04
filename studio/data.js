@@ -24,6 +24,20 @@ const UI = {
   cat_games: { ru: 'Игры', uk: 'Ігри', en: 'Games' },
   cat_mc: { ru: 'Minecraft', uk: 'Minecraft', en: 'Minecraft' },
   cat_tg: { ru: 'Telegram', uk: 'Telegram', en: 'Telegram' },
+  cat_mods: { ru: 'Моды для игр', uk: 'Моди для ігор', en: 'Game mods', de: 'Spiel-Mods', es: 'Mods de juegos', fr: 'Mods de jeux', it: 'Mod per giochi', pl: 'Mody do gier', pt: 'Mods para jogos', tr: 'Oyun modları', zh: '游戏模组', ja: 'ゲームMOD', ko: '게임 모드', kk: 'Ойын модтары', be: 'Моды для гульняў', ky: 'Оюн моддору', uz: 'O‘yin modlari', tg: 'Модҳои бозӣ', tk: 'Oýun modlary', hy: 'Խաղերի մոդեր', az: 'Oyun modları', ro: 'Moduri pentru jocuri' },
+  mods_all: { ru: 'Все игры', uk: 'Усі ігри', en: 'All games', de: 'Alle Spiele', es: 'Todos los juegos', fr: 'Tous les jeux', it: 'Tutti i giochi', pl: 'Wszystkie gry', pt: 'Todos os jogos', tr: 'Tüm oyunlar', zh: '全部游戏', ja: 'すべてのゲーム', ko: '모든 게임' },
+  sub_title: { ru: 'Сделал свой мод?', uk: 'Зробив свій мод?', en: 'Made a mod?', de: 'Eigenen Mod gebaut?', es: '¿Hiciste un mod?', fr: 'Tu as fait un mod ?', it: 'Hai creato una mod?', pl: 'Zrobiłeś moda?', pt: 'Fez um mod?', tr: 'Bir mod mu yaptın?', zh: '做了自己的模组？', ja: 'MOD を作った？', ko: '모드를 만들었나요?' },
+  sub_d: { ru: 'Пришли его — опубликуем здесь с твоим именем, и его увидят игроки из разных стран.', uk: 'Надішли — опублікуємо тут із твоїм іменем, і його побачать гравці з різних країн.', en: 'Send it in — we’ll publish it here under your name for players around the world.', de: 'Schick ihn ein — wir veröffentlichen ihn hier unter deinem Namen für Spieler weltweit.', es: 'Envíalo: lo publicamos aquí con tu nombre para jugadores de todo el mundo.', fr: 'Envoie-le : on le publie ici sous ton nom pour les joueurs du monde entier.', it: 'Inviala: la pubblichiamo qui col tuo nome per giocatori di tutto il mondo.', pl: 'Wyślij go — opublikujemy go tu pod twoim nickiem dla graczy z całego świata.', pt: 'Mande pra gente: publicamos aqui com seu nome para jogadores do mundo todo.', tr: 'Gönder — adınla burada yayınlayalım, dünyanın dört bir yanındaki oyuncular görsün.', zh: '发给我们——我们会以你的名义在这里发布，让世界各地的玩家看到。', ja: '送ってください——あなたの名前でここに公開し、世界中のプレイヤーに届けます。', ko: '보내 주세요 — 당신의 이름으로 여기에 올려 전 세계 플레이어에게 보여 줄게요.' },
+  sub_btn: { ru: 'Отправить мод', uk: 'Надіслати мод', en: 'Submit a mod', de: 'Mod einreichen', es: 'Enviar mod', fr: 'Proposer un mod', it: 'Invia una mod', pl: 'Wyślij moda', pt: 'Enviar mod', tr: 'Mod gönder', zh: '提交模组', ja: 'MOD を送る', ko: '모드 보내기' },
+  f_mod: { ru: 'Название мода', uk: 'Назва моду', en: 'Mod name', de: 'Name des Mods', es: 'Nombre del mod', fr: 'Nom du mod', it: 'Nome della mod', pl: 'Nazwa moda', pt: 'Nome do mod', tr: 'Mod adı', zh: '模组名称', ja: 'MOD の名前', ko: '모드 이름' },
+  f_game: { ru: 'Для какой игры', uk: 'Для якої гри', en: 'For which game', de: 'Für welches Spiel', es: 'Para qué juego', fr: 'Pour quel jeu', it: 'Per quale gioco', pl: 'Do jakiej gry', pt: 'Para qual jogo', tr: 'Hangi oyun için', zh: '适用游戏', ja: '対象のゲーム', ko: '어떤 게임용' },
+  f_link: { ru: 'Ссылка на скачивание или страницу', uk: 'Посилання на завантаження або сторінку', en: 'Download or page link', de: 'Download- oder Seitenlink', es: 'Enlace de descarga o página', fr: 'Lien de téléchargement ou de page', it: 'Link al download o alla pagina', pl: 'Link do pobrania lub strony', pt: 'Link de download ou página', tr: 'İndirme ya da sayfa bağlantısı', zh: '下载或页面链接', ja: 'ダウンロードまたはページのリンク', ko: '다운로드 또는 페이지 링크' },
+  f_about: { ru: 'Пара слов о моде', uk: 'Кілька слів про мод', en: 'A few words about it', de: 'Ein paar Worte dazu', es: 'Unas palabras sobre él', fr: 'Quelques mots dessus', it: 'Due parole sulla mod', pl: 'Kilka słów o modzie', pt: 'Algumas palavras sobre ele', tr: 'Mod hakkında birkaç söz', zh: '简单介绍一下', ja: 'ひとこと紹介', ko: '간단한 소개' },
+  f_name: { ru: 'Твоё имя или ник', uk: 'Твоє ім’я або нік', en: 'Your name or nickname', de: 'Dein Name oder Nick', es: 'Tu nombre o apodo', fr: 'Ton nom ou pseudo', it: 'Il tuo nome o nick', pl: 'Twoje imię lub nick', pt: 'Seu nome ou apelido', tr: 'Adın ya da takma adın', zh: '你的名字或昵称', ja: '名前またはニックネーム', ko: '이름 또는 닉네임' },
+  f_contact: { ru: 'Как с тобой связаться (Telegram, Discord или почта)', uk: 'Як із тобою зв’язатися (Telegram, Discord або пошта)', en: 'How to reach you (Telegram, Discord or email)', de: 'So erreichen wir dich (Telegram, Discord oder E-Mail)', es: 'Cómo contactarte (Telegram, Discord o correo)', fr: 'Comment te joindre (Telegram, Discord ou e-mail)', it: 'Come contattarti (Telegram, Discord o email)', pl: 'Jak się z tobą skontaktować (Telegram, Discord lub e-mail)', pt: 'Como falar com você (Telegram, Discord ou e-mail)', tr: 'Sana nasıl ulaşırız (Telegram, Discord ya da e-posta)', zh: '联系方式（Telegram、Discord 或邮箱）', ja: '連絡先（Telegram、Discord、メール）', ko: '연락처 (Telegram, Discord 또는 이메일)' },
+  f_send: { ru: 'Отправить заявку', uk: 'Надіслати заявку', en: 'Send', de: 'Absenden', es: 'Enviar', fr: 'Envoyer', it: 'Invia', pl: 'Wyślij', pt: 'Enviar', tr: 'Gönder', zh: '发送', ja: '送信', ko: '보내기' },
+  f_ok: { ru: 'Заявка отправлена! Посмотрим мод и напишем тебе.', uk: 'Заявку надіслано! Подивимося мод і напишемо тобі.', en: 'Sent! We’ll check out your mod and get back to you.', de: 'Gesendet! Wir schauen uns deinen Mod an und melden uns.', es: '¡Enviado! Revisaremos tu mod y te escribiremos.', fr: 'Envoyé ! On regarde ton mod et on te répond.', it: 'Inviata! Guarderemo la mod e ti scriveremo.', pl: 'Wysłano! Sprawdzimy moda i odezwiemy się.', pt: 'Enviado! Vamos ver o mod e te responder.', tr: 'Gönderildi! Moduna bakıp sana yazacağız.', zh: '已发送！我们会查看你的模组并联系你。', ja: '送信しました！MOD を確認して連絡します。', ko: '보냈어요! 모드를 확인하고 연락드릴게요.' },
+  f_err: { ru: 'Не получилось отправить. Заполни название, ссылку и контакт и попробуй ещё раз.', uk: 'Не вдалося надіслати. Заповни назву, посилання й контакт і спробуй ще раз.', en: 'Couldn’t send. Fill in the name, link and contact and try again.', de: 'Senden fehlgeschlagen. Name, Link und Kontakt ausfüllen und nochmal versuchen.', es: 'No se pudo enviar. Rellena nombre, enlace y contacto e inténtalo de nuevo.', fr: 'Échec de l’envoi. Remplis le nom, le lien et le contact puis réessaie.', it: 'Invio non riuscito. Compila nome, link e contatto e riprova.', pl: 'Nie udało się wysłać. Uzupełnij nazwę, link i kontakt i spróbuj ponownie.', pt: 'Não deu para enviar. Preencha nome, link e contato e tente de novo.', tr: 'Gönderilemedi. Adı, bağlantıyı ve iletişimi doldurup tekrar dene.', zh: '发送失败。请填写名称、链接和联系方式后重试。', ja: '送信できませんでした。名前・リンク・連絡先を入力してもう一度お試しください。', ko: '보내지 못했어요. 이름, 링크, 연락처를 채우고 다시 시도해 주세요.' },
   cat_tools: { ru: 'Инструменты', uk: 'Інструменти', en: 'Tools' },
   more: { ru: 'Подробнее', uk: 'Детальніше', en: 'Details' },
   version: { ru: 'Версия', uk: 'Версія', en: 'Version' },
@@ -91,7 +105,7 @@ const PROJECTS = [
     ],
   },
   {
-    id: 'novograd', cat: 'mc', featured: true, accent: '#ff4fa0',
+    id: 'novograd', cat: 'mods', game: 'Minecraft', featured: true, accent: '#ff4fa0',
     name: { ru: 'Новоград: Тёмные улицы', uk: 'Новоград: Темні вулиці', en: 'Novograd: Dark Streets' }, version: '0.9.10', status: 'st_download',
     art: 'novograd',
     type: { ru: 'Мод для Minecraft', uk: 'Мод для Minecraft', en: 'Minecraft mod' },
@@ -106,7 +120,7 @@ const PROJECTS = [
     ],
   },
   {
-    id: 'lantern', cat: 'mc', featured: true, frame: true, accent: '#ffa33a',
+    id: 'lantern', cat: 'tools', featured: true, frame: true, accent: '#ffa33a',
     name: 'LANTERN', version: '2.0.3', status: 'st_download',
     key: 'img/lantern-1.webp', shots: ['img/lantern-1.webp', 'img/lantern-2.webp', 'img/lantern-3.webp', 'img/lantern-4.webp'],
     type: { ru: "Приложение · сетевая игра с друзьями", uk: "Застосунок · мережева гра з друзями", en: "App · play together online" },
@@ -121,7 +135,7 @@ const PROJECTS = [
     ],
   },
   {
-    id: 'vpn', cat: 'tg', accent: '#3fd1c0',
+    id: 'vpn', cat: 'tools', accent: '#3fd1c0',
     name: 'YURK VPN', version: '0.1.0', status: 'st_live',
     art: 'vpn', shotsByLang: { ru: ['img/vpn-ru-1.webp', 'img/vpn-ru-2.webp', 'img/vpn-ru-3.webp'], en: ['img/vpn-en-1.webp', 'img/vpn-en-2.webp', 'img/vpn-en-3.webp'] },
     type: { ru: 'VPN в Telegram', uk: 'VPN у Telegram', en: 'VPN in Telegram' },
@@ -182,4 +196,4 @@ const PROJECTS = [
   },
 ];
 
-const CATS = ['all', 'games', 'mc', 'tg', 'tools'];
+const CATS = ['all', 'games', 'mods', 'tools'];   // 9 дек (владелец): «Minecraft» → «Моды для игр» (внутри — выбор игры), Telegram-VPN — в «Инструменты»

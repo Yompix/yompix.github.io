@@ -137,3 +137,15 @@ Object.assign(window.WORLD, {
     },
   },
 });
+// применить: строки интерфейса → UI[key][lang], проекты → поля PROJECTS (name — если есть перевод названия)
+(function () {
+  const W = window.WORLD;
+  ['de', 'es', 'fr', 'it', 'pt'].forEach((lang) => { if (!W[lang]) return;
+    const d = W[lang];
+    Object.keys(d.ui).forEach((k) => { if (UI[k]) UI[k][lang] = d.ui[k]; });
+    PROJECTS.forEach((p) => { const t = d.p[p.id]; if (!t) return;
+      ['type', 'hook', 'about', 'features', 'platforms', 'how'].forEach((f) => { if (t[f] && p[f] && typeof p[f] === 'object') p[f][lang] = t[f]; });
+      if (t.name) { if (typeof p.name === 'string') p.name = { ru: p.name, uk: p.name, en: p.name }; p.name[lang] = t.name; }
+      (p.links || []).forEach((l, i) => { if (t.links && t.links[i] && l.t && typeof l.t === 'object') l.t[lang] = t.links[i]; }); });
+  });
+})();
