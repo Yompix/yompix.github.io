@@ -26,7 +26,11 @@
     return BY_LANG[(navigator.language || 'en').slice(0, 2)] || 'en';   // часового пояса нет — по языку браузера
   }
   const REGION = region();
-  const LANGS = REGION === 'ru' ? [['ru', 'RU']] : NATIVE[REGION] ? [NATIVE[REGION], ['ru', 'RU']] : [['en', 'EN']];
+  // 8 дек (владелец: «сайт под разные страны»): вне СНГ — язык телефона/браузера посетителя (13 языков, i18n-world*.js) + кнопка EN
+  const WORLD_L = { de: 'DE', es: 'ES', fr: 'FR', it: 'IT', pl: 'PL', pt: 'PT', tr: 'TR', zh: '中文', ja: '日本語', ko: '한국어' };
+  const navWorld = (navigator.languages || [navigator.language || '']).map((x) => String(x).slice(0, 2).toLowerCase()).find((c) => WORLD_L[c] && window.WORLD && window.WORLD[c]);
+  const qLang = new URLSearchParams(location.search).get('lang');
+  const LANGS = qLang && WORLD_L[qLang] ? [[qLang, WORLD_L[qLang]], ['en', 'EN']] : REGION === 'ru' ? [['ru', 'RU']] : NATIVE[REGION] ? [NATIVE[REGION], ['ru', 'RU']] : navWorld ? [[navWorld, WORLD_L[navWorld]], ['en', 'EN']] : [['en', 'EN']];
   const saved = localStorage.getItem('yg_lang');
   // между своим языком и русским выбирает язык браузера; если браузер ни на одном из них — свой язык страны
   const navLangs = (navigator.languages || [navigator.language || '']).map((x) => String(x).slice(0, 2));
@@ -157,7 +161,8 @@
   function openSheet(id, push) {
     const p = P(id);
     if (!p) return;
-    const list = p.shotsByLang ? (p.shotsByLang[lang] || (lang === 'en' ? p.shotsByLang.en : p.shotsByLang.ru)) : p.shots;
+    const CISL = ['ru', 'uk', 'kk', 'be', 'ky', 'uz', 'tg', 'tk', 'hy', 'az', 'ro'];   // скриншотов на языке нет — русские для СНГ, иначе английские
+    const list = p.shotsByLang ? (p.shotsByLang[lang] || (CISL.indexOf(lang) >= 0 ? p.shotsByLang.ru : p.shotsByLang.en) || p.shotsByLang.ru) : p.shots;
     const shots = list && list.length ? list : null;
     const card = $('#sheetcard');
     card.innerHTML =
