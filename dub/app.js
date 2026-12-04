@@ -7,6 +7,7 @@
 const $ = (id) => document.getElementById(id), DSP = window.DubDSP;
 const LANG = window.DUB_LANG || 'ru', I18 = (window.DUB_I18N || {})[LANG], D = I18 ? { [LANG]: I18.D } : {};   // тексты — i18n.js (13 языков), русский — в странице
 const M = I18 ? I18.M : {
+ char: 'Персонаж', chars: 'персонажей', all: 'Все', chHint: 'Цвет — это персонаж. Нейросеть ошиблась — нажми на имя у фразы.', trErr: 'перевод не загрузился — проверь интернет',
  prep: 'Подготовка', studio: 'Озвучка', save: 'Сохранить', phrases: 'фраз', of: 'из', noText: 'фраза без текста', cached: 'уже готово', err: 'Не получилось: ', long: 'Видео длиннее 10 минут — телефону может не хватить памяти.',
     mic: 'Нет доступа к микрофону. Разреши его в настройках браузера.', fx: { none: 'Обычный', low: 'Монстр', high: 'Высокий', radio: 'Рация', robot: 'Робот', echo: 'Эхо', hall: 'Зал' }, noAudio: 'Не удалось прочитать звук этого файла. Попробуй другое видео (MP4).',
     mux: 'Собираю видео…', ffdl: 'Загружаю модуль видео (один раз, 32 МБ)…', saved: 'Сохранено! Файл — в «Загрузках».', share: 'Поделиться', voiced: 'Озвучено', hint: 'Выбери фразу и нажми 🎙 — отсчёт 3-2-1, и говори. Запись сама остановится в конце фразы.' };
@@ -52,7 +53,13 @@ setGains();
 for (const id of ['vBg', 'vMe', 'vOrig', 'vRoom', 'vSync']) $(id).addEventListener('input', () => { LS.set(id, +$(id).value); setGains(); drawTl(); });
 for (const id of ['tFit', 'tStudio', 'tNs', 'tLoud', 'tHq', 'oSep', 'oAsr']) $(id).addEventListener('change', () => LS.set(id, $(id).checked));
 $('oLang').onchange = () => LS.set('lang', $('oLang').value);
-const langVis = () => $('langRow').classList.toggle('hide', !$('oAsr').checked); $('oAsr').addEventListener('change', langVis); langVis();
+/* 4 дек: перевод фраз (суфлёр на языке озвучки) и персонажи по голосу */
+const LC = { english: 'en', russian: 'ru', ukrainian: 'uk', japanese: 'ja', korean: 'ko', chinese: 'zh', spanish: 'es', german: 'de', french: 'fr', polish: 'pl', portuguese: 'pt', italian: 'it', turkish: 'tr' };
+const SPK = ['#4fb3ff', '#ffb547', '#7be08f', '#ff6bd0', '#b48cff', '#ff7b54', '#4fe0d6', '#e8e05a', '#a0a8b8'], spkC = (k) => SPK[k % SPK.length];
+let chf = -1;   /* фильтр списка: только этот персонаж (−1 — все) */
+$('oTr').value = LS.get('tr', ['ru', 'uk', 'en', 'de', 'es', 'fr', 'it', 'pl', 'pt', 'tr', 'zh', 'ja', 'ko'].includes(LANG) ? LANG : '');
+$('oTr').onchange = () => LS.set('tr', $('oTr').value);
+const langVis = () => { $('langRow').classList.toggle('hide', !$('oAsr').checked); $('trRow').classList.toggle('hide', !$('oAsr').checked); }; $('oAsr').addEventListener('change', langVis); langVis();
 let reT = 0; const reFxAll = () => { clearTimeout(reT); reT = setTimeout(() => phrases.forEach((p) => p.take && render(p)), 250); };
 $('vRoom').addEventListener('change', reFxAll); $('tStudio').addEventListener('change', reFxAll); $('tFit').addEventListener('change', reFxAll);
 $('tNs').addEventListener('change', () => { if (mic) { try { mic.mediaStream.getTracks().forEach((t) => t.stop()); } catch (e) {} mic.disconnect(); mic = null; } });
@@ -77,14 +84,21 @@ const row = (id, st, txt) => { const r = $(id); r.classList.remove('run', 'ok', 
 $('bGo').onclick = async () => {
   $('bGo').disabled = true; $('prog').classList.remove('hide'); keep(true);
   const doSep = $('oSep').checked, doAsr = $('oAsr').checked, k = key() + '|' + (doAsr ? $('oLang').value : '');
-  $('pDl').classList.add('hide'); $('pSep').classList.toggle('hide', !doSep); $('pAsr').classList.toggle('hide', !doAsr); $('pBar').style.width = '0';
+  $('pDl').classList.add('hide'); $('pSpk').classList.add('hide'); $('pTr').classList.add('hide'); $('pSep').classList.toggle('hide', !doSep); $('pAsr').classList.toggle('hide', !doAsr); $('pBar').style.width = '0';
   const c = await dbGet(k);
   try {
     if (doSep) { if (c && c.bg) { bgBuf = toBuf(c.bg); vocBuf = toBuf(c.voc); row('pSep', 'ok', M.cached); } else { row('pSep', 'run'); await separate(); row('pSep', 'ok', ''); } }
     else { bgBuf = mixBuf; vocBuf = null; }
-    if (doAsr) { if (c && c.ph) { phrases = c.ph.map((p) => ({ s: p.s, e: p.e, text: p.text, take: null })); row('pAsr', 'ok', M.cached); } else { row('pAsr', 'run'); phrases = (await recognize()).map((p) => ({ ...p, take: null })); row('pAsr', 'ok', phrases.length + ' ' + M.phrases); } }
+    if (doAsr) { if (c && c.ph) { phrases = c.ph.map((p) => ({ s: p.s, e: p.e, text: p.text, spk: p.spk, tr: p.tr, take: null })); row('pAsr', 'ok', M.cached); } else { row('pAsr', 'run'); phrases = (await recognize()).map((p) => ({ ...p, take: null })); row('pAsr', 'ok', phrases.length + ' ' + M.phrases); } }
     else phrases = DSP.vad(vocBuf || mixBuf).map((p) => ({ ...p, take: null }));
-    if (doSep || doAsr) dbPut(k, { bg: doSep ? fromBuf(bgBuf) : null, voc: vocBuf ? fromBuf(vocBuf) : null, ph: doAsr ? phrases.map(({ s, e, text }) => ({ s, e, text })) : null });
+    if (phrases.length >= 2 && !phrases.every((p) => p.spk != null)) { row('pSpk', 'run'); try { const sp = await speakers(); phrases.forEach((p, i) => { p.spk = sp[i]; }); row('pSpk', 'ok', (Math.max(...sp) + 1) + ' ' + M.chars); } catch (e) { row('pSpk', '', M.err + (e.message || e)); } }
+    else if (phrases.length >= 2) row('pSpk', 'ok', M.cached);
+    const tl = $('oTr').value, trL = c && c.trL;
+    if (doAsr && tl && tl !== LC[$('oLang').value] && phrases.some((p) => p.text)) { if (trL === tl && phrases.some((p) => p.tr)) row('pTr', 'ok', M.cached);
+      else { row('pTr', 'run'); try { const tx = await translate(phrases.map((p) => p.text || ''), tl, LC[$('oLang').value]); phrases.forEach((p, i) => { p.tr = tx[i]; }); row('pTr', 'ok', ''); } catch (e) { phrases.forEach((p) => { p.tr = ''; }); row('pTr', '', M.trErr); } } }
+    else phrases.forEach((p) => { p.tr = ''; });
+    if (doSep || doAsr) dbPut(k, { bg: doSep ? fromBuf(bgBuf) : null, voc: vocBuf ? fromBuf(vocBuf) : null, ph: doAsr ? phrases.map(({ s, e, text, spk, tr }) => ({ s, e, text, spk, tr })) : null, trL: tl });
+    chf = -1;
     keep(false); sel = phrases.length ? 0 : -1; pausedT = sel >= 0 ? Math.max(0, phrases[0].s - .3) : 0; if (isVideo) vid.currentTime = pausedT; show('scrStudio');
   } catch (e) { keep(false); $('bGo').disabled = false; row(doSep && !bgBuf ? 'pSep' : 'pAsr', '', M.err + (e.message || e)); }
 };
@@ -98,6 +112,26 @@ async function separate() {
   w.terminate(); if (res.t === 'err') throw new Error(res.msg);
   const mk = (a, b) => { const x = new AudioBuffer({ numberOfChannels: 2, length: a.length, sampleRate: SR }); x.copyToChannel(a, 0); x.copyToChannel(b, 1); return x; };
   bgBuf = await resample(mk(res.bgL, res.bgR), ctx.sampleRate); vocBuf = await resample(mk(res.vocL, res.vocR), ctx.sampleRate);
+}
+async function speakers() {   // кто говорит: отпечаток голоса каждой фразы → персонажи (spk.worker.js)
+  const a16 = await resample(vocBuf || mixBuf, 16000, 1), w = new Worker('spk.worker.js?v=1', { type: 'module' });
+  const res = await new Promise((ok) => { w.onmessage = (e) => { const d = e.data;
+    if (d.t === 'dl' || d.t === 'prog') { row('pSpk', 'run', Math.round(d.p * 100) + '%'); $('pBar').style.width = (d.p * 100) + '%'; }
+    else if (d.t === 'done' || d.t === 'err') ok(d); };
+    w.postMessage({ audio: a16.getChannelData(0), ph: phrases.map((p) => ({ s: p.s, e: p.e })), th: .25 }); });
+  w.terminate(); if (res.t === 'err') throw new Error(res.msg); return res.spk;
+}
+async function translate(texts, tl, sl) {   // перевод через интернет: Google (без ключа), запасной — MyMemory. Уходит только текст фраз
+  const gtx = async (q) => { const r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=' + tl + '&dt=t&q=' + encodeURIComponent(q)); if (!r.ok) throw new Error('gtx ' + r.status); const j = await r.json(); return j[0].map((x) => x[0]).join(''); };
+  const mm = async (q) => { const r = await fetch('https://api.mymemory.translated.net/get?langpair=' + (sl || 'en') + '|' + tl + '&q=' + encodeURIComponent(q)); const j = await r.json(); if (+j.responseStatus !== 200) throw new Error('mm ' + j.responseStatus); return j.responseData.translatedText; };
+  const one = async (q) => { if (!q.trim()) return ''; try { return await gtx(q); } catch (e) { return await mm(q); } };
+  const out = new Array(texts.length).fill(''); let i = 0;
+  while (i < texts.length) { let j = i, len = 0; while (j < texts.length && (j === i || len + texts[j].length < 1200)) { len += texts[j].length + 1; j++; }
+    const chunk = texts.slice(i, j).map((t) => t.replace(/\n/g, ' ')); let parts = null;
+    try { parts = (await gtx(chunk.join('\n'))).split('\n'); } catch (e) {}
+    if (!parts || parts.length !== chunk.length) { parts = []; for (const t of chunk) parts.push(await one(t)); }
+    parts.forEach((x, k) => { out[i + k] = String(x || '').trim(); }); i = j; row('pTr', 'run', Math.round(i / texts.length * 100) + '%'); }
+  return out;
 }
 async function recognize() {   // Whisper по чистым голосам (если убраны) — точнее
   const a16 = await resample(vocBuf || mixBuf, 16000, 1), w = new Worker('asr.worker.js?v=2', { type: 'module' });
@@ -149,9 +183,11 @@ $('bDone').onclick = () => { show('scrSave'); prepSave(); };
 function promptUpd() {
   const t = now(), has = phrases.some((p) => p.text); $('prompt').classList.toggle('hide', !has); if (!has) return;
   let i = phrases.findIndex((p) => t >= p.s - .25 && t <= p.e + .2); if (i < 0) i = (recOn || counting) && recPh >= 0 ? recPh : sel;
-  const p = phrases[i]; if (!p) { $('pText').textContent = ''; $('pNext').textContent = ''; return; }
-  const k = Math.max(0, Math.min(1, (t - p.s) / Math.max(.1, p.e - p.s))), n = Math.round(p.text.length * k), html = `<span>${esc(p.text.slice(0, n))}</span>${esc(p.text.slice(n))}`;
-  if ($('pText').innerHTML !== html) $('pText').innerHTML = html; const nx = phrases[i + 1]; $('pNext').textContent = nx ? nx.text : '';
+  const p = phrases[i]; if (!p) { $('pText').textContent = ''; $('pOrig').textContent = ''; $('pNext').textContent = ''; return; }
+  const tx = p.tr || p.text || '', k = Math.max(0, Math.min(1, (t - p.s) / Math.max(.1, p.e - p.s))), n = Math.round(tx.length * k);
+  const html = (p.spk != null ? `<i style="background:${spkC(p.spk)}"></i>` : '') + `<span>${esc(tx.slice(0, n))}</span>${esc(tx.slice(n))}`;
+  if ($('pText').innerHTML !== html) $('pText').innerHTML = html; const o = p.tr ? p.text : ''; if ($('pOrig').textContent !== o) $('pOrig').textContent = o;
+  const nx = phrases[i + 1]; $('pNext').textContent = nx ? (nx.spk != null && nx.spk !== p.spk ? '● ' : '') + (nx.tr || nx.text) : '';
 }
 
 /* ---------- дорожка: сверху — фразы оригинала (синие), снизу — мои дубли (красные) ---------- */
@@ -160,7 +196,7 @@ addEventListener('resize', () => { if ($('scrStudio').classList.contains('on')) 
 function drawTl() {
   if (!mixBuf || !$('scrStudio').classList.contains('on')) return; const W = tl.width, H = tl.height, T = dur(), h2 = H / 2, sync = +$('vSync').value / 1000, X = (t) => t / T * W;
   tg.fillStyle = '#0c0f14'; tg.fillRect(0, 0, W, H); tg.fillStyle = 'rgba(255,255,255,.05)'; tg.fillRect(0, h2, W, 1);
-  phrases.forEach((p, i) => { tg.fillStyle = i === sel ? '#4fb3ff' : 'rgba(79,179,255,.45)'; tg.fillRect(X(p.s), H * .1, Math.max(2, X(p.e) - X(p.s) - 1), h2 - H * .16);
+  phrases.forEach((p, i) => { tg.fillStyle = p.spk != null ? spkC(p.spk) : '#4fb3ff'; tg.globalAlpha = i === sel ? 1 : .5; tg.fillRect(X(p.s), H * .1, Math.max(2, X(p.e) - X(p.s) - 1), h2 - H * .16); tg.globalAlpha = 1;
     if (p.take && p.take.out) { tg.fillStyle = i === sel ? '#ff6b7d' : 'rgba(255,48,72,.75)'; tg.fillRect(X(p.take.at + sync), h2 + H * .06, Math.max(2, X(p.take.out.duration) - 1), h2 - H * .16); } });
   if (recOn && recT0 != null && now() > recT0) { tg.fillStyle = '#ff3048'; tg.fillRect(X(recT0), h2 + H * .04, Math.max(2, X(now()) - X(recT0)), h2 - H * .1); }
   tg.fillStyle = '#fff'; tg.fillRect(X(now()) - 1, 0, 2, H);
@@ -171,8 +207,12 @@ tl.addEventListener('pointerdown', (e) => { if (recOn || counting) return; const
 /* ---------- список фраз ---------- */
 function renderPh() {
   const done = phrases.filter((p) => p.take).length; $('tDone').textContent = phrases.length ? `${M.voiced} ${done} ${M.of} ${phrases.length}` : '';
-  $('phrases').innerHTML = phrases.map((p, i) => `<div class="ph${i === sel ? ' sel' : ''}${p.take ? ' has' : ''}" data-i="${i}">
-    <div class="st">${p.take ? '✓' : i + 1}</div><div class="tx"><b>${p.text ? esc(p.text) : `<span class="muted">${M.noText}</span>`}</b><small>${fmt(p.s)} – ${fmt(p.e)}</small>
+  const nS = phrases.reduce((m, p) => Math.max(m, p.spk != null ? p.spk + 1 : 0), 0);
+  $('chars').classList.toggle('hide', nS < 2);
+  if (nS >= 2) { $('chars').innerHTML = `<button class="${chf < 0 ? 'on' : ''}" data-c="-1" style="--spk:var(--tx)">${M.all} · ${phrases.length}</button>` + Array.from({ length: nS }, (_, k) => `<button class="${chf === k ? 'on' : ''}" data-c="${k}" style="--spk:${spkC(k)}"><i></i>${M.char} ${k + 1} · ${phrases.filter((p) => p.spk === k).length}</button>`).join('') + `<small>${M.chHint}</small>`;
+    $('chars').querySelectorAll('button').forEach((b) => b.onclick = () => { chf = +b.dataset.c; renderPh(); }); }
+  $('phrases').innerHTML = phrases.map((p, i) => chf >= 0 && p.spk !== chf ? '' : `<div class="ph${i === sel ? ' sel' : ''}${p.take ? ' has' : ''}" data-i="${i}"${p.spk != null ? ` style="--spk:${spkC(p.spk)}"` : ''}>
+    <div class="st">${p.take ? '✓' : i + 1}</div><div class="tx">${p.spk != null && nS >= 2 ? `<button class="who" data-a="who">${M.char} ${p.spk + 1}</button>` : ''}<b>${(p.tr || p.text) ? esc(p.tr || p.text) : `<span class="muted">${M.noText}</span>`}</b>${p.tr ? `<span class="orig">${esc(p.text)}</span>` : ''}<small>${fmt(p.s)} – ${fmt(p.e)}</small>
     ${p.take && i === sel ? `<div class="fxrow">${Object.keys(M.fx).map((k) => `<button data-fx="${k}" class="${k === p.take.fx ? 'on' : ''}">${M.fx[k]}</button>`).join('')}</div>` : ''}</div>
     <div class="act"><button data-a="play" aria-label="play">▶</button>${p.take ? '<button data-a="del" aria-label="delete">🗑</button>' : ''}</div></div>`).join('')
     + `<p class="muted" style="text-align:center;margin-top:14px">${M.hint}</p>`;
@@ -180,6 +220,7 @@ function renderPh() {
     el.onclick = (e) => { if (e.target.closest('button')) return; selPh(i); };
     el.querySelector('[data-a=play]').onclick = () => { selPh(i, false); if (playing) pause(); play(Math.max(0, p.s - .5), p.e + .6); };
     const d = el.querySelector('[data-a=del]'); if (d) d.onclick = () => { p.take = null; renderPh(); drawTl(); };
+    const wb = el.querySelector('[data-a=who]'); if (wb) wb.onclick = () => { p.spk = (p.spk + 1) % (nS + 1); renderPh(); drawTl(); };   /* нейросеть ошиблась — следующий персонаж (или новый) */
     el.querySelectorAll('[data-fx]').forEach((b) => b.onclick = () => { p.take.fx = b.dataset.fx; render(p).then(renderPh); }); });
 }
 
@@ -279,5 +320,5 @@ async function dbPut(k, v) { try { const d = await db(); const tx = d.transactio
 const fromBuf = (b) => ({ r: b.sampleRate, l: b.getChannelData(0), rr: b.getChannelData(1) });
 const toBuf = (o) => { const b = new AudioBuffer({ numberOfChannels: 2, length: o.l.length, sampleRate: o.r }); b.copyToChannel(o.l, 0); b.copyToChannel(o.rr, 1); return b; };
 
-window.__dub = { get phrases() { return phrases; }, get sel() { return sel; }, get rec() { return { on: recOn, counting, n: recChunks.length, mic: !!mic, playing }; }, renderMix };   // для проверки
+window.__dub = { get phrases() { return phrases; }, a16: async () => (await resample(vocBuf || mixBuf, 16000, 1)).getChannelData(0), get sel() { return sel; }, get rec() { return { on: recOn, counting, n: recChunks.length, mic: !!mic, playing }; }, renderMix };   // для проверки
 })();

@@ -57,6 +57,11 @@ input.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 2
 .ph { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); margin: 8px 0; cursor: pointer; }
 .ph.sel { border-color: var(--red); box-shadow: 0 0 0 1px var(--red) inset; } .ph .st { width: 26px; height: 26px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 13px; background: rgba(255,255,255,.06); color: var(--dim); font-weight: 800; }
 .ph.has .st { background: var(--green); color: #000; } .ph .tx { flex: 1; min-width: 0; } .ph .tx b { display: block; font-weight: 600; } .ph .tx small { color: var(--dim); font: 12px ui-monospace, monospace; }
+.ph { border-left: 4px solid var(--spk, var(--line)); } .ph .who { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 2px 9px 2px 6px; border-radius: 99px; border: 1px solid var(--spk); color: var(--spk); background: transparent; font: 600 12px system-ui, sans-serif; cursor: pointer; }
+.ph .who::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--spk); } .ph .tx .orig { display: block; color: var(--dim); font-size: 13px; margin-top: 2px; }
+.chars { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; } .chars button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--tx); font: 600 13px system-ui, sans-serif; cursor: pointer; }
+.chars button i { width: 10px; height: 10px; border-radius: 50%; background: var(--spk); } .chars button.on { border-color: var(--spk); box-shadow: 0 0 0 1px var(--spk) inset; } .chars small { flex-basis: 100%; color: var(--dim); font-size: 12px; }
+.prompt b i { display: inline-block; width: .6em; height: .6em; border-radius: 50%; margin-right: .35em; vertical-align: .08em; } .prompt #pOrig { color: rgba(255,255,255,.6); font-size: 13px; }
 .ph .act { display: flex; gap: 6px; flex: none; } .ph .act button { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--tx); cursor: pointer; }
 .fxrow { display: flex; gap: 6px; overflow-x: auto; margin-top: 8px; scrollbar-width: none; } .fxrow::-webkit-scrollbar { display: none; }
 .fxrow button { flex: none; border-radius: 20px; padding: 5px 11px; font-size: 12.5px; border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--tx); cursor: pointer; } .fxrow button.on { background: var(--red); border-color: var(--red); }
@@ -89,12 +94,17 @@ input.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 2
       <div class="opt" id="langRow"><div class="t"><b data-t="oLang">Язык оригинала</b></div><select id="oLang">
         <option value="english">English</option><option value="russian">Русский</option><option value="ukrainian">Українська</option><option value="japanese">日本語</option><option value="korean">한국어</option>
         <option value="chinese">中文</option><option value="spanish">Español</option><option value="german">Deutsch</option><option value="french">Français</option><option value="polish">Polski</option><option value="portuguese">Português</option><option value="italian">Italiano</option><option value="turkish">Türkçe</option></select></div>
+      <div class="opt" id="trRow"><div class="t"><b data-t="oTr">Перевод фраз</b><small data-t="oTrD">суфлёр на твоём языке · нужен интернет</small></div><select id="oTr">
+        <option value="" data-t="trOff">Без перевода</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option>
+        <option value="it">Italiano</option><option value="pl">Polski</option><option value="pt">Português</option><option value="tr">Türkçe</option><option value="zh">中文</option><option value="ja">日本語</option><option value="ko">한국어</option></select></div>
     </div>
     <button class="btn" id="bGo" data-t="go">Начать</button>
     <div class="prog hide" id="prog">
       <div class="row" id="pDl"><i></i><span data-t="pDl">Загрузка нейросетей (один раз)</span><em></em></div>
       <div class="row" id="pSep"><i></i><span data-t="pSep">Убираю голоса</span><em></em></div>
       <div class="row" id="pAsr"><i></i><span data-t="pAsr">Распознаю фразы</span><em></em></div>
+      <div class="row hide" id="pSpk"><i></i><span data-t="pSpk">Различаю персонажей по голосу</span><em></em></div>
+      <div class="row hide" id="pTr"><i></i><span data-t="pTr">Перевожу</span><em></em></div>
       <div class="bar"><i id="pBar"></i></div>
       <p class="muted" data-t="pHint">Не закрывай страницу и не выключай экран. Обычно 1–4 минуты на минуту видео.</p>
     </div>
@@ -102,9 +112,10 @@ input.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 2
 
   <!-- 3. студия -->
   <section class="scr" id="scrStudio">
-    <div class="vwrap"><video id="vid" playsinline muted></video><div class="prompt hide" id="prompt"><b id="pText"></b><small id="pNext"></small></div><div class="count hide" id="count"></div><div class="recdot hide" id="recdot">● REC</div></div>
+    <div class="vwrap"><video id="vid" playsinline muted></video><div class="prompt hide" id="prompt"><b id="pText"></b><small id="pOrig"></small><small id="pNext"></small></div><div class="count hide" id="count"></div><div class="recdot hide" id="recdot">● REC</div></div>
     <canvas id="tl"></canvas>
     <div class="time"><span id="tNow">0:00.0</span><span id="tDone"></span><span id="tAll">0:00.0</span></div>
+    <div id="chars" class="chars hide"></div>
     <div id="phrases"></div>
   </section>
 
@@ -139,7 +150,7 @@ input.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 2
   <button class="btn ghost" id="bSetX" data-t="close" style="margin-top:12px">Закрыть</button>
 </div></div>
 <script src="audio.js?v=2"></script>
-<script src="i18n.js?v=2"></script>
-<script src="app.js?v=9"></script>
+<script src="i18n.js?v=3"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
