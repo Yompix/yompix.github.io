@@ -52,19 +52,15 @@ input.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 2
   <footer><span data-t="cr">Нейросеть — MDX-Net «Kim Vocal 2» (сообщество Ultimate Vocal Remover).</span><br><a href="https://yompix.github.io/studio/">Yompix Games</a></footer>
 </main>
 <script src="audio.js?v=1"></script>
+<script src="i18n.js?v=1"></script>
 <script>
 (() => {
 'use strict';
-const $ = (id) => document.getElementById(id), L = /^uk/i.test(navigator.language) ? 'uk' : /^(ru|be|kk)/i.test(navigator.language) ? 'ru' : 'en';
-const T = { en: { t: 'Minus', d: 'Backing track and a cappella from any song. The AI separates the voice from the music right on your phone — nothing is uploaded.', pick: 'Pick a song', hq: 'Max quality', hqD: 'cleaner, but twice as long', go: 'Make the backing track',
-    minus: 'Backing track', minusD: 'music without the voice', aca: 'A cappella', acaD: 'voice only', tip: 'Want to dub a video with your own voice? Try Dubbing.', toDub: 'Open Dubbing', cr: 'AI — MDX-Net “Kim Vocal 2” (Ultimate Vocal Remover community).' },
-  uk: { t: 'Мінусовка', d: 'Мінус і акапела з будь-якої пісні. Нейромережа відокремлює голос від музики прямо на телефоні — файл нікуди не завантажується.', pick: 'Обрати пісню', hq: 'Макс. якість', hqD: 'чистіше, але вдвічі довше', go: 'Зробити мінус',
-    minus: 'Мінус', minusD: 'музика без голосу', aca: 'Акапела', acaD: 'тільки голос', tip: 'Потрібна своя озвучка відео? Спробуй «Дубляж».', toDub: 'Відкрити «Дубляж»', cr: 'Нейромережа — MDX-Net «Kim Vocal 2» (спільнота Ultimate Vocal Remover).' } };
-const S = { ru: { dl: 'Загружаю нейросеть (один раз, 67 МБ)… ', run: 'Отделяю голос… ', left: 'осталось ~', done: 'Готово!', err: 'Не получилось: ', bad: 'Не удалось прочитать этот файл. Попробуй MP3 или MP4.', s: ' с', m: ' мин' },
-  uk: { dl: 'Завантажую нейромережу (один раз, 67 МБ)… ', run: 'Відокремлюю голос… ', left: 'залишилось ~', done: 'Готово!', err: 'Не вийшло: ', bad: 'Не вдалося прочитати цей файл. Спробуй MP3 або MP4.', s: ' с', m: ' хв' },
-  en: { dl: 'Downloading the AI (once, 67 MB)… ', run: 'Separating the voice… ', left: '~', done: 'Done!', err: 'Failed: ', bad: 'Could not read this file. Try MP3 or MP4.', s: ' s left', m: ' min left' } }[L];
+const $ = (id) => document.getElementById(id), L = window.MIN_LANG || 'ru', I = (window.MIN_I18N || {})[L];   /* тексты — i18n.js (13 языков) */
+const T = I ? { [L]: I.T } : {};
+const S = I ? I.S : { dl: 'Загружаю нейросеть (один раз, 67 МБ)… ', run: 'Отделяю голос… ', left: 'осталось ~', done: 'Готово!', err: 'Не получилось: ', bad: 'Не удалось прочитать этот файл. Попробуй MP3 или MP4.', s: ' с', m: ' мин' };
 if (T[L]) document.querySelectorAll('[data-t]').forEach((e) => { const v = T[L][e.dataset.t]; if (v) e.textContent = v; });
-document.documentElement.lang = L;
+document.documentElement.lang = L; if (I) document.title = I.T.t + ' — Yompix';
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(() => { if (!window.crossOriginIsolated && !sessionStorage.getItem('mCoi')) { sessionStorage.setItem('mCoi', '1'); navigator.serviceWorker.ready.then(() => location.reload()); } }).catch(() => {});
 const MODEL = ['../dub/model/Kim_Vocal_2.onnx', 'https://huggingface.co/seanghay/uvr_models/resolve/main/Kim_Vocal_2.onnx'];   // та же модель, что у «Дубляжа» (и тот же кэш браузера)
 let ctx = null, file = null, mix = null, out = {}, cur = null, wl = null;

@@ -5,34 +5,13 @@
 (() => {
 'use strict';
 const $ = (id) => document.getElementById(id), DSP = window.DubDSP;
-const LANG = /^uk/i.test(navigator.language) ? 'uk' : /^(ru|be|kk)/i.test(navigator.language) ? 'ru' : 'en';
-const D = {
-  en: { title: 'Dubbing', sub: 'A voice-over studio on your phone', h1: 'Dub any video with your own voice', h1d: 'The AI removes the original voices, keeps the music and sound, and shows the text of every line. All on your phone.', pick: 'Pick a video',
-    oSep: 'Remove original voices', oSepD: 'music and sound effects stay', oAsr: 'Prompter — line text', oAsrD: 'the AI transcribes what is said', oLang: 'Original language', go: 'Start',
-    pDl: 'Downloading the AI (once)', pSep: 'Removing voices', pAsr: 'Finding the lines', pHint: 'Keep the page open and the screen on. Usually 1–4 minutes per minute of video.',
-    saveV: 'Save video', saveA: 'Audio only (WAV)', done: 'Done', setT: 'Sound settings', mMix: 'Result', mBg: 'Background', mOrig: 'Original', vBg: 'Background', vMe: 'My voice', vOrig: 'Orig. voices', vRoom: 'Ambience', vSync: 'Offset, ms',
-    tFit: 'Fit to the line length', tFitD: 'your take lands exactly where the original was', tStudio: 'Studio voice', tStudioD: 'removes rumble, evens out loudness', tNs: 'Mic noise reduction', tNsD: 'if it is noisy around you', tLoud: 'YouTube loudness', tLoudD: 'for the saved video', tHq: 'Max cleaning quality', tHqD: 'for new videos, twice as long', close: 'Close',
-    credit: 'AI: MDX-Net “Kim Vocal 2” (Ultimate Vocal Remover), Whisper (OpenAI).' },
-  uk: { title: 'Дубляж', sub: 'Студія озвучки в телефоні', h1: 'Озвуч будь-яке відео своїм голосом', h1d: 'Нейромережа прибере оригінальні голоси, залишить музику й звуки та покаже текст кожної фрази. Усе — прямо на телефоні.', pick: 'Обрати відео',
-    oSep: 'Прибрати оригінальні голоси', oSepD: 'музика й звуки залишаться', oAsr: 'Суфлер — текст фраз', oAsrD: 'нейромережа розпізнає, що кажуть', oLang: 'Мова оригіналу', go: 'Почати',
-    pDl: 'Завантаження нейромереж (один раз)', pSep: 'Прибираю голоси', pAsr: 'Розпізнаю фрази', pHint: 'Не закривай сторінку й не вимикай екран. Зазвичай 1–4 хвилини на хвилину відео.',
-    saveV: 'Зберегти відео', saveA: 'Тільки звук (WAV)', done: 'Готово', setT: 'Налаштування звуку', mMix: 'Підсумок', mBg: 'Тільки фон', mOrig: 'Оригінал', vBg: 'Фон', vMe: 'Мій голос', vOrig: 'Ориг. голоси', vRoom: 'Атмосфера', vSync: 'Зсув, мс',
-    tFit: 'Підганяти під довжину фрази', tFitD: 'твоя репліка точно лягає на місце оригіналу', tStudio: 'Студійний голос', tStudioD: 'чистить гул, вирівнює гучність', tNs: 'Шумодав мікрофона', tNsD: 'якщо навколо шумно', tLoud: 'Гучність як на YouTube', tLoudD: 'для збереженого відео', tHq: 'Макс. якість очищення', tHqD: 'для нових відео, удвічі довше', close: 'Закрити',
-    credit: 'Нейромережі: MDX-Net «Kim Vocal 2» (Ultimate Vocal Remover), Whisper (OpenAI).' },
-};
-const M = {
-  ru: { prep: 'Подготовка', studio: 'Озвучка', save: 'Сохранить', phrases: 'фраз', of: 'из', noText: 'фраза без текста', cached: 'уже готово', err: 'Не получилось: ', long: 'Видео длиннее 10 минут — телефону может не хватить памяти.',
+const LANG = window.DUB_LANG || 'ru', I18 = (window.DUB_I18N || {})[LANG], D = I18 ? { [LANG]: I18.D } : {};   // тексты — i18n.js (13 языков), русский — в странице
+const M = I18 ? I18.M : {
+ prep: 'Подготовка', studio: 'Озвучка', save: 'Сохранить', phrases: 'фраз', of: 'из', noText: 'фраза без текста', cached: 'уже готово', err: 'Не получилось: ', long: 'Видео длиннее 10 минут — телефону может не хватить памяти.',
     mic: 'Нет доступа к микрофону. Разреши его в настройках браузера.', fx: { none: 'Обычный', low: 'Монстр', high: 'Высокий', radio: 'Рация', robot: 'Робот', echo: 'Эхо', hall: 'Зал' }, noAudio: 'Не удалось прочитать звук этого файла. Попробуй другое видео (MP4).',
-    mux: 'Собираю видео…', ffdl: 'Загружаю модуль видео (один раз, 32 МБ)…', saved: 'Сохранено! Файл — в «Загрузках».', share: 'Поделиться', voiced: 'Озвучено', hint: 'Выбери фразу и нажми 🎙 — отсчёт 3-2-1, и говори. Запись сама остановится в конце фразы.' },
-  uk: { prep: 'Підготовка', studio: 'Озвучка', save: 'Зберегти', phrases: 'фраз', of: 'з', noText: 'фраза без тексту', cached: 'вже готово', err: 'Не вийшло: ', long: 'Відео довше 10 хвилин — телефону може не вистачити пам’яті.',
-    mic: 'Немає доступу до мікрофона. Дозволь його в налаштуваннях браузера.', fx: { none: 'Звичайний', low: 'Монстр', high: 'Високий', radio: 'Рація', robot: 'Робот', echo: 'Луна', hall: 'Зала' }, noAudio: 'Не вдалося прочитати звук цього файлу. Спробуй інше відео (MP4).',
-    mux: 'Збираю відео…', ffdl: 'Завантажую модуль відео (один раз, 32 МБ)…', saved: 'Збережено! Файл — у «Завантаженнях».', share: 'Поділитися', voiced: 'Озвучено', hint: 'Обери фразу й натисни 🎙 — відлік 3-2-1, і говори. Запис сам зупиниться в кінці фрази.' },
-  en: { prep: 'Preparing', studio: 'Voice-over', save: 'Save', phrases: 'lines', of: 'of', noText: 'line without text', cached: 'ready', err: 'Failed: ', long: 'The video is longer than 10 minutes — the phone may run out of memory.',
-    mic: 'No microphone access. Allow it in the browser settings.', fx: { none: 'Normal', low: 'Monster', high: 'High', radio: 'Radio', robot: 'Robot', echo: 'Echo', hall: 'Hall' }, noAudio: 'Could not read this file’s audio. Try another video (MP4).',
-    mux: 'Building the video…', ffdl: 'Downloading the video module (once, 32 MB)…', saved: 'Saved! The file is in Downloads.', share: 'Share', voiced: 'Voiced', hint: 'Pick a line and tap 🎙 — a 3-2-1 count-in, then speak. Recording stops by itself at the end of the line.' },
-}[LANG];
+    mux: 'Собираю видео…', ffdl: 'Загружаю модуль видео (один раз, 32 МБ)…', saved: 'Сохранено! Файл — в «Загрузках».', share: 'Поделиться', voiced: 'Озвучено', hint: 'Выбери фразу и нажми 🎙 — отсчёт 3-2-1, и говори. Запись сама остановится в конце фразы.' };
 if (D[LANG]) document.querySelectorAll('[data-t]').forEach((e) => { const v = D[LANG][e.dataset.t]; if (v) e.textContent = v; });
-document.documentElement.lang = LANG;
+document.documentElement.lang = LANG; if (I18) document.title = I18.D.title + ' — Yompix';
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(() => { if (!window.crossOriginIsolated && !sessionStorage.getItem('dubCoi')) { sessionStorage.setItem('dubCoi', '1'); navigator.serviceWorker.ready.then(() => location.reload()); } }).catch(() => {});
 
 const MODEL = ['model/Kim_Vocal_2.onnx', 'https://huggingface.co/seanghay/uvr_models/resolve/main/Kim_Vocal_2.onnx'], SR = 44100;
