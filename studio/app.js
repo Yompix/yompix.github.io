@@ -61,6 +61,10 @@
     const n = String(T(P('novograd').name)).split(':');
     return [n[0].trim(), (n[1] || '').trim().toLowerCase()];
   }
+  /* 4 дек: картинки с текстом — на языке гостя; нет такого — для СНГ русские, для остальных английские, а если английских нет — рисунок без текста */
+  const CIS_L = ['ru', 'uk', 'kk', 'be', 'ky', 'uz', 'tg', 'tk', 'hy', 'az'];
+  const keyOf = (p) => (p.keyByLang ? p.keyByLang[lang] || (CIS_L.indexOf(lang) >= 0 ? p.keyByLang.ru : p.keyByLang.en) || null : p.key);
+  const BOOST_TO = { ru: 'Новая игра', uk: 'Нова гра', be: 'Новая гульня', kk: 'Жаңа ойын', de: 'Neues Spiel', es: 'Nueva partida', fr: 'Nouvelle partie', it: 'Nuova partita', pt: 'Novo jogo', pl: 'Nowa gra', tr: 'Yeni oyun', zh: '新游戏', ja: 'ニューゲーム', ko: '새 게임', az: 'Yeni oyun', uz: 'Yangi oʻyin' };
   function art(kind) {
     if (kind === 'novograd') {
       const h = [38, 62, 48, 80, 55, 92, 66, 44, 74, 58, 86, 50, 70, 40];
@@ -71,12 +75,15 @@
     if (kind === 'vpn') {
       return '<div class="art art-vpn"><div class="globe"></div><svg viewBox="0 0 100 120" fill="none"><path d="M50 4 92 20v34c0 30-19 51-42 62C27 105 8 84 8 54V20Z" fill="#111" stroke="#fff" stroke-width="3"/><path d="M33 60l12 12 24-26" stroke="#fff" stroke-width="7" stroke-linecap="square"/></svg></div>';
     }
+    if (kind === 'lantern') {   /* LANTERN без текста — для тех, у кого нет русского */
+      return '<div class="art art-lantern"><div class="glow"></div><svg viewBox="0 0 80 120" fill="none"><path d="M28 6h24M40 6v8M22 14h36l-4 10H26Z" stroke="#fff" stroke-width="4"/><rect x="20" y="24" width="40" height="70" rx="4" stroke="#fff" stroke-width="4" fill="#0d0d0d"/><path d="M40 40c9 12 10 22 0 36-10-14-9-24 0-36Z" fill="#ffd27a"/><path d="M40 54c4 6 4 11 0 18-4-7-4-12 0-18Z" fill="#fff6dd"/><path d="M16 94h48v8H16Z" fill="#fff"/></svg></div>';
+    }
     if (kind === 'boost') {
-      return '<div class="art art-boost"><div class="fps"><span>FPS</span><b>57</b><s>24</s></div><div class="tr">"New Game" → "Новая игра"</div></div>';
+      return '<div class="art art-boost"><div class="fps"><span>FPS</span><b>57</b><s>24</s></div><div class="tr">' + (BOOST_TO[lang] ? '"New Game" → "' + BOOST_TO[lang] + '"' : '"Nouvelle partie" → "New Game"') + '</div></div>';
     }
     return '';
   }
-  const media = (p, lazy) => (p.key ? '<img src="' + p.key + '" alt="' + esc(T(p.name)) + '" decoding="async"' + (lazy ? ' loading="lazy"' : '') + '>' : art(p.art));
+  const media = (p, lazy) => (keyOf(p) ? '<img src="' + keyOf(p) + '" alt="' + esc(T(p.name)) + '" decoding="async"' + (lazy ? ' loading="lazy"' : '') + '>' : art(p.art));
   const status = (p) => '<span class="tag"><i class="blink"></i>' + esc(t(p.status)) + '</span>';
   const btns = (p) => (p.links || []).map((l, i) =>
     '<a class="btn ' + (i === 0 ? 'btn-w' : 'btn-o') + '" href="' + l.url + '"' + (l.url.indexOf('http') === 0 ? ' target="_blank" rel="noopener"' : '') +
@@ -94,7 +101,7 @@
           '<div class="cta">' + btns({ links: (p.links || []).slice(0, 1) }) + '<button class="btn btn-o" data-open="' + p.id + '">' + t('more') + '</button></div>' +
         '</div></div>').join('');
     $('#thumbs').innerHTML = FEAT.map((p, i) =>
-      '<button class="thumb' + (i === slide ? ' on' : '') + '" data-slide="' + i + '"><div class="tmini">' + (p.key ? '<img src="' + p.key + '" alt="">' : '<div class="art art-' + p.art + '"></div>') + '</div>' +
+      '<button class="thumb' + (i === slide ? ' on' : '') + '" data-slide="' + i + '"><div class="tmini">' + (keyOf(p) ? '<img src="' + keyOf(p) + '" alt="">' : '<div class="art art-' + p.art + '"></div>') + '</div>' +
       '<div><b' + nl(p) + '>' + esc(T(p.name)) + '</b><span>' + esc(T(p.type)).split(' · ')[0] + '</span></div><i class="bar"></i></button>').join('');
     schedule();
   }
@@ -183,8 +190,7 @@
   function openSheet(id, push) {
     const p = P(id);
     if (!p) return;
-    const CISL = ['ru', 'uk', 'kk', 'be', 'ky', 'uz', 'tg', 'tk', 'hy', 'az', 'ro'];   // скриншотов на языке нет — русские для СНГ, иначе английские
-    const list = p.shotsByLang ? (p.shotsByLang[lang] || (CISL.indexOf(lang) >= 0 ? p.shotsByLang.ru : p.shotsByLang.en) || p.shotsByLang.ru) : p.shots;
+    const list = p.shotsByLang ? (p.shotsByLang[lang] || (CIS_L.indexOf(lang) >= 0 ? p.shotsByLang.ru : p.shotsByLang.en)) : p.shots;   // скриншотов на языке нет — русские для СНГ, иначе английские (нет английских — без скриншотов)
     const shots = list && list.length ? list : null;
     const card = $('#sheetcard');
     card.innerHTML =

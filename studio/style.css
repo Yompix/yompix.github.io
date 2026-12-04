@@ -196,6 +196,9 @@ button { font: inherit; color: inherit; }
 .art-vpn .globe { position: absolute; left: 50%; top: 50%; width: 70%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .55) 1.3px, transparent 1.7px) 0 0 / 12px 12px; -webkit-mask: radial-gradient(circle, #000 55%, transparent 71%); mask: radial-gradient(circle, #000 55%, transparent 71%); opacity: .5; animation: globe 30s linear infinite; }
 @keyframes globe { to { background-position: 240px 0; } }
 .art-vpn svg { position: absolute; left: 50%; top: 50%; width: 26%; max-width: 200px; transform: translate(-50%, -50%); filter: drop-shadow(0 0 30px rgba(255, 255, 255, .35)); }
+.art-lantern { background: radial-gradient(circle at 50% 55%, #1c1710, #050505 70%); }
+.art-lantern .glow { position: absolute; left: 50%; top: 52%; width: 46%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle, rgba(255, 196, 96, .35), transparent 65%); }
+.art-lantern svg { position: absolute; left: 50%; top: 50%; height: 56%; max-height: 300px; transform: translate(-50%, -50%); filter: drop-shadow(0 0 24px rgba(255, 200, 110, .45)); }
 .art-boost { background: #0a0a0a; }
 .art-boost .fps { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); text-align: center; white-space: nowrap; }
 .art-boost .fps b { display: block; font: 400 clamp(40px, 6vw, 86px)/1 Arcade, sans-serif; color: #fff; text-shadow: 0 0 30px rgba(255, 255, 255, .35); }
