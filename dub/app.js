@@ -18,7 +18,7 @@ const MODEL = ['model/Kim_Vocal_2.onnx', 'https://huggingface.co/seanghay/uvr_mo
 const LS = { get(k, d) { try { const v = localStorage.getItem('dub_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('dub_' + k, JSON.stringify(v)); } catch (e) {} } };
 let ctx = null, file = null, isVideo = false, mixBuf = null, bgBuf = null, vocBuf = null, phrases = [], sel = -1, wakeLock = null;
 let srcs = [], playT0 = 0, playing = false, pausedT = 0, mon = 'mix', stopAt = null;
-let recOn = false, counting = false, recT0 = null, recChunks = [], mic = null, recNode = null, recPh = -1;
+let recMute = false, recOn = false, counting = false, recT0 = null, recChunks = [], mic = null, recNode = null, recPh = -1;
 const vid = $('vid'), tl = $('tl'), tg = tl.getContext('2d');
 const fmt = (t) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
 const keep = async (on) => { try { if (on && 'wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); else if (!on && wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {} };
@@ -46,6 +46,7 @@ const AC = () => { if (!ctx) { ctx = new (window.AudioContext || window.webkitAu
   for (const g of [gBg, gOrig, gMe]) g.connect(lim); setGains(); } if (ctx.state === 'suspended') ctx.resume(); return ctx; };
 const vol = (id) => +$(id).value / 100;
 function setGains() { for (const id of ['vBg', 'vMe', 'vOrig', 'vRoom']) $(id + 'V').textContent = $(id).value + '%'; $('vSyncV').textContent = $('vSync').value; if (!ctx) return;
+  if (recMute) { gBg.gain.value = gOrig.gain.value = gMe.gain.value = 0; return; }   /* 4 дек: при записи динамик молчит — иначе фильм из динамика попадает в микрофон и в миксе звучит «как под водой» */
   gBg.gain.value = mon === 'orig' ? 1 : vol('vBg'); gOrig.gain.value = mon === 'orig' ? 1 : mon === 'bg' ? 0 : vol('vOrig'); gMe.gain.value = mon === 'mix' ? vol('vMe') : 0; }
 setGains();
 for (const id of ['vBg', 'vMe', 'vOrig', 'vRoom', 'vSync']) $(id).addEventListener('input', () => { LS.set(id, +$(id).value); setGains(); drawTl(); });
@@ -196,12 +197,12 @@ async function micOn() {
 $('rec').onclick = async () => {
   AC(); if (recOn || counting) return recStop(); if (!(await micOn())) return;
   const p = phrases[sel], at = p ? p.s : now(), end = p ? p.e + .7 : null, pre = Math.min(2, at);   // фраза: с её начала до конца + 0,7 с (автостоп); без фраз — свободная запись с курсора
-  recPh = p ? sel : -1; recChunks = []; recT0 = at; $('rec').classList.add('on'); counting = true; play(at - pre); stopAt = end; recOn = true;
+  recPh = p ? sel : -1; recChunks = []; recT0 = at; recMute = !$('tHp').checked; setGains(); $('rec').classList.add('on'); counting = true; play(at - pre); stopAt = end; recOn = true;
   const c = $('count'); c.classList.remove('hide');
   (function cd() { if (!counting) return; const left = at - now(); if (left <= 0) { counting = false; c.classList.add('hide'); $('recdot').classList.remove('hide'); return; } c.textContent = Math.max(1, Math.ceil(left * 1.5)); requestAnimationFrame(cd); })();
 };
 function recStop() {
-  const ch = recChunks; recChunks = []; recOn = false; counting = false; $('rec').classList.remove('on'); $('recdot').classList.add('hide'); $('count').classList.add('hide'); if (playing) pause();
+  const ch = recChunks; recChunks = []; recOn = false; counting = false; recMute = false; setGains(); $('rec').classList.remove('on'); $('recdot').classList.add('hide'); $('count').classList.add('hide'); if (playing) pause();
   if (!ch.length) return; const n = ch.reduce((a, c) => a + c.d.length, 0); if (n < ctx.sampleRate * .3) return;
   const raw = new Float32Array(n); let o = 0; for (const c of ch) { raw.set(c.d, o); o += c.d.length; }
   const lat = (ctx.outputLatency || 0) + (ctx.baseLatency || 0), recAt = Math.max(0, ch[0].t - playT0 - lat);

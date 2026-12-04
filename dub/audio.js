@@ -11,6 +11,16 @@ function prep(src, r) {
   const d = new Float32Array(src); const f = Math.min(d.length / 2, Math.round(r * .012)); for (let i = 0; i < f; i++) { const k = i / f; d[i] *= k; d[d.length - 1 - i] *= k; }   // 12 мс — без щелчка на стыке
   return d;
 }
+// 4 дек: тихий шум комнаты между словами (компрессор его поднимал — «бубнит», как под водой) опускаем на −20 дБ. Порог — по тишине самого дубля
+function gate(d, r) {
+  const F = Math.round(r * .01), n = Math.floor(d.length / F); if (n < 10) return d; const e = new Float32Array(n);
+  for (let k = 0; k < n; k++) { let s = 0; for (let i = k * F; i < (k + 1) * F; i++) s += d[i] * d[i]; e[k] = Math.sqrt(s / F); }
+  const so = Array.from(e).sort((a, b) => a - b), floor = so[Math.floor(n * .1)], peak = so[n - 1], th = Math.max(floor * 3, peak * .03);
+  const out = new Float32Array(d), atk = Math.exp(-1 / (r * .004)), rel = Math.exp(-1 / (r * .09)); let g = .1, hold = 0;
+  for (let i = 0; i < d.length; i++) { const k = Math.min(n - 1, Math.floor(i / F)), open = e[k] > th || (k + 2 < n && e[k + 2] > th);   /* открываемся на 20 мс раньше слова */
+    if (open) hold = Math.round(r * .12); else if (hold > 0) hold--; const tgt = open || hold > 0 ? 1 : .1; g = tgt > g ? tgt + (g - tgt) * atk : tgt + (g - tgt) * rel; out[i] = d[i] * g; }
+  return out;
+}
 let roomIR = null;
 function room(o, r) { if (roomIR && roomIR.sampleRate === r) return roomIR; const n = Math.ceil(.55 * r), ir = o.createBuffer(2, n, r);
   for (let c = 0; c < 2; c++) { const x = ir.getChannelData(c); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 4) * (i < r * .004 ? 0 : 1); } return (roomIR = ir); }
@@ -18,6 +28,7 @@ async function fx(buf, kind, opt) {
   const r = buf.sampleRate, studio = opt.studio, amb = opt.amb, tail = (kind === 'hall' ? 2.2 : kind === 'echo' ? 1.2 : 0) + (amb > 0 ? .6 : 0), o = new OfflineAudioContext(1, buf.length + Math.ceil(tail * r), r);
   let data = prep(buf.getChannelData(0), r); if (kind === 'low' || kind === 'high') data = pitch(data, kind === 'low' ? .72 : 1.35);
   if (studio) { let pk = 0; for (let i = 0; i < data.length; i++) pk = Math.max(pk, Math.abs(data[i])); if (pk > 1e-4) { const g = .35 / pk; for (let i = 0; i < data.length; i++) data[i] *= g; } }   // ровный уровень до компрессора
+  if (studio) data = gate(data, r);
   const b = o.createBuffer(1, data.length, r); b.copyToChannel(data, 0);
   const s = o.createBufferSource(); s.buffer = b; let last = s; const chain = (n) => { last.connect(n); last = n; return n; };
   if (studio) { const hp = o.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85; hp.Q.value = .7; chain(hp);
