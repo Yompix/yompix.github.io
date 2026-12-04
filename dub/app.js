@@ -15,7 +15,7 @@ if (D[LANG]) document.querySelectorAll('[data-t]').forEach((e) => { const v = D[
 document.documentElement.lang = LANG; if (I18) document.title = I18.D.title + ' — Yompix';
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(() => { if (!window.crossOriginIsolated && !sessionStorage.getItem('dubCoi')) { sessionStorage.setItem('dubCoi', '1'); navigator.serviceWorker.ready.then(() => location.reload()); } }).catch(() => {});
 
-const MODEL = ['model/Kim_Vocal_2.onnx', 'https://huggingface.co/seanghay/uvr_models/resolve/main/Kim_Vocal_2.onnx'], SR = 44100;
+const MODEL = ['model/Kim_Inst.onnx', 'https://huggingface.co/seanghay/uvr_models/resolve/main/Kim_Inst.onnx'], SR = 44100;
 const LS = { get(k, d) { try { const v = localStorage.getItem('dub_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('dub_' + k, JSON.stringify(v)); } catch (e) {} } };
 let ctx = null, file = null, isVideo = false, mixBuf = null, bgBuf = null, vocBuf = null, phrases = [], sel = -1, wakeLock = null;
 let srcs = [], playT0 = 0, playing = false, pausedT = 0, mon = 'mix', stopAt = null;
@@ -37,8 +37,8 @@ $('bBackScr').onclick = () => { const i = SCR.findIndex((s) => $(s).classList.co
 $('bSet').onclick = () => $('sheet').classList.add('on'); $('bSetX').onclick = () => $('sheet').classList.remove('on');
 $('sheet').onclick = (e) => { if (e.target === $('sheet')) $('sheet').classList.remove('on'); };
 for (const id of ['vBg', 'vMe', 'vOrig', 'vRoom', 'vSync']) { const v = LS.get(id, null); if (v != null) $(id).value = v; }   // настройки помнятся
-for (const id of ['tFit', 'tStudio', 'tNs', 'tLoud', 'tHq', 'oSep', 'oAsr']) { const v = LS.get(id, null); if (v != null) $(id).checked = v; }
-$('oLang').value = LS.get('lang', 'english');
+for (const id of ['tFit', 'tStudio', 'tNs', 'tLoud', 'tHq', 'tDuck', 'oSep', 'oAsr']) { const v = LS.get(id, null); if (v != null) $(id).checked = v; }
+$('oLang').value = LS.get('lang', 'auto');
 
 /* ---------- звук: контекст, громкости ---------- */
 let gBg, gOrig, gMe;
@@ -51,7 +51,7 @@ function setGains() { for (const id of ['vBg', 'vMe', 'vOrig', 'vRoom']) $(id + 
   gBg.gain.value = mon === 'orig' ? 1 : vol('vBg'); gOrig.gain.value = mon === 'orig' ? 1 : mon === 'bg' ? 0 : vol('vOrig'); gMe.gain.value = mon === 'mix' ? vol('vMe') : 0; }
 setGains();
 for (const id of ['vBg', 'vMe', 'vOrig', 'vRoom', 'vSync']) $(id).addEventListener('input', () => { LS.set(id, +$(id).value); setGains(); drawTl(); });
-for (const id of ['tFit', 'tStudio', 'tNs', 'tLoud', 'tHq', 'oSep', 'oAsr']) $(id).addEventListener('change', () => LS.set(id, $(id).checked));
+for (const id of ['tFit', 'tStudio', 'tNs', 'tLoud', 'tHq', 'tDuck', 'oSep', 'oAsr']) $(id).addEventListener('change', () => LS.set(id, $(id).checked));
 $('oLang').onchange = () => LS.set('lang', $('oLang').value);
 /* 4 дек: перевод фраз (суфлёр на языке озвучки) и персонажи по голосу */
 const LC = { english: 'en', russian: 'ru', ukrainian: 'uk', japanese: 'ja', korean: 'ko', chinese: 'zh', spanish: 'es', german: 'de', french: 'fr', polish: 'pl', portuguese: 'pt', italian: 'it', turkish: 'tr' };
@@ -83,7 +83,7 @@ async function resample(buf, rate, ch = 2) { if (buf.sampleRate === rate && buf.
 const row = (id, st, txt) => { const r = $(id); r.classList.remove('run', 'ok', 'hide'); if (st) r.classList.add(st); r.querySelector('i').textContent = st === 'ok' ? '✓' : ''; if (txt != null) r.querySelector('em').textContent = txt; };
 $('bGo').onclick = async () => {
   $('bGo').disabled = true; $('prog').classList.remove('hide'); keep(true);
-  const doSep = $('oSep').checked, doAsr = $('oAsr').checked, k = key() + '|' + (doAsr ? $('oLang').value : '');
+  const doSep = $('oSep').checked, doAsr = $('oAsr').checked, k = key() + '|inst2|' + (doAsr ? $('oLang').value : '');   /* inst2 — новая нейросеть фона (4 дек): старые разделения не берём */
   $('pDl').classList.add('hide'); $('pSpk').classList.add('hide'); $('pTr').classList.add('hide'); $('pSep').classList.toggle('hide', !doSep); $('pAsr').classList.toggle('hide', !doAsr); $('pBar').style.width = '0';
   const c = await dbGet(k);
   try {
@@ -94,8 +94,8 @@ $('bGo').onclick = async () => {
     if (phrases.length >= 2 && !phrases.every((p) => p.spk != null)) { row('pSpk', 'run'); try { const sp = await speakers(); phrases.forEach((p, i) => { p.spk = sp[i]; }); row('pSpk', 'ok', (Math.max(...sp) + 1) + ' ' + M.chars); } catch (e) { row('pSpk', '', M.err + (e.message || e)); } }
     else if (phrases.length >= 2) row('pSpk', 'ok', M.cached);
     const tl = $('oTr').value, trL = c && c.trL;
-    if (doAsr && tl && tl !== LC[$('oLang').value] && phrases.some((p) => p.text)) { if (trL === tl && phrases.some((p) => p.tr)) row('pTr', 'ok', M.cached);
-      else { row('pTr', 'run'); try { const tx = await translate(phrases.map((p) => p.text || ''), tl, LC[$('oLang').value]); phrases.forEach((p, i) => { p.tr = tx[i]; }); row('pTr', 'ok', ''); } catch (e) { phrases.forEach((p) => { p.tr = ''; }); row('pTr', '', M.trErr); } } }
+    if (doAsr && tl && tl !== (LC[$('oLang').value] || asrLang) && phrases.some((p) => p.text)) { if (trL === tl && phrases.some((p) => p.tr)) row('pTr', 'ok', M.cached);
+      else { row('pTr', 'run'); try { const tx = await translate(phrases.map((p) => p.text || ''), tl, LC[$('oLang').value] || asrLang || undefined); phrases.forEach((p, i) => { p.tr = tx[i] && tx[i].trim().toLowerCase() !== (p.text || '').trim().toLowerCase() ? tx[i] : ''; });   /* «само» и язык совпал — перевод не нужен */ row('pTr', 'ok', ''); } catch (e) { phrases.forEach((p) => { p.tr = ''; }); row('pTr', '', M.trErr); } } }
     else phrases.forEach((p) => { p.tr = ''; });
     if (doSep || doAsr) dbPut(k, { bg: doSep ? fromBuf(bgBuf) : null, voc: vocBuf ? fromBuf(vocBuf) : null, ph: doAsr ? phrases.map(({ s, e, text, spk, tr }) => ({ s, e, text, spk, tr })) : null, trL: tl });
     chf = -1;
@@ -103,7 +103,7 @@ $('bGo').onclick = async () => {
   } catch (e) { keep(false); $('bGo').disabled = false; row(doSep && !bgBuf ? 'pSep' : 'pAsr', '', M.err + (e.message || e)); }
 };
 async function separate() {
-  const b44 = await resample(mixBuf, SR), w = new Worker('sep.worker.js?v=2'), L = b44.getChannelData(0).slice(), R = b44.getChannelData(1).slice();
+  const b44 = await resample(mixBuf, SR), w = new Worker('sep.worker.js?v=3'), L = b44.getChannelData(0).slice(), R = b44.getChannelData(1).slice();
   const res = await new Promise((ok) => { w.onmessage = (e) => { const d = e.data;
     if (d.t === 'dl') { row('pDl', 'run', Math.round(d.p * 100) + '%'); $('pBar').style.width = (d.p * 100) + '%'; }
     else if (d.t === 'prog') { if (!$('pDl').classList.contains('hide')) row('pDl', 'ok', ''); const s = Math.round(d.eta); row('pSep', 'run', Math.round(d.p * 100) + '% · ~' + (s >= 90 ? Math.round(s / 60) + ' min' : s + ' s')); $('pBar').style.width = (d.p * 100) + '%'; }
@@ -133,14 +133,19 @@ async function translate(texts, tl, sl) {   // перевод через инт�
     parts.forEach((x, k) => { out[i + k] = String(x || '').trim(); }); i = j; row('pTr', 'run', Math.round(i / texts.length * 100) + '%'); }
   return out;
 }
+let asrLang = null;   /* язык, который Whisper определил сам (код: ru, en…) */
+const ASR_MODEL = 'onnx-community/whisper-small';   /* 4 дек: base → small (русский: ошибок 52 % → 11 %, украинский 60 % → 25 %) */
 async function recognize() {   // Whisper по чистым голосам (если убраны) — точнее
-  const a16 = await resample(vocBuf || mixBuf, 16000, 1), w = new Worker('asr.worker.js?v=2', { type: 'module' });
+  const a16 = await resample(vocBuf || mixBuf, 16000, 1), w = new Worker('asr.worker.js?v=4', { type: 'module' });
   const res = await new Promise((ok) => { w.onmessage = (e) => { const d = e.data;
     if (d.t === 'dl') { row('pDl', 'run', Math.round(d.p * 100) + '%'); $('pBar').style.width = (d.p * 100) + '%'; }
     else if (d.t === 'run') { if (!$('pDl').classList.contains('hide')) row('pDl', 'ok', ''); row('pAsr', 'run', '…'); $('pBar').style.width = '100%'; }
     else if (d.t === 'done' || d.t === 'err') ok(d); };
-    w.postMessage({ audio: a16.getChannelData(0), lang: $('oLang').value }); });
-  w.terminate(); if (res.t === 'err') throw new Error(res.msg);
+    w.postMessage({ audio: a16.getChannelData(0), lang: $('oLang').value === 'auto' ? null : $('oLang').value, model: ASR_MODEL }); });
+  w.terminate(); if (res.t === 'err') throw new Error(res.msg); asrLang = res.lang || null;
+  /* Whisper иногда «додумывает» в тишине и музыке: титры с YouTube и повторы одной фразы — убираем */
+  const JUNK = /субтитр|dimatorzok|продолжение следует|thanks? for watching|subscribe|подпис(ыв)?айтесь|amara\.org|untertitel|sous-titr|字幕|ご視聴/i;
+  res.segs = res.segs.filter((s, i, a) => !JUNK.test(s.text) && !(i && s.text === a[i - 1].text && s.s - a[i - 1].e < 1) && !/^[\s.,!?…♪-]*$/.test(s.text));
   // длинные куски (> 7 с) делим по паузам в голосе: дубль удобнее писать короткими фразами
   const out = [], v = vocBuf ? DSP.vad(vocBuf) : [];
   for (const s of res.segs) { const sub = v.filter((x) => x.e > s.s && x.s < s.e); if (s.e - s.s <= 7 || sub.length < 2) { out.push(s); continue; }
@@ -154,10 +159,23 @@ async function recognize() {   // Whisper по чистым голосам (ес
 const dur = () => (bgBuf || mixBuf).duration;
 const now = () => playing ? ctx.currentTime - playT0 : pausedT;
 function stopSrc() { for (const s of srcs) try { s.stop(); } catch (e) {} srcs = []; }
+/* 4 дек: пока звучит реплика оригинала, фон (музыка/шумы) тише на 5 дБ с плавными склейками 0,12 с —
+   остатки старых голосов, которые нейросеть не дочистила, тонут под твоим голосом, как в настоящем дубляже */
+const DUCK = Math.pow(10, -5 / 20), DR = .12;
+function duck(param, base, from) {
+  param.setValueAtTime(1, base); let last = base;
+  for (const p of phrases) {
+    if (p.e + .15 + DR < from) continue;
+    const a = base + (p.s - .1 - from), b = base + (p.e + .15 - from);
+    if (a - DR > last) { param.setValueAtTime(1, a - DR); param.linearRampToValueAtTime(DUCK, a); } else param.setValueAtTime(DUCK, Math.max(last, base));
+    param.setValueAtTime(DUCK, Math.max(b, last)); param.linearRampToValueAtTime(1, Math.max(b, last) + DR); last = Math.max(b, last) + DR;
+  }
+}
 function startAudio(t) {
   stopSrc(); const at = ctx.currentTime + .06; playT0 = at - t; const sync = +$('vSync').value / 1000;
   const add = (buf, g, start, off) => { if (!buf) return; const s = ctx.createBufferSource(); s.buffer = buf; s.connect(g); s.start(Math.max(at, at + start - t), Math.max(0, off)); srcs.push(s); };
-  add(bgBuf || mixBuf, gBg, t, t); add(vocBuf, gOrig, t, t);
+  if (bgBuf && $('tDuck').checked) { const dk = ctx.createGain(); dk.connect(gBg); duck(dk.gain, at, t); srcs.push({ stop() { try { dk.disconnect(); } catch (e) {} } }); add(bgBuf, dk, t, t); } else add(bgBuf || mixBuf, gBg, t, t);
+  add(vocBuf, gOrig, t, t);
   for (const p of phrases) if (p.take && p.take.out) { const st = p.take.at + sync; if (st + p.take.out.duration > t) add(p.take.out, gMe, Math.max(t, st), t - st); }
 }
 function play(from, until) {
@@ -272,7 +290,9 @@ async function prepSave() {
 async function renderMix() {
   const r = ctx.sampleRate, T = dur(), o = new OfflineAudioContext(2, Math.ceil(T * r), r), sync = +$('vSync').value / 1000;
   const put = (buf, g, at) => { if (!buf || !g) return; const s = o.createBufferSource(), gn = o.createGain(); gn.gain.value = g; s.buffer = buf; s.connect(gn); gn.connect(o.destination); if (at >= 0) s.start(at); else s.start(0, -at); };
-  put(bgBuf || mixBuf, vol('vBg'), 0); put(vocBuf, vol('vOrig'), 0); for (const p of phrases) if (p.take && p.take.out) put(p.take.out, vol('vMe'), p.take.at + sync);
+  if (bgBuf && $('tDuck').checked) { const s = o.createBufferSource(), gn = o.createGain(), dk = o.createGain(); gn.gain.value = vol('vBg'); s.buffer = bgBuf; s.connect(dk); dk.connect(gn); gn.connect(o.destination); duck(dk.gain, 0, 0); s.start(0); }
+  else put(bgBuf || mixBuf, vol('vBg'), 0);
+  put(vocBuf, vol('vOrig'), 0); for (const p of phrases) if (p.take && p.take.out) put(p.take.out, vol('vMe'), p.take.at + sync);
   const out = await o.startRendering();
   if ($('tLoud').checked) { let sum = 0, n = 0; for (let c = 0; c < 2; c++) { const d = out.getChannelData(c); for (let i = 0; i < d.length; i += 4) { sum += d[i] * d[i]; n++; } }
     const g = Math.min(2.5, Math.pow(10, -18 / 20) / Math.max(1e-6, Math.sqrt(sum / Math.max(1, n)))); for (let c = 0; c < 2; c++) { const d = out.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= g; } }

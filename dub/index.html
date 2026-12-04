@@ -92,7 +92,7 @@ input.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 2
       <div class="opt"><div class="t"><b data-t="oSep">Убрать оригинальные голоса</b><small data-t="oSepD">музыка и звуки останутся</small></div><input type="checkbox" class="sw" id="oSep" checked></div>
       <div class="opt"><div class="t"><b data-t="oAsr">Суфлёр — текст фраз</b><small data-t="oAsrD">нейросеть распознает, что говорят</small></div><input type="checkbox" class="sw" id="oAsr" checked></div>
       <div class="opt" id="langRow"><div class="t"><b data-t="oLang">Язык оригинала</b></div><select id="oLang">
-        <option value="english">English</option><option value="russian">Русский</option><option value="ukrainian">Українська</option><option value="japanese">日本語</option><option value="korean">한국어</option>
+        <option value="auto" data-t="auto">Определить само</option><option value="english">English</option><option value="russian">Русский</option><option value="ukrainian">Українська</option><option value="japanese">日本語</option><option value="korean">한국어</option>
         <option value="chinese">中文</option><option value="spanish">Español</option><option value="german">Deutsch</option><option value="french">Français</option><option value="polish">Polski</option><option value="portuguese">Português</option><option value="italian">Italiano</option><option value="turkish">Türkçe</option></select></div>
       <div class="opt" id="trRow"><div class="t"><b data-t="oTr">Перевод фраз</b><small data-t="oTrD">суфлёр на твоём языке · нужен интернет</small></div><select id="oTr">
         <option value="" data-t="trOff">Без перевода</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option>
@@ -106,7 +106,7 @@ input.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 2
       <div class="row hide" id="pSpk"><i></i><span data-t="pSpk">Различаю персонажей по голосу</span><em></em></div>
       <div class="row hide" id="pTr"><i></i><span data-t="pTr">Перевожу</span><em></em></div>
       <div class="bar"><i id="pBar"></i></div>
-      <p class="muted" data-t="pHint">Не закрывай страницу и не выключай экран. Обычно 1–4 минуты на минуту видео.</p>
+      <p class="muted" data-t="pHint">Не закрывай страницу и не выключай экран. Обычно 3–8 минут на минуту видео.</p>
     </div>
   </section>
 
@@ -128,7 +128,7 @@ input.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 2
     <div class="bar hide" id="outBarW" style="margin-top:14px"><i id="outBar"></i></div><p class="muted" id="outTxt" style="text-align:center"></p>
   </section>
 
-  <footer><span data-t="credit">Нейросети: MDX-Net «Kim Vocal 2» (Ultimate Vocal Remover), Whisper (OpenAI).</span><br><a href="https://yompix.github.io/studio/">Yompix Games</a></footer>
+  <footer><span data-t="credit">Нейросети: MDX-Net «Kim Inst» (Ultimate Vocal Remover), Whisper (OpenAI).</span><br><a href="https://yompix.github.io/studio/">Yompix Games</a></footer>
 </main>
 
 <div class="dock hide" id="dock"><div class="in"><button id="bPrev" aria-label="Предыдущая фраза">⏮</button><button id="bPlay" aria-label="Играть">▶</button><button id="rec" aria-label="Запись">🎙</button><button id="bNext" aria-label="Следующая фраза">⏭</button><button class="done" id="bDone" data-t="done">Готово</button></div></div>
@@ -143,6 +143,7 @@ input.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 2
   <label class="sl"><span data-t="vSync">Сдвиг, мс</span><input type="range" id="vSync" min="-400" max="400" step="10" value="0"><b id="vSyncV">0</b></label>
   <div class="opt"><div class="t"><b data-t="tFit">Подгонять под длину фразы</b><small data-t="tFitD">твоя реплика точно ложится на место оригинала</small></div><input type="checkbox" class="sw" id="tFit" checked></div>
   <div class="opt"><div class="t"><b data-t="tStudio">Студийный голос</b><small data-t="tStudioD">чистит гул, выравнивает громкость</small></div><input type="checkbox" class="sw" id="tStudio" checked></div>
+  <div class="opt"><div class="t"><b data-t="tDuck">Глушить остатки голосов</b><small data-t="tDuckD">фон тише на 5 дБ, пока звучит реплика</small></div><input type="checkbox" class="sw" id="tDuck" checked></div>
   <div class="opt"><div class="t"><b data-t="tHp">Слышать фильм при записи</b><small data-t="tHpD">только в наушниках — из динамика он попадёт в запись</small></div><input type="checkbox" class="sw" id="tHp"></div>
   <div class="opt"><div class="t"><b data-t="tNs">Шумодав микрофона</b><small data-t="tNsD">если вокруг шумно</small></div><input type="checkbox" class="sw" id="tNs"></div>
   <div class="opt"><div class="t"><b data-t="tLoud">Громкость как на YouTube</b><small data-t="tLoudD">для сохранённого видео</small></div><input type="checkbox" class="sw" id="tLoud" checked></div>
@@ -150,7 +151,7 @@ input.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 2
   <button class="btn ghost" id="bSetX" data-t="close" style="margin-top:12px">Закрыть</button>
 </div></div>
 <script src="audio.js?v=2"></script>
-<script src="i18n.js?v=3"></script>
-<script src="app.js?v=10"></script>
+<script src="i18n.js?v=5"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

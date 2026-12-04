@@ -1,8 +1,9 @@
 /* «Дубляж» — разделение звука на голоса и фон прямо в телефоне (Web Worker).
-   Нейросеть MDX-Net «Kim Vocal 2» (сообщество UVR), onnxruntime-web (WebGPU, если есть, иначе WASM).
-   Вход: стерео 44,1 кГц (Float32Array L, R). Выход: голоса и фон (фон = смесь − голоса).
-   Параметры как в UVR: n_fft 7680, hop 1024, dim_f 3072, dim_t 256, компенсация 1,009. Сверено с эталоном на Python (tools: mdx_ref.py). */
-const NFFT = 7680, HOP = 1024, DF = 3072, DT = 256, CH = HOP * (DT - 1), TRIM = NFFT / 2, GEN = CH - 2 * TRIM, NB = NFFT / 2 + 1, COMP = 1.009;
+   Нейросеть MDX-Net «Kim Inst» (сообщество UVR) — сразу вытаскивает фон (музыку и звуки); голоса = смесь − фон. onnxruntime-web (WebGPU, если есть, иначе WASM).
+   4 дек: замер на «сцене из фильма» (реплики 5 персонажей HTS + реверб + музыка + звуки, 60 с): фон чище на 2,1 дБ, чем у «Kim Vocal 2»
+   (13,4 → 15,5 дБ SDR); куски по 6 с идут внахлёст на четверть с плавной сшивкой (без нахлёста — 12,9 дБ). TIGER-DnR (для фильмов) — 14,0 дБ и в 4 раза медленнее.
+   Параметры как в UVR: n_fft 7680, hop 1024, dim_f 3072, dim_t 256, компенсация 1,013 (подобрана по замеру). */
+const NFFT = 7680, HOP = 1024, DF = 3072, DT = 256, CH = HOP * (DT - 1), NB = NFFT / 2 + 1, COMP = 1.013, STEP = Math.round(CH * .75);
 const ORT_VER = '1.20.1';
 let ORT = null, sess = null;
 
@@ -68,8 +69,8 @@ async function load(modelUrl, post, base) {
   if (!ORT) { importScripts(base + "ort.min.js"); ORT = self.ort; ORT.env.wasm.wasmPaths = base; ORT.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(8, navigator.hardwareConcurrency || 4) : 1; }   // с изоляцией (sw.js) — на всех ядрах
   if (sess) return;
   let buf = null, cache = null;
-  const ck = 'https://dub.local/Kim_Vocal_2.onnx';   // ключ кэша — один, откуда бы ни скачали
-  try { cache = await caches.open('dub-model-v1'); const hit = await cache.match(ck); if (hit) buf = await hit.arrayBuffer(); } catch (e) { cache = null; }
+  const ck = 'https://dub.local/Kim_Inst.onnx';   // ключ кэша — один, откуда бы ни скачали
+  try { cache = await caches.open('dub-model-v2'); caches.delete('dub-model-v1').catch(() => {}); const hit = await cache.match(ck); if (hit) buf = await hit.arrayBuffer(); } catch (e) { cache = null; }
   if (!buf) {   // первая загрузка (66 МБ) — с полосой; потом лежит в кэше браузера
     let r = null; for (const u of [].concat(modelUrl)) { try { r = await fetch(u); if (r.ok) break; } catch (e) { r = null; } } if (!r || !r.ok) throw new Error('model ' + (r ? r.status : 'net')); const tot = +r.headers.get('content-length') || 66759214, rd = r.body.getReader(), parts = []; let got = 0;
     for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; post({ t: 'dl', p: got / tot }); }
@@ -84,21 +85,23 @@ self.onmessage = async (e) => {
   const d = e.data, post = (m, tr) => self.postMessage(m, tr || []);
   try {
     await load(d.model, post, d.ortBase);
-    const L0 = d.L, R0 = d.R, len = L0.length, pad = GEN - len % GEN, tot = TRIM + len + pad + TRIM;
-    const L = new Float32Array(tot), R = new Float32Array(tot); L.set(L0, TRIM); R.set(R0, TRIM);
-    const vocL = new Float32Array(len), vocR = new Float32Array(len), inp = new Float32Array(4 * DF * DT), cL = new Float64Array(CH), cR2 = new Float64Array(CH);
-    const n = Math.ceil((tot - 2 * TRIM) / GEN); let k = 0, t0 = Date.now();
-    for (let i = 0; i < tot - 2 * TRIM; i += GEN, k++) {
+    const L0 = d.L, R0 = d.R, len = L0.length, pad = CH, tot = pad + len + pad + CH;
+    const L = new Float32Array(tot), R = new Float32Array(tot); L.set(L0, pad); R.set(R0, pad);
+    const aL = new Float64Array(tot), aR = new Float64Array(tot), wt = new Float64Array(tot), inp = new Float32Array(4 * DF * DT), cL = new Float64Array(CH), cR2 = new Float64Array(CH);
+    const fade = new Float64Array(CH); for (let i = 0; i < CH; i++) fade[i] = .5 - .5 * Math.cos(2 * Math.PI * (i + .5) / CH);   /* сшивка кусков внахлёст */
+    const n = Math.ceil((len + pad) / STEP); let k = 0, t0 = Date.now();
+    for (let i = 0; i < len + pad; i += STEP, k++) {
       stftChunk(L.subarray(i, i + CH), R.subarray(i, i + CH), inp);
       const res = await sess.run({ input: new ORT.Tensor('float32', inp, [1, 4, DF, DT]) }); const out = res.output.data;
       if (d.hq) {   // «максимальное качество» (как denoise в UVR): второй прогон на перевёрнутом сигнале, среднее — шум сети гасится, вдвое дольше
         const neg = new Float32Array(inp.length); for (let q = 0; q < inp.length; q++) neg[q] = -inp[q];
         const o2 = (await sess.run({ input: new ORT.Tensor('float32', neg, [1, 4, DF, DT]) })).output.data; for (let q = 0; q < out.length; q++) out[q] = (out[q] - o2[q]) / 2; }
       istftChunk(out, cL, cR2);
-      for (let j = 0; j < GEN; j++) { const p = i + j; if (p < len) { vocL[p] = cL[TRIM + j] * COMP; vocR[p] = cR2[TRIM + j] * COMP; } }
+      for (let j = 0; j < CH; j++) { const p = i + j, f = fade[j]; aL[p] += cL[j] * f; aR[p] += cR2[j] * f; wt[p] += f; }
       const el = (Date.now() - t0) / 1000; post({ t: 'prog', p: (k + 1) / n, eta: el / (k + 1) * (n - k - 1) });
     }
-    const bgL = new Float32Array(len), bgR = new Float32Array(len); for (let i = 0; i < len; i++) { bgL[i] = L0[i] - vocL[i]; bgR[i] = R0[i] - vocR[i]; }
+    const bgL = new Float32Array(len), bgR = new Float32Array(len), vocL = new Float32Array(len), vocR = new Float32Array(len);
+    for (let i = 0; i < len; i++) { const p = i + pad, w = Math.max(wt[p], 1e-6); bgL[i] = aL[p] / w * COMP; bgR[i] = aR[p] / w * COMP; vocL[i] = L0[i] - bgL[i]; vocR[i] = R0[i] - bgR[i]; }
     post({ t: 'done', bgL, bgR, vocL, vocR }, [bgL.buffer, bgR.buffer, vocL.buffer, vocR.buffer]);
   } catch (err) { post({ t: 'err', msg: String(err && err.message || err) }); }
 };
