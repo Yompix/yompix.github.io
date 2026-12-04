@@ -44,7 +44,7 @@ const step = (n) => { for (let i = 1; i <= 4; i++) $('st' + i).classList.toggle(
 let hq = 0; document.querySelectorAll('#qual [data-q]').forEach((b) => b.onclick = () => { hq = +b.dataset.q; document.querySelectorAll('#qual [data-q]').forEach((x) => x.classList.toggle('on', x === b)); });
 const AC = () => { if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); gains(); } if (ctx.state === 'suspended') ctx.resume(); return ctx; };
 let gBg, gOrig, gMe;
-function gains() { gBg = ctx.createGain(); gOrig = ctx.createGain(); gMe = ctx.createGain(); for (const g of [gBg, gOrig, gMe]) g.connect(ctx.destination); setGains(); }
+function gains() { gBg = ctx.createGain(); gOrig = ctx.createGain(); gMe = ctx.createGain(); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .003; lim.release.value = .15; lim.connect(ctx.destination); for (const g of [gBg, gOrig, gMe]) g.connect(lim); setGains(); }
 const vol = (id) => +$(id).value / 100;
 function setGains() {
   if (!ctx) return; for (const id of ['vBg', 'vMe', 'vOrig', 'vRoom']) $(id + 'V').textContent = $(id).value + '%'; $('vSyncV').textContent = $('vSync').value;
@@ -145,7 +145,7 @@ tl.addEventListener('pointerdown', (e) => { const r = tl.getBoundingClientRect()
 const WORKLET = `class R extends AudioWorkletProcessor { process(i) { const c = i[0]; if (c && c[0]) this.port.postMessage({ t: currentTime, d: c[0].slice() }); return true; } } registerProcessor('rec', R);`;
 async function micOn() {
   if (mic) return true;
-  try { const ns = $('tNs').checked, st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: ns, autoGainControl: ns, channelCount: 1 } });
+  try { const ns = $('tNs').checked, st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: ns, autoGainControl: false, channelCount: 1, sampleRate: ctx.sampleRate } });   /* 5 дек (владелец: «хрипит, а в диктофоне нет»): без автоусиления браузера — оно на Android «качает» и перегружает */
     if (!recNode) await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
     mic = ctx.createMediaStreamSource(st);   /* mic.mediaStream — уже есть у узла (только чтение) */
     if (!recNode) { recNode = new AudioWorkletNode(ctx, 'rec'); const mute = ctx.createGain(); mute.gain.value = 0; recNode.connect(mute); mute.connect(ctx.destination);
@@ -205,7 +205,7 @@ function room(o, r) { if (roomIR && roomIR.sampleRate === r) return roomIR; cons
 async function fx(buf, kind) {
   const r = buf.sampleRate, studio = $('tStudio').checked, amb = +$('vRoom').value / 100, tail = (kind === 'hall' ? 2.2 : kind === 'echo' ? 1.2 : 0) + (amb > 0 ? .6 : 0), o = new OfflineAudioContext(1, buf.length + Math.ceil(tail * r), r);
   let data = prep(buf.getChannelData(0), r); if (kind === 'low' || kind === 'high') data = pitch(data, kind === 'low' ? .72 : 1.35);
-  if (studio) { let pk = 0; for (let i = 0; i < data.length; i++) pk = Math.max(pk, Math.abs(data[i])); if (pk > 1e-4) { const g = .7 / pk; for (let i = 0; i < data.length; i++) data[i] *= g; } }   // ровный уровень до компрессора
+  if (studio) { let pk = 0; for (let i = 0; i < data.length; i++) pk = Math.max(pk, Math.abs(data[i])); if (pk > 1e-4) { const g = .35 / pk; for (let i = 0; i < data.length; i++) data[i] *= g; } }   // ровный уровень до компрессора
   const b = o.createBuffer(1, data.length, r); b.copyToChannel(data, 0);
   const s = o.createBufferSource(); s.buffer = b; let last = s; const chain = (n) => { last.connect(n); last = n; return n; };
   if (studio) { const hp = o.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85; hp.Q.value = .7; chain(hp);
@@ -213,7 +213,7 @@ async function fx(buf, kind) {
     const pr = o.createBiquadFilter(); pr.type = 'peaking'; pr.frequency.value = 3800; pr.Q.value = .9; pr.gain.value = 3; chain(pr);
     const ds = o.createBiquadFilter(); ds.type = 'highshelf'; ds.frequency.value = 9000; ds.gain.value = -2; chain(ds);
     const cp = o.createDynamicsCompressor(); cp.threshold.value = -22; cp.ratio.value = 3.5; cp.knee.value = 8; cp.attack.value = .006; cp.release.value = .12; chain(cp);
-    const mk = o.createGain(); mk.gain.value = 1.6; chain(mk); }
+    }
   if (kind === 'radio') { const hp = o.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 500; chain(hp); const lp = o.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; chain(lp);
     const ws = o.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; cv[i] = Math.tanh(x * 3); } ws.curve = cv; chain(ws); }
   if (kind === 'robot') { const g = o.createGain(); g.gain.value = 0; const osc = o.createOscillator(); osc.frequency.value = 55; osc.connect(g.gain); osc.start(); chain(g); }
@@ -223,7 +223,9 @@ async function fx(buf, kind) {
   if (kind === 'hall') { const cv = o.createConvolver(), n = Math.ceil(2 * r), ir = o.createBuffer(2, n, r); for (let c = 0; c < 2; c++) { const x = ir.getChannelData(c); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); }
     cv.buffer = ir; const wet = o.createGain(); wet.gain.value = .45; last.connect(cv); cv.connect(wet); wet.connect(o.destination); }
   if (amb > 0) { const cv = o.createConvolver(); cv.buffer = room(o, r); const wet = o.createGain(); wet.gain.value = amb * .35; last.connect(cv); cv.connect(wet); wet.connect(o.destination); }   // голос «в сцене», а не наклеен сверху
-  s.start(); return o.startRendering();
+  s.start(); const out = await o.startRendering();
+  { const d = out.getChannelData(0); let pk = 0; for (let i = 0; i < d.length; i++) pk = Math.max(pk, Math.abs(d[i])); if (pk > 1e-4) { const g = .89 / pk; for (let i = 0; i < d.length; i++) d[i] *= g; } }   /* реплика — пик ровно −1 дБ: громко, но без перегруза */
+  return out;
 }
 
 /* ---------- 4. сохранить ---------- */
@@ -233,11 +235,24 @@ async function renderMix() {
   put(bgBuf, vol('vBg'), 0); put(vocBuf, vol('vOrig'), 0); for (const c of clips) put(c.fxBuf || c.buf, vol('vMe'), c.start + sync);
   const out = await o.startRendering(); let pk = 0;
   if ($('tLoud').checked) { let sum = 0, n = 0; for (let c = 0; c < 2; c++) { const d = out.getChannelData(c); for (let i = 0; i < d.length; i += 4) { sum += d[i] * d[i]; n++; } }
-    const rms = Math.sqrt(sum / Math.max(1, n)), g = Math.min(4, Math.pow(10, -16 / 20) / Math.max(1e-6, rms));   // ≈ −14 LUFS для речи с музыкой
-    for (let c = 0; c < 2; c++) { const d = out.getChannelData(c); for (let i = 0; i < d.length; i++) { const x = d[i] * g; d[i] = Math.abs(x) < .8 ? x : Math.sign(x) * (.8 + .19 * Math.tanh((Math.abs(x) - .8) / .19)); } } }   /* мягкий лимитер, потолок ≈ −0,1 дБ */
+    const rms = Math.sqrt(sum / Math.max(1, n)), g = Math.min(2.5, Math.pow(10, -18 / 20) / Math.max(1e-6, rms));   /* громкость ≈ как на YouTube; не больше ×2,5 */
+    for (let c = 0; c < 2; c++) { const d = out.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= g; }
+    limit(out, .89); }
   for (let c = 0; c < 2; c++) { const d = out.getChannelData(c); for (let i = 0; i < d.length; i++) pk = Math.max(pk, Math.abs(d[i])); }
   if (pk > .98) for (let c = 0; c < 2; c++) { const d = out.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= .98 / pk; }   // не клиппуем
   return out;
+}
+// лимитер с упреждением 5 мс и плавным отпусканием 120 мс: громкие места становятся тише заранее — без хрипа (раньше «срезали» пики tanh — отсюда искажения)
+function limit(buf, ceil) {
+  const n = buf.length, r = buf.sampleRate, L = buf.getChannelData(0), R = buf.getChannelData(1), la = Math.max(1, Math.round(r * .005)), rel = Math.exp(-1 / (r * .12)), att = Math.exp(-1 / la);
+  const need = new Float32Array(n); for (let i = 0; i < n; i++) { const a = Math.max(Math.abs(L[i]), Math.abs(R[i])); need[i] = a > ceil ? ceil / a : 1; }
+  const q = new Float32Array(n), dq = new Int32Array(n); let h = 0, t = 0;   // минимум need в окне [i, i+la] — очередь с монотонностью
+  for (let j = 0; j < n + la; j++) {
+    if (j < n) { while (t > h && need[dq[t - 1]] >= need[j]) t--; dq[t++] = j; }
+    const i = j - la; if (i < 0) continue; while (dq[h] < i) h++; q[i] = need[dq[h]];
+  }
+  let g = 1;
+  for (let i = 0; i < n; i++) { const tgt = q[i]; g = tgt < g ? tgt + (g - tgt) * att : tgt + (g - tgt) * rel; if (g > tgt && tgt < 1 && need[i] < 1) g = Math.min(g, need[i]); L[i] *= g; R[i] *= g; }   /* опускаемся плавно за 5 мс заранее, поднимаемся за 120 мс; на самом пике — не выше потолка */
 }
 function wav(buf) {
   const n = buf.length, ch = 2, b = new ArrayBuffer(44 + n * ch * 2), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
