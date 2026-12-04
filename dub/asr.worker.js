@@ -5,6 +5,26 @@ env.allowLocalModels = false;
 /* 4 дек: при COOP/COEP onnxruntime сам запускает потоки-Worker'ы со скриптом с CDN — телефон не даёт (SecurityError: Failed to construct 'Worker'). Один поток — без лишних Worker'ов. */
 env.backends.onnx.wasm.numThreads = 1; env.backends.onnx.wasm.proxy = false;
 let asr = null;
+/* 4 дек: на телефоне большой файл нейросети (157 МБ) обрывался посередине — «network error», и всё заново. Теперь качаем сами кусками по 4 МБ
+   с повторами; каждый кусок сразу в кэш, так что после обрыва (даже после перезагрузки страницы) докачка идёт с того же места.
+   Готовый файл кладём в кэш transformers.js под тем же адресом — дальше он берёт его оттуда. */
+const HF = 'https://huggingface.co/', PART = 4 << 20;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function tryFetch(url, opt, ok) { let last; for (let k = 0; k < 8; k++) { try { const r = await fetch(url, opt); if (ok(r)) return r; last = new Error('HTTP ' + r.status); } catch (e) { last = e; } await sleep(Math.min(15000, 800 * 2 ** k)); } throw last; }
+const pkey = (url, i) => 'https://dub.local/part/' + PART + '/' + i + '/' + encodeURIComponent(url);   /* не «#»: кэш браузера отбрасывает #, и все куски были под одним ключом */
+async function grab(url, onProg) {
+  const tc = await caches.open('transformers-cache'); if (await tc.match(url)) return;
+  const h = await tryFetch(url, { headers: { Range: 'bytes=0-0' } }, (r) => r.status === 206 || r.status === 200);
+  const total = +((h.headers.get('content-range') || '').split('/')[1] || 0); try { await h.body.cancel(); } catch (e) {} if (!total) return;   /* сервер не сказал размер — пусть качает сама библиотека */
+  const pc = await caches.open('dub-dl'), n = Math.ceil(total / PART), parts = []; let got = 0;
+  for (let i = 0; i < n; i++) { const key = pkey(url, i), a = i * PART, b = Math.min(total, a + PART) - 1; let hit = await pc.match(key);
+    if (!hit) { const r = await tryFetch(url, { headers: { Range: `bytes=${a}-${b}` } }, (x) => x.status === 206); const buf = await r.arrayBuffer();
+      if (buf.byteLength !== b - a + 1) { i--; await sleep(1000); continue; } await pc.put(key, new Response(buf)); hit = await pc.match(key); }
+    parts.push(await hit.blob()); got += b - a + 1; onProg(got, total); }
+  const all = new Blob(parts); if (all.size !== total) { for (let i = 0; i < n; i++) await pc.delete(pkey(url, i)); throw new Error('network: download size'); }
+  await tc.put(url, new Response(all, { headers: { 'content-type': 'application/octet-stream', 'content-length': String(total) } }));
+  for (let i = 0; i < n; i++) pc.delete(pkey(url, i)).catch(() => {});
+}
 /* 4 дек: без языка transformers.js 3.0.2 не определяет его, а ПЕРЕВОДИТ на английский (отсюда «бессмыслица»). Определяем сами:
    берём самые «голосовые» 30 с, один шаг декодера после <|startoftranscript|> и самый вероятный токен языка. */
 async function detect(audio) {
@@ -21,11 +41,11 @@ self.onmessage = async (e) => {
   const post = (m) => self.postMessage(m);
   try {
     if (!asr) {
-      const files = {};
-      asr = await pipeline('automatic-speech-recognition', e.data.model || 'onnx-community/whisper-small', {
-        dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, device: 'wasm',
-        progress_callback: (p) => { if (p.status === 'progress' && p.total) { files[p.file] = [p.loaded, p.total]; let a = 0, b = 0; for (const k in files) { a += files[k][0]; b += files[k][1]; } post({ t: 'dl', p: a / b }); } },
-      });
+      const model = e.data.model || 'onnx-community/whisper-small', big = ['onnx/encoder_model_quantized.onnx', 'onnx/decoder_model_merged_quantized.onnx'], prog = {};
+      for (const f of big) await grab(HF + model + '/resolve/main/' + f, (g, t) => { prog[f] = [g, t]; let a = 0, b = 0; for (const k in prog) { a += prog[k][0]; b += prog[k][1]; } post({ t: 'dl', p: a / Math.max(b, 249e6) }); });
+      post({ t: 'dl', p: 1 });
+      for (let k = 0; ; k++) { try { asr = await pipeline('automatic-speech-recognition', model, { dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, device: 'wasm' }); break; }
+        catch (er) { if (k >= 3 || !/network|fetch|load/i.test(String(er && er.message || er))) throw er; await sleep(2000 * (k + 1)); } }   /* мелкие файлы — тоже с повторами */
     }
     post({ t: 'run' });
     let lang = e.data.lang || null; if (!lang) { try { lang = await detect(e.data.audio); } catch (er) { lang = null; } }

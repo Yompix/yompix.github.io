@@ -10,7 +10,7 @@ const M = I18 ? I18.M : {
  char: 'Персонаж', chars: 'персонажей', all: 'Все', chHint: 'Цвет — это персонаж. Нейросеть ошиблась — нажми на имя у фразы.', trErr: 'перевод не загрузился — проверь интернет',
  prep: 'Подготовка', studio: 'Озвучка', save: 'Сохранить', phrases: 'фраз', of: 'из', noText: 'фраза без текста', cached: 'уже готово', err: 'Не получилось: ', long: 'Видео длиннее 10 минут — телефону может не хватить памяти.',
     mic: 'Нет доступа к микрофону. Разреши его в настройках браузера.', fx: { none: 'Обычный', low: 'Монстр', high: 'Высокий', radio: 'Рация', robot: 'Робот', echo: 'Эхо', hall: 'Зал' }, noAudio: 'Не удалось прочитать звук этого файла. Попробуй другое видео (MP4).',
-    mux: 'Собираю видео…', reenc: 'Перекодирую видео в MP4 (дольше, зато откроется везде)…', ffdl: 'Загружаю модуль видео (один раз, 32 МБ)…', saved: 'Сохранено! Файл — в «Загрузках».', share: 'Поделиться', voiced: 'Озвучено', hint: 'Выбери фразу и нажми 🎙 — отсчёт 3-2-1, и говори. Запись сама остановится в конце фразы.' };
+    mux: 'Собираю видео…', net: 'Связь оборвалась. Нажми «Начать» ещё раз — скачанное не пропадёт, продолжит с того же места.', reenc: 'Перекодирую видео в MP4 (дольше, зато откроется везде)…', ffdl: 'Загружаю модуль видео (один раз, 32 МБ)…', saved: 'Сохранено! Файл — в «Загрузках».', share: 'Поделиться', voiced: 'Озвучено', hint: 'Выбери фразу и нажми 🎙 — отсчёт 3-2-1, и говори. Запись сама остановится в конце фразы.' };
 if (D[LANG]) document.querySelectorAll('[data-t]').forEach((e) => { const v = D[LANG][e.dataset.t]; if (v) e.textContent = v; });
 document.documentElement.lang = LANG; if (I18) document.title = I18.D.title + ' — Yompix';
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(() => { if (!window.crossOriginIsolated && !sessionStorage.getItem('dubCoi')) { sessionStorage.setItem('dubCoi', '1'); navigator.serviceWorker.ready.then(() => location.reload()); } }).catch(() => {});
@@ -104,7 +104,7 @@ $('bGo').onclick = async () => {
     if (doSep || doAsr) dbPut(k, { bg: doSep ? fromBuf(bgBuf) : null, voc: vocBuf ? fromBuf(vocBuf) : null, ph: doAsr ? phrases.map(({ s, e, text, spk, tr }) => ({ s, e, text, spk, tr })) : null, trL: tl });
     chf = -1;
     keep(false); sel = phrases.length ? 0 : -1; pausedT = sel >= 0 ? Math.max(0, phrases[0].s - .3) : 0; if (isVideo) vid.currentTime = pausedT; show('scrStudio');
-  } catch (e) { keep(false); $('bGo').disabled = false; row(doSep && !bgBuf ? 'pSep' : 'pAsr', '', M.err + (e.message || e)); }
+  } catch (e) { keep(false); $('bGo').disabled = false; const m = String(e.message || e); row(doSep && !bgBuf ? 'pSep' : 'pAsr', '', /network|fetch|HTTP|load/i.test(m) ? M.net : M.err + m); }   /* обрыв связи — понятный текст; скачанное не пропадает */
 };
 async function separate() {
   const b44 = await resample(mixBuf, SR), w = new Worker('sep.worker.js?v=3'), L = b44.getChannelData(0).slice(), R = b44.getChannelData(1).slice();
@@ -140,7 +140,7 @@ async function translate(texts, tl, sl) {   // перевод через инт�
 let asrLang = null;   /* язык, который Whisper определил сам (код: ru, en…) */
 const ASR_MODEL = 'onnx-community/whisper-small';   /* 4 дек: base → small (русский: ошибок 52 % → 11 %, украинский 60 % → 25 %) */
 async function recognize() {   // Whisper по чистым голосам (если убраны) — точнее
-  const a16 = await resample(vocBuf || mixBuf, 16000, 1), w = new Worker('asr.worker.js?v=4', { type: 'module' });
+  const a16 = await resample(vocBuf || mixBuf, 16000, 1), w = new Worker('asr.worker.js?v=5', { type: 'module' });
   const res = await new Promise((ok) => { w.onmessage = (e) => { const d = e.data;
     if (d.t === 'dl') { row('pDl', 'run', Math.round(d.p * 100) + '%'); $('pBar').style.width = (d.p * 100) + '%'; }
     else if (d.t === 'run') { if (!$('pDl').classList.contains('hide')) row('pDl', 'ok', ''); row('pAsr', 'run', '…'); $('pBar').style.width = '100%'; }
