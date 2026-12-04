@@ -1074,7 +1074,7 @@ function shiftGame(th) {
   LS.set('shk0', { id: th.shift, k: shk });
   if (seg.st) Object.assign(shk.st, seg.st);   // что на камерах с начала часа (story.js: после 03:00 Гаса на седьмом нет)
   LS.set('shk', shk);
-  shf = { id: th.shift, seg, my, t0: now(), lt: now(), m0: toMin(seg.from), m1: toMin(seg.to), M: toMin(seg.from), cam: seg.cam || '02', camT: now(), act: [], miss: 0, vq: [], pop: null, warn13: false, ended: false };
+  shf = { id: th.shift, seg, my, t0: now(), lt: now(), m0: toMin(seg.from), m1: toMin(seg.to), M: toMin(seg.from), cam: seg.cam || '02', camT: now(), act: [], miss: 0, pen: 0, vq: [], pop: null, warn13: false, ended: false };
   shf.ev = seg.events.map(e => Object.assign({ m: toMin(e.at) }, e, e.task && { task: Object.assign({}, e.task) }, e.call && { call: Object.assign({}, e.call) }));   // задача и звонок — копии: отметки «снял трубку», «успел» оставались в сценарии, и при повторе часа звонок висел без звонка, срок задачи не проверялся
   voiceWant.clear(); voiceReady(objKeys([seg, ...Object.entries(S.shift).filter(([k]) => !/^(segs|lines)$/.test(k)).map(([, v]) => v)]));   // реплики этого часа, странностей и звонков
   tempoSet(); const NP = nightGet(); nightPre(NP);   // профиль ночи: первые помехи, кто и когда звонит
@@ -1234,9 +1234,9 @@ function shiftCheck() {   // после записи или пульта: что
 }
 function shiftMiss(a) {
   shf.act = shf.act.filter(x => x !== a); if ((a.def.fix || 'log') === 'none') return;
-  shf.miss++; run.miss++; play('heart', { gain: .9 }); setTimeout(() => play('heart', { gain: .7 }), 700); play('steps_barefoot', { gain: .35, cut: 1.6, pan: Math.random() - .5, lp: 900 });
-  buzz([60, 80, 60]); shiftToast(shf.miss >= 3 ? '' : [tr('Что-то упустил…'), tr('Где-то в здании хлопнула дверь.'), tr('Шаги. Далеко. Или нет.')][Math.min(2, shf.miss - 1)]);
-  if (shf.miss >= 3) shiftDie('over_come');
+  shf.miss++; run.miss++; shf.pen = (shf.pen || 0) + 3; play('heart', { gain: .9 }); setTimeout(() => play('heart', { gain: .7 }), 700); play('steps_barefoot', { gain: .35, cut: 1.6, pan: Math.random() - .5, lp: 900 });
+  buzz([60, 80, 60]); shiftToast(shf.pen >= 9 ? '' : [tr('Что-то упустил…'), tr('Где-то в здании хлопнула дверь.'), tr('Шаги. Далеко. Или нет.')][Math.min(2, Math.floor(shf.pen / 3) - 1)] + ' +3 · ' + shf.pen + '/9');
+  if (shf.pen >= 9) shiftDie('over_come');   /* владелец, 4 дек: пропуск +3, ошибка в журнале +1, от 9 — смерть */
 }
 const DEATH_ALT = { over_stare: ['over_stare', 'over_stare_b'] };   // одна причина смерти — разные финалы по очереди (засмотрелся: «тсс» / ладонь на объективе)
 // финал, снятый на одной камере: «ладонь на объективе» — это CAM 07, пустой седьмой. Засмотрелся на другой камере (или Гас ещё моет седьмой) — «тсс»
@@ -1267,7 +1267,7 @@ function shiftTick(tp, my) {   // my — чей это цикл: час, нач�
   // отметки камер (story.js shift.marks): что видно на камере, пока в силе состояние st (после 03:00 — помехи у двери 707 и соль у ведра); мысль Итана — один раз за ночь, когда впервые посмотрел
   for (const mk of S.shift.marks || []) if (mk.say && shf.cam === mk.cam && shk.st[mk.st] && !flags[mk.flag] && !shf.pop && t - shf.camT > .8) { setFlags(mk.flag); for (const k of [].concat(mk.say)) sayV(k); }
   if (shf.task && shf.task.sayAt != null && M >= shf.task.sayAt) { shf.task.sayAt = null; sayV(shf.task.say); }   // «Двадцать два ноль-ноль. Вход заперт…» — к сроку, а не в ту минуту, когда запер
-  if (shf.task && M > toMin(shf.task.by) && !shf.task.done) { const tk = shf.task; tk.done = true; if (!(tk.need || []).every(n => shk[n])) { shf.miss++; run.miss++; shiftToast(tr('Не успел к сроку.')); if (shf.miss >= 3) return shiftDie('over_come'); } shiftTask(); }
+  if (shf.task && M > toMin(shf.task.by) && !shf.task.done) { const tk = shf.task; tk.done = true; if (!(tk.need || []).every(n => shk[n])) { shf.miss++; run.miss++; shf.pen = (shf.pen || 0) + 3; shiftToast(tr('Не успел к сроку.') + ' +3 · ' + shf.pen + '/9'); if (shf.pen >= 9) return shiftDie('over_come'); } shiftTask(); }
   if (M >= shf.m1) return shiftEnd();
   requestAnimationFrame(tp2 => shiftTick(tp2, my));
 }
@@ -1411,13 +1411,13 @@ function shiftUI() {
   mgEl.innerHTML = `<div class="sh">
     <div class="sh-task hide" id="shTask"></div><div class="sh-toast" id="shToast"></div>
     <div class="sh-cams">${cams.map(c => `<button data-c="${c}" class="${c === shf.cam ? 'on' : ''}${c === '13' ? ' c13' : ''}"><b>${camNo(c)}</b><small>${camShort(c)}</small></button>`).join('')}</div>
-    <div class="sh-look" id="shLook"></div><div class="sh-act"><button id="shOff"><span>${tr('Кабинет')}</span></button><button id="shWalk"><span>${tr('Обход')}</span></button><button id="shDoor" class="hide"><span>${tr('Запереть вход')}</span></button><button id="shBr" class="hide"><span>${tr('Включить свет')}</span></button><button id="shL7" class="hide"><span>${tr('Лифт: 7')}</span></button><button id="shL10" class="hide"><span>${tr('Лифт: 10')}</span></button><button id="shLm2" class="hide"><span>${tr('Лифт: −2')}</span></button><button id="shLobby" class="hide"><span>${tr('В холл')}</span></button><button id="shLog">${ICON.pen || ''}<span>${tr('Записать')}</span></button><button id="shPanel"><span>${tr('Пульт')}</span></button><button id="shBook"><span>${tr('Журнал')}</span></button><button id="shHelp" class="sh-q" title="${tr('Как играть')}">?</button></div>
+    <div class="sh-look" id="shLook"></div><div class="sh-act"><button id="shOff"><span>${tr('Кабинет')}</span></button><button id="shWalk"><span>${tr('Обход')}</span></button><button id="shDoor" class="hide"><span>${tr('Запереть вход')}</span></button><button id="shBr" class="hide"><span>${tr('Включить свет')}</span></button><button id="shL7" class="hide"><span>${tr('Лифт: 7')}</span></button><button id="shL10" class="hide"><span>${tr('Лифт: 10')}</span></button><button id="shLm2" class="hide"><span>${tr('Лифт: −2')}</span></button><button id="shLobby" class="hide"><span>${tr('В холл')}</span></button><button id="shLog">${ICON.pen || ''}<span>${tr('Записать')}</span></button><button id="shCtl" class="sh-ctl"><span></span></button><button id="shBook"><span>${tr('Журнал')}</span></button><button id="shHelp" class="sh-q" title="${tr('Как играть')}">?</button></div>
     <div class="tut-card hide" id="tutCard"><div class="tut-hd"><i class="tut-wave"><b></b><b></b><b></b><b></b><b></b></i>${tr('ПУЛЬТ «ЩИТ» · ДИСПЕТЧЕР ВЕРА')}</div><div class="tut-do" id="tutDo"></div><button id="tutGo" class="tut-go hide">${tr('Продолжить')}</button><button id="tutSkip">${tr('Пропустить обучение')}</button></div>
     <div class="tut-ring hide" id="tutRing"><i>▼</i></div>
     <div class="sh-pop hide" id="shPop"></div></div>`;
   mgEl.classList.remove('hide');
   mgEl.querySelectorAll('.sh-cams button').forEach(b => b.onclick = e => { e.stopPropagation(); shiftCam(b.dataset.c); });
-  $('shLog').onclick = e => { e.stopPropagation(); shiftLog(); }; $('shPanel').onclick = e => { e.stopPropagation(); shiftPanel(); }; $('shBook').onclick = e => { e.stopPropagation(); shiftBook(); };
+  $('shLog').onclick = e => { e.stopPropagation(); shiftLog(); }; $('shCtl').onclick = e => { e.stopPropagation(); shiftCtl(); }; shiftCtlDraw(); $('shBook').onclick = e => { e.stopPropagation(); shiftBook(); };
   $('shHelp').onclick = e => { e.stopPropagation(); shiftHelp(); }; offBind(); walkBind(); $('tutSkip').onclick = e => { e.stopPropagation(); tutEnd(true); };
   if (tut) $('tutCard').classList.remove('hide');
   shiftTask();
@@ -1433,7 +1433,7 @@ function monFlip() {
 function shiftCam(c) {
   if (c === '13') { if (!shf.warn13) { shf.warn13 = true; play('static', { gain: .5, cut: .4 }); shiftToast('«НЕ СМОТРИ В НЕЁ» — журнал, 18.10'); return; } return shiftDie('over_k1'); }
   if (c === shf.cam) return; shf.cam = c; shf.camT = now(); play('click', { gain: .45 }); play('static', { gain: .25, cut: .25 }); heldT = -9; monFlip();
-  mgEl.querySelectorAll('.sh-cams button').forEach(b => b.classList.toggle('on', b.dataset.c === c));
+  mgEl.querySelectorAll('.sh-cams button').forEach(b => b.classList.toggle('on', b.dataset.c === c)); shiftCtlDraw();
 }
 function shiftPop(html, noX) { const el = $('shPop'); if (!el) return; shf && (shf.pop = html ? 1 : null); if (!html) { el.classList.add('hide'); el.innerHTML = ''; return; }
   el.innerHTML = html + (noX ? '' : `<button class="sh-x" id="shX">${tr('Закрыть')}</button>`); el.classList.remove('hide'); if (!noX) $('shX').onclick = e => { e.stopPropagation(); shiftPop(null); }; }
@@ -1448,21 +1448,30 @@ function shiftLog() {
     shk.log.push({ m: minStr(shf.M), cam: c, k, ok: !!hit }); run.rec++; play('pen', { gain: .5, cut: 1.3 });
     shiftPop(`<h3>${tr('Записываю…')}</h3><p>${camLabel(c)} · ${minStr(shf.M)} — ${logName(k)}</p>`, true);
     setTimeout(() => { if (!shf || shf.my !== my || shf.ended) return; shiftPop(null);
-      if (hit && shf.act.includes(hit)) shiftResolve(hit, tr('Записано.')); else shiftToast(tr('Записано. Хотя, может, показалось.'));
+      if (hit && shf.act.includes(hit)) shiftResolve(hit, tr('Записано.'));
+      else if (!hit && !tut) { shf.pen = (shf.pen || 0) + 1; shiftToast(tr('Записано. Хотя, может, показалось.') + ' +1 · ' + shf.pen + '/9'); buzz(40); if (shf.pen >= 9) return shiftDie('over_come'); }
+      else shiftToast(tr('Записано. Хотя, может, показалось.'));
       shiftCheck(); }, 1400); });
 }
-function shiftPanel() {
+/* Общего пульта больше нет (владелец, 4 дек): у каждой камеры своя кнопка.
+   01 — вход (открыть/запереть), 03 — лифт (стоп/пуск), 02 — свет 1-го этажа, 04/07/10 — свет этажа, −2 — свет подвала. */
+const CAM_CTL = { '01': 'door', '03': 'lift', '02': 1, '04': 4, '07': 7, '10': 10, 'm2': -2 };
+function shiftCtlDraw() {
+  const el = $('shCtl'); if (!el || !shf) return; const k = CAM_CTL[shf.cam];
+  if (k == null) { el.classList.add('hide'); return; } el.classList.remove('hide');
+  const on = k === 'door' ? shk.door : k === 'lift' ? shk.lift : shk.lights[k];
+  const txt = k === 'door' ? `${tr('Вход')}: <b>${tr(shk.door ? 'ЗАПЕРТ' : 'ОТКРЫТ')}</b>` : k === 'lift' ? `${tr('Лифт')}: <b>${tr(shk.lift ? 'СТОП' : 'РАБОТАЕТ')}</b>`
+    : `${tr('Свет')}: <b>${tr(shk.lights[k] ? 'ВКЛ' : 'ВЫКЛ')}</b>`;
+  el.querySelector('span').innerHTML = txt; el.classList.toggle('on', !!on); el.dataset.k = k;
+}
+function shiftCtl() {
   if (tut) tut.seen.panel = 1;
-  const fl = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, -2];
-  const draw = () => shiftPop(`<h3>${tr('Пульт')}</h3><div class="sh-row"><button id="pDoor" class="${shk.door ? 'on' : ''}">${tr('Вход')}: <b>${tr(shk.door ? 'ЗАПЕРТ' : 'ОТКРЫТ')}</b></button>
-      <button id="pLift" class="${shk.lift ? 'on' : ''}">${tr('Лифт')}: <b>${tr(shk.lift ? 'СТОП' : 'РАБОТАЕТ')}</b></button></div>
-    <p>${tr('Свет на этажах')}</p><div class="sh-lights">${fl.map(f => `<button data-f="${f}" class="${shk.lights[f] ? 'lit' : ''}">${f === -2 ? '−2' : f}</button>`).join('')}</div>`);
-  const wire = () => { $('pDoor').onclick = e => { e.stopPropagation(); shk.door ^= 1; play('click'); if (shk.door) play('bolt', { gain: .4, cut: .8 });
-      const trap = !shk.door && shf.act.find(a => a.def.trap === 'door'); if (trap) return shiftDie(trap.def.die || 'over_door');   // открыл ей
-      draw(); wire(); shiftCheck(); };
-    $('pLift').onclick = e => { e.stopPropagation(); shk.lift ^= 1; play('click'); draw(); wire(); shiftCheck(); };
-    $('shPop').querySelectorAll('.sh-lights button').forEach(b => b.onclick = e => { e.stopPropagation(); const f = +b.dataset.f; shk.lights[f] = shk.lights[f] ? 0 : 1; play('click', { gain: .6 }); draw(); wire(); shiftCheck(); }); };
-  draw(); wire();
+  const k = CAM_CTL[shf.cam]; if (k == null) return; play('click', { gain: .6 });
+  if (k === 'door') { shk.door ^= 1; if (shk.door) play('bolt', { gain: .4, cut: .8 });
+    const trap = !shk.door && shf.act.find(a => a.def.trap === 'door'); if (trap) return shiftDie(trap.def.die || 'over_door'); }   /* открыл ей */
+  else if (k === 'lift') shk.lift ^= 1;
+  else shk.lights[k] = shk.lights[k] ? 0 : 1;
+  shiftCtlDraw(); shiftCheck();
 }
 function shiftBook() {
   if (tut) tut.seen.book = 1;
@@ -1517,7 +1526,7 @@ function shiftLure() {   // ответил на подделку: помехи �
 }
 // --- обучение: диспетчер охранного пульта «Щит» Вера по рации показывает, что где. Время смены стоит; можно пропустить; «?» — повторить ---
 let tut = null;
-const TUT_DO = { t02: 'Нажми камеру 03 — лифты', t03: 'Смотри на табло лифта: «13»', t04: 'Нажми «Записать» → «Лифт»', t06: 'MIC слева вверху: столбики прыгают — звук', t07: 'Открой «Пульт»', t08: 'Открой «Журнал»' };
+const TUT_DO = { t02: 'Нажми камеру 03 — лифты', t03: 'Смотри на табло лифта: «13»', t04: 'Нажми «Записать» → «Лифт»', t06: 'MIC слева вверху: столбики прыгают — звук', t07: 'Кнопка у камеры: свет, вход, лифт', t08: 'Открой «Журнал»' };
 function tutWait(cond) { const me = tut; return new Promise(res => { let n = 0; const f = () => { if (tut !== me || !me || shf !== me.shf || shf.ended || mode !== 'shift') return res(false); if (cond()) return res(true); if (++n % 15 === 0) tutMark(me.target); requestAnimationFrame(f); }; f(); }); }
 function tutMark(target) {   // кольцо со стрелкой вокруг кнопки (селектор) или прямоугольника холста [x, y, w, h] в единицах надписей HUD
   const ring = $('tutRing'), box = mgEl.querySelector('.sh'); if (!ring || !box) return; if (tut) tut.target = target;
@@ -1549,8 +1558,7 @@ async function tutorial() {
     if (!await step('t04', '#shLog', () => !shf.act.some(a => a.id === 'tut13'))) return false;
     if (!await step('t05')) return false;
     if (!await step('t06', [76, 340, 290, 44])) return false;
-    if (!await step('t07', '#shPanel', () => me.seen.panel)) return false;   // открыл пульт (хоть раньше, чем она договорила)
-    tutMark(null); if (!await tutWait(() => !shf.pop)) return false;   // посмотрел пульт и закрыл
+    if (!await step('t07', '#shCtl', () => me.seen.panel)) return false;   // нажал кнопку у камеры (хоть раньше, чем она договорила)
     if (!await step('t08', '#shBook', () => me.seen.book)) return false;
     tutMark(null); if (!await tutWait(() => !shf.pop)) return false;
     return step('t09');
@@ -1566,8 +1574,8 @@ function tutEnd(done) {
 }
 function shiftHelp() {   // шпаргалка: как играть; можно пройти обучение снова
   shiftPop(`<h3>${tr('Как играть')}</h3><ul class="sh-page">${['Камеры — кнопки внизу. Переключай и запоминай, как там обычно.', 'Заметил, что не так, — «Записать» и выбери, что это: свет, дверь, лифт, помехи, кто-то, звук, другое.',
-    'MIC слева вверху: прыгают столбики — на этой камере звук.', '«Пульт»: свет на этажах, вход, лифт. Лишний свет — выключи. К 22:00 вход запри, лифт останови.',
-    'Три пропущенные странности за час — оно придёт к кабинету.', 'Помехи на камере — не засматривайся: записал и переключил.', 'Не отзывайся, если зовут по имени. Не открывай дверь.'].map(x => `<li>${tr(x)}</li>`).join('')}</ul>
+    'MIC слева вверху: прыгают столбики — на этой камере звук.', 'Кнопка у камеры: на 01 — вход, на 03 — лифт, на остальных — свет. Лишний свет — выключи. К 22:00 вход запри, лифт останови.',
+    'Пропустил странность — +3, неверная запись — +1. Наберёшь 9 — оно придёт к кабинету.', 'Помехи на камере — не засматривайся: записал и переключил.', 'Не отзывайся, если зовут по имени. Не открывай дверь.'].map(x => `<li>${tr(x)}</li>`).join('')}</ul>
     <button class="sh-x" id="tutAgain">${tr('Пройти обучение снова')}</button>`);
   $('tutAgain').onclick = e => { e.stopPropagation(); shiftPop(null); if (!tut) tutorial(); };
 }
@@ -1784,7 +1792,7 @@ window.nsGfxFallback = reason => { LS.set('gfx', 'retro'); LS.set('gfxAuto', rea
 function reloadKeep(from) {
   const st = { at: Date.now(), from, flags: Object.assign({}, flags), falseAlarm, lastTime, shk };
   if (from === 'pause') {
-    if (mode === 'shift' && shf) Object.assign(st, { scene: 'sh_' + shf.id, gm: shf.gm || 0, cam: shf.cam, miss: shf.miss });
+    if (mode === 'shift' && shf) Object.assign(st, { scene: 'sh_' + shf.id, gm: shf.gm || 0, cam: shf.cam, miss: shf.miss, pen: shf.pen || 0 });
     else if (sceneId && S.scenes[sceneId] && !sceneId.startsWith('over_')) Object.assign(st, { scene: sceneId, bi: mode === 'play' ? Math.max(0, bi) : true });
   }
   try { sessionStorage.setItem('ns1_resume', JSON.stringify(st)); } catch {}
@@ -1803,7 +1811,7 @@ function resumeAfterReload() {   // после перезагрузки (сме�
     Promise.race([initAudio(), new Promise(r => setTimeout(r, 6000))]).then(() => {
       startScene(st.scene, st.bi);
       if (st.gm != null && shf) { if (st.shk) { shk = Object.assign(shkNew(), st.shk); shiftUI(); }   // середина часа: пульт и кто где — как были в эту минуту (час начался с начального снимка, а события до неё уже не повторятся)
-        shf.gm = st.gm; const M = shf.m0 + st.gm; for (const e of shf.ev) if (e.m < M) e.done = true; shf.miss = st.miss || 0; if (st.cam) shiftCam(st.cam); }
+        shf.gm = st.gm; const M = shf.m0 + st.gm; for (const e of shf.ev) if (e.m < M) e.done = true; shf.miss = st.miss || 0; shf.pen = st.pen != null ? st.pen : 3 * shf.miss; if (st.cam) shiftCam(st.cam); }
     }); };
 }
 const VHS_LV = [0, .32, .7], VHS_N = ['ВЫКЛ', 'СЛАБО', 'ОБЫЧНО'];   // переводятся в row()
@@ -2837,7 +2845,7 @@ function coopLobby() {
   $('cJoin').onclick = () => { COOP.name = name(); const c = ($('cCode').value || '').toUpperCase().trim(); if (c.length < 4) return;
     coopPost('/join', { room: c, name: COOP.name }).then(enter).catch(e => { $('cErr').textContent = err(e); }); };
 }
-window.__ns = { back: () => menu(), startScene, ach: id => ach(id), get achGot() { return [...achGot]; }, get musicState() { return curMusicName + (curMusic ? (curMusic.next ? ' [играет: вступление + цикл]' : ' [играет]') : ' [не играет]') + (AC ? ' ' + AC.state : ' нет звука'); }, get cam() { return camLast; }, get flags() { return flags; }, setFlags: f => { for (const k in flags) delete flags[k]; Object.assign(flags, f); LS.set('flags', flags); }, get music() { return curMusicName; }, get fin() { return !!(mode === "play" && beat && beat.fin); }, shSpeed: v => (shSpd = v), get shf() { return shf; }, get night() { return nightGet(); }, nightSet: p => { LS.set('night', Object.assign(nightGet(), p)); return nightGet(); }, nightRoll, shiftMsg: m => shiftMsg(m), tempoSet, get tempoK() { return tempoK; }, get spm() { return shf ? spmNow() : 0; }, epiLines, endScreen: th => endScreen(th), settings: () => settings(), get run() { return run; }, get shProps() { return mode === 'shift' && shf ? shiftProps() : null; }, get nowT() { return now(); }, get shk() { return shk; }, shiftCam: c => shiftCam(c), shiftLog: () => shiftLog(), shiftPanel: () => shiftPanel(), shiftBook: () => shiftBook(), get mode() { return mode; }, get scene() { return sceneId; }, skipBeat, showSms, get dbg() { return [clockT.toFixed(2), bT0.toFixed(2), bDur, bi, holding, waiting, paused, pre].join(' '); }, get audio() { return AC ? AC.state : null; },
+window.__ns = { back: () => menu(), startScene, ach: id => ach(id), get achGot() { return [...achGot]; }, get musicState() { return curMusicName + (curMusic ? (curMusic.next ? ' [играет: вступление + цикл]' : ' [играет]') : ' [не играет]') + (AC ? ' ' + AC.state : ' нет звука'); }, get cam() { return camLast; }, get flags() { return flags; }, setFlags: f => { for (const k in flags) delete flags[k]; Object.assign(flags, f); LS.set('flags', flags); }, get music() { return curMusicName; }, get fin() { return !!(mode === "play" && beat && beat.fin); }, shSpeed: v => (shSpd = v), get shf() { return shf; }, get night() { return nightGet(); }, nightSet: p => { LS.set('night', Object.assign(nightGet(), p)); return nightGet(); }, nightRoll, shiftMsg: m => shiftMsg(m), tempoSet, get tempoK() { return tempoK; }, get spm() { return shf ? spmNow() : 0; }, epiLines, endScreen: th => endScreen(th), settings: () => settings(), get run() { return run; }, get shProps() { return mode === 'shift' && shf ? shiftProps() : null; }, get nowT() { return now(); }, get shk() { return shk; }, shiftCam: c => shiftCam(c), shiftLog: () => shiftLog(), shiftPanel: () => shiftCtl(), shiftCtl: () => shiftCtl(), shiftBook: () => shiftBook(), get mode() { return mode; }, get scene() { return sceneId; }, skipBeat, showSms, get dbg() { return [clockT.toFixed(2), bT0.toFixed(2), bDur, bi, holding, waiting, paused, pre].join(' '); }, get audio() { return AC ? AC.state : null; },
   get voiceMiss() { return voiceMiss; }, set voiceMiss(v) { voiceMiss = v; }, get voiceLate() { return voiceLate; },
   // для режима проверки и инструментов: начать сцену как из меню, номер и секунда кадра, пауза, реплики, перемотка кадра на секунду (картинка, без звука)
   begin, get bi() { return bi; }, get bt() { return mode === 'play' && beat && !waiting ? Math.max(0, now() - bT0) : 0; }, get tim() { return TIM; }, pause: on => { if (!on) holdN = -1; setPause(!!on); }, get userPause() { return userPause; },

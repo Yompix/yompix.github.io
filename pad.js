@@ -236,7 +236,7 @@ function frame() {
     if (hit(BTN.B)) pressB();
     if (hit(BTN.START)) pressStart();
     if (hit(BTN.LB)) camCycle(-1); if (hit(BTN.RB)) camCycle(1);
-    if (hit(BTN.X)) shiftBtn('shLog'); if (hit(BTN.Y)) { if (inShift()) shiftBtn('shPanel'); else if (IN_GAME.includes(NS().mode) && vis($('bAuto'))) $('bAuto').click(); }
+    if (hit(BTN.X)) shiftBtn('shLog'); if (hit(BTN.Y)) { if (inShift()) shiftBtn('shCtl'); else if (IN_GAME.includes(NS().mode) && vis($('bAuto'))) $('bAuto').click(); }
     if (hit(BTN.VIEW)) { if (inShift()) shiftBtn('shBook'); else if (IN_GAME.includes(NS().mode) && vis($('bRules'))) $('bRules').click(); }
     prev = b.slice();
   } else if (prev.length) { releaseA(); prev = []; }

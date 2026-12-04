@@ -353,6 +353,7 @@ html.tv #dlg { background: rgba(6, 6, 8, .88); }
 .sh-act { position: absolute; right: calc(3 * var(--u)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: calc(2 * var(--u)); }
 .sh-act button { width: calc(24 * var(--u)); padding: calc(3.4 * var(--u)) 0; font-size: calc(3.6 * var(--u)); font-weight: 700; letter-spacing: calc(.4 * var(--u)); text-transform: uppercase; }
 .sh-act button#shLog { border-color: rgba(var(--accRGB),.7); }
+.sh-act button#shCtl b { display: block; font-size: calc(3 * var(--u)); opacity: .75; } .sh-act button#shCtl.on { border-color: rgba(120,220,140,.7); } .sh-act button#shCtl.on b { color: #8fe0a0; opacity: 1; }   /* кнопка у камеры (вместо пульта, 4 дек) */
 .sh-task { position: absolute; top: calc(4 * var(--u)); left: 50%; transform: translateX(-50%); padding: calc(1.6 * var(--u)) calc(4 * var(--u)); background: rgba(10,12,14,.75); border-left: calc(.8 * var(--u)) solid var(--acc); font-size: calc(3.2 * var(--u)); color: #ece8dc; white-space: nowrap; }
 .sh-task b { color: var(--acc); margin-right: calc(1.4 * var(--u)); }
 .sh-toast { position: absolute; top: calc(13 * var(--u)); left: 50%; transform: translateX(-50%); font-size: calc(3.4 * var(--u)); color: #ece8dc; text-shadow: 0 0 calc(2 * var(--u)) #000; opacity: 0; transition: opacity .4s; white-space: nowrap; }
@@ -497,9 +498,9 @@ body.pad #padCur.on { display: block; }
 body.pad .title .tts { font-size: 0; }
 body.pad .title .tts::after { content: 'PRESS A TO START'; font-size: calc(4 * var(--u)); }
 body.pad .sh-act button { position: relative; }
-body.pad #shLog::after, body.pad #shPanel::after { position: absolute; left: calc(-1.4 * var(--u)); top: calc(-1.4 * var(--u)); width: calc(4.4 * var(--u)); height: calc(4.4 * var(--u)); border-radius: 50%; background: #ece8dc; color: #111; font: 700 calc(2.6 * var(--u))/calc(4.4 * var(--u)) NSUI, NSCJK, Inter, Arial, sans-serif; text-align: center; letter-spacing: 0; }
+body.pad #shLog::after, body.pad #shCtl::after { position: absolute; left: calc(-1.4 * var(--u)); top: calc(-1.4 * var(--u)); width: calc(4.4 * var(--u)); height: calc(4.4 * var(--u)); border-radius: 50%; background: #ece8dc; color: #111; font: 700 calc(2.6 * var(--u))/calc(4.4 * var(--u)) NSUI, NSCJK, Inter, Arial, sans-serif; text-align: center; letter-spacing: 0; }
 body.pad #shLog::after { content: 'X'; }
-body.pad #shPanel::after { content: 'Y'; }
+body.pad #shCtl::after { content: 'Y'; }
 body.pad.land .sh-cams::before, body.pad.land .sh-cams::after { align-self: center; font: 700 calc(2.6 * var(--u))/1 NSUI, NSCJK, Inter, Arial, sans-serif; color: rgba(236,232,220,.8); padding: calc(1 * var(--u)) calc(1.4 * var(--u)); border: calc(.3 * var(--u)) solid rgba(236,232,220,.4); border-radius: calc(1.2 * var(--u)); }
 body.pad.land .sh-cams::before { content: 'LB'; }
 body.pad.land .sh-cams::after { content: 'RB'; }
@@ -673,7 +674,7 @@ body.office #mon, body.office .sh-cams, body.office #shLog { display: none; }
 /* 21 ноя: обход пешком — кнопка «Обход» только в кабинете; в обходе — «В кабинет» и «Запереть вход» у дверей */
 .sh-act button#shWalk { display: none; }
 body.office .sh-act button#shWalk { display: flex; }
-body.walking .sh-act button#shOff, body.walking #shPanel, body.walking #shBook { display: none; }
+body.walking .sh-act button#shOff, body.walking #shCtl, body.walking #shBook { display: none; }
 body.walking .sh-look { cursor: crosshair; }
 body.walking .sh-look.mon::after { display: none; }
 .sh-act button#shDoor { border-color: rgba(var(--accRGB),.9); }
@@ -903,7 +904,7 @@ body.land .studio .logo { top: 80%; }
   } catch (e) {}
 })();
 </script>
-<script src="fonts/cjk/faces.js?v=4"></script><script src="i18n.js?v=44"></script>
+<script src="fonts/cjk/faces.js?v=4"></script><script src="i18n.js?v=45"></script>
 <script src="lib/three.min.js"></script>
 <script src="lib/gltf.min.js"></script>
 <script src="lib/meshopt_decoder.js"></script>
@@ -912,7 +913,7 @@ body.land .studio .logo { top: 80%; }
 <script src="chars2.js?v=56"></script>
 <script src="scenes.js?v=102"></script>
 <script src="story.js?v=41"></script>
-<script src="engine.js?v=119"></script>
-<script src="pad.js?v=5"></script>
+<script src="engine.js?v=120"></script>
+<script src="pad.js?v=6"></script>
 </body>
 </html>
