@@ -5,7 +5,7 @@ Object.assign(window.WORLD, {
   pl: {
     ui: { nav_projects: 'Projekty', nav_support: 'Wesprzyj', projects_title: 'Wszystkie projekty', cat_all: 'Wszystko', cat_games: 'Gry', cat_mc: 'Minecraft', cat_tg: 'Telegram', cat_tools: 'Narzędzia', more: 'Szczegóły', version: 'Wersja', platforms: 'Platformy', features: 'Co w środku', how: 'Jak zacząć',
       st_live: 'Działa', st_playtest: 'Test ograniczony', st_download: 'Do pobrania', close: 'Zamknij', sup_kicker: 'Indie, bez wydawcy', sup_title: 'Pomóż wydać następną grę',
-      sup_lead: 'Każdy projekt na tej stronie robi jedna osoba. Wsparcie idzie na nagrania głosów, serwery i czas, by wydać gry na Steam i w Google Play.',
+      sup_lead: 'Każdy projekt na tej stronie robi jedna osoba. Wsparcie opłaca serwer i pomaga, by nowe gry, mody i aplikacje wychodziły szybciej.',
       w_stars: 'Gwiazdki Telegram', w_stars_d: 'Od 50 gwiazdek. Twoje imię trafi do napisów gry i na ścianę sponsorów.', w_pp: 'PayPal — w twojej walucie', w_pp_d: 'Wybierz kwotę: kartą lub PayPalem w swojej walucie.', thanks: 'DZIĘKI!', thanks_d: 'Dzięki tobie te gry powstają ❤', w_pp_other: 'inna kwota',
       w_buy: 'Kup Hush Till Six', w_buy_d: 'Gra w Google Play — najlepsze wsparcie i noc grozy dla ciebie.', w_crypto_cis: 'Z Rosji i WNP najprościej kryptowalutą (USDT) lub gwiazdkami Telegram.', w_mono: 'Skarbonka Monobank', w_mono_d: 'Dowolną kartą.',
       w_crypto: 'Krypto', w_crypto_d: 'Wysyłaj tylko w podanej sieci.', w_free: 'Obserwuj kanał', w_free_d: 'Nowości, aktualizacje i losowania kluczy. To też bardzo pomaga.', copy: 'Kopiuj', copied: 'Adres skopiowany', wall_title: 'Sponsorzy', wall_total: '%n osób · %s ★', wall_you: 'tu może być twoje imię',
@@ -32,7 +32,7 @@ Object.assign(window.WORLD, {
   tr: {
     ui: { nav_projects: 'Projeler', nav_support: 'Destek ol', projects_title: 'Tüm projeler', cat_all: 'Tümü', cat_games: 'Oyunlar', cat_mc: 'Minecraft', cat_tg: 'Telegram', cat_tools: 'Araçlar', more: 'Ayrıntılar', version: 'Sürüm', platforms: 'Platformlar', features: 'İçinde neler var', how: 'Nasıl başlanır',
       st_live: 'Yayında', st_playtest: 'Sınırlı test', st_download: 'İndirilebilir', close: 'Kapat', sup_kicker: 'Yayıncısız bağımsız stüdyo', sup_title: 'Sıradaki oyunun çıkmasına yardım et',
-      sup_lead: 'Bu sayfadaki her projeyi tek bir kişi yapıyor. Destek; seslendirmeye, sunuculara ve oyunları Steam ile Google Play’e taşıyacak zamana gidiyor.',
+      sup_lead: 'Bu sayfadaki her projeyi tek bir kişi yapıyor. Destek sunucuyu karşılıyor ve yeni oyunların, modların ve uygulamaların daha hızlı çıkmasına yardım ediyor.',
       w_stars: 'Telegram Yıldızları', w_stars_d: '50 yıldızdan başlar. Adın oyunun jeneriğine ve sponsor duvarına yazılır.', w_pp: 'PayPal — kendi para biriminde', w_pp_d: 'Bir tutar seç: kartla ya da PayPal ile kendi para biriminde öde.', thanks: 'TEŞEKKÜRLER!', thanks_d: 'Bu oyunlar senin sayende var ❤', w_pp_other: 'başka tutar',
       w_buy: 'Hush Till Six’i satın al', w_buy_d: 'Google Play’deki oyun: en iyi destek ve sana bir korku gecesi.', w_crypto_cis: 'Rusya ve BDT’den en kolayı kripto (USDT) ya da Telegram Yıldızları.', w_mono: 'Monobank kumbarası', w_mono_d: 'Herhangi bir kartla.',
       w_crypto: 'Kripto', w_crypto_d: 'Yalnızca belirtilen ağda gönder.', w_free: 'Kanalı takip et', w_free_d: 'Haberler, güncellemeler ve anahtar çekilişleri. Bu da çok yardımcı olur.', copy: 'Kopyala', copied: 'Adres kopyalandı', wall_title: 'Sponsorlar', wall_total: '%n kişi · %s ★', wall_you: 'adın burada olabilir',
@@ -59,7 +59,7 @@ Object.assign(window.WORLD, {
   zh: {
     ui: { nav_projects: '项目', nav_support: '支持我们', projects_title: '全部项目', cat_all: '全部', cat_games: '游戏', cat_mc: 'Minecraft', cat_tg: 'Telegram', cat_tools: '工具', more: '详情', version: '版本', platforms: '平台', features: '包含内容', how: '如何开始',
       st_live: '已上线', st_playtest: '限时测试', st_download: '可下载', close: '关闭', sup_kicker: '独立开发，没有发行商', sup_title: '帮助下一款游戏问世',
-      sup_lead: '本页的每个项目都由一个人完成。你的支持将用于配音、服务器，以及把游戏带上 Steam 和 Google Play 所需的时间。',
+      sup_lead: '本页的每个项目都由一个人完成。你的支持用于服务器，并让新游戏、模组和应用更快推出。',
       w_stars: 'Telegram 星星', w_stars_d: '50 颗星起。你的名字会出现在游戏片尾和赞助者墙上。', w_pp: 'PayPal——用你的货币', w_pp_d: '选择金额：用银行卡或 PayPal 以当地货币支付。', thanks: '谢谢你！', thanks_d: '是你让这些游戏成为可能 ❤', w_pp_other: '其他金额',
       w_buy: '购买 Hush Till Six', w_buy_d: 'Google Play 上的游戏：最好的支持，也给你一个恐怖之夜。', w_crypto_cis: '从俄罗斯和独联体最方便的是加密货币（USDT）或 Telegram 星星。', w_mono: 'Monobank 募捐罐', w_mono_d: '任意银行卡。',
       w_crypto: '加密货币', w_crypto_d: '请只通过标明的网络转账。', w_free: '关注频道', w_free_d: '新闻、更新和激活码抽奖。这也很有帮助。', copy: '复制', copied: '地址已复制', wall_title: '赞助者', wall_total: '%n 人 · %s ★', wall_you: '你的名字可以出现在这里',
@@ -86,7 +86,7 @@ Object.assign(window.WORLD, {
   ja: {
     ui: { nav_projects: 'プロジェクト', nav_support: '応援する', projects_title: 'すべてのプロジェクト', cat_all: 'すべて', cat_games: 'ゲーム', cat_mc: 'Minecraft', cat_tg: 'Telegram', cat_tools: 'ツール', more: '詳しく', version: 'バージョン', platforms: '対応機種', features: '中身', how: 'はじめ方',
       st_live: '公開中', st_playtest: '限定テスト', st_download: 'ダウンロード可', close: '閉じる', sup_kicker: 'パブリッシャーなしのインディー', sup_title: '次のゲームを世に出す力に',
-      sup_lead: 'このページのプロジェクトはすべて一人で作っています。いただいた応援は、ボイス収録、サーバー、そして Steam と Google Play に届けるための時間に使われます。',
+      sup_lead: 'このページのプロジェクトはすべて一人で作っています。いただいた応援はサーバー代に使われ、新しいゲーム・MOD・アプリを早く届ける力になります。',
       w_stars: 'Telegram スター', w_stars_d: '50 スターから。あなたの名前がゲームのクレジットとスポンサーの壁に載ります。', w_pp: 'PayPal——あなたの通貨で', w_pp_d: '金額を選んで、カードか PayPal で現地通貨のままお支払い。', thanks: 'ありがとう！', thanks_d: 'あなたのおかげでゲームが生まれます ❤', w_pp_other: 'ほかの金額',
       w_buy: 'Hush Till Six を買う', w_buy_d: 'Google Play のゲーム——いちばんの応援になり、あなたにはホラーな一夜を。', w_crypto_cis: 'ロシア・CIS からは暗号資産（USDT）か Telegram スターがいちばん簡単です。', w_mono: 'Monobank の募金箱', w_mono_d: 'どのカードでも。',
       w_crypto: '暗号資産', w_crypto_d: '表示されたネットワークでのみ送金してください。', w_free: 'チャンネルをフォロー', w_free_d: 'ニュース、アップデート、キーのプレゼント。これも大きな応援です。', copy: 'コピー', copied: 'アドレスをコピーしました', wall_title: 'スポンサー', wall_total: '%n 人 · %s ★', wall_you: 'ここにあなたの名前を',
@@ -113,7 +113,7 @@ Object.assign(window.WORLD, {
   ko: {
     ui: { nav_projects: '프로젝트', nav_support: '후원하기', projects_title: '모든 프로젝트', cat_all: '전체', cat_games: '게임', cat_mc: 'Minecraft', cat_tg: 'Telegram', cat_tools: '도구', more: '자세히', version: '버전', platforms: '플랫폼', features: '이런 게 들어 있어요', how: '시작하는 법',
       st_live: '서비스 중', st_playtest: '한정 테스트', st_download: '다운로드 가능', close: '닫기', sup_kicker: '퍼블리셔 없는 인디', sup_title: '다음 게임이 나올 수 있게 도와주세요',
-      sup_lead: '이 페이지의 모든 프로젝트는 한 사람이 만듭니다. 후원은 더빙, 서버, 그리고 게임을 Steam과 Google Play에 내놓을 시간에 쓰입니다.',
+      sup_lead: '이 페이지의 모든 프로젝트는 한 사람이 만듭니다. 후원은 서버 비용에 쓰이고, 새 게임·모드·앱이 더 빨리 나오도록 돕습니다.',
       w_stars: 'Telegram 스타', w_stars_d: '50 스타부터. 이름이 게임 크레딧과 후원자 벽에 올라가요.', w_pp: 'PayPal — 내 통화로', w_pp_d: '금액을 고르고 카드나 PayPal로 현지 통화로 결제하세요.', thanks: '고마워요!', thanks_d: '덕분에 이 게임들이 만들어져요 ❤', w_pp_other: '다른 금액',
       w_buy: 'Hush Till Six 구매', w_buy_d: 'Google Play의 게임 — 가장 좋은 후원이자 당신을 위한 공포의 밤.', w_crypto_cis: '러시아·CIS에서는 암호화폐(USDT)나 Telegram 스타가 가장 쉬워요.', w_mono: 'Monobank 모금함', w_mono_d: '어떤 카드로도.',
       w_crypto: '암호화폐', w_crypto_d: '표시된 네트워크로만 보내세요.', w_free: '채널 팔로우', w_free_d: '소식, 업데이트, 키 추첨. 이것도 큰 도움이 돼요.', copy: '복사', copied: '주소를 복사했어요', wall_title: '후원자', wall_total: '%n명 · %s ★', wall_you: '여기에 당신의 이름이',

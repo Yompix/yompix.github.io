@@ -5,7 +5,7 @@
   const L = {
     kk: {
       ui: ['Жобалар', 'Қолдау', 'Барлық жобалар', 'Барлығы', 'Ойындар', 'Minecraft', 'Telegram', 'Құралдар', 'Толығырақ', 'Нұсқа', 'Платформалар', 'Ішінде не бар', 'Қалай бастау керек', 'Жұмыс істейді', 'Плейтест', 'Жүктеп алуға болады', 'Жабу',
-        'Баспагерсіз инди', 'Келесі ойынды шығаруға көмектесіңіз', 'Бұл беттегі барлық жобаны бір адам жасайды. Қолдау дыбыстауға, серверлерге және ойындарды Steam мен Google Play-ге жеткізуге уақыт табуға жұмсалады.',
+        'Баспагерсіз инди', 'Келесі ойынды шығаруға көмектесіңіз', 'Бұл беттегі барлық жобаны бір адам жасайды. Қолдау серверге және жаңа ойындар, модтар мен қосымшалардың тезірек шығуына жұмсалады.',
         'Telegram жұлдыздары', '50 жұлдыздан бастап. Атыңыз ойын титрлеріне және демеушілер қабырғасына түседі.', 'Monobank банкасы', 'Кез келген банк картасымен.', 'Криптовалюта', 'Тек көрсетілген желі арқылы жіберіңіз.',
         'Арнаға жазылу', 'Жаңалықтар, жаңартулар және кілттер ұтыс ойындары. Бұл да көп көмектеседі.', 'Көшіру', 'Мекенжай көшірілді', 'Демеушілер', '%n адам · %s ★', 'мұнда сіздің атыңыз болуы мүмкін', 'Байланыс — Discord:', 'Лақап ат көшірілді', 'Press Start 2P, Handjet және Inter қаріптері (SIL OFL)'],
       hts: ['Интерактивті қорқынышты ойын', 'Жауап берме. Ашпа. Сағат алтыны күт.', '«Горизонт» бизнес-орталығындағы күзетшінің алғашқы түнгі ауысымы. Үш ереже, бақылау камералары — және ереже бұзылғанда не болатыны.',
@@ -23,7 +23,7 @@
     },
     be: {
       ui: ['Праекты', 'Падтрымаць', 'Усе праекты', 'Усе', 'Гульні', 'Minecraft', 'Telegram', 'Інструменты', 'Падрабязней', 'Версія', 'Платформы', 'Што ўнутры', 'Як пачаць', 'Працуе', 'Плэйтэст', 'Можна спампаваць', 'Закрыць',
-        'Інды без выдаўца', 'Дапамажыце выпусціць наступную гульню', 'Усе праекты на гэтай старонцы робіць адзін чалавек. Падтрымка ідзе на агучку, серверы і час, каб давесці гульні да Steam і Google Play.',
+        'Інды без выдаўца', 'Дапамажыце выпусціць наступную гульню', 'Усе праекты на гэтай старонцы робіць адзін чалавек. Падтрымка ідзе на сервер і на тое, каб новыя гульні, моды і праграмы выходзілі хутчэй.',
         'Зоркі Telegram', 'Ад 50 зорак. Ваша імя трапіць у тытры гульні і на сцяну спонсараў.', 'Слоік Monobank', 'Любой банкаўскай картай.', 'Крыптавалюта', 'Адпраўляйце толькі ў пазначанай сетцы.',
         'Падпісацца на канал', 'Навіны, абнаўленні і розыгрышы ключоў. Гэта таксама вельмі дапамагае.', 'Капіяваць', 'Адрас скапіяваны', 'Спонсары', '%n чал. · %s ★', 'тут можа быць ваша імя', 'Сувязь — Discord:', 'Нік скапіяваны', 'шрыфты Press Start 2P, Handjet і Inter (SIL OFL)'],
       hts: ['Інтэрактыўны хорар', 'Не адказвай. Не адчыняй. Дачакайся шостай.', 'Першая начная змена ахоўніка ў бізнес-цэнтры «Гарызонт». Тры правілы, камеры назірання — і тое, што адбываецца, калі правіла парушана.',
@@ -41,7 +41,7 @@
     },
     ky: {
       ui: ['Долбоорлор', 'Колдоо', 'Бардык долбоорлор', 'Баары', 'Оюндар', 'Minecraft', 'Telegram', 'Куралдар', 'Кененирээк', 'Версия', 'Платформалар', 'Ичинде эмне бар', 'Кантип баштоо керек', 'Иштейт', 'Плейтест', 'Жүктөп алса болот', 'Жабуу',
-        'Басмаканасыз инди', 'Кийинки оюнду чыгарууга жардам бериңиз', 'Бул барактагы бардык долбоорлорду бир адам жасайт. Колдоо үн коюуга, серверлерге жана оюндарды Steam менен Google Play’ге жеткирүүгө убакытка жумшалат.',
+        'Басмаканасыз инди', 'Кийинки оюнду чыгарууга жардам бериңиз', 'Бул барактагы бардык долбоорлорду бир адам жасайт. Колдоо серверге жана жаңы оюндар, моддор жана тиркемелер тезирээк чыгышына жумшалат.',
         'Telegram жылдыздары', '50 жылдыздан баштап. Атыңыз оюндун титрлерине жана демөөрчүлөр дубалына түшөт.', 'Monobank банкасы', 'Каалаган банк картасы менен.', 'Криптовалюта', 'Көрсөтүлгөн тармак аркылуу гана жөнөтүңүз.',
         'Каналга жазылуу', 'Жаңылыктар, жаңыртуулар жана ачкычтардын оюндары. Бул да абдан жардам берет.', 'Көчүрүү', 'Дарек көчүрүлдү', 'Демөөрчүлөр', '%n киши · %s ★', 'бул жерде сиздин атыңыз болушу мүмкүн', 'Байланыш — Discord:', 'Ник көчүрүлдү', 'Press Start 2P, Handjet жана Inter шрифттери (SIL OFL)'],
       hts: ['Интерактивдүү коркунучтуу оюн', 'Жооп бербе. Ачпа. Саат алтыны күт.', '«Горизонт» бизнес-борборундагы кароолчунун биринчи түнкү кезмети. Үч эреже, байкоо камералары — жана эреже бузулганда эмне болору.',
@@ -59,7 +59,7 @@
     },
     uz: {
       ui: ['Loyihalar', 'Qo‘llab-quvvatlash', 'Barcha loyihalar', 'Hammasi', 'O‘yinlar', 'Minecraft', 'Telegram', 'Vositalar', 'Batafsil', 'Versiya', 'Platformalar', 'Ichida nima bor', 'Qanday boshlash', 'Ishlayapti', 'Pleytest', 'Yuklab olish mumkin', 'Yopish',
-        'Nashriyotsiz indi', 'Keyingi o‘yinni chiqarishga yordam bering', 'Bu sahifadagi barcha loyihalarni bir kishi yaratadi. Yordam ovozlashtirish, serverlar va o‘yinlarni Steam va Google Play’ga yetkazish uchun vaqtga sarflanadi.',
+        'Nashriyotsiz indi', 'Keyingi o‘yinni chiqarishga yordam bering', 'Bu sahifadagi barcha loyihalarni bir kishi yaratadi. Yordam serverga va yangi o‘yinlar, modlar va ilovalar tezroq chiqishiga sarflanadi.',
         'Telegram yulduzlari', '50 yulduzdan boshlab. Ismingiz o‘yin titrlariga va homiylar devoriga tushadi.', 'Monobank bankasi', 'Istalgan bank kartasi bilan.', 'Kriptovalyuta', 'Faqat ko‘rsatilgan tarmoqda yuboring.',
         'Kanalga obuna bo‘lish', 'Yangiliklar, yangilanishlar va kalit o‘yinlari. Bu ham juda yordam beradi.', 'Nusxalash', 'Manzil nusxalandi', 'Homiylar', '%n kishi · %s ★', 'bu yerda sizning ismingiz bo‘lishi mumkin', 'Aloqa — Discord:', 'Taxallus nusxalandi', 'Press Start 2P, Handjet va Inter shriftlari (SIL OFL)'],
       hts: ['Interaktiv dahshat o‘yini', 'Javob berma. Ochma. Soat oltigacha kut.', '«Gorizont» biznes-markazida qorovulning birinchi tungi smenasi. Uchta qoida, kuzatuv kameralari — va qoida buzilganda nima bo‘lishi.',
@@ -77,7 +77,7 @@
     },
     tg: {
       ui: ['Лоиҳаҳо', 'Дастгирӣ', 'Ҳамаи лоиҳаҳо', 'Ҳама', 'Бозиҳо', 'Minecraft', 'Telegram', 'Абзорҳо', 'Муфассал', 'Версия', 'Платформаҳо', 'Дар дохил чӣ ҳаст', 'Чӣ тавр оғоз кардан', 'Кор мекунад', 'Плейтест', 'Боргирӣ мумкин', 'Пӯшидан',
-        'Инди бе нашриёт', 'Ба баровардани бозии навбатӣ кӯмак кунед', 'Ҳамаи лоиҳаҳои ин саҳифаро як нафар месозад. Дастгирӣ ба садогузорӣ, серверҳо ва вақт барои расонидани бозиҳо ба Steam ва Google Play сарф мешавад.',
+        'Инди бе нашриёт', 'Ба баровардани бозии навбатӣ кӯмак кунед', 'Ҳамаи лоиҳаҳои ин саҳифаро як нафар месозад. Дастгирӣ ба сервер ва ба зудтар баромадани бозиҳо, модҳо ва барномаҳои нав сарф мешавад.',
         'Ситораҳои Telegram', 'Аз 50 ситора. Номи шумо ба титрҳои бозӣ ва девори сарпарастон дохил мешавад.', 'Бонкаи Monobank', 'Бо ҳар корти бонкӣ.', 'Криптоасъор', 'Танҳо дар шабакаи нишондодашуда фиристед.',
         'Обуна ба канал', 'Хабарҳо, навсозиҳо ва бозии калидҳо. Ин ҳам хеле кӯмак мекунад.', 'Нусха бардоштан', 'Суроға нусха шуд', 'Сарпарастон', '%n нафар · %s ★', 'дар ин ҷо метавонад номи шумо бошад', 'Алоқа — Discord:', 'Ник нусха шуд', 'ҳуруфоти Press Start 2P, Handjet ва Inter (SIL OFL)'],
       hts: ['Бозии даҳшатноки интерактивӣ', 'Ҷавоб надеҳ. Накушо. То соати шаш интизор шав.', 'Аввалин навбати шабонаи посбон дар маркази тиҷоратии «Горизонт». Се қоида, камераҳои назорат — ва он чи ҳангоми вайрон шудани қоида рӯй медиҳад.',
@@ -95,7 +95,7 @@
     },
     tk: {
       ui: ['Taslamalar', 'Goldamak', 'Ähli taslamalar', 'Hemmesi', 'Oýunlar', 'Minecraft', 'Telegram', 'Gurallar', 'Jikme-jik', 'Wersiýa', 'Platformalar', 'Içinde näme bar', 'Nädip başlamaly', 'Işleýär', 'Pleýtest', 'Ýüklemek bolýar', 'Ýapmak',
-        'Neşirýatsyz indi', 'Indiki oýny çykarmaga kömek ediň', 'Bu sahypadaky ähli taslamalary bir adam edýär. Goldaw sesli ýazga, serwerlere we oýunlary Steam we Google Play-e ýetirmek üçin wagta gidýär.',
+        'Neşirýatsyz indi', 'Indiki oýny çykarmaga kömek ediň', 'Bu sahypadaky ähli taslamalary bir adam edýär. Goldaw serwere we täze oýunlaryň, modlaryň we programmalaryň has çalt çykmagyna gidýär.',
         'Telegram ýyldyzlary', '50 ýyldyzdan başlap. Adyňyz oýnuň titrlerine we hemaýatkärler diwaryna düşer.', 'Monobank bankasy', 'Islendik bank kartasy bilen.', 'Kriptowalýuta', 'Diňe görkezilen tor arkaly iberiň.',
         'Kanala ýazylmak', 'Täzelikler, täzelenmeler we açar bäsleşikleri. Bu hem köp kömek edýär.', 'Göçürmek', 'Salgy göçürildi', 'Hemaýatkärler', '%n adam · %s ★', 'bu ýerde siziň adyňyz bolup biler', 'Aragatnaşyk — Discord:', 'Lakam göçürildi', 'Press Start 2P, Handjet we Inter şriftleri (SIL OFL)'],
       hts: ['Interaktiw elhenç oýun', 'Jogap berme. Açma. Sagat alta çenli garaş.', '«Gorizont» işewürlik merkezinde garawulyň ilkinji gijeki smenasy. Üç düzgün, gözegçilik kameralary — we düzgün bozulanda näme bolýandygy.',
@@ -113,7 +113,7 @@
     },
     hy: {
       ui: ['Նախագծեր', 'Աջակցել', 'Բոլոր նախագծերը', 'Բոլորը', 'Խաղեր', 'Minecraft', 'Telegram', 'Գործիքներ', 'Մանրամասն', 'Տարբերակ', 'Հարթակներ', 'Ինչ կա ներսում', 'Ինչպես սկսել', 'Աշխատում է', 'Փլեյթեսթ', 'Կարելի է ներբեռնել', 'Փակել',
-        'Ինդի առանց հրատարակչի', 'Օգնեք թողարկել հաջորդ խաղը', 'Այս էջի բոլոր նախագծերը ստեղծում է մեկ մարդ։ Աջակցությունը գնում է ձայնագրությանը, սերվերներին և ժամանակին՝ խաղերը մինչև Steam և Google Play հասցնելու համար։',
+        'Ինդի առանց հրատարակչի', 'Օգնեք թողարկել հաջորդ խաղը', 'Այս էջի բոլոր նախագծերը ստեղծում է մեկ մարդ։ Աջակցությունը գնում է սերվերին և նրան, որ նոր խաղերը, մոդերն ու հավելվածները ավելի արագ թողարկվեն։',
         'Telegram աստղեր', '50 աստղից։ Ձեր անունը կհայտնվի խաղի տիտրերում և հովանավորների պատին։', 'Monobank բանկա', 'Ցանկացած բանկային քարտով։', 'Կրիպտոարժույթ', 'Ուղարկեք միայն նշված ցանցով։',
         'Բաժանորդագրվել ալիքին', 'Նորություններ, թարմացումներ և բանալիների խաղարկություններ։ Սա նույնպես շատ է օգնում։', 'Պատճենել', 'Հասցեն պատճենվեց', 'Հովանավորներ', '%n մարդ · %s ★', 'այստեղ կարող է լինել ձեր անունը', 'Կապ — Discord:', 'Մականունը պատճենվեց', 'Press Start 2P, Handjet և Inter տառատեսակներ (SIL OFL)'],
       hts: ['Ինտերակտիվ սարսափ խաղ', 'Մի պատասխանիր։ Մի բացիր։ Սպասիր մինչև ժամը վեցը։', 'Պահակի առաջին գիշերային հերթափոխը «Հորիզոն» բիզնես կենտրոնում։ Երեք կանոն, տեսախցիկներ՝ և այն, ինչ տեղի է ունենում, երբ կանոնը խախտվում է։',
@@ -131,7 +131,7 @@
     },
     az: {
       ui: ['Layihələr', 'Dəstək ol', 'Bütün layihələr', 'Hamısı', 'Oyunlar', 'Minecraft', 'Telegram', 'Alətlər', 'Ətraflı', 'Versiya', 'Platformalar', 'İçində nə var', 'Necə başlamaq', 'İşləyir', 'Pleytest', 'Yükləmək olar', 'Bağla',
-        'Naşirsiz indi', 'Növbəti oyunu buraxmağa kömək edin', 'Bu səhifədəki bütün layihələri bir nəfər hazırlayır. Dəstək səsləndirməyə, serverlərə və oyunları Steam və Google Play-ə çatdırmaq üçün vaxta gedir.',
+        'Naşirsiz indi', 'Növbəti oyunu buraxmağa kömək edin', 'Bu səhifədəki bütün layihələri bir nəfər hazırlayır. Dəstək serverə və yeni oyunların, modların və tətbiqlərin daha tez çıxmasına gedir.',
         'Telegram ulduzları', '50 ulduzdan. Adınız oyunun titrlərinə və sponsorlar divarına düşəcək.', 'Monobank bankası', 'İstənilən bank kartı ilə.', 'Kriptovalyuta', 'Yalnız göstərilən şəbəkədə göndərin.',
         'Kanala abunə ol', 'Xəbərlər, yeniləmələr və açar çəkilişləri. Bu da çox kömək edir.', 'Kopyala', 'Ünvan kopyalandı', 'Sponsorlar', '%n nəfər · %s ★', 'burada sizin adınız ola bilər', 'Əlaqə — Discord:', 'Ləqəb kopyalandı', 'Press Start 2P, Handjet və Inter şriftləri (SIL OFL)'],
       hts: ['İnteraktiv qorxu oyunu', 'Cavab vermə. Açma. Saat altını gözlə.', '«Qorizont» biznes mərkəzində mühafizəçinin ilk gecə növbəsi. Üç qayda, müşahidə kameraları — və qayda pozulanda baş verənlər.',
@@ -149,7 +149,7 @@
     },
     ro: {
       ui: ['Proiecte', 'Susține', 'Toate proiectele', 'Toate', 'Jocuri', 'Minecraft', 'Telegram', 'Instrumente', 'Detalii', 'Versiune', 'Platforme', 'Ce conține', 'Cum să începi', 'Funcționează', 'Playtest', 'Disponibil pentru descărcare', 'Închide',
-        'Indie fără editor', 'Ajută la lansarea următorului joc', 'Toate proiectele de pe această pagină sunt făcute de un singur om. Sprijinul merge spre dublaj, servere și timpul necesar pentru a aduce jocurile pe Steam și Google Play.',
+        'Indie fără editor', 'Ajută la lansarea următorului joc', 'Toate proiectele de pe această pagină sunt făcute de un singur om. Sprijinul plătește serverul și ajută ca jocurile, modurile și aplicațiile noi să apară mai repede.',
         'Stele Telegram', 'De la 50 de stele. Numele tău apare în genericul jocului și pe peretele sponsorilor.', 'Borcan Monobank', 'Cu orice card bancar.', 'Criptomonede', 'Trimite doar prin rețeaua indicată.',
         'Abonează-te la canal', 'Noutăți, actualizări și concursuri cu chei. Și asta ajută mult.', 'Copiază', 'Adresa a fost copiată', 'Sponsori', '%n oameni · %s ★', 'aici poate fi numele tău', 'Contact — Discord:', 'Numele a fost copiat', 'fonturi Press Start 2P, Handjet și Inter (SIL OFL)'],
       hts: ['Horror interactiv', 'Nu răspunde. Nu deschide. Așteaptă până la șase.', 'Prima tură de noapte a unui paznic în centrul de afaceri „Horizon”. Trei reguli, camere de supraveghere — și ce se întâmplă când o regulă e încălcată.',

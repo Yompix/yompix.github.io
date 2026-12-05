@@ -142,11 +142,11 @@
   var q = (/[?&]lang=([a-z]{2})/.exec(location.search) || [])[1]; if (q) L.unshift(q);
   var has = function (re) { return L.some(function (c) { return re.test(c); }); };
   var cis = /^(Asia\/(Almaty|Qostanay|Aqtobe|Aqtau|Atyrau|Oral|Qyzylorda|Bishkek|Tashkent|Samarkand|Dushanbe|Ashgabat|Yerevan|Baku)|Europe\/(Minsk|Chisinau))$/.test(tz) || has(/^(kk|be|ky|uz|tg|tk|hy|az|ro)$/);
-  if (cis) document.write('<script src="i18n-cis.js?v=21"><\/script>');
-  if (has(/^(de|es|fr|it|pt)$/)) document.write('<script src="i18n-world1.js?v=3"><\/script>');
-  if (has(/^(pl|tr|zh|ja|ko)$/)) document.write('<script src="i18n-world2.js?v=3"><\/script>'); })();
+  if (cis) document.write('<script src="i18n-cis.js?v=22"><\/script>');
+  if (has(/^(de|es|fr|it|pt)$/)) document.write('<script src="i18n-world1.js?v=4"><\/script>');
+  if (has(/^(pl|tr|zh|ja|ko)$/)) document.write('<script src="i18n-world2.js?v=4"><\/script>'); })();
 </script>
-<script src="store-i18n.js?v=3"></script>
+<script src="store-i18n.js?v=4"></script>
 <script src="app.js?v=32"></script>
 </body>
 </html>

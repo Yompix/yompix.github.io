@@ -53,9 +53,9 @@ const UI = {
   sup_kicker: { ru: 'Инди без издателя', uk: 'Інді без видавця', en: 'Indie, no publisher' },
   sup_title: { ru: 'Помогите выпустить следующую игру', uk: 'Допоможіть випустити наступну гру', en: 'Help ship the next game' },
   sup_lead: {
-    ru: 'Все проекты на этой странице делает один человек. Поддержка идёт на озвучку, сервера и время, чтобы довести игры до Steam и Google Play.',
-    uk: 'Усі проєкти на цій сторінці робить одна людина. Підтримка йде на озвучку, сервери й час, щоб довести ігри до Steam і Google Play.',
-    en: 'Every project on this page is made by one person. Support goes to voice acting, servers and the time to bring the games to Steam and Google Play.' },
+    ru: 'Все проекты на этой странице делает один человек. Поддержка идёт на сервер и на то, чтобы новые игры, моды и приложения выходили быстрее.',
+    uk: 'Усі проєкти на цій сторінці робить одна людина. Підтримка йде на сервер і на те, щоб нові ігри, моди й застосунки виходили швидше.',
+    en: 'Every project on this page is made by one person. Support pays for the server and helps new games, mods and apps come out faster.' },
   w_stars: { ru: 'Звёзды Telegram', uk: 'Зірки Telegram', en: 'Telegram Stars' },
   w_stars_d: { ru: 'От 50 звёзд. Ваше имя попадёт в титры игры и на стену спонсоров.', uk: 'Від 50 зірок. Ваше ім’я потрапить у титри гри й на стіну спонсорів.', en: 'From 50 Stars. Your name goes into the game credits and onto the sponsor wall.' },
   reg_ua: { ru: 'Украина', uk: 'Україна', en: 'Ukraine' },
