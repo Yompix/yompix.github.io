@@ -622,3 +622,50 @@ body:not([data-page="projects"]) main > .block:first-of-type, body:not([data-pag
 @media (max-width: 1000px) { .sup-extra { grid-template-columns: 1fr; } .nudge { left: 16px; right: 16px; width: auto; bottom: calc(76px + env(safe-area-inset-bottom)); } }
 @media (max-width: 640px) { .sh-rev { padding: 24px 20px; } .goal, .perks { padding: 18px; } }
 @media (max-width: 640px) { .nudge { top: calc(12px + env(safe-area-inset-top)); bottom: auto; transform: translateY(-20px); } .nudge.on { transform: none; } }
+
+/* ---------- 6 дек: кошелёк и предметы профиля (рамки, фоны, цвет ника) ---------- */
+.pass-chip .wbal { padding-left: 8px; margin-left: 2px; box-shadow: inset 1px 0 0 var(--line2); color: #ffd23f; }
+.pass-chip:hover .wbal { color: #000; }
+.lib .pass { grid-row: span 2; }
+.lib .wallet { grid-column: 2; --px: 10px; padding: 26px; background: rgba(12, 12, 12, .88); box-shadow: inset 0 0 0 1px rgba(255, 210, 63, .45); }
+.wal-head { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: end; justify-content: space-between; }
+.wal-bal small { display: block; font: 500 18px/1 Pixel, Inter, sans-serif; color: var(--mute); text-transform: uppercase; letter-spacing: .06em; }
+.wal-bal b { display: block; font: 400 40px/1.1 Arcade, monospace; color: #ffd23f; margin-top: 6px; }
+.wal-act { display: flex; flex-wrap: wrap; gap: 10px; }
+.wal-note { margin: 18px 0 4px; color: #bdbdb8; font-size: 14px; line-height: 1.5; max-width: 860px; }
+#walmsg.warn { color: #ffd23f; }
+.wal-shop { margin: 22px 0 4px; font: 400 22px/1.2 Arcade, monospace; overflow-wrap: anywhere; }
+.wal-g h4 { margin: 18px 0 10px; font: 500 20px/1 Pixel, Inter, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: #cfcfcb; }
+.wal-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.wal-it { --px: 5px; display: grid; gap: 8px; justify-items: center; text-align: center; padding: 14px 10px 12px; background: rgba(255, 255, 255, .03); box-shadow: inset 0 0 0 1px var(--line); min-width: 0; }
+.wal-it.on { box-shadow: inset 0 0 0 2px #ffd23f; }
+.wal-it b { font: 600 20px/1.1 Pixel, Inter, sans-serif; overflow-wrap: anywhere; }
+.wal-it small { color: var(--mute); font-size: 13px; }
+.wal-it .btn { width: 100%; justify-content: center; padding: 10px 8px; font-size: 19px; white-space: normal; overflow-wrap: anywhere; }
+.wal-it .btn.sure { background: #ffd23f; color: #000; }
+.wal-prev { height: 64px; display: grid; place-items: center; width: 100%; }
+.wal-prev .ava { width: 52px; height: 52px; }
+.wal-bgp { display: block; width: 100%; height: 60px; box-shadow: inset 0 0 0 1px var(--line2); }
+.wal-nick { font: 600 22px/1.1 Inter, sans-serif; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* рамки */
+.ava.fr { --c: #fff; }
+.ava.fr.f_neon { box-shadow: 0 0 0 2px #39ff14, 0 0 14px #39ff14 !important; }
+.ava.fr.f_fire { box-shadow: 0 0 0 2px #ff5a1f, 0 0 0 4px #ffb41f, 0 0 18px rgba(255, 90, 31, .8) !important; animation: frFire 1.1s steps(3) infinite; }
+.ava.fr.f_ice { box-shadow: 0 0 0 2px #bff3ff, 0 0 0 4px #4fc3f7, 0 0 16px rgba(79, 195, 247, .7) !important; }
+.ava.fr.f_rainbow { box-shadow: 0 0 0 3px #ff3b5c !important; animation: frRain 2.4s steps(6) infinite; }
+@keyframes frFire { 50% { box-shadow: 0 0 0 2px #ffb41f, 0 0 0 4px #ff5a1f, 0 0 24px rgba(255, 180, 31, .9); } }
+@keyframes frRain { 0%, 100% { box-shadow: 0 0 0 3px #ff3b5c; } 17% { box-shadow: 0 0 0 3px #ffb41f; } 33% { box-shadow: 0 0 0 3px #ffe23f; } 50% { box-shadow: 0 0 0 3px #39ff14; } 67% { box-shadow: 0 0 0 3px #4fc3f7; } 83% { box-shadow: 0 0 0 3px #b05cff; } }
+/* фоны: карточка профиля, превью и отзывы */
+.bg-b_city { background: linear-gradient(180deg, transparent 62%, rgba(5, 5, 5, .9) 62% 64%, transparent 64%), repeating-linear-gradient(90deg, #161032 0 18px, #0e0a22 18px 30px, #1d1440 30px 44px), linear-gradient(180deg, #0b0f2e, #2a1240) !important; background-size: 100% 100%, 100% 38%, 100% 100% !important; background-position: 0 0, 0 100%, 0 0 !important; background-repeat: no-repeat !important; }
+.bg-b_stars { background: radial-gradient(1px 1px at 12% 20%, #fff 99%, transparent), radial-gradient(1px 1px at 38% 70%, #fff 99%, transparent), radial-gradient(2px 2px at 64% 30%, #ffe9a8 99%, transparent), radial-gradient(1px 1px at 82% 62%, #fff 99%, transparent), radial-gradient(1px 1px at 22% 86%, #cfe8ff 99%, transparent), radial-gradient(2px 2px at 92% 14%, #fff 99%, transparent), linear-gradient(180deg, #05071a, #10183a) !important; background-size: 160px 120px, 160px 120px, 160px 120px, 160px 120px, 160px 120px, 160px 120px, 100% 100% !important; }
+.bg-b_matrix { background: repeating-linear-gradient(180deg, rgba(57, 255, 20, .16) 0 2px, transparent 2px 9px), repeating-linear-gradient(90deg, rgba(57, 255, 20, .1) 0 3px, transparent 3px 17px), #021006 !important; }
+.rev.bg-b_city, .rev.bg-b_stars, .rev.bg-b_matrix { background-blend-mode: normal; }
+/* цвет ника */
+.nc-c_pink { color: #ff6ec7 !important; } .nc-c_cyan { color: #4fe3ff !important; } .nc-c_lime { color: #b6ff3b !important; }
+@media (prefers-reduced-motion: reduce) { .ava.fr { animation: none !important; } }
+@media (max-width: 1000px) { .lib .wallet { grid-column: auto; } .lib .pass { grid-row: auto; } }
+@media (max-width: 760px) {
+  .lib .wallet { padding: 20px 16px; }
+  .wal-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wal-act { width: 100%; } .wal-act .btn { flex: 1 1 auto; justify-content: center; }
+}

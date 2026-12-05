@@ -521,11 +521,11 @@
   ];
   const spr = (rows, c) => '<svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true">' + rows.split(',').map((r, y) => r.split('').map((b, x) => (b === '1' ? '<rect x="' + x + '" y="' + y + '" width="1" height="1"/>' : '')).join('')).join('') + '</svg>';
   /* аватар — симметричный пиксельный узор из ника (у каждого свой) */
-  function avatar(seed, gold) {
+  function avatar(seed, gold, eq) {
     let h = 2166136261; for (const ch of String(seed || 'Yompix')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
     let r = '';
     for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) if ((h >>> (y * 3 + x)) & 1) { r += '<rect x="' + (x + 1) + '" y="' + (y + 1) + '" width="1" height="1"/>'; if (x < 2) r += '<rect x="' + (5 - x) + '" y="' + (y + 1) + '" width="1" height="1"/>'; }
-    return '<svg class="ava' + (gold ? ' gold' : '') + '" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><rect width="7" height="7" class="ava-bg"/>' + r + '</svg>';
+    return '<svg class="ava' + (gold ? ' gold' : '') + (eq && eq.frame ? ' fr ' + eq.frame : '') + '" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><rect width="7" height="7" class="ava-bg"/>' + r + '</svg>';
   }
   function gain(n) {
     const l0 = lvlOf(me.xp);
@@ -584,8 +584,10 @@
     const box = $('#pass'); if (!box) return;
     const l = lvlOf(me.xp), a = xpAt(l), b = xpAt(l + 1), pct = Math.round(((me.xp - a) / (b - a)) * 100);
     box.classList.toggle('gold', sup > 0);
-    box.innerHTML = '<div class="pass-top">' + avatar(me.nick, sup > 0) + '<div><div class="kicker">' + esc(t('pass_title')) + '</div>' +
-      '<label class="nick"><span class="sr">' + esc(t('pass_name')) + '</span><input id="nick" maxlength="20" autocomplete="off" spellcheck="false" placeholder="' + esc(t('pass_name')) + '" value="' + esc(me.nick) + '"></label></div>' +
+    [...box.classList].filter((c) => c.indexOf('bg-') === 0).forEach((c) => box.classList.remove(c));
+    if (wal.equip.bg) box.classList.add('bg-' + wal.equip.bg);
+    box.innerHTML = '<div class="pass-top">' + avatar(me.nick, sup > 0, wal.equip) + '<div><div class="kicker">' + esc(t('pass_title')) + '</div>' +
+      '<label class="nick"><span class="sr">' + esc(t('pass_name')) + '</span><input id="nick"' + (wal.equip.color ? ' class="nc-' + wal.equip.color + '"' : '') + ' maxlength="20" autocomplete="off" spellcheck="false" placeholder="' + esc(t('pass_name')) + '" value="' + esc(me.nick) + '"></label></div>' +
       '<div class="lvl"><small>' + esc(t('pass_lvl')) + '</small><b>' + l + '</b></div></div>' +
       '<div class="xpbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i><span>' + esc(t('pass_xp')) + ' ' + me.xp + ' / ' + b + '</span></div>' +
       '<div class="badges">' + BADGES.map((x) => { const on = me.badges.indexOf(x[0]) >= 0;
@@ -595,11 +597,11 @@
       '<details class="move"' + (acct && box.dataset.mv === '1' ? ' open' : '') + ' id="mvcode"><summary>' + esc(t('sync_move')) + '</summary>' +
         (acct ? '<p>' + esc(t('sync_code')) + '</p><div class="code"><code>' + esc(acct.id + '.' + acct.key) + '</code><button class="btn btn-o" type="button" data-copycode>' + esc(t('copy_code')) + '</button></div><p class="pass-hint">' + esc(t('sync_keep')) + '</p>' : '<p class="pass-hint">' + esc(t('rev_load')) + '</p>') + '</details>' +
       '<details class="move"><summary>' + esc(t('sync_enter')) + '</summary><div class="code"><input id="codein" autocomplete="off" spellcheck="false" placeholder="xxxxxxxxxxxx.xxxxxxxx…"><button class="btn btn-w" type="button" id="codego">' + esc(t('sync_apply')) + '</button></div><p class="pass-hint" id="codemsg"></p></details>';
-    syncLine();
+    syncLine(); renderWallet();
     const mv = $('#mvcode'); mv.addEventListener('toggle', () => { box.dataset.mv = mv.open ? '1' : ''; if (mv.open && !acct) ensureAcct().then(renderLib, () => { cloud = 'off'; syncLine(); }); });
     $('#codego').onclick = () => useCode($('#codein').value);
     const n = $('#nick');
-    n.addEventListener('input', () => { me.nick = n.value.slice(0, 20); save(); const av = box.querySelector('.ava'); if (av) av.outerHTML = avatar(me.nick, sup > 0); passChip(); });
+    n.addEventListener('input', () => { me.nick = n.value.slice(0, 20); save(); const av = box.querySelector('.ava'); if (av) av.outerHTML = avatar(me.nick, sup > 0, wal.equip); passChip(); });
     const tabs = [['mine', 'lib_mine', me.own], ['wish', 'lib_wish', me.wish], ['recent', 'lib_recent', me.recent]];
     $('#libtabs').innerHTML = tabs.map((x) => '<button class="' + (x[0] === libTab ? 'on' : '') + '" data-libtab="' + x[0] + '">' + esc(t(x[1])) + ' <small>' + x[2].length + '</small></button>').join('');
     const list = tabs.filter((x) => x[0] === libTab)[0][2].map(P).filter(Boolean);
@@ -608,7 +610,7 @@
   }
   function passChip() {
     const c = $('#passchip'); if (!c) return;
-    c.innerHTML = avatar(me.nick, sup > 0) + '<b>LV ' + lvlOf(me.xp) + '</b>';
+    c.innerHTML = avatar(me.nick, sup > 0, wal.equip) + '<b>LV ' + lvlOf(me.xp) + '</b>' + (acct ? '<span class="wbal">⭐ ' + wal.bal + '</span>' : '');
     c.title = t('pass_title'); c.setAttribute('aria-label', t('pass_title') + ' — ' + t('pass_lvl') + ' ' + lvlOf(me.xp));
   }
 
@@ -620,6 +622,59 @@
   try { const a = JSON.parse(localStorage.getItem('yg_acc') || 'null'); if (a && /^[A-Za-z0-9_-]{12}$/.test(a.id) && a.key) acct = a; } catch (e) {}
   let cloud = acct ? 'wait' : 'local';   // ok | off | wait | local
   let sup = 0;
+  /* 6 дек: кошелёк как в Steam — баланс в звёздах Telegram, предметы профиля. Цены и список — на сервере (SHOP в server/site.js), здесь — для показа. */
+  const SHOP = { f_neon: ['frame', 50], f_fire: ['frame', 100], f_ice: ['frame', 100], f_rainbow: ['frame', 150], b_city: ['bg', 75], b_stars: ['bg', 75], b_matrix: ['bg', 75], c_pink: ['color', 30], c_cyan: ['color', 30], c_lime: ['color', 30] };
+  let wal = { bal: 0, items: [], equip: {}, tg: false };
+  try { const w = JSON.parse(localStorage.getItem('yg_wal') || 'null'); if (acct && w && typeof w.bal === 'number' && w.equip) wal = w; } catch (e) {}
+  function setWal(j) {
+    setSup(j.sup);
+    if (typeof j.bal !== 'number') return;
+    wal = { bal: j.bal, items: Array.isArray(j.items) ? j.items : [], equip: j.equip && typeof j.equip === 'object' ? j.equip : {}, tg: !!j.tg };
+    try { localStorage.setItem('yg_wal', JSON.stringify(wal)); } catch (e) {}
+    passChip(); renderLib();
+  }
+  function renderWallet() {
+    const el = $('#wallet'); if (!el) return;
+    const card = (k) => {
+      const slot = SHOP[k][0], price = SHOP[k][1], have = wal.items.indexOf(k) >= 0, on = wal.equip[slot] === k;
+      const prev = slot === 'frame' ? avatar(me.nick, false, { frame: k }) : slot === 'bg' ? '<span class="wal-bgp bg-' + k + '"></span>' : '<span class="wal-nick nc-' + k + '">' + esc(me.nick || 'Yompix') + '</span>';
+      const btn = on ? '<button class="btn btn-o" type="button" data-wear="' + slot + '" data-item="">' + esc(t('w_off')) + '</button>' :
+        have ? '<button class="btn btn-w" type="button" data-wear="' + slot + '" data-item="' + k + '">' + esc(t('w_wear')) + '</button>' :
+        '<button class="btn btn-w" type="button" data-buy="' + k + '">' + esc(t('w_buy')) + ' · ⭐ ' + price + '</button>';
+      return '<div class="wal-it' + (on ? ' on' : '') + '"><div class="wal-prev">' + prev + '</div><b>' + esc(t('i_' + k)) + '</b><small>' + (on ? '✓ ' + esc(t('w_on')) : have ? '✓' : '⭐ ' + price) + '</small>' + btn + '</div>';
+    };
+    el.innerHTML = '<div class="wal-head"><div><div class="kicker">' + esc(t('w_title')) + '</div><div class="wal-bal"><small>' + esc(t('w_bal')) + '</small><b>⭐ ' + wal.bal + '</b></div></div>' +
+      '<div class="wal-act"><button class="btn btn-w" type="button" data-topup>+ ' + esc(t('w_top')) + '</button><button class="btn btn-o" type="button" data-walref>↻ ' + esc(t('w_refresh')) + '</button></div></div>' +
+      '<p class="wal-note">' + esc(t('w_note')) + '</p><p class="pass-hint" id="walmsg" role="status"></p>' +
+      '<h3 class="wal-shop">' + esc(t('w_shop')) + '</h3><p class="pass-hint">' + esc(t('w_seen')) + '</p>' +
+      [['frame', 'w_frames'], ['bg', 'w_bgs'], ['color', 'w_colors']].map((g) => '<div class="wal-g"><h4>' + esc(t(g[1])) + '</h4><div class="wal-items">' +
+        Object.keys(SHOP).filter((k) => SHOP[k][0] === g[0]).map(card).join('') + '</div></div>').join('');
+  }
+  const walMsg = (k) => { const m = $('#walmsg'); if (m) { m.textContent = k; m.classList.add('warn'); } };
+  async function buy(k, b) {
+    if (!SHOP[k]) return;
+    if (!b.dataset.sure) {   // как в Steam — подтверждение: второе нажатие
+      b.dataset.sure = '1'; b.textContent = t('w_sure').replace('%n', SHOP[k][1]); b.classList.add('sure');
+      clearTimeout(b._t); b._t = setTimeout(() => { if (b.isConnected) renderWallet(); }, 4000); return;
+    }
+    clearTimeout(b._t); b.disabled = true;
+    try {
+      await ensureAcct();
+      const j = await api('buy', 'POST', { item: k });
+      if (j.err === 'link') { renderWallet(); return walMsg(t('w_link')); }
+      if (j.err === 'money') { setWal(j); return walMsg(t('w_money')); }
+      if (!j.ok) throw new Error(j.err || 'buy');
+      setWal(j); note('✓ ' + t('w_got') + ': ' + t('i_' + k));
+    } catch (e) { renderWallet(); walMsg(t('rev_err')); }
+  }
+  async function wear(slot, item, b) {
+    b.disabled = true;
+    try { const j = await api('equip', 'POST', { slot, item: item || null }); if (!j.ok) throw new Error('eq'); setWal(j); }
+    catch (e) { renderWallet(); walMsg(t('rev_err')); }
+  }
+  // вернулся из Telegram после пополнения — подтянуть баланс (не чаще раза в 5 с)
+  let pulledAt = 0;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && acct && Date.now() - pulledAt > 5000) { pulledAt = Date.now(); pull(); } });
   const setAcct = (a) => { acct = a; try { localStorage.setItem('yg_acc', JSON.stringify(a)); } catch (e) {} };
   async function api(path, method, body, key) {
     if (!API || !window.fetch) throw new Error('noapi');
@@ -654,7 +709,7 @@
     if (!acct && !active()) return;
     try {
       if (!acct) { await ensureAcct(); }
-      else { const j = await api('me', 'PUT', { data: me }); if (j._st === 401) { acct = null; try { localStorage.removeItem('yg_acc'); } catch (e) {} return pushSoon(0); } if (!j.ok) throw new Error('put'); setSup(j.sup); }
+      else { const j = await api('me', 'PUT', { data: me }); if (j._st === 401) { acct = null; wal = { bal: 0, items: [], equip: {}, tg: false }; try { localStorage.removeItem('yg_acc'); localStorage.removeItem('yg_wal'); } catch (e) {} return pushSoon(0); } if (!j.ok) throw new Error('put'); setWal(j); }
       cloud = 'ok';
     } catch (e) { cloud = 'off'; pushSoon(30000); }
     syncLine();
@@ -668,9 +723,9 @@
     if (!acct) return;
     try {
       const j = await api('me');
-      if (j._st === 401) { acct = null; try { localStorage.removeItem('yg_acc'); } catch (e) {} cloud = 'local'; pushSoon(0); return; }
+      if (j._st === 401) { acct = null; wal = { bal: 0, items: [], equip: {}, tg: false }; try { localStorage.removeItem('yg_acc'); localStorage.removeItem('yg_wal'); } catch (e) {} cloud = 'local'; pushSoon(0); return; }
       if (!j.ok) throw new Error('get');
-      merge(j.data); cloud = 'ok'; save(); setSup(j.sup); renderLib(); passChip(); pushSoon(500);
+      merge(j.data); cloud = 'ok'; save(); setWal(j); renderLib(); passChip(); pushSoon(500);
     } catch (e) { cloud = 'off'; pushSoon(30000); }
     syncLine();
   }
@@ -686,7 +741,7 @@
     try {
       const k = { id: m[1], key: m[2] }, j = await api('me', 'GET', null, k);
       if (!j.ok) { if (msg) msg.textContent = j._st === 401 ? t('sync_bad') : t('rev_err'); return; }
-      setAcct(k); merge(j.data); cloud = 'ok'; save(); setSup(j.sup); renderLib(); passChip(); note('☁ ' + t('sync_done')); pushSoon(300);
+      setAcct(k); merge(j.data); cloud = 'ok'; save(); setWal(j); renderLib(); passChip(); note('☁ ' + t('sync_done')); pushSoon(300);
     } catch (e) { if (msg) msg.textContent = t('rev_err'); }
   }
   // «Стать спонсором»: бот привязывает Telegram к профилю (?start=games_<id>), звёзды дают рамку и значок
@@ -731,8 +786,8 @@
       '<button type="button" class="' + (!rev.up ? 'on dn' : '') + '" data-revup="0">' + THUMB(1) + esc(t('rev_down')) + '</button></div>' +
       '<textarea id="revtext" maxlength="800" rows="3" placeholder="' + esc(t('rev_ph')) + '">' + esc(mine ? mine.text : '') + '</textarea>' +
       '<div class="rev-go"><button class="btn btn-w" type="submit">' + esc(t('rev_send')) + '</button><span id="revmsg" role="status"></span></div></form>';
-    h += d.list.length ? '<div class="rev-list">' + d.list.map((r) => '<article class="rev' + (r.me ? ' me' : '') + '"><div class="rev-who">' + avatar(r.nick || r.seed, r.sup) +
-      '<b>' + esc(r.nick || t('anon')) + (r.sup ? ' <i class="star">★</i>' : '') + '</b><span class="rev-v ' + (r.up ? 'pos' : 'neg') + '">' + THUMB(!r.up) + esc(t(r.up ? 'rev_up' : 'rev_down')) + '</span>' +
+    h += d.list.length ? '<div class="rev-list">' + d.list.map((r) => '<article class="rev' + (r.me ? ' me' : '') + (r.eq && r.eq.bg ? ' bg-' + r.eq.bg : '') + '"><div class="rev-who">' + avatar(r.nick || r.seed, r.sup, r.eq) +
+      '<b' + (r.eq && r.eq.color ? ' class="nc-' + r.eq.color + '"' : '') + '>' + esc(r.nick || t('anon')) + (r.sup ? ' <i class="star">★</i>' : '') + '</b><span class="rev-v ' + (r.up ? 'pos' : 'neg') + '">' + THUMB(!r.up) + esc(t(r.up ? 'rev_up' : 'rev_down')) + '</span>' +
       '<time>' + esc(fmtDate(new Date(r.ts).toISOString().slice(0, 10))) + '</time></div>' + (r.text ? '<p>' + esc(r.text) + '</p>' : '') + '</article>').join('') + '</div>'
       : '<p class="rev-note">' + esc(t('rev_none')) + '</p>';
     box.innerHTML = h;
@@ -805,6 +860,7 @@
 
   document.addEventListener('click', (e) => {
     const g = (s) => e.target.closest(s);
+    if (g('#passchip .wbal')) { e.preventDefault(); if (view !== 'library') { history.pushState(null, '', '#library'); setView('library'); } setTimeout(() => { const w = $('#wallet'); if (w) w.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' }); }, 60); return; }
     const va = g('a[href^="#"]');
     if (va && VIEWS.indexOf(va.getAttribute('href').slice(1)) >= 0 && !e.ctrlKey && !e.metaKey) {
       e.preventDefault(); const v = va.getAttribute('href').slice(1);
@@ -815,7 +871,10 @@
     if (g('[data-slide]')) { const i = +g('[data-slide]').dataset.slide; if (i !== slide) go(i); return; }
     if (g('[data-submit]')) { openSubmit(); return; }
     if (g('[data-wish]')) { toggleWish(g('[data-wish]').dataset.wish); return; }
-    if (g('[data-sponsor]')) { becomeSponsor(); return; }
+    if (g('[data-sponsor]') || g('[data-topup]')) { becomeSponsor(); return; }
+    if (g('[data-walref]')) { pulledAt = Date.now(); if (acct) pull(); else renderWallet(); return; }
+    if (g('[data-buy]')) { buy(g('[data-buy]').dataset.buy, g('[data-buy]')); return; }
+    if (g('[data-wear]')) { const b = g('[data-wear]'); wear(b.dataset.wear, b.dataset.item, b); return; }
     if (g('[data-revup]')) { rev.up = g('[data-revup]').dataset.revup === '1'; document.querySelectorAll('[data-revup]').forEach((b) => { const on = (b.dataset.revup === '1') === rev.up; b.classList.toggle('on', on); b.classList.toggle('dn', on && !rev.up); }); return; }
     if (g('[data-copycode]') && acct) { const v = acct.id + '.' + acct.key; const ok = () => toast('✓ ' + t('copy_code'));
       if (navigator.clipboard) navigator.clipboard.writeText(v).then(ok, () => {}); else { const ta = document.createElement('textarea'); ta.value = v; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); ok(); } return; }
