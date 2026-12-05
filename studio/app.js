@@ -1162,8 +1162,8 @@
   const BOT = String(SUPPORT.stars || '').replace(/\?.*$/, '');
   let lg = null;   // { token, at, timer }
   /* 5 дек: вход по почте и паролю (код из письма). Показываем, только если сервер умеет слать письма. */
-  var mailOn = false, googleId = '', ml = { step: 'in', email: '', pass: '' };
-  async function checkMail() { try { const j = await api('mail'); mailOn = !!(j && j.on); googleId = j && typeof j.google === 'string' && /^[\w.-]+\.apps\.googleusercontent\.com$/.test(j.google) ? j.google : ''; } catch (e) { mailOn = false; } if (mailOn || googleId) renderLib(); }
+  var mailOn = false, mailCode = false, googleId = '', ml = { step: 'in', email: '', pass: '' };
+  async function checkMail() { try { const j = await api('mail'); mailOn = !!(j && j.on); mailCode = !!(j && j.code); googleId = j && typeof j.google === 'string' && /^[\w.-]+\.apps\.googleusercontent\.com$/.test(j.google) ? j.google : ''; } catch (e) { mailOn = false; } if (mailOn || googleId) renderLib(); }
   /* «Войти через Google»: кнопка Google Identity Services, токен проверяет сервер */
   let gsiP = null;
   const loadGsi = () => gsiP || (gsiP = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = ok; sc.onerror = () => { gsiP = null; no(new Error('gsi')); }; document.head.appendChild(sc); }));
@@ -1191,8 +1191,8 @@
       '<input id="mlemail" type="email" autocomplete="email" maxlength="254" placeholder="' + esc(t('lg_mail')) + '" value="' + esc(ml.email) + '">' +
       '<div class="lg-pw"><input id="mlpass" type="password" autocomplete="' + (reg || reset ? 'new-password' : 'current-password') + '" maxlength="128" placeholder="' + esc(t(reset ? 'lg_new_pass' : 'lg_pass')) + '"><button type="button" class="linkbtn" data-mleye aria-label="' + esc(t('lg_show')) + '">👁</button></div>' +
       '<div class="lg-acts"><button class="btn btn-w" type="button" data-mlgo="' + st + '">' + esc(t(reset ? 'lg_reset_go' : reg ? 'lg_mail_reg' : 'lg_mail_in')) + '</button>' +
-      (st === 'in' ? '<button class="btn btn-o" type="button" data-mlstep="reg">' + esc(t('lg_mail_reg')) + '</button><button type="button" class="linkbtn" data-mlstep="reset">' + esc(t('lg_forgot')) + '</button>' : '<button type="button" class="linkbtn" data-mlstep="in">' + esc(t('lg_back')) + '</button>') + '</div>' +
-      (reg ? '<p class="pass-hint">' + esc(t('lg_mail_note')) + '</p>' : '') + '<p class="lg-st" id="mlst" role="status"></p></div>';
+      (st === 'in' ? '<button class="btn btn-o" type="button" data-mlstep="reg">' + esc(t('lg_mail_reg')) + '</button>' + (mailCode ? '<button type="button" class="linkbtn" data-mlstep="reset">' + esc(t('lg_forgot')) + '</button>' : '') : '<button type="button" class="linkbtn" data-mlstep="in">' + esc(t('lg_back')) + '</button>') + '</div>' +
+      (reg ? '<p class="pass-hint">' + esc(t('lg_mail_note')) + '</p>' : '') + (st === 'in' && !mailCode ? '<p class="pass-hint">' + esc(t('lg_nocode')) + '</p>' : '') + '<p class="lg-st" id="mlst" role="status"></p></div>';
   }
   function mailStep(st) { ml.step = st; const b = $('#lgmail'); if (b) { b.outerHTML = mailForm(); const f = $(st === 'code' ? '#mlcode' : ml.email ? '#mlpass' : '#mlemail'); if (f) f.focus(); } }
   const mlMsg = (k, n) => { const m = $('#mlst'); if (m) m.textContent = t(k).replace('%n', n == null ? '' : n); };
@@ -1209,7 +1209,7 @@
       else j = await api('mail/' + kind, 'POST', { email: ml.email, pass: ml.pass, lang, data: me }, kind === 'reg' ? acct : null);
     } catch (e) { return mlMsg('lg_err'); }
     if (j._st === 429) return mlMsg('lg_e_slow');
-    if (!j.ok) return mlMsg({ email: 'lg_e_email', pass: 'lg_e_pass', wrong: 'lg_e_wrong', taken: 'lg_e_taken', code: 'lg_e_code', gone: 'lg_e_gone', send: 'lg_e_send', has: 'lg_e_has', off: 'lg_err' }[j.err] || 'lg_err', j.left);
+    if (!j.ok) return mlMsg({ email: 'lg_e_email', pass: 'lg_e_pass', wrong: 'lg_e_wrong', taken: 'lg_e_taken', code: 'lg_e_code', gone: 'lg_e_gone', send: 'lg_e_send', has: 'lg_e_has', off: 'lg_err', nosend: 'lg_nocode' }[j.err] || 'lg_err', j.left);
     if (j.id && j.key) { ml = { step: 'in', email: '', pass: '' }; return finishLogin({ id: j.id, key: j.key }, j.data); }
     ml.kind = kind; mailStep('code'); if (act === 'again') mlMsg('lg_sent');
   }
@@ -1218,7 +1218,7 @@
   async function openLogin() {
     stopLogin();
     const card = $('#sheetcard');
-    card.innerHTML = '<button class="sheet-x" data-close aria-label="' + t('close') + '">×</button><div class="sheet-body lg-sheet"><div class="kicker">Yompix</div><h2>' + esc(t('lg_t')) + '</h2><p>' + esc(t(mailOn || googleId ? 'lg_d3' : 'lg_d')) + '</p>' +
+    card.innerHTML = '<button class="sheet-x" data-close aria-label="' + t('close') + '">×</button><div class="sheet-body lg-sheet"><div class="kicker">YOMP</div><h2>' + esc(t('lg_t')) + '</h2><p>' + esc(t(mailOn || googleId ? 'lg_d3' : 'lg_d')) + '</p>' +
       (googleId ? '<div class="lg-google"><div id="lggo" class="lg-gbtn"></div><p class="lg-st" id="ggst" role="status"></p></div>' : '') + (mailOn ? mailForm() : '') +
       '<div class="lg-cols"><div><a class="btn btn-w lg-tg" id="lgtg" target="_blank" rel="noopener" href="' + esc(BOT) + '" aria-disabled="true">✈ ' + esc(t('lg_in_tg')) + '</a><p class="pass-hint">' + esc(t('lg_tg_d')) + '</p></div>' +
       '<div class="lg-qrbox"><div class="lg-qr" id="lgqr"><span class="pass-hint">' + esc(t('rev_load')) + '</span></div><p class="pass-hint">' + esc(t('lg_qr_d')) + '</p></div></div>' +
@@ -1260,7 +1260,7 @@
   async function confirmLogin(tok) {
     try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
     const card = $('#sheetcard');
-    card.innerHTML = '<button class="sheet-x" data-close aria-label="' + t('close') + '">×</button><div class="sheet-body lg-sheet"><div class="kicker">Yompix</div><h2>' + esc(t('lg_pc_t')) + '</h2><p>' + esc(t('lg_pc_d')) + '</p>' +
+    card.innerHTML = '<button class="sheet-x" data-close aria-label="' + t('close') + '">×</button><div class="sheet-body lg-sheet"><div class="kicker">YOMP</div><h2>' + esc(t('lg_pc_t')) + '</h2><p>' + esc(t('lg_pc_d')) + '</p>' +
       '<div class="lg-acts">' + (acct ? '<button class="btn btn-w" type="button" data-lgok="' + esc(tok) + '">✓ ' + esc(t('lg_pc_ok')) + '</button>' : '') +
       '<a class="btn ' + (acct ? 'btn-o' : 'btn-w') + '" target="_blank" rel="noopener" href="' + esc(BOT + '?start=login_' + tok) + '">✈ ' + esc(t('lg_in_tg')) + '</a><button class="btn btn-o" type="button" data-close>' + esc(t('later')) + '</button></div><p class="lg-st" id="lgst" role="status"></p></div>';
     $('#sheet').hidden = false; document.body.classList.add('lock');
