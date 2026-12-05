@@ -813,3 +813,24 @@ input.fx-x_rainbow { background: rgba(0, 0, 0, .3); -webkit-background-clip: bor
 .sheet-card:has(.lg-sheet) { width: min(720px, 100%); }
 .lg-sheet { padding: 34px 36px 30px; } .lg-sheet h2 { margin: 0 70px 10px 0; font: 400 30px/1.15 Arcade, monospace; overflow-wrap: anywhere; } .lg-sheet > p { color: #cfcfcb; line-height: 1.45; margin: 0; }
 @media (max-width: 760px) { .lg-sheet { padding: 70px 18px 28px; } .lg-sheet h2 { margin-right: 0; font-size: 24px; } }
+/* 5 дек: шапка на телефоне — языки выпадающим списком, баланс — в «Библиотеке» (аватарка больше не наезжает на языки) */
+@media (max-width: 760px) {
+  .top { gap: 8px; padding: 0 12px; }
+  .pass-chip .wbal { display: none; }
+  .langs { flex: none; flex-direction: column; height: 35px; align-self: center; position: relative; z-index: 50; }
+  .langs button { white-space: nowrap; }
+  .langs button.on { order: -1; }
+  .langs button.on::after { content: ' ▾'; font-size: 13px; }
+  .langs button:not(.on) { display: none; }
+  .langs.open button:not(.on) { display: block; background: #111; color: #fff; box-shadow: inset 0 0 0 1px var(--line2); }
+  .nav .nav-cta { padding: 9px 10px; font-size: 21px; white-space: nowrap; }
+  .login-chip { padding: 7px 9px; font-size: 18px; }
+}
+/* 5 дек: вход по почте */
+.lg-mail { display: grid; gap: 10px; margin-top: 18px; padding: 16px; background: rgba(255, 255, 255, .03); box-shadow: inset 0 0 0 1px var(--line2); }
+.lg-h { font: 500 20px/1.1 Pixel, Inter, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.lg-mail input { width: 100%; box-sizing: border-box; background: #0c0c0c; color: #f0eee6; border: 1px solid var(--line2); padding: 12px; font: 16px Inter, sans-serif; border-radius: 0; }
+.lg-mail #mlcode { font: 600 28px/1 Inter, sans-serif; letter-spacing: .4em; text-align: center; }
+.lg-pw { position: relative; } .lg-pw input { padding-right: 48px; } .lg-pw .linkbtn { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); text-decoration: none; font-size: 20px; }
+.lg-mail .lg-acts { margin-top: 2px; align-items: center; } .lg-mail .lg-st { margin: 0; min-height: 1em; color: #ffb3c0; }
+.login-box .lg-acts { margin-top: 0; width: 100%; }

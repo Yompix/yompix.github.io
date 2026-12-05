@@ -563,7 +563,7 @@
     const set = () => g.classList.toggle('tall', im.naturalHeight > im.naturalWidth);
     if (im.complete) set(); else im.onload = set;
   }
-  function closeSheet() {
+  function closeSheet() { if (ml) ml.step = 'in';
     stopLogin();
     $('#sheet').hidden = true;
     document.body.classList.remove('lock');
@@ -917,8 +917,9 @@
         return '<div class="bdg' + (on ? ' on' : '') + '" title="' + esc(t('b_' + x[0] + '_d')) + '">' + spr(x[2]) + '<b>' + esc(t('b_' + x[0])) + '</b><small>' + esc(t('b_' + x[0] + '_d')) + '</small></div>'; }).join('') + '</div>' +
       (cloud === 'ok' ? '' : '<p class="pass-hint">' + esc(t('pass_hint')) + '</p>') + '<p class="syncline" id="syncline"></p>' +
       (sup > 0 ? '<p class="sup-you">' + esc(t('sup_you')) + '</p>' : '<button class="btn btn-o sup-be" type="button" data-sponsor>' + esc(t('sup_be')) + '</button>') +
-      '<div class="login-box">' + (wal.tg ? '<p class="lg-on">✓ ' + esc(t('lg_on')) + '</p><button class="btn btn-o" type="button" data-logout>' + esc(t('lg_out')) + '</button>' :
-        '<p class="pass-hint">' + esc(t('lg_why')) + '</p><button class="btn btn-w" type="button" data-login>' + esc(t('lg_in_tg')) + '</button>') + '</div>' +
+      '<div class="login-box">' + (wal.tg || wal.mail ? (wal.tg ? '<p class="lg-on">✓ ' + esc(t('lg_on')) + '</p>' : '') + (wal.mail ? '<p class="lg-on">✓ ' + esc(t('lg_mail_on').replace('%e', wal.mail)) + '</p>' : '') +
+          '<div class="lg-acts">' + (!wal.mail && mailOn ? '<button class="btn btn-o" type="button" data-mailadd>✉ ' + esc(t('lg_add_mail')) + '</button>' : '') + (!wal.tg ? '<button class="btn btn-o" type="button" data-sponsor>✈ ' + esc(t('pb_link_tg')) + '</button>' : '') + '<button class="btn btn-o" type="button" data-logout>' + esc(t('lg_out')) + '</button></div>' :
+        '<p class="pass-hint">' + esc(t(mailOn ? 'lg_why2' : 'lg_why')) + '</p><button class="btn btn-w" type="button" data-login>' + esc(t('lg_in')) + '</button>') + '</div>' +
       '<details class="move"' + (acct && box.dataset.mv === '1' ? ' open' : '') + ' id="mvcode"><summary>' + esc(t('sync_move')) + '</summary>' +
         (acct ? '<p>' + esc(t('sync_code')) + '</p><div class="code"><code>' + esc(acct.id + '.' + acct.key) + '</code><button class="btn btn-o" type="button" data-copycode>' + esc(t('copy_code')) + '</button></div><p class="pass-hint">' + esc(t('sync_keep')) + '</p>' : '<p class="pass-hint">' + esc(t('rev_load')) + '</p>') + '</details>' +
       '<details class="move"><summary>' + esc(t('sync_enter')) + '</summary><div class="code"><input id="codein" autocomplete="off" spellcheck="false" placeholder="xxxxxxxxxxxx.xxxxxxxx…"><button class="btn btn-w" type="button" id="codego">' + esc(t('sync_apply')) + '</button></div><p class="pass-hint" id="codemsg"></p></details>';
@@ -936,7 +937,7 @@
   function passChip() {
     const c = $('#passchip'); if (!c) return;
     c.innerHTML = avatar(me.nick, sup > 0, wal.equip) + '<b>LV ' + lvlOf(me.xp) + '</b>' + (acct ? '<span class="wbal">⭐ ' + wal.bal + '</span>' : '');
-    const lc = $('#loginchip'); if (lc) { lc.hidden = !!wal.tg || !API; lc.textContent = t('lg_in'); }
+    const lc = $('#loginchip'); if (lc) { lc.hidden = !!(wal.tg || wal.mail) || !API; lc.textContent = t('lg_in'); }
     c.title = t('pass_title'); c.setAttribute('aria-label', t('pass_title') + ' — ' + t('pass_lvl') + ' ' + lvlOf(me.xp));
   }
 
@@ -969,7 +970,7 @@
   function setWal(j) {
     setSup(j.sup);
     if (typeof j.bal !== 'number') return;
-    wal = { bal: j.bal, items: Array.isArray(j.items) ? j.items : [], equip: j.equip && typeof j.equip === 'object' ? j.equip : {}, tg: !!j.tg };
+    wal = { bal: j.bal, items: Array.isArray(j.items) ? j.items : [], equip: j.equip && typeof j.equip === 'object' ? j.equip : {}, tg: !!j.tg, mail: typeof j.mail === 'string' ? j.mail : wal.mail || '' };
     try { localStorage.setItem('yg_wal', JSON.stringify(wal)); } catch (e) {}
     passChip(); renderLib();
   }
@@ -1095,12 +1096,48 @@
      Устройство получает свой ключ; что накопилось здесь без входа (желаемое, опыт, значки), добавляется в профиль. */
   const BOT = String(SUPPORT.stars || '').replace(/\?.*$/, '');
   let lg = null;   // { token, at, timer }
+  /* 5 дек: вход по почте и паролю (код из письма). Показываем, только если сервер умеет слать письма. */
+  var mailOn = false, ml = { step: 'in', email: '', pass: '' };
+  async function checkMail() { try { const j = await api('mail'); mailOn = !!(j && j.on); } catch (e) { mailOn = false; } if (mailOn) renderLib(); }
+  function mailForm() {
+    const st = ml.step;
+    if (st === 'code') return '<div class="lg-mail" id="lgmail"><b class="lg-h">' + esc(t('lg_code_t')) + '</b><p class="pass-hint">' + esc(t('lg_code_d').replace('%e', ml.email)) + '</p>' +
+      '<input id="mlcode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">' +
+      '<div class="lg-acts"><button class="btn btn-w" type="button" data-mlgo="code">' + esc(t('lg_code_ok')) + '</button><button class="btn btn-o" type="button" data-mlgo="again">' + esc(t('lg_code_again')) + '</button><button type="button" class="linkbtn" data-mlstep="in">' + esc(t('lg_back')) + '</button></div><p class="lg-st" id="mlst" role="status"></p></div>';
+    const reset = st === 'reset', reg = st === 'reg';
+    return '<div class="lg-mail" id="lgmail"><b class="lg-h">✉ ' + esc(t(reset ? 'lg_forgot' : reg ? (wal.tg ? 'lg_add_mail' : 'lg_mail_reg') : 'lg_or_mail')) + '</b>' +
+      '<input id="mlemail" type="email" autocomplete="email" maxlength="254" placeholder="' + esc(t('lg_mail')) + '" value="' + esc(ml.email) + '">' +
+      '<div class="lg-pw"><input id="mlpass" type="password" autocomplete="' + (reg || reset ? 'new-password' : 'current-password') + '" maxlength="128" placeholder="' + esc(t(reset ? 'lg_new_pass' : 'lg_pass')) + '"><button type="button" class="linkbtn" data-mleye aria-label="' + esc(t('lg_show')) + '">👁</button></div>' +
+      '<div class="lg-acts"><button class="btn btn-w" type="button" data-mlgo="' + st + '">' + esc(t(reset ? 'lg_reset_go' : reg ? 'lg_mail_reg' : 'lg_mail_in')) + '</button>' +
+      (st === 'in' ? '<button class="btn btn-o" type="button" data-mlstep="reg">' + esc(t('lg_mail_reg')) + '</button><button type="button" class="linkbtn" data-mlstep="reset">' + esc(t('lg_forgot')) + '</button>' : '<button type="button" class="linkbtn" data-mlstep="in">' + esc(t('lg_back')) + '</button>') + '</div>' +
+      (reg ? '<p class="pass-hint">' + esc(t('lg_mail_note')) + '</p>' : '') + '<p class="lg-st" id="mlst" role="status"></p></div>';
+  }
+  function mailStep(st) { ml.step = st; const b = $('#lgmail'); if (b) { b.outerHTML = mailForm(); const f = $(st === 'code' ? '#mlcode' : ml.email ? '#mlpass' : '#mlemail'); if (f) f.focus(); } }
+  const mlMsg = (k, n) => { const m = $('#mlst'); if (m) m.textContent = t(k).replace('%n', n == null ? '' : n); };
+  async function mailGo(act) {
+    if (act !== 'code' && act !== 'again') { const e = $('#mlemail'), p = $('#mlpass'); ml.email = (e ? e.value : '').trim(); ml.pass = p ? p.value : ''; }
+    if (act !== 'code' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(ml.email)) return mlMsg('lg_e_email');
+    if (act !== 'code' && ml.pass.length < 8) return mlMsg(act === 'in' ? 'lg_e_wrong' : 'lg_e_pass');
+    const kind = act === 'again' ? ml.kind : act;
+    mlMsg('rev_load');
+    let j = null;
+    try {
+      if (act === 'in') j = await api('mail/login', 'POST', { email: ml.email, pass: ml.pass });
+      else if (act === 'code') j = await api('mail/code', 'POST', { email: ml.email, code: ($('#mlcode') || {}).value || '', data: me });
+      else j = await api('mail/' + kind, 'POST', { email: ml.email, pass: ml.pass, lang, data: me }, kind === 'reg' ? acct : null);
+    } catch (e) { return mlMsg('lg_err'); }
+    if (j._st === 429) return mlMsg('lg_e_slow');
+    if (!j.ok) return mlMsg({ email: 'lg_e_email', pass: 'lg_e_pass', wrong: 'lg_e_wrong', taken: 'lg_e_taken', code: 'lg_e_code', gone: 'lg_e_gone', send: 'lg_e_send', has: 'lg_e_has', off: 'lg_err' }[j.err] || 'lg_err', j.left);
+    if (j.id && j.key) { ml = { step: 'in', email: '', pass: '' }; return finishLogin({ id: j.id, key: j.key }, j.data); }
+    ml.kind = kind; mailStep('code'); if (act === 'again') mlMsg('lg_sent');
+  }
   const loadQR = () => (window.qrcode ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'qrcode.js?v=1'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); }));
   function stopLogin() { if (lg) clearTimeout(lg.timer); lg = null; }
   async function openLogin() {
     stopLogin();
     const card = $('#sheetcard');
-    card.innerHTML = '<button class="sheet-x" data-close aria-label="' + t('close') + '">×</button><div class="sheet-body lg-sheet"><div class="kicker">Yompix</div><h2>' + esc(t('lg_t')) + '</h2><p>' + esc(t('lg_d')) + '</p>' +
+    card.innerHTML = '<button class="sheet-x" data-close aria-label="' + t('close') + '">×</button><div class="sheet-body lg-sheet"><div class="kicker">Yompix</div><h2>' + esc(t('lg_t')) + '</h2><p>' + esc(t(mailOn ? 'lg_d2' : 'lg_d')) + '</p>' +
+      (mailOn ? mailForm() : '') +
       '<div class="lg-cols"><div><a class="btn btn-w lg-tg" id="lgtg" target="_blank" rel="noopener" href="' + esc(BOT) + '" aria-disabled="true">✈ ' + esc(t('lg_in_tg')) + '</a><p class="pass-hint">' + esc(t('lg_tg_d')) + '</p></div>' +
       '<div class="lg-qrbox"><div class="lg-qr" id="lgqr"><span class="pass-hint">' + esc(t('rev_load')) + '</span></div><p class="pass-hint">' + esc(t('lg_qr_d')) + '</p></div></div>' +
       '<p class="lg-st" id="lgst" role="status">' + esc(t('rev_load')) + '</p></div>';
@@ -1280,12 +1317,18 @@
       if (v !== view || location.hash) history.pushState(null, '', v === 'projects' ? location.pathname + location.search : '#' + v);
       setView(v); return;
     }
-    if (g('[data-l]')) { lang = g('[data-l]').dataset.l; try { localStorage.setItem('yg_lang', lang); } catch (e) {} render(); return; }
+    if (g('[data-l]') && g('[data-l]').classList.contains('on') && matchMedia('(max-width: 760px)').matches) { const L = $('#langs'); L.classList.toggle('open'); return; }
+    if (!g('#langs') && $('#langs')) $('#langs').classList.remove('open');
+    if (g('[data-l]')) { $('#langs').classList.remove('open'); lang = g('[data-l]').dataset.l; try { localStorage.setItem('yg_lang', lang); } catch (e) {} render(); return; }
     if (g('[data-slide]')) { const i = +g('[data-slide]').dataset.slide; if (i !== slide) go(i); return; }
     if (g('[data-submit]')) { const ws = view === 'workshop'; if (!$('#sheet').hidden) closeSheet(); history.pushState(null, '', '#publish'); setView('publish'); if (ws && !pb.edit) editGame(null, 'mods'); return; }
     if (pbClick(g)) return;
     if (g('[data-gbuy]')) { gpay(g('[data-gbuy]').dataset.gbuy, 'buy', 0, g('[data-gbuy]')); return; }
     if (g('[data-gtip]')) { gpay(location.hash.slice(1), 'tip', +g('[data-gtip]').dataset.gtip, g('[data-gtip]')); return; }
+    if (g('[data-mlgo]')) { mailGo(g('[data-mlgo]').dataset.mlgo); return; }
+    if (g('[data-mlstep]')) { const e = $('#mlemail'); if (e) ml.email = e.value.trim(); mailStep(g('[data-mlstep]').dataset.mlstep); return; }
+    if (g('[data-mleye]')) { const p = $('#mlpass'); if (p) p.type = p.type === 'password' ? 'text' : 'password'; return; }
+    if (g('[data-mailadd]')) { ml.step = 'reg'; openLogin(); return; }
     if (g('[data-greport]')) { const box = $('#grep'); if (box) { box.hidden = !box.hidden; box.innerHTML = '<p class="pass-hint">' + esc(t('g_rep_q')) + '</p><div class="g-reps">' + ['virus', 'adult', 'steal', 'broken', 'scam', 'other'].map((k) => '<button type="button" class="btn btn-o" data-grep="' + k + '">' + esc(t('g_rep_' + k)) + '</button>').join('') + '</div>'; } return; }
     if (g('[data-grep]')) { greport(location.hash.slice(1), g('[data-grep]').dataset.grep); return; }
     if (g('[data-wish]')) { toggleWish(g('[data-wish]').dataset.wish); return; }
@@ -1375,6 +1418,9 @@
   loadSponsors();
   setTimeout(visit, REDUCED || !$('#loader') ? 300 : 2600);
   pull(); loadScores(); loadUgc(); loadPreview();
+  checkMail();
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || !e.target.closest) return; if (e.target.closest('#mlemail, #mlpass')) { e.preventDefault(); mailGo(ml.step); } else if (e.target.closest('#mlcode')) { e.preventDefault(); mailGo('code'); } });
+  document.addEventListener('input', (e) => { if (e.target.id === 'mlcode') { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); if (e.target.value.length === 6) mailGo('code'); } });
   { const lt = new URLSearchParams(location.search).get('login'); if (/^[A-Za-z0-9_-]{22}$/.test(lt || '')) setTimeout(() => confirmLogin(lt), REDUCED || !$('#loader') ? 0 : 2400); }
   addEventListener('online', () => { if (cloud === 'off') pushSoon(0); });   // значки и опыт за визит — после заставки
   if ($('#q')) $('#q').addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); applyFilter(); });
