@@ -31,7 +31,7 @@
   const navWorld = (navigator.languages || [navigator.language || '']).map((x) => String(x).slice(0, 2).toLowerCase()).find((c) => WORLD_L[c] && window.WORLD && window.WORLD[c]);
   const qLang = new URLSearchParams(location.search).get('lang');
   const LANGS = qLang && WORLD_L[qLang] ? [[qLang, WORLD_L[qLang]], ['en', 'EN']] : REGION === 'ru' ? [['ru', 'RU']] : NATIVE[REGION] ? [NATIVE[REGION], ['ru', 'RU']] : navWorld ? [[navWorld, WORLD_L[navWorld]], ['en', 'EN']] : [['en', 'EN']];
-  const saved = localStorage.getItem('yg_lang');
+  let saved = null; try { saved = localStorage.getItem('yg_lang'); } catch (e) { /* хранилище запрещено — сайт всё равно работает */ }
   // между своим языком и русским выбирает язык браузера; если браузер ни на одном из них — свой язык страны
   const navLangs = (navigator.languages || [navigator.language || '']).map((x) => String(x).slice(0, 2));
   const navPick = LANGS.filter((x) => navLangs.indexOf(x[0]) >= 0).map((x) => x[0])[0];
@@ -87,7 +87,7 @@
   const status = (p) => '<span class="tag"><i class="blink"></i>' + esc(t(p.status)) + '</span>';
   const btns = (p) => (p.links || []).map((l, i) =>
     '<a class="btn ' + (i === 0 ? 'btn-w' : 'btn-o') + '" href="' + l.url + '"' + (l.url.indexOf('http') === 0 ? ' target="_blank" rel="noopener"' : '') +
-    (l.dl ? ' download' : '') + '>' + (l.dl ? DL : GO) + esc(T(l.t)) + (l.size ? ' <small>' + l.size + '</small>' : '') + '</a>').join('');
+    (l.dl ? ' download' : '') + (p.id ? ' data-own="' + p.id + '"' : '') + '>' + (l.dl ? DL : GO) + esc(T(l.t)) + (l.size ? ' <small>' + l.size + '</small>' : '') + '</a>').join('');
 
   /* ---------- витрина ---------- */
   function renderHero() {
@@ -98,7 +98,7 @@
           '<div class="tags"><span class="tag solid">' + esc(T(p.type)) + '</span>' + status(p) + (p.age ? '<span class="tag">' + p.age + '</span>' : '') + '</div>' +
           '<h1' + nl(p) + '>' + esc(T(p.name)) + '</h1>' +
           '<p class="hook">' + esc(T(p.hook)) + '</p>' +
-          '<div class="cta">' + btns({ links: (p.links || []).slice(0, 1) }) + '<button class="btn btn-o" data-open="' + p.id + '">' + t('more') + '</button></div>' +
+          '<div class="cta">' + btns({ id: p.id, links: (p.links || []).slice(0, 1) }) + '<button class="btn btn-o" data-open="' + p.id + '">' + t('more') + '</button></div>' +
         '</div></div>').join('');
     $('#thumbs').innerHTML = FEAT.map((p, i) =>
       '<button class="thumb' + (i === slide ? ' on' : '') + '" data-slide="' + i + '"><div class="tmini">' + (keyOf(p) ? '<img src="' + keyOf(p) + '" alt="">' : '<div class="art art-' + p.art + '"></div>') + '</div>' +
@@ -158,20 +158,43 @@
   // моды — с выбором игры (пока одна — Minecraft) и карточкой «Сделал свой мод? Отправь»
   let game = 'all';
   const GAMES = () => [...new Set(PROJECTS.filter((p) => p.game).map((p) => p.game))];
-  const shown = (p) => (cat === 'all' || p.cat === cat) && (cat !== 'mods' || game === 'all' || p.game === game);
+  const inCat = (p) => (cat === 'all' || (cat === 'web' ? p.web : p.cat === cat)) && (cat !== 'mods' || game === 'all' || p.game === game);
+  // поиск: все слова запроса — в названии, типе, слогане или игре (на языке гостя и на английском)
+  let query = '';
+  const hay = (p) => [T(p.name), T(p.type), T(p.hook), p.game || '', typeof p.name === 'object' ? p.name.en + ' ' + p.name.ru : '', p.type && p.type.en].join(' ').toLowerCase();
+  const match = (p) => !query || query.split(/\s+/).every((w) => hay(p).indexOf(w) >= 0);
+  const shown = (p) => inCat(p) && match(p);
+  const NEWS_L = typeof NEWS !== 'undefined' ? NEWS : [];
+  const isUpd = (id) => NEWS_L.some((n) => n.id === id && (Date.now() - Date.parse(n.d)) / 864e5 < 14);
+  const HEART = '<svg viewBox="0 0 11 10" shape-rendering="crispEdges"><path d="M1 1h3v1h1v1h1V2h1V1h3v1h1v3h-1v1H9v1H8v1H7v1H4V8H3V7H2V6H1V5H0V2h1z"/></svg>';
+  const heart = (id) => '<button class="heart' + (wished(id) ? ' on' : '') + '" data-wish="' + id + '" aria-pressed="' + wished(id) + '" title="' + esc(t(wished(id) ? 'wish_on' : 'wish_add')) + '" aria-label="' + esc(t(wished(id) ? 'wish_on' : 'wish_add')) + '">' + HEART + '</button>';
+  const tile = (p, hide) =>
+      '<article class="tile reveal' + (hide ? ' hide' : '') + '" data-open="' + p.id + '" data-cat="' + p.cat + '" data-g="' + esc(p.game || '') + '" tabindex="0">' +
+        '<div class="tile-media">' + media(p, true) + '<div class="tags">' + status(p) + (isUpd(p.id) ? '<span class="tag upd">' + esc(t('upd')) + '</span>' : '') + '</div>' + heart(p.id) + '</div>' +
+        '<div class="tile-body"><div class="tile-type">' + esc(T(p.type)) + '</div><h3' + nl(p) + '>' + esc(T(p.name)) + '</h3><p>' + esc(T(p.hook)) + '</p>' +
+        '<div class="tile-foot"><span>' + t('version') + ' <b>' + p.version + '</b></span><span class="go">' + t('more') + ' →</span></div></div>' +
+      '</article>';
+  const subTile = (hide) => '<article class="tile submit reveal' + (hide ? ' hide' : '') + '" data-submit tabindex="0"><div class="tile-body"><div class="tile-type">' + t('cat_mods') + '</div><h3>' + esc(t('sub_title')) + '</h3><p>' + esc(t('sub_d')) + '</p>' +
+      '<div class="tile-foot"><span></span><span class="go">' + esc(t('sub_btn')) + ' →</span></div></div></article>';
+  const subShown = () => !query && (cat === 'all' || cat === 'mods');
   function renderGames() { const g = $('#gchips'); if (!g) return; g.hidden = cat !== 'mods';
     g.innerHTML = ['all'].concat(GAMES()).map((x) => '<button class="' + (x === game ? 'on' : '') + '" data-game="' + esc(x) + '">' + (x === 'all' ? t('mods_all') : esc(x)) + '</button>').join(''); }
   function renderGrid() {
     $('#chips').innerHTML = CATS.map((c) => '<button class="' + (c === cat ? 'on' : '') + '" data-cat="' + c + '">' + t('cat_' + c) + '</button>').join('');
     renderGames();
-    $('#grid').innerHTML = PROJECTS.map((p) =>
-      '<article class="tile reveal' + (shown(p) ? '' : ' hide') + '" data-open="' + p.id + '" data-cat="' + p.cat + '" data-g="' + esc(p.game || '') + '" tabindex="0">' +
-        '<div class="tile-media">' + media(p, true) + '<div class="tags">' + status(p) + '</div></div>' +
-        '<div class="tile-body"><div class="tile-type">' + esc(T(p.type)) + '</div><h3' + nl(p) + '>' + esc(T(p.name)) + '</h3><p>' + esc(T(p.hook)) + '</p>' +
-        '<div class="tile-foot"><span>' + t('version') + ' <b>' + p.version + '</b></span><span class="go">' + t('more') + ' →</span></div></div>' +
-      '</article>').join('') +
-      '<article class="tile submit reveal' + (cat === 'all' || cat === 'mods' ? '' : ' hide') + '" data-submit tabindex="0"><div class="tile-body"><div class="tile-type">' + t('cat_mods') + '</div><h3>' + esc(t('sub_title')) + '</h3><p>' + esc(t('sub_d')) + '</p>' +
-      '<div class="tile-foot"><span></span><span class="go">' + esc(t('sub_btn')) + ' →</span></div></div></article>';
+    $('#grid').innerHTML = PROJECTS.map((p) => tile(p, !shown(p))).join('') + subTile(!subShown());
+    nothingMsg();
+  }
+  function nothingMsg() { const n = $('#nothing'); if (n) n.hidden = PROJECTS.some(shown) || subShown(); }
+  function applyFilter() {
+    $('#chips').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.cat === cat)); renderGames();
+    $('#grid').querySelectorAll('.tile').forEach((el) => {
+      const show = el.hasAttribute('data-submit') ? subShown() : shown(P(el.dataset.open));
+      const was = !el.classList.contains('hide');
+      el.classList.toggle('hide', !show);
+      if (show && !was) { el.classList.remove('in'); void el.offsetWidth; el.style.animationDelay = '0s'; el.classList.add('in'); }
+    });
+    nothingMsg();
   }
   const SUB_API = 'https://office-dreams-production.up.railway.app/api/studio/mod-submit';
   function openSubmit() {
@@ -182,7 +205,7 @@
     $('#sheet').hidden = false; document.body.classList.add('lock');
     $('#subf').onsubmit = async (e) => { e.preventDefault(); const fd = Object.fromEntries(new FormData(e.target)); fd.lang = lang; const b = e.target.querySelector('.sub-go'); b.disabled = true;
       try { const r = await fetch(SUB_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(fd) }); const j = await r.json().catch(() => ({}));
-        if (!r.ok || !j.ok) throw new Error(); $('#submsg').textContent = t('f_ok'); e.target.reset(); thanks(innerWidth / 2, innerHeight / 2); }
+        if (!r.ok || !j.ok) throw new Error(); $('#submsg').textContent = t('f_ok'); e.target.reset(); me.f.modder = 1; gain(20); thanks(innerWidth / 2, innerHeight / 2); }
       catch (err) { $('#submsg').textContent = t('f_err'); b.disabled = false; } };
   }
 
@@ -199,10 +222,11 @@
       (shots && shots.length > 1 ? '<div class="gal-row">' + shots.map((s, i) => '<button class="' + (i ? '' : 'on') + '" data-shot="' + s + '"><img src="' + s + '" alt="" loading="lazy"></button>').join('') + '</div>' : '') +
       '</div><div class="sh-info"><div class="type">' + esc(T(p.type)) + '</div><h2' + nl(p) + '>' + esc(T(p.name)) + '</h2><p class="hook">' + esc(T(p.hook)) + '</p><p class="about">' + esc(T(p.about)) + '</p>' +
       '<div class="meta"><div><small>' + t('version') + '</small><b>' + p.version + '</b></div><div><small>' + t('platforms') + '</small><b>' + esc(T(p.platforms)) + '</b></div></div>' +
-      '<div class="cta">' + btns(p) + '</div></div></div>' +
+      '<div class="cta">' + btns(p) + wishBtn(p.id) + '</div></div></div>' +
       '<div class="sh-bottom"><div><h4>' + t('features') + '</h4><ul class="feat">' + (T(p.features) || []).map((f) => '<li>' + esc(f) + '</li>').join('') + '</ul></div>' +
-      '<div><h4>' + t('how') + '</h4><p>' + esc(T(p.how)) + '</p></div></div>';
+      '<div><h4>' + t('how') + '</h4><p>' + esc(T(p.how)) + '</p></div></div>' + sheetExtra(p);
     $('#sheet').hidden = false;
+    see(id);
     document.body.classList.add('lock');
     fitGal();
     card.scrollTop = 0;
@@ -292,7 +316,7 @@
     const list = SUP_ORDER[supReg].map((k) => W[k]()).filter(Boolean);
     if (list.length) list[0] = list[0].replace('class="way"', 'class="way main pxc"');   // первый способ своей страны — крупно
     $('#ways').innerHTML = list.join('');
-    $('#ways').querySelectorAll('a.way, a.amt, [data-copy]').forEach((a) => a.addEventListener('click', (e) => thanks(e.clientX, e.clientY)));
+    $('#ways').querySelectorAll('a.way, a.amt, [data-copy]').forEach((a) => a.addEventListener('click', (e) => { thanks(e.clientX, e.clientY); if (!me.f.patron) { me.f.patron = 1; gain(15); } }));
   }
   function renderWall() {
     const list = sponsors && sponsors.list ? sponsors.list : [];
@@ -465,19 +489,137 @@
     requestAnimationFrame(frame);
   }
 
+  /* ---------- магазин как Steam (5 дек, владелец: «сайт по типу Steam, где можно выложить моды, и фишки») ----------
+     Библиотека, желаемое, недавно смотрели и Пропуск Yompix (опыт, уровни, значки) — только в этом браузере (localStorage),
+     без входа и без сервера. Сломанное или пустое хранилище — сайт работает как раньше. */
+  const ST_KEY = 'yg_pass';
+  let me = { xp: 0, seen: [], own: [], wish: [], recent: [], days: [], badges: [], nick: '', f: {} };
+  try { const j = JSON.parse(localStorage.getItem(ST_KEY) || 'null'); if (j && typeof j === 'object') me = Object.assign(me, j); } catch (e) { /* приватный режим */ }
+  ['seen', 'own', 'wish', 'recent', 'days', 'badges'].forEach((k) => { me[k] = Array.isArray(me[k]) ? me[k].filter((x) => typeof x === 'string') : []; });
+  ['seen', 'own', 'wish', 'recent'].forEach((k) => { me[k] = me[k].filter((id) => P(id)); });   // удалённые проекты — не показываем
+  if (!me.f || typeof me.f !== 'object') me.f = {};
+  me.xp = Math.max(0, +me.xp || 0); me.nick = String(me.nick || '').slice(0, 20);
+  const save = () => { try { localStorage.setItem(ST_KEY, JSON.stringify(me)); } catch (e) { /* нет места или запрещено */ } };
+  const lvlOf = (xp) => Math.floor(Math.sqrt(xp / 25)) + 1;
+  const xpAt = (l) => 25 * (l - 1) * (l - 1);
+  /* значки — пиксельные картинки 7×7 */
+  const BADGES = [
+    ['first', () => true, '0001000,0011100,1111111,0111110,0011100,0110110,1100011'],
+    ['explore', () => me.seen.length >= 5, '0011100,0100010,1001001,1011101,1001001,0100010,0011100'],
+    ['player', () => me.own.length >= 1, '0000000,0111110,1101011,1000001,1010101,1111111,0100010'],
+    ['collect', () => me.own.length >= 3, '1110111,1010101,1110111,0000000,1110111,1010101,1110111'],
+    ['dream', () => me.wish.length >= 3, '0110110,1111111,1111111,1111111,0111110,0011100,0001000'],
+    ['modder', () => !!me.f.modder, '1100000,1110000,0111000,0011100,0001110,0000111,0000011'],
+    ['patron', () => !!me.f.patron, '0011100,0111110,1101011,1101011,1101011,0111110,0011100'],
+    ['regular', () => me.days.length >= 3, '1111111,1000001,1010101,1000001,1011101,1000001,1111111'],
+  ];
+  const spr = (rows, c) => '<svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true">' + rows.split(',').map((r, y) => r.split('').map((b, x) => (b === '1' ? '<rect x="' + x + '" y="' + y + '" width="1" height="1"/>' : '')).join('')).join('') + '</svg>';
+  /* аватар — симметричный пиксельный узор из ника (у каждого свой) */
+  function avatar(seed) {
+    let h = 2166136261; for (const ch of String(seed || 'Yompix')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+    let r = '';
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) if ((h >>> (y * 3 + x)) & 1) { r += '<rect x="' + (x + 1) + '" y="' + (y + 1) + '" width="1" height="1"/>'; if (x < 2) r += '<rect x="' + (5 - x) + '" y="' + (y + 1) + '" width="1" height="1"/>'; }
+    return '<svg class="ava" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><rect width="7" height="7" class="ava-bg"/>' + r + '</svg>';
+  }
+  function gain(n) {
+    const l0 = lvlOf(me.xp);
+    me.xp += n;
+    BADGES.forEach((b) => { if (me.badges.indexOf(b[0]) < 0 && b[1]()) { me.badges.push(b[0]); me.xp += 30; note('★ ' + t('badge_got') + ': ' + t('b_' + b[0])); } });
+    const l1 = lvlOf(me.xp);
+    if (l1 > l0) note('▲ ' + t('lvl_up') + ' — ' + t('pass_lvl') + ' ' + l1);
+    save(); passChip();
+    if (!$('#pass') || !$('#pass').contains(document.activeElement)) renderLib();
+  }
+  function visit() {
+    const d = new Date().toISOString().slice(0, 10);
+    if (me.days.indexOf(d) < 0) { me.days.push(d); me.days = me.days.slice(-30); gain(10); } else gain(0);
+  }
+  function see(id) {
+    me.recent = [id].concat(me.recent.filter((x) => x !== id)).slice(0, 8);
+    if (me.seen.indexOf(id) < 0) { me.seen.push(id); gain(10); } else { save(); renderLib(); }
+  }
+  function own(id) { if (P(id) && me.own.indexOf(id) < 0) { me.own.unshift(id); libTab = 'mine'; gain(25); } }
+  const wished = (id) => me.wish.indexOf(id) >= 0;
+  const wishBtn = (id) => '<button class="btn btn-o wishbtn' + (wished(id) ? ' on' : '') + '" data-wish="' + id + '" aria-pressed="' + wished(id) + '">' + HEART + '<span>' + esc(t(wished(id) ? 'wish_on' : 'wish_add')) + '</span></button>';
+  function toggleWish(id) {
+    if (!P(id)) return;
+    if (wished(id)) me.wish = me.wish.filter((x) => x !== id); else me.wish.unshift(id);
+    const on = wished(id);
+    document.querySelectorAll('[data-wish="' + id + '"]').forEach((b) => {
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.title = t(on ? 'wish_on' : 'wish_add');
+      const sp = b.querySelector('span'); if (sp) sp.textContent = t(on ? 'wish_on' : 'wish_add');
+      if (on) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+    });
+    if (on && !me.f['w_' + id]) { me.f['w_' + id] = 1; gain(5); } else { save(); renderLib(); }
+  }
+  const fmtDate = (d) => { try { const x = new Date(d + 'T12:00:00'), o = { day: 'numeric', month: 'short' }; if (x.getFullYear() !== new Date().getFullYear()) o.year = 'numeric'; return new Intl.DateTimeFormat(lang, o).format(x); } catch (e) { return d; } };
+  const mini = (p) => '<button class="mini" data-open="' + p.id + '"><span class="mthumb">' + media(p, true) + '</span><span><b' + nl(p) + '>' + esc(T(p.name)) + '</b><small>' + esc(T(p.type)) + '</small></span></button>';
+  function sheetExtra(p) {
+    const news = NEWS_L.filter((n) => n.id === p.id).slice(0, 3);
+    const sim = PROJECTS.filter((x) => x.id !== p.id && x.cat === p.cat).concat(PROJECTS.filter((x) => x.id !== p.id && x.cat !== p.cat)).slice(0, 3);
+    return '<div class="sh-extra">' +
+      (news.length ? '<div><h4>' + t('sh_news') + '</h4>' + news.map((n) => '<p class="upd-row"><time>' + esc(fmtDate(n.d)) + '</time>' + esc(T(n.t)) + '</p>').join('') + '</div>' : '') +
+      '<div><h4>' + t('sh_more') + '</h4><div class="minis">' + sim.map(mini).join('') + '</div></div></div>';
+  }
+  function renderWs() {
+    const g = $('#wsgrid'); if (!g) return;
+    g.innerHTML = PROJECTS.filter((p) => p.cat === 'mods').map((p) => tile(p)).join('') + subTile();
+  }
+  function renderNews() {
+    const el = $('#newslist'); if (!el) return;
+    el.innerHTML = NEWS_L.map((n) => { const p = n.id && P(n.id);
+      return '<article class="nitem reveal"' + (p ? ' data-open="' + p.id + '" tabindex="0"' : '') + '><div class="nthumb">' + (p ? media(p, true) : '<span class="mark big">Y</span>') + '</div>' +
+        '<div class="ntext"><div class="nmeta"><time>' + esc(fmtDate(n.d)) + '</time><b' + (p ? nl(p) : '') + '>' + esc(p ? T(p.name) : t('site_news')) + '</b></div><p>' + esc(T(n.t)) + '</p></div>' +
+        (p ? '<span class="go">' + esc(t('open')) + ' →</span>' : '') + '</article>'; }).join('');
+  }
+  let libTab = me.own.length ? 'mine' : me.wish.length ? 'wish' : 'recent';
+  function renderLib() {
+    const box = $('#pass'); if (!box) return;
+    const l = lvlOf(me.xp), a = xpAt(l), b = xpAt(l + 1), pct = Math.round(((me.xp - a) / (b - a)) * 100);
+    box.innerHTML = '<div class="pass-top">' + avatar(me.nick) + '<div><div class="kicker">' + esc(t('pass_title')) + '</div>' +
+      '<label class="nick"><span class="sr">' + esc(t('pass_name')) + '</span><input id="nick" maxlength="20" autocomplete="off" spellcheck="false" placeholder="' + esc(t('pass_name')) + '" value="' + esc(me.nick) + '"></label></div>' +
+      '<div class="lvl"><small>' + esc(t('pass_lvl')) + '</small><b>' + l + '</b></div></div>' +
+      '<div class="xpbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i><span>' + esc(t('pass_xp')) + ' ' + me.xp + ' / ' + b + '</span></div>' +
+      '<div class="badges">' + BADGES.map((x) => { const on = me.badges.indexOf(x[0]) >= 0;
+        return '<div class="bdg' + (on ? ' on' : '') + '" title="' + esc(t('b_' + x[0] + '_d')) + '">' + spr(x[2]) + '<b>' + esc(t('b_' + x[0])) + '</b><small>' + esc(t('b_' + x[0] + '_d')) + '</small></div>'; }).join('') + '</div>' +
+      '<p class="pass-hint">' + esc(t('pass_hint')) + '</p>';
+    const n = $('#nick');
+    n.addEventListener('input', () => { me.nick = n.value.slice(0, 20); save(); const av = box.querySelector('.ava'); if (av) av.outerHTML = avatar(me.nick); passChip(); });
+    const tabs = [['mine', 'lib_mine', me.own], ['wish', 'lib_wish', me.wish], ['recent', 'lib_recent', me.recent]];
+    $('#libtabs').innerHTML = tabs.map((x) => '<button class="' + (x[0] === libTab ? 'on' : '') + '" data-libtab="' + x[0] + '">' + esc(t(x[1])) + ' <small>' + x[2].length + '</small></button>').join('');
+    const list = tabs.filter((x) => x[0] === libTab)[0][2].map(P).filter(Boolean);
+    $('#libgrid').innerHTML = list.length ? '<div class="minis lib-list">' + list.map(mini).join('') + '</div>' :
+      '<p class="lib-empty">' + esc(t(libTab === 'wish' ? 'wish_empty' : 'lib_empty')) + '</p>';
+  }
+  function passChip() {
+    const c = $('#passchip'); if (!c) return;
+    c.innerHTML = avatar(me.nick) + '<b>LV ' + lvlOf(me.xp) + '</b>';
+    c.title = t('pass_title'); c.setAttribute('aria-label', t('pass_title') + ' — ' + t('pass_lvl') + ' ' + lvlOf(me.xp));
+  }
+
   /* ---------- общее ---------- */
   function render() {
     document.documentElement.lang = lang;
     document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
     $('#langs').innerHTML = LANGS.length > 1 ? LANGS.map((x) => '<button class="' + (x[0] === lang ? 'on' : '') + '" data-l="' + x[0] + '">' + x[1] + '</button>').join('') : '';
     $('#langs').hidden = LANGS.length < 2;
+    if ($('#q')) $('#q').placeholder = t('search_ph');
+    document.querySelectorAll('[data-tt]').forEach((el) => { el.title = t(el.dataset.tt); el.setAttribute('aria-label', t(el.dataset.tt)); });
+    if ($('#q')) $('#q').setAttribute('aria-label', t('search_ph'));
     renderHero();
     renderGrid();
+    renderWs();
+    renderNews();
+    renderLib();
+    passChip();
     renderSupport();
     renderWall();
     observe();
     if (!$('#sheet').hidden) openSheet(location.hash.slice(1), false);
   }
+  const tq = [];
+  function note(msg) { tq.push(msg); if (tq.length === 1) setTimeout(nextNote, 0); }
+  function nextNote() { if (!tq.length) return; toast(tq[0]); setTimeout(() => { tq.shift(); nextNote(); }, 2300); }
   function toast(msg) {
     const el = $('#toast');
     el.textContent = msg;
@@ -488,17 +630,16 @@
 
   document.addEventListener('click', (e) => {
     const g = (s) => e.target.closest(s);
-    if (g('[data-l]')) { lang = g('[data-l]').dataset.l; localStorage.setItem('yg_lang', lang); render(); return; }
+    if (g('[data-l]')) { lang = g('[data-l]').dataset.l; try { localStorage.setItem('yg_lang', lang); } catch (e) {} render(); return; }
     if (g('[data-slide]')) { const i = +g('[data-slide]').dataset.slide; if (i !== slide) go(i); return; }
     if (g('[data-submit]')) { openSubmit(); return; }
+    if (g('[data-wish]')) { toggleWish(g('[data-wish]').dataset.wish); return; }
+    if (g('[data-libtab]')) { libTab = g('[data-libtab]').dataset.libtab; renderLib(); return; }
+    if (g('#rnd')) { const pool = PROJECTS.filter(shown).length ? PROJECTS.filter(shown) : PROJECTS; openSheet(pool[Math.floor(Math.random() * pool.length)].id); return; }
+    if (g('a[data-own]')) own(g('a[data-own]').dataset.own);
     if (g('#chips [data-cat]') || g('[data-game]')) {
       if (g('[data-game]')) game = g('[data-game]').dataset.game; else { cat = g('[data-cat]').dataset.cat; game = 'all'; }
-      $('#chips').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.cat === cat)); renderGames();
-      document.querySelectorAll('.tile').forEach((el) => {
-        const show = el.hasAttribute('data-submit') ? (cat === 'all' || cat === 'mods') : shown(P(el.dataset.open));
-        el.classList.toggle('hide', !show);
-        if (show) { el.classList.remove('in'); void el.offsetWidth; el.style.animationDelay = '0s'; el.classList.add('in'); }
-      });
+      applyFilter();
       return;
     }
     if (g('[data-close]')) { closeSheet(); return; }
@@ -530,6 +671,12 @@
   });
   let solid = false;
   addEventListener('scroll', () => { const v = scrollY > 40; if (v !== solid) { solid = v; $('#topbar').classList.toggle('solid', v); } }, { passive: true });
+  // нижнее меню на телефоне: подсвечен раздел, который сейчас на экране
+  let spyT = 0;
+  addEventListener('scroll', () => { if (spyT) return; spyT = setTimeout(() => { spyT = 0;
+    let cur = ''; ['projects', 'workshop', 'news', 'library'].forEach((id) => { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < innerHeight * .45) cur = id; });
+    if ($('#support') && $('#support').getBoundingClientRect().top < innerHeight * .45) cur = '';
+    document.querySelectorAll('#tabbar a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + cur)); }, 120); }, { passive: true });
   // иконки на первом экране слегка следуют за мышью
   addEventListener('mousemove', (e) => {
     const x = (e.clientX / innerWidth - 0.5) * 2, y = (e.clientY / innerHeight - 0.5) * 2;
@@ -545,5 +692,7 @@
   requestAnimationFrame(() => setTimeout(() => { buildBg(); requestAnimationFrame(drawBg); }, 0));
   loader();
   loadSponsors();
+  setTimeout(visit, REDUCED || !$('#loader') ? 300 : 2600);   // значки и опыт за визит — после заставки
+  if ($('#q')) $('#q').addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); applyFilter(); });
   if (P(location.hash.slice(1))) openSheet(location.hash.slice(1), false);
 })();

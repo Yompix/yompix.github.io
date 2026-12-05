@@ -89,7 +89,7 @@ const UI = {
 /* Проекты. key — главная картинка (или art — нарисованная обложка), shots — галерея. */
 const PROJECTS = [
   {
-    id: 'hts', cat: 'games', featured: true, accent: '#f5c518',
+    id: 'hts', web: true, cat: 'games', featured: true, accent: '#f5c518',
     name: 'Hush Till Six', version: '1.2.20', status: 'st_live', age: '18+',
     key: 'img/hts-key.webp', shots: ['img/hts-1.webp', 'img/hts-2.webp', 'img/hts-3.webp'], shotsByLang: { en: ['img/hts-en-1.webp', 'img/hts-en-2.webp', 'img/hts-en-3.webp'], ru: ['img/hts-ru-1.webp', 'img/hts-ru-2.webp', 'img/hts-ru-3.webp'], uk: ['img/hts-uk-1.webp', 'img/hts-uk-2.webp', 'img/hts-uk-3.webp'], de: ['img/hts-de-1.webp', 'img/hts-de-2.webp', 'img/hts-de-3.webp'], es: ['img/hts-es-1.webp', 'img/hts-es-2.webp', 'img/hts-es-3.webp'], fr: ['img/hts-fr-1.webp', 'img/hts-fr-2.webp', 'img/hts-fr-3.webp'], it: ['img/hts-it-1.webp', 'img/hts-it-2.webp', 'img/hts-it-3.webp'], pl: ['img/hts-pl-1.webp', 'img/hts-pl-2.webp', 'img/hts-pl-3.webp'], pt: ['img/hts-pt-1.webp', 'img/hts-pt-2.webp', 'img/hts-pt-3.webp'], tr: ['img/hts-tr-1.webp', 'img/hts-tr-2.webp', 'img/hts-tr-3.webp'], zh: ['img/hts-zh-1.webp', 'img/hts-zh-2.webp', 'img/hts-zh-3.webp'], ja: ['img/hts-ja-1.webp', 'img/hts-ja-2.webp', 'img/hts-ja-3.webp'], ko: ['img/hts-ko-1.webp', 'img/hts-ko-2.webp', 'img/hts-ko-3.webp'] },
     type: { ru: 'Хоррор-игра', uk: 'Хорор-гра', en: 'Horror game' },
@@ -147,7 +147,7 @@ const PROJECTS = [
     links: [{ t: { ru: 'Открыть бота', uk: 'Відкрити бота', en: 'Open the bot' }, url: 'https://t.me/yurkvpn_bot' }],
   },
   {
-    id: 'dub', cat: 'tools', featured: true, accent: '#ff3048',
+    id: 'dub', web: true, cat: 'tools', featured: true, accent: '#ff3048',
     name: { ru: 'Дубляж', uk: 'Дубляж', en: 'Dub Studio' }, version: '2.0', status: 'st_live',
     key: 'img/dub-key.webp', shotsByLang: { en: ['img/dub-en-1.webp', 'img/dub-en-2.webp', 'img/dub-en-3.webp'], ru: ['img/dub-ru-1.webp', 'img/dub-ru-2.webp', 'img/dub-ru-3.webp'], uk: ['img/dub-uk-1.webp', 'img/dub-uk-2.webp', 'img/dub-uk-3.webp'], de: ['img/dub-de-1.webp', 'img/dub-de-2.webp', 'img/dub-de-3.webp'], es: ['img/dub-es-1.webp', 'img/dub-es-2.webp', 'img/dub-es-3.webp'], fr: ['img/dub-fr-1.webp', 'img/dub-fr-2.webp', 'img/dub-fr-3.webp'], it: ['img/dub-it-1.webp', 'img/dub-it-2.webp', 'img/dub-it-3.webp'], pl: ['img/dub-pl-1.webp', 'img/dub-pl-2.webp', 'img/dub-pl-3.webp'], pt: ['img/dub-pt-1.webp', 'img/dub-pt-2.webp', 'img/dub-pt-3.webp'], tr: ['img/dub-tr-1.webp', 'img/dub-tr-2.webp', 'img/dub-tr-3.webp'], zh: ['img/dub-zh-1.webp', 'img/dub-zh-2.webp', 'img/dub-zh-3.webp'], ja: ['img/dub-ja-1.webp', 'img/dub-ja-2.webp', 'img/dub-ja-3.webp'], ko: ['img/dub-ko-1.webp', 'img/dub-ko-2.webp', 'img/dub-ko-3.webp'] },
     type: { ru: 'Приложение · озвучка видео', uk: 'Застосунок · озвучка відео', en: 'App · AI dubbing studio' },
@@ -159,7 +159,7 @@ const PROJECTS = [
     links: [{ t: { ru: 'Открыть «Дубляж»', uk: 'Відкрити «Дубляж»', en: 'Open Dub Studio' }, url: 'https://yompix.github.io/dub/' }],
   },
   {
-    id: 'minus', cat: 'tools', accent: '#b07bff',
+    id: 'minus', web: true, cat: 'tools', accent: '#b07bff',
     name: { ru: 'Минусовка', uk: 'Мінусовка', en: 'Vocal Split' }, version: '1.0', status: 'st_live',
     key: 'img/minus-key.webp', shotsByLang: { en: ['img/minus-en-1.webp', 'img/minus-en-2.webp'], ru: ['img/minus-ru-1.webp', 'img/minus-ru-2.webp'], uk: ['img/minus-uk-1.webp', 'img/minus-uk-2.webp'], de: ['img/minus-de-1.webp', 'img/minus-de-2.webp'], es: ['img/minus-es-1.webp', 'img/minus-es-2.webp'], fr: ['img/minus-fr-1.webp', 'img/minus-fr-2.webp'], it: ['img/minus-it-1.webp', 'img/minus-it-2.webp'], pl: ['img/minus-pl-1.webp', 'img/minus-pl-2.webp'], pt: ['img/minus-pt-1.webp', 'img/minus-pt-2.webp'], tr: ['img/minus-tr-1.webp', 'img/minus-tr-2.webp'], zh: ['img/minus-zh-1.webp', 'img/minus-zh-2.webp'], ja: ['img/minus-ja-1.webp', 'img/minus-ja-2.webp'], ko: ['img/minus-ko-1.webp', 'img/minus-ko-2.webp'] },
     type: { ru: 'Приложение · минус из песни', uk: 'Застосунок · мінус із пісні', en: 'App · AI vocal remover' },
@@ -196,4 +196,20 @@ const PROJECTS = [
   },
 ];
 
-const CATS = ['all', 'games', 'mods', 'tools'];   // 9 дек (владелец): «Minecraft» → «Моды для игр» (внутри — выбор игры), Telegram-VPN — в «Инструменты»
+const CATS = ['all', 'games', 'mods', 'tools', 'web'];   // 5 дек: + «Играть в браузере»   // 9 дек (владелец): «Minecraft» → «Моды для игр» (внутри — выбор игры), Telegram-VPN — в «Инструменты»
+
+/* 5 дек: новости студии (лента на сайте и «Обновлено» на карточках 14 дней). id — проект (null — сам сайт). Новое — сверху. */
+const NEWS = [
+  { d: '2026-12-05', id: null,
+    t: { ru: 'Сайт стал магазином: поиск, библиотека, желаемое, мастерская модов и Пропуск Yompix с уровнями и значками.', uk: 'Сайт став магазином: пошук, бібліотека, бажане, майстерня модів і Перепустка Yompix з рівнями та значками.', en: 'The site is now a store: search, library, wishlist, a mod workshop and the Yompix Pass with levels and badges.' } },
+  { d: '2026-12-05', id: 'dub',
+    t: { ru: 'Дубляж 2.0: новая нейросеть чище убирает голоса, суфлёр сам узнаёт язык видео, фон тихо приглушается под вашими фразами, а готовое видео — MP4, который откроет любой телефон.', uk: 'Дубляж 2.0: нова нейромережа чистіше прибирає голоси, суфлер сам розпізнає мову відео, фон тихо приглушується під вашими фразами, а готове відео — MP4, який відкриє будь-який телефон.', en: 'Dub Studio 2.0: a new AI removes voices more cleanly, the prompter detects the video language by itself, the background ducks under your lines, and the result is an MP4 any phone can play.' } },
+  { d: '2026-12-05', id: 'minus',
+    t: { ru: 'Минусовка: новая модель — минус чище, а загрузка нейросети продолжается с места обрыва связи.', uk: 'Мінусовка: нова модель — мінус чистіший, а завантаження нейромережі продовжується з місця обриву зв’язку.', en: 'Vocal Split: a new model gives cleaner instrumentals, and the AI download resumes where the connection dropped.' } },
+  { d: '2026-11-27', id: 'novograd',
+    t: { ru: 'Новоград 0.9.10 «Работа»: профессии со званиями, криминальная карьера и банды.', uk: 'Новоград 0.9.10 «Робота»: професії зі званнями, кримінальна кар’єра й банди.', en: 'Novograd 0.9.10 “Work”: jobs with ranks, a criminal career and gangs.' } },
+  { d: '2026-11-27', id: 'hts',
+    t: { ru: 'Hush Till Six 1.2.20 — свежая версия в Google Play и на itch.io.', uk: 'Hush Till Six 1.2.20 — свіжа версія в Google Play та на itch.io.', en: 'Hush Till Six 1.2.20 is out on Google Play and itch.io.' } },
+  { d: '2026-11-21', id: 'lantern',
+    t: { ru: 'LANTERN 2.0: «Любые игры» по локальной сети через интернет и новое яркое оформление.', uk: 'LANTERN 2.0: «Будь-які ігри» по локальній мережі через інтернет і нове яскраве оформлення.', en: 'LANTERN 2.0: “Any games” over LAN through the internet and a bright new look.' } },
+];

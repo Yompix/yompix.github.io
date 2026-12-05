@@ -17,7 +17,7 @@
 (function () { var s = (window.devicePixelRatio || 1) < 2 ? 'Solid' : '', h = '', L = '';
   [['Arcade', 'YompixDisplay'], ['Pixel', 'YompixPixel', 'font-weight:100 900;']].forEach(function (f) { var u = 'fonts/' + f[1] + s + '.woff2?v=2'; h += '@font-face{font-family:' + f[0] + ';src:url(' + u + ') format("woff2");' + (f[2] || '') + 'font-display:swap}'; L += '<link rel="preload" href="' + u + '" as="font" type="font/woff2" crossorigin>'; });
   document.write(L + '<style>' + h + '</style>'); })();</script>
-<link rel="stylesheet" href="style.css?v=29">
+<link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
 
@@ -32,9 +32,13 @@
 <header class="top" id="topbar">
   <a class="logo" href="#" aria-label="Yompix Games"><span class="mark">Y</span><span>YOMPIX <b>GAMES</b></span></a>
   <nav class="nav">
-    <a href="#projects" data-t="nav_projects"></a>
+    <a href="#projects" data-t="nav_store"></a>
+    <a href="#workshop" data-t="nav_ws"></a>
+    <a href="#news" data-t="nav_news"></a>
+    <a href="#library" data-t="nav_lib"></a>
     <a href="#support" class="nav-cta" data-t="nav_support"></a>
   </nav>
+  <a class="pass-chip" id="passchip" href="#library"></a>
   <div class="langs" id="langs"></div>
 </header>
 
@@ -58,7 +62,35 @@
       <div class="chips" id="chips"></div>
       <div class="chips gchips" id="gchips" hidden></div>
     </div>
+    <div class="store-bar reveal">
+      <label class="search"><svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 0h3v1h1v1h1v3H7v1H6v1H3V6H2V5H1V2h1V1h1zm0 2v3h3V2zm4 5h2v1h1v1h1v1h1v2h-2v-1h-1V9H8V8H7z"/></svg><input id="q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
+      <button class="btn btn-o rnd" id="rnd" type="button" data-tt="random"><svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h9v9H0zm1 1v7h7V1zm1 1h1v1H2zm4 0h1v1H6zM4 4h1v1H4zM2 6h1v1H2zm4 0h1v1H6z"/></svg><span data-t="random"></span></button>
+    </div>
+    <p class="nothing" id="nothing" hidden data-t="nothing"></p>
     <div class="grid" id="grid"></div>
+  </section>
+
+  <section class="block" id="workshop">
+    <div class="block-head reveal"><h2 data-t="ws_title"></h2></div>
+    <div class="ws-lead pxc reveal">
+      <p data-t="ws_lead"></p>
+      <ol class="steps"><li><b>1</b><span data-t="ws_s1"></span></li><li><b>2</b><span data-t="ws_s2"></span></li><li><b>3</b><span data-t="ws_s3"></span></li></ol>
+      <button class="btn btn-w" type="button" data-submit><span data-t="sub_btn"></span></button>
+    </div>
+    <div class="grid" id="wsgrid"></div>
+  </section>
+
+  <section class="block" id="news">
+    <div class="block-head reveal"><h2 data-t="news_title"></h2></div>
+    <div class="news" id="newslist"></div>
+  </section>
+
+  <section class="block" id="library">
+    <div class="block-head reveal"><h2 data-t="lib_title"></h2></div>
+    <div class="lib">
+      <div class="pass pxc reveal" id="pass"></div>
+      <div class="shelf pxc reveal"><div class="chips" id="libtabs"></div><div id="libgrid"></div></div>
+    </div>
   </section>
 
   <section class="block support" id="support">
@@ -92,6 +124,13 @@
   <article class="sheet-card pxc" role="dialog" aria-modal="true" id="sheetcard"></article>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<!-- 5 дек: нижнее меню на телефоне, как в приложении магазина -->
+<nav class="tabbar" id="tabbar">
+  <a href="#projects"><svg viewBox="0 0 9 9" shape-rendering="crispEdges"><path d="M1 0h7v1h1v3H8v5H1V4H0V1h1zm0 2v1h7V2zm1 3v3h2V5zm3 0v1h2V5z"/></svg><span data-t="nav_store"></span></a>
+  <a href="#workshop"><svg viewBox="0 0 9 9" shape-rendering="crispEdges"><path d="M5 0h3v1H7v1H6v1h1V2h1V1h1v3H8v1H6v1H5v1H4v1H3v1H1V8H0V6h1V5h1V4h1V3h1V1h1z"/></svg><span data-t="nav_ws"></span></a>
+  <a href="#news"><svg viewBox="0 0 9 9" shape-rendering="crispEdges"><path d="M0 1h8v1h1v6H8v1H1V8H0zm1 1v6h6V2zm1 1h4v1H2zm0 2h4v1H2z"/></svg><span data-t="nav_news"></span></a>
+  <a href="#library"><svg viewBox="0 0 9 9" shape-rendering="crispEdges"><path d="M0 0h2v9H0zm3 0h2v9H3zm3 1h1v1h1v2h1v5H7V7H6z"/></svg><span data-t="nav_lib"></span></a>
+</nav>
 
 <noscript><p style="padding:120px 24px;text-align:center;color:#fff">Включите JavaScript, чтобы увидеть проекты. · Enable JavaScript to see the projects.</p></noscript>
 <!-- версии и ссылки на скачивание — всегда свежие, даже если браузер помнит старую страницу -->
@@ -106,6 +145,7 @@
   if (has(/^(de|es|fr|it|pt)$/)) document.write('<script src="i18n-world1.js?v=3"><\/script>');
   if (has(/^(pl|tr|zh|ja|ko)$/)) document.write('<script src="i18n-world2.js?v=3"><\/script>'); })();
 </script>
-<script src="app.js?v=29"></script>
+<script src="store-i18n.js?v=1"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>
