@@ -7,10 +7,12 @@
 <meta name="description" content="Минус и акапелла из любой песни за пару минут: нейросеть отделяет голос от музыки прямо на телефоне.">
 <meta name="theme-color" content="#0b0a10">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<script>/* 5 дек: на обычных мониторах клетки пиксельного шрифта мельче точки экрана — Windows сливал буквы в прямоугольники; там — «сплошной» вариант */
+(function () { var s = (window.devicePixelRatio || 1) < 2 ? 'Solid' : '', h = '';
+  [['Yompix Display', 'YompixDisplay'], ['Yompix Pixel', 'YompixPixel']].forEach(function (f) { h += "@font-face{font-family:'" + f[0] + "';src:url(fonts/" + f[1] + s + ".woff2?v=2) format('woff2');font-display:swap}"; });
+  document.write('<style>' + h + '</style>'); })();</script>
 <style>
 /* 8 дек: свои шрифты Yompix (tools/font/yompix_font.py); иероглифы — системным */
-@font-face { font-family: 'Yompix Display'; src: url(fonts/YompixDisplay.woff2?v=1) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Yompix Pixel'; src: url(fonts/YompixPixel.woff2?v=1) format('woff2'); font-display: swap; }
 h1, .stem .t b { font-family: 'Yompix Display', system-ui, sans-serif !important; letter-spacing: .03em; font-weight: 400 !important; }
 .btn, .stem a, .opt b { font-family: 'Yompix Pixel', system-ui, sans-serif !important; letter-spacing: .05em; font-weight: 400 !important; font-size: 1.32em; }
 .top h1 small, .opt .t small { font-family: Inter, system-ui, sans-serif !important; letter-spacing: 0; }

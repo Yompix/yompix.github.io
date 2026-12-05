@@ -1,7 +1,5 @@
 /* 8 дек: свои шрифты Yompix (tools/font/yompix_font.py) вместо Press Start 2P и Handjet; имена Arcade/Pixel оставлены — их уже использует весь CSS.
    Иероглифы (zh/ja/ko) — запасным системным шрифтом. */
-@font-face { font-family: Arcade; src: url(fonts/YompixDisplay.woff2?v=1) format("woff2"); font-display: swap; }
-@font-face { font-family: Pixel; src: url(fonts/YompixPixel.woff2?v=1) format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: Inter; src: url(fonts/Inter-400.woff2) format("woff2"); font-weight: 100 500; font-display: swap; }   /* 9 дек: две обычные толщины вместо переменного шрифта (178 КБ → меньше) */
 @font-face { font-family: Inter; src: url(fonts/Inter-600.woff2) format("woff2"); font-weight: 501 900; font-display: swap; }
 

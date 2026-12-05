@@ -12,9 +12,12 @@
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#050505">
 <link rel="icon" href="img/favicon.png">
-<link rel="preload" href="fonts/YompixDisplay.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/YompixPixel.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=28">
+<script>/* 5 дек: на обычных мониторах (меньше 2 точек на пиксель) клетки пиксельного шрифта мельче точки экрана — Windows сливал буквы в сплошные прямоугольники.
+   Там берём «сплошной» вариант тех же букв (клетки без зазоров), на телефонах и Retina — обычный. */
+(function () { var s = (window.devicePixelRatio || 1) < 2 ? 'Solid' : '', h = '', L = '';
+  [['Arcade', 'YompixDisplay'], ['Pixel', 'YompixPixel', 'font-weight:100 900;']].forEach(function (f) { var u = 'fonts/' + f[1] + s + '.woff2?v=2'; h += '@font-face{font-family:' + f[0] + ';src:url(' + u + ') format("woff2");' + (f[2] || '') + 'font-display:swap}'; L += '<link rel="preload" href="' + u + '" as="font" type="font/woff2" crossorigin>'; });
+  document.write(L + '<style>' + h + '</style>'); })();</script>
+<link rel="stylesheet" href="style.css?v=29">
 </head>
 <body>
 
