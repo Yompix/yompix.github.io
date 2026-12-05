@@ -494,7 +494,7 @@ html { scroll-padding-top: 84px; }
 .upd-row { margin: 0 0 12px; color: #c4c4bf; font-size: 15px; }
 .upd-row time { display: block; font: 500 19px/1.2 Pixel, Inter, sans-serif; color: #ffd23f; text-transform: uppercase; letter-spacing: .04em; }
 .tabbar { display: none; }
-@media (max-width: 1180px) { .nav a[href="#news"], .nav a[href="#workshop"] { display: none; } }
+@media (max-width: 1180px) { .top { gap: 14px; } .top .logo > span:last-child { display: none; } .nav a { padding: 10px 9px; } .pass-chip b { display: none; } .pass-chip { padding: 4px; } }
 @media (max-width: 1000px) {
   .nav a:not(.nav-cta) { display: none; }
   .ws-lead { grid-template-columns: 1fr; gap: 18px; }
@@ -534,3 +534,13 @@ html { scroll-padding-top: 84px; }
 }
 .nav .nav-cta { white-space: nowrap; }
 @media (max-width: 420px) { .tabbar a { font-size: 16px; } .lvl small { font-size: 15px; } }
+
+/* 6 дек: разделы — отдельные страницы */
+.nav a.on { color: #fff; }
+.nav a.on::before { transform: scaleX(1); }
+.nav .nav-cta.on { box-shadow: 0 0 0 2px #ffd23f; }
+body:not([data-page="projects"]) main { min-height: calc(100svh - 260px); }
+body:not([data-page="projects"]) main > .block:first-of-type, body:not([data-page="projects"]) main > .block:not([hidden]) { padding-top: 120px; }
+@media (max-width: 760px) { body:not([data-page="projects"]) main > .block:not([hidden]) { padding-top: 96px; } }
+@media (max-width: 1180px) { .ws-lead { grid-template-columns: 1fr auto; } .ws-lead .steps { grid-column: 1 / -1; grid-row: 2; } }
+@media (max-width: 1000px) { .ws-lead { grid-template-columns: 1fr; } .ws-lead .steps { grid-row: auto; } }

@@ -17,7 +17,7 @@
 (function () { var s = (window.devicePixelRatio || 1) < 2 ? 'Solid' : '', h = '', L = '';
   [['Arcade', 'YompixDisplay'], ['Pixel', 'YompixPixel', 'font-weight:100 900;']].forEach(function (f) { var u = 'fonts/' + f[1] + s + '.woff2?v=2'; h += '@font-face{font-family:' + f[0] + ';src:url(' + u + ') format("woff2");' + (f[2] || '') + 'font-display:swap}'; L += '<link rel="preload" href="' + u + '" as="font" type="font/woff2" crossorigin>'; });
   document.write(L + '<style>' + h + '</style>'); })();</script>
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
 </head>
 <body>
 
@@ -30,7 +30,7 @@
 <div class="loader" id="loader" aria-hidden="true"><canvas id="loadc"></canvas></div>
 
 <header class="top" id="topbar">
-  <a class="logo" href="#" aria-label="Yompix Games"><span class="mark">Y</span><span>YOMPIX <b>GAMES</b></span></a>
+  <a class="logo" href="#projects" aria-label="Yompix Games"><span class="mark">Y</span><span>YOMPIX <b>GAMES</b></span></a>
   <nav class="nav">
     <a href="#projects" data-t="nav_store"></a>
     <a href="#workshop" data-t="nav_ws"></a>
@@ -42,7 +42,7 @@
   <div class="langs" id="langs"></div>
 </header>
 
-<section class="hero" id="hero">
+<section class="hero" id="hero" data-view="projects">
   <div class="icons" aria-hidden="true">
     <svg class="ic-gear" viewBox="0 0 64 64"><path d="M28 4h8l2 8 5 2 7-4 6 6-4 7 2 5 8 2v8l-8 2-2 5 4 7-6 6-7-4-5 2-2 8h-8l-2-8-5-2-7 4-6-6 4-7-2-5-8-2v-8l8-2 2-5-4-7 6-6 7 4 5-2zM32 22a10 10 0 1 0 0 20 10 10 0 1 0 0-20z" fill-rule="evenodd"/></svg>
     <svg class="ic-heart" viewBox="0 0 11 10" shape-rendering="crispEdges"><path d="M1 1h3v1h1v1h1V2h1V1h3v1h1v3h-1v1H9v1H8v1H7v1H4V8H3V7H2V6H1V5H0V2h1z"/></svg>
@@ -56,7 +56,7 @@
 </section>
 
 <main>
-  <section class="block" id="projects">
+  <section class="block" id="projects" data-view="projects">
     <div class="block-head reveal">
       <h2 data-t="projects_title"></h2>
       <div class="chips" id="chips"></div>
@@ -70,7 +70,7 @@
     <div class="grid" id="grid"></div>
   </section>
 
-  <section class="block" id="workshop">
+  <section class="block" id="workshop" data-view="workshop">
     <div class="block-head reveal"><h2 data-t="ws_title"></h2></div>
     <div class="ws-lead pxc reveal">
       <p data-t="ws_lead"></p>
@@ -80,12 +80,12 @@
     <div class="grid" id="wsgrid"></div>
   </section>
 
-  <section class="block" id="news">
+  <section class="block" id="news" data-view="news">
     <div class="block-head reveal"><h2 data-t="news_title"></h2></div>
     <div class="news" id="newslist"></div>
   </section>
 
-  <section class="block" id="library">
+  <section class="block" id="library" data-view="library">
     <div class="block-head reveal"><h2 data-t="lib_title"></h2></div>
     <div class="lib">
       <div class="pass pxc reveal" id="pass"></div>
@@ -93,7 +93,7 @@
     </div>
   </section>
 
-  <section class="block support" id="support">
+  <section class="block support" id="support" data-view="support">
     <div class="sup-banner pxc reveal">
       <div class="sup-text">
         <p class="kicker" data-t="sup_kicker"></p>
@@ -146,6 +146,6 @@
   if (has(/^(pl|tr|zh|ja|ko)$/)) document.write('<script src="i18n-world2.js?v=3"><\/script>'); })();
 </script>
 <script src="store-i18n.js?v=1"></script>
-<script src="app.js?v=30"></script>
+<script src="app.js?v=31"></script>
 </body>
 </html>

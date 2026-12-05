@@ -241,7 +241,7 @@
   function closeSheet() {
     $('#sheet').hidden = true;
     document.body.classList.remove('lock');
-    if (P(location.hash.slice(1))) history.replaceState(null, '', location.pathname + location.search);
+    if (P(location.hash.slice(1))) history.replaceState(null, '', view === 'projects' ? location.pathname + location.search : '#' + view);
   }
 
   /* ---------- поддержка ---------- */
@@ -630,6 +630,12 @@
 
   document.addEventListener('click', (e) => {
     const g = (s) => e.target.closest(s);
+    const va = g('a[href^="#"]');
+    if (va && VIEWS.indexOf(va.getAttribute('href').slice(1)) >= 0 && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault(); const v = va.getAttribute('href').slice(1);
+      if (v !== view || location.hash) history.pushState(null, '', v === 'projects' ? location.pathname + location.search : '#' + v);
+      setView(v); return;
+    }
     if (g('[data-l]')) { lang = g('[data-l]').dataset.l; try { localStorage.setItem('yg_lang', lang); } catch (e) {} render(); return; }
     if (g('[data-slide]')) { const i = +g('[data-slide]').dataset.slide; if (i !== slide) go(i); return; }
     if (g('[data-submit]')) { openSubmit(); return; }
@@ -671,12 +677,26 @@
   });
   let solid = false;
   addEventListener('scroll', () => { const v = scrollY > 40; if (v !== solid) { solid = v; $('#topbar').classList.toggle('solid', v); } }, { passive: true });
-  // нижнее меню на телефоне: подсвечен раздел, который сейчас на экране
-  let spyT = 0;
-  addEventListener('scroll', () => { if (spyT) return; spyT = setTimeout(() => { spyT = 0;
-    let cur = ''; ['projects', 'workshop', 'news', 'library'].forEach((id) => { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < innerHeight * .45) cur = id; });
-    if ($('#support') && $('#support').getBoundingClientRect().top < innerHeight * .45) cur = '';
-    document.querySelectorAll('#tabbar a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + cur)); }, 120); }, { passive: true });
+  /* 6 дек (владелец: «людям надоест листать вниз… рассортируй»): каждый раздел — своя страница, как вкладки в Steam.
+     Адрес: #workshop, #news, #library, #support; магазин — без адреса или #projects. Кнопка «назад» в браузере работает. */
+  const VIEWS = ['projects', 'workshop', 'news', 'library', 'support'];
+  let view = 'projects';
+  function setView(v, keepScroll) {
+    if (VIEWS.indexOf(v) < 0) v = 'projects';
+    const changed = v !== view; view = v;
+    document.querySelectorAll('[data-view]').forEach((el) => { el.hidden = el.dataset.view !== v; });
+    document.querySelectorAll('.nav a, #tabbar a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + v));
+    document.body.dataset.page = v;
+    if (!keepScroll && (changed || v !== 'projects')) scrollTo({ top: 0, behavior: 'instant' });
+    observe();
+  }
+  function route() {
+    const h = location.hash.slice(1);
+    if (P(h)) { openSheet(h, false); return; }
+    if (!$('#sheet').hidden) { $('#sheet').hidden = true; document.body.classList.remove('lock'); }
+    setView(h || 'projects');
+  }
+  addEventListener('hashchange', route);
   // иконки на первом экране слегка следуют за мышью
   addEventListener('mousemove', (e) => {
     const x = (e.clientX / innerWidth - 0.5) * 2, y = (e.clientY / innerHeight - 0.5) * 2;
@@ -694,5 +714,6 @@
   loadSponsors();
   setTimeout(visit, REDUCED || !$('#loader') ? 300 : 2600);   // значки и опыт за визит — после заставки
   if ($('#q')) $('#q').addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); applyFilter(); });
+  setView(P(location.hash.slice(1)) ? 'projects' : location.hash.slice(1) || 'projects', true);
   if (P(location.hash.slice(1))) openSheet(location.hash.slice(1), false);
 })();
