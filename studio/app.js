@@ -917,15 +917,11 @@
         return '<div class="bdg' + (on ? ' on' : '') + '" title="' + esc(t('b_' + x[0] + '_d')) + '">' + spr(x[2]) + '<b>' + esc(t('b_' + x[0])) + '</b><small>' + esc(t('b_' + x[0] + '_d')) + '</small></div>'; }).join('') + '</div>' +
       (cloud === 'ok' ? '' : '<p class="pass-hint">' + esc(t('pass_hint')) + '</p>') + '<p class="syncline" id="syncline"></p>' +
       (sup > 0 ? '<p class="sup-you">' + esc(t('sup_you')) + '</p>' : '<button class="btn btn-o sup-be" type="button" data-sponsor>' + esc(t('sup_be')) + '</button>') +
-      '<div class="login-box">' + (wal.tg || wal.mail ? (wal.tg ? '<p class="lg-on">✓ ' + esc(t('lg_on')) + '</p>' : '') + (wal.mail ? '<p class="lg-on">✓ ' + esc(t('lg_mail_on').replace('%e', wal.mail)) + '</p>' : '') +
-          '<div class="lg-acts">' + (!wal.mail && mailOn ? '<button class="btn btn-o" type="button" data-mailadd>✉ ' + esc(t('lg_add_mail')) + '</button>' : '') + (!wal.tg ? '<button class="btn btn-o" type="button" data-sponsor>✈ ' + esc(t('pb_link_tg')) + '</button>' : '') + '<button class="btn btn-o" type="button" data-logout>' + esc(t('lg_out')) + '</button></div>' :
-        '<p class="pass-hint">' + esc(t(mailOn ? 'lg_why2' : 'lg_why')) + '</p><button class="btn btn-w" type="button" data-login>' + esc(t('lg_in')) + '</button>') + '</div>' +
-      '<details class="move"' + (acct && box.dataset.mv === '1' ? ' open' : '') + ' id="mvcode"><summary>' + esc(t('sync_move')) + '</summary>' +
-        (acct ? '<p>' + esc(t('sync_code')) + '</p><div class="code"><code>' + esc(acct.id + '.' + acct.key) + '</code><button class="btn btn-o" type="button" data-copycode>' + esc(t('copy_code')) + '</button></div><p class="pass-hint">' + esc(t('sync_keep')) + '</p>' : '<p class="pass-hint">' + esc(t('rev_load')) + '</p>') + '</details>' +
-      '<details class="move"><summary>' + esc(t('sync_enter')) + '</summary><div class="code"><input id="codein" autocomplete="off" spellcheck="false" placeholder="xxxxxxxxxxxx.xxxxxxxx…"><button class="btn btn-w" type="button" id="codego">' + esc(t('sync_apply')) + '</button></div><p class="pass-hint" id="codemsg"></p></details>';
+      '<div class="login-box">' + (wal.tg || wal.mail || wal.google ? (wal.tg ? '<p class="lg-on">✓ ' + esc(t('lg_on')) + '</p>' : '') + (wal.mail ? '<p class="lg-on">✓ ' + esc(t('lg_mail_on').replace('%e', wal.mail)) + '</p>' : '') + (wal.google ? '<p class="lg-on">✓ ' + esc(t('lg_google_on').replace('%e', wal.google)) + '</p>' : '') +
+          '<div class="lg-acts">' + (!wal.google && googleId ? '<button class="btn btn-o" type="button" data-login>G ' + esc(t('lg_add_google')) + '</button>' : '') + (!wal.mail && !wal.google && mailOn ? '<button class="btn btn-o" type="button" data-mailadd>✉ ' + esc(t('lg_add_mail')) + '</button>' : '') + (!wal.tg ? '<button class="btn btn-o" type="button" data-sponsor>✈ ' + esc(t('pb_link_tg')) + '</button>' : '') + '<button class="btn btn-o" type="button" data-logout>' + esc(t('lg_out')) + '</button></div>' :
+        '<p class="pass-hint">' + esc(t(mailOn || googleId ? 'lg_why3' : 'lg_why')) + '</p><button class="btn btn-w" type="button" data-login>' + esc(t('lg_in')) + '</button>') + '</div>' +
+      '';
     syncLine(); renderWallet();
-    const mv = $('#mvcode'); mv.addEventListener('toggle', () => { box.dataset.mv = mv.open ? '1' : ''; if (mv.open && !acct) ensureAcct().then(renderLib, () => { cloud = 'off'; syncLine(); }); });
-    $('#codego').onclick = () => useCode($('#codein').value);
     const n = $('#nick');
     n.addEventListener('input', () => { me.nick = n.value.slice(0, 20); save(); const av = box.querySelector('.pass-top .ava'); if (av) av.outerHTML = avatar(me.nick, sup > 0, wal.equip); passChip(); });
     const tabs = [['mine', 'lib_mine', me.own], ['wish', 'lib_wish', me.wish], ['recent', 'lib_recent', me.recent]];
@@ -937,7 +933,7 @@
   function passChip() {
     const c = $('#passchip'); if (!c) return;
     c.innerHTML = avatar(me.nick, sup > 0, wal.equip) + '<b>LV ' + lvlOf(me.xp) + '</b>' + (acct ? '<span class="wbal">⭐ ' + wal.bal + '</span>' : '');
-    const lc = $('#loginchip'); if (lc) { lc.hidden = !!(wal.tg || wal.mail) || !API; lc.textContent = t('lg_in'); }
+    const lc = $('#loginchip'); if (lc) { lc.hidden = !!(wal.tg || wal.mail || wal.google) || !API; lc.textContent = t('lg_in'); }
     c.title = t('pass_title'); c.setAttribute('aria-label', t('pass_title') + ' — ' + t('pass_lvl') + ' ' + lvlOf(me.xp));
   }
 
@@ -970,7 +966,7 @@
   function setWal(j) {
     setSup(j.sup);
     if (typeof j.bal !== 'number') return;
-    wal = { bal: j.bal, items: Array.isArray(j.items) ? j.items : [], equip: j.equip && typeof j.equip === 'object' ? j.equip : {}, tg: !!j.tg, mail: typeof j.mail === 'string' ? j.mail : wal.mail || '' };
+    wal = { bal: j.bal, items: Array.isArray(j.items) ? j.items : [], equip: j.equip && typeof j.equip === 'object' ? j.equip : {}, tg: !!j.tg, mail: typeof j.mail === 'string' ? j.mail : wal.mail || '', google: typeof j.google === 'string' ? j.google : wal.google || '' };
     try { localStorage.setItem('yg_wal', JSON.stringify(wal)); } catch (e) {}
     passChip(); renderLib();
   }
@@ -1080,16 +1076,6 @@
     el.className = 'syncline ' + cloud;
     el.textContent = cloud === 'ok' ? '☁ ' + t('sync_on') : cloud === 'off' ? '⚠ ' + t('sync_off') : '';
   }
-  async function useCode(code) {
-    const m = /^\s*([A-Za-z0-9_-]{12})\.([A-Za-z0-9_-]{20,64})\s*$/.exec(code || '');
-    const msg = $('#codemsg');
-    if (!m) { if (msg) msg.textContent = t('sync_bad'); return; }
-    try {
-      const k = { id: m[1], key: m[2] }, j = await api('me', 'GET', null, k);
-      if (!j.ok) { if (msg) msg.textContent = j._st === 401 ? t('sync_bad') : t('rev_err'); return; }
-      setAcct(k); merge(j.data); cloud = 'ok'; save(); setWal(j); renderLib(); passChip(); note('☁ ' + t('sync_done')); pushSoon(300);
-    } catch (e) { if (msg) msg.textContent = t('rev_err'); }
-  }
   /* 5 дек (владелец: «способы авторизации как в Стиме, но чтоб у нас удобнее»): вход без паролей.
      1) «Войти через Telegram» — бот спрашивает «Войти?», кнопка — и профиль этого Telegram открыт здесь.
      2) QR — навести камеру телефона: там, где профиль уже открыт, нажать «Войти»; если нет — откроется тот же Telegram.
@@ -1097,8 +1083,25 @@
   const BOT = String(SUPPORT.stars || '').replace(/\?.*$/, '');
   let lg = null;   // { token, at, timer }
   /* 5 дек: вход по почте и паролю (код из письма). Показываем, только если сервер умеет слать письма. */
-  var mailOn = false, ml = { step: 'in', email: '', pass: '' };
-  async function checkMail() { try { const j = await api('mail'); mailOn = !!(j && j.on); } catch (e) { mailOn = false; } if (mailOn) renderLib(); }
+  var mailOn = false, googleId = '', ml = { step: 'in', email: '', pass: '' };
+  async function checkMail() { try { const j = await api('mail'); mailOn = !!(j && j.on); googleId = j && typeof j.google === 'string' && /^[\w.-]+\.apps\.googleusercontent\.com$/.test(j.google) ? j.google : ''; } catch (e) { mailOn = false; } if (mailOn || googleId) renderLib(); }
+  /* «Войти через Google»: кнопка Google Identity Services, токен проверяет сервер */
+  let gsiP = null;
+  const loadGsi = () => gsiP || (gsiP = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = ok; sc.onerror = () => { gsiP = null; no(new Error('gsi')); }; document.head.appendChild(sc); }));
+  function googleBtn() {
+    const el = $('#lggo'); if (!el || !googleId) return;
+    loadGsi().then(() => {
+      const G = window.google && window.google.accounts && window.google.accounts.id; const el2 = $('#lggo'); if (!G || !el2) return;
+      G.initialize({ client_id: googleId, callback: googleDone, ux_mode: 'popup', locale: lang });
+      el2.innerHTML = ''; G.renderButton(el2, { theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'rectangular', width: Math.min(400, Math.max(220, el2.clientWidth || 300)), locale: lang });
+    }).catch(() => { const st = $('#ggst'); if (st) st.textContent = t('lg_e_google'); });
+  }
+  async function googleDone(resp) {
+    const st = $('#ggst'); if (st) st.textContent = t('rev_load');
+    let j = null; try { j = await api('google', 'POST', { credential: resp && resp.credential, data: me }); } catch (e) { if (st) st.textContent = t('lg_err'); return; }
+    if (j && j.ok && j.id && j.key) return finishLogin({ id: j.id, key: j.key }, j.data);
+    if (st) st.textContent = t(j && j._st === 429 ? 'lg_e_slow' : 'lg_e_google');
+  }
   function mailForm() {
     const st = ml.step;
     if (st === 'code') return '<div class="lg-mail" id="lgmail"><b class="lg-h">' + esc(t('lg_code_t')) + '</b><p class="pass-hint">' + esc(t('lg_code_d').replace('%e', ml.email)) + '</p>' +
@@ -1136,19 +1139,20 @@
   async function openLogin() {
     stopLogin();
     const card = $('#sheetcard');
-    card.innerHTML = '<button class="sheet-x" data-close aria-label="' + t('close') + '">×</button><div class="sheet-body lg-sheet"><div class="kicker">Yompix</div><h2>' + esc(t('lg_t')) + '</h2><p>' + esc(t(mailOn ? 'lg_d2' : 'lg_d')) + '</p>' +
-      (mailOn ? mailForm() : '') +
+    card.innerHTML = '<button class="sheet-x" data-close aria-label="' + t('close') + '">×</button><div class="sheet-body lg-sheet"><div class="kicker">Yompix</div><h2>' + esc(t('lg_t')) + '</h2><p>' + esc(t(mailOn || googleId ? 'lg_d3' : 'lg_d')) + '</p>' +
+      (googleId ? '<div class="lg-google"><div id="lggo" class="lg-gbtn"></div><p class="lg-st" id="ggst" role="status"></p></div>' : '') + (mailOn ? mailForm() : '') +
       '<div class="lg-cols"><div><a class="btn btn-w lg-tg" id="lgtg" target="_blank" rel="noopener" href="' + esc(BOT) + '" aria-disabled="true">✈ ' + esc(t('lg_in_tg')) + '</a><p class="pass-hint">' + esc(t('lg_tg_d')) + '</p></div>' +
       '<div class="lg-qrbox"><div class="lg-qr" id="lgqr"><span class="pass-hint">' + esc(t('rev_load')) + '</span></div><p class="pass-hint">' + esc(t('lg_qr_d')) + '</p></div></div>' +
       '<p class="lg-st" id="lgst" role="status">' + esc(t('rev_load')) + '</p></div>';
     $('#sheet').hidden = false; document.body.classList.add('lock');
+    googleBtn();
     let j = null;
     try { j = await api('login', 'POST', {}); } catch (e) { j = null; }
     if (!j || !j.ok) { const st = $('#lgst'); if (st) st.innerHTML = esc(t('lg_err')) + ' <button type="button" class="linkbtn" data-login>' + esc(t('lg_again')) + '</button>'; return; }
     lg = { token: j.token, at: Date.now(), timer: 0 };
     const tgUrl = BOT + '?start=login_' + j.token, qrUrl = location.origin + location.pathname + '?login=' + j.token;
     const a = $('#lgtg'); if (a) { a.href = tgUrl; a.removeAttribute('aria-disabled'); }
-    const st = $('#lgst'); if (st) st.textContent = t('lg_wait');
+    const st = $('#lgst'); if (st) st.textContent = '';
     loadQR().then(() => { const q = window.qrcode(0, 'M'); q.addData(qrUrl); q.make(); const box = $('#lgqr'); if (box) box.innerHTML = q.createSvgTag(4, 2); }).catch(() => { const box = $('#lgqr'); if (box) box.innerHTML = '<span class="pass-hint">' + esc(t('lg_err')) + '</span>'; });
     pollLogin();
   }
@@ -1340,8 +1344,6 @@
     if (g('[data-buy]')) { buy(g('[data-buy]').dataset.buy, g('[data-buy]')); return; }
     if (g('[data-wear]')) { const b = g('[data-wear]'); wear(b.dataset.wear, b.dataset.item, b); return; }
     if (g('[data-revup]')) { rev.up = g('[data-revup]').dataset.revup === '1'; document.querySelectorAll('[data-revup]').forEach((b) => { const on = (b.dataset.revup === '1') === rev.up; b.classList.toggle('on', on); b.classList.toggle('dn', on && !rev.up); }); return; }
-    if (g('[data-copycode]') && acct) { const v = acct.id + '.' + acct.key; const ok = () => toast('✓ ' + t('copy_code'));
-      if (navigator.clipboard) navigator.clipboard.writeText(v).then(ok, () => {}); else { const ta = document.createElement('textarea'); ta.value = v; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); ok(); } return; }
     if (g('[data-libtab]')) { libTab = g('[data-libtab]').dataset.libtab; renderLib(); return; }
     if (g('[data-alllangs]')) { allLangs = !allLangs; applyFilter(); renderWs(); return; }
     if (g('#rnd')) { const pool = PROJECTS.filter(shown).length ? PROJECTS.filter(shown) : PROJECTS.filter((x) => !x.preview); openSheet(pool[Math.floor(Math.random() * pool.length)].id); return; }

@@ -834,3 +834,5 @@ input.fx-x_rainbow { background: rgba(0, 0, 0, .3); -webkit-background-clip: bor
 .lg-pw { position: relative; } .lg-pw input { padding-right: 48px; } .lg-pw .linkbtn { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); text-decoration: none; font-size: 20px; }
 .lg-mail .lg-acts { margin-top: 2px; align-items: center; } .lg-mail .lg-st { margin: 0; min-height: 1em; color: #ffb3c0; }
 .login-box .lg-acts { margin-top: 0; width: 100%; }
+.lg-google { margin-top: 18px; display: grid; gap: 8px; justify-items: start; } .lg-gbtn { width: 100%; max-width: 400px; min-height: 44px; } .lg-google .lg-st { margin: 0; color: #ffb3c0; }
+@media (max-width: 760px) { .lg-qrbox { display: none !important; } }
