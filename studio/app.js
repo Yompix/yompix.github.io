@@ -172,7 +172,7 @@
       '<article class="tile reveal' + (hide ? ' hide' : '') + '" data-open="' + p.id + '" data-cat="' + p.cat + '" data-g="' + esc(p.game || '') + '" tabindex="0">' +
         '<div class="tile-media">' + media(p, true) + '<div class="tags">' + status(p) + (isUpd(p.id) ? '<span class="tag upd">' + esc(t('upd')) + '</span>' : '') + '</div>' + heart(p.id) + '</div>' +
         '<div class="tile-body"><div class="tile-type">' + esc(T(p.type)) + '</div><h3' + nl(p) + '>' + esc(T(p.name)) + '</h3><p>' + esc(T(p.hook)) + '</p>' +
-        '<div class="tile-foot"><span>' + t('version') + ' <b>' + p.version + '</b></span><span class="go">' + t('more') + ' →</span></div></div>' +
+        '<div class="tile-foot"><span>' + t('version') + ' <b>' + p.version + '</b> <span class="sc" data-sc="' + p.id + '"></span></span><span class="go">' + t('more') + ' →</span></div></div>' +
       '</article>';
   const subTile = (hide) => '<article class="tile submit reveal' + (hide ? ' hide' : '') + '" data-submit tabindex="0"><div class="tile-body"><div class="tile-type">' + t('cat_mods') + '</div><h3>' + esc(t('sub_title')) + '</h3><p>' + esc(t('sub_d')) + '</p>' +
       '<div class="tile-foot"><span></span><span class="go">' + esc(t('sub_btn')) + ' →</span></div></div></article>';
@@ -221,12 +221,16 @@
       '<div class="sh-top"><div class="gal"><div class="gal-main" id="galmain">' + (shots ? '<img src="' + shots[0] + '" alt="">' : media(p)) + '</div>' +
       (shots && shots.length > 1 ? '<div class="gal-row">' + shots.map((s, i) => '<button class="' + (i ? '' : 'on') + '" data-shot="' + s + '"><img src="' + s + '" alt="" loading="lazy"></button>').join('') + '</div>' : '') +
       '</div><div class="sh-info"><div class="type">' + esc(T(p.type)) + '</div><h2' + nl(p) + '>' + esc(T(p.name)) + '</h2><p class="hook">' + esc(T(p.hook)) + '</p><p class="about">' + esc(T(p.about)) + '</p>' +
-      '<div class="meta"><div><small>' + t('version') + '</small><b>' + p.version + '</b></div><div><small>' + t('platforms') + '</small><b>' + esc(T(p.platforms)) + '</b></div></div>' +
+      '<div class="meta"><div><small>' + t('version') + '</small><b>' + p.version + '</b></div><div><small>' + t('platforms') + '</small><b>' + esc(T(p.platforms)) + '</b></div>' +
+      '<div><small>' + t('dev') + '</small><b><a href="' + SUPPORT.channel + '" target="_blank" rel="noopener" lang="en">Yompix Games</a></b></div><div><small>' + t('pub') + '</small><b>' + esc(t('pub_self')) + '</b></div>' +
+      (p.langs ? '<div><small>' + t('langs') + '</small><b>' + esc(t('langs_n').replace('%n', p.langs)) + '</b></div>' : '') +
+      (NEWS_L.filter((n) => n.id === p.id)[0] ? '<div><small>' + t('upd') + '</small><b>' + esc(fmtDate(NEWS_L.filter((n) => n.id === p.id)[0].d)) + '</b></div>' : '') + '</div>' +
       '<div class="cta">' + btns(p) + wishBtn(p.id) + '</div></div></div>' +
       '<div class="sh-bottom"><div><h4>' + t('features') + '</h4><ul class="feat">' + (T(p.features) || []).map((f) => '<li>' + esc(f) + '</li>').join('') + '</ul></div>' +
-      '<div><h4>' + t('how') + '</h4><p>' + esc(T(p.how)) + '</p></div></div>' + sheetExtra(p);
+      '<div><h4>' + t('how') + '</h4><p>' + esc(T(p.how)) + '</p></div></div>' + '<div class="sh-rev" id="revbox"></div>' + sheetExtra(p);
     $('#sheet').hidden = false;
     see(id);
+    loadReviews(id);
     document.body.classList.add('lock');
     fitGal();
     card.scrollTop = 0;
@@ -332,7 +336,7 @@
     if (ctl) setTimeout(() => ctl.abort(), 8000);
     fetch(SUPPORT.sponsorsApi, ctl ? { signal: ctl.signal } : {}).then((r) => r.json())
       .then((j) => { if (j && j.ok) { sponsors = j; if (j.donate) SUPPORT.stars = j.donate; } })
-      .catch(() => {}).then(() => { renderSupport(); renderWall(); });
+      .catch(() => {}).then(() => { renderSupport(); renderWall(); if (typeof renderSupX === 'function') renderSupX(); });
   }
 
   /* ---------- появление при прокрутке ---------- */
@@ -499,7 +503,7 @@
   ['seen', 'own', 'wish', 'recent'].forEach((k) => { me[k] = me[k].filter((id) => P(id)); });   // удалённые проекты — не показываем
   if (!me.f || typeof me.f !== 'object') me.f = {};
   me.xp = Math.max(0, +me.xp || 0); me.nick = String(me.nick || '').slice(0, 20);
-  const save = () => { try { localStorage.setItem(ST_KEY, JSON.stringify(me)); } catch (e) { /* нет места или запрещено */ } };
+  const save = () => { try { localStorage.setItem(ST_KEY, JSON.stringify(me)); } catch (e) { /* нет места или запрещено */ } if (typeof pushSoon === 'function') pushSoon(); };
   const lvlOf = (xp) => Math.floor(Math.sqrt(xp / 25)) + 1;
   const xpAt = (l) => 25 * (l - 1) * (l - 1);
   /* значки — пиксельные картинки 7×7 */
@@ -512,14 +516,16 @@
     ['modder', () => !!me.f.modder, '1100000,1110000,0111000,0011100,0001110,0000111,0000011'],
     ['patron', () => !!me.f.patron, '0011100,0111110,1101011,1101011,1101011,0111110,0011100'],
     ['regular', () => me.days.length >= 3, '1111111,1000001,1010101,1000001,1011101,1000001,1111111'],
+    ['critic', () => !!me.f.critic, '1111111,1000001,1011101,1000001,1011001,1111111,0110000'],
+    ['sponsor', () => !!me.f.sponsor, '1010101,1111111,0111110,1101011,0111110,0011100,0001000'],
   ];
   const spr = (rows, c) => '<svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true">' + rows.split(',').map((r, y) => r.split('').map((b, x) => (b === '1' ? '<rect x="' + x + '" y="' + y + '" width="1" height="1"/>' : '')).join('')).join('') + '</svg>';
   /* аватар — симметричный пиксельный узор из ника (у каждого свой) */
-  function avatar(seed) {
+  function avatar(seed, gold) {
     let h = 2166136261; for (const ch of String(seed || 'Yompix')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
     let r = '';
     for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) if ((h >>> (y * 3 + x)) & 1) { r += '<rect x="' + (x + 1) + '" y="' + (y + 1) + '" width="1" height="1"/>'; if (x < 2) r += '<rect x="' + (5 - x) + '" y="' + (y + 1) + '" width="1" height="1"/>'; }
-    return '<svg class="ava" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><rect width="7" height="7" class="ava-bg"/>' + r + '</svg>';
+    return '<svg class="ava' + (gold ? ' gold' : '') + '" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><rect width="7" height="7" class="ava-bg"/>' + r + '</svg>';
   }
   function gain(n) {
     const l0 = lvlOf(me.xp);
@@ -538,7 +544,7 @@
     me.recent = [id].concat(me.recent.filter((x) => x !== id)).slice(0, 8);
     if (me.seen.indexOf(id) < 0) { me.seen.push(id); gain(10); } else { save(); renderLib(); }
   }
-  function own(id) { if (P(id) && me.own.indexOf(id) < 0) { me.own.unshift(id); libTab = 'mine'; gain(25); } }
+  function own(id) { if (P(id) && me.own.indexOf(id) < 0) { me.own.unshift(id); libTab = 'mine'; gain(25); } setTimeout(() => nudge(), 1200); }
   const wished = (id) => me.wish.indexOf(id) >= 0;
   const wishBtn = (id) => '<button class="btn btn-o wishbtn' + (wished(id) ? ' on' : '') + '" data-wish="' + id + '" aria-pressed="' + wished(id) + '">' + HEART + '<span>' + esc(t(wished(id) ? 'wish_on' : 'wish_add')) + '</span></button>';
   function toggleWish(id) {
@@ -559,7 +565,8 @@
     const sim = PROJECTS.filter((x) => x.id !== p.id && x.cat === p.cat).concat(PROJECTS.filter((x) => x.id !== p.id && x.cat !== p.cat)).slice(0, 3);
     return '<div class="sh-extra">' +
       (news.length ? '<div><h4>' + t('sh_news') + '</h4>' + news.map((n) => '<p class="upd-row"><time>' + esc(fmtDate(n.d)) + '</time>' + esc(T(n.t)) + '</p>').join('') + '</div>' : '') +
-      '<div><h4>' + t('sh_more') + '</h4><div class="minis">' + sim.map(mini).join('') + '</div></div></div>';
+      '<div><h4>' + t('sh_more') + '</h4><div class="minis">' + sim.map(mini).join('') + '</div>' +
+      '<a class="devcard" href="' + SUPPORT.channel + '" target="_blank" rel="noopener"><span class="mark">Y</span><span><small>' + esc(t('dev')) + '</small><b lang="en">Yompix Games</b><em>' + esc(t('studio_d').replace('%n', PROJECTS.length)) + '</em></span><span class="go">Telegram →</span></a></div></div>';
   }
   function renderWs() {
     const g = $('#wsgrid'); if (!g) return;
@@ -576,15 +583,23 @@
   function renderLib() {
     const box = $('#pass'); if (!box) return;
     const l = lvlOf(me.xp), a = xpAt(l), b = xpAt(l + 1), pct = Math.round(((me.xp - a) / (b - a)) * 100);
-    box.innerHTML = '<div class="pass-top">' + avatar(me.nick) + '<div><div class="kicker">' + esc(t('pass_title')) + '</div>' +
+    box.classList.toggle('gold', sup > 0);
+    box.innerHTML = '<div class="pass-top">' + avatar(me.nick, sup > 0) + '<div><div class="kicker">' + esc(t('pass_title')) + '</div>' +
       '<label class="nick"><span class="sr">' + esc(t('pass_name')) + '</span><input id="nick" maxlength="20" autocomplete="off" spellcheck="false" placeholder="' + esc(t('pass_name')) + '" value="' + esc(me.nick) + '"></label></div>' +
       '<div class="lvl"><small>' + esc(t('pass_lvl')) + '</small><b>' + l + '</b></div></div>' +
       '<div class="xpbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i><span>' + esc(t('pass_xp')) + ' ' + me.xp + ' / ' + b + '</span></div>' +
       '<div class="badges">' + BADGES.map((x) => { const on = me.badges.indexOf(x[0]) >= 0;
         return '<div class="bdg' + (on ? ' on' : '') + '" title="' + esc(t('b_' + x[0] + '_d')) + '">' + spr(x[2]) + '<b>' + esc(t('b_' + x[0])) + '</b><small>' + esc(t('b_' + x[0] + '_d')) + '</small></div>'; }).join('') + '</div>' +
-      '<p class="pass-hint">' + esc(t('pass_hint')) + '</p>';
+      (cloud === 'ok' ? '' : '<p class="pass-hint">' + esc(t('pass_hint')) + '</p>') + '<p class="syncline" id="syncline"></p>' +
+      (sup > 0 ? '<p class="sup-you">' + esc(t('sup_you')) + '</p>' : '<button class="btn btn-o sup-be" type="button" data-sponsor>' + esc(t('sup_be')) + '</button>') +
+      '<details class="move"' + (acct && box.dataset.mv === '1' ? ' open' : '') + ' id="mvcode"><summary>' + esc(t('sync_move')) + '</summary>' +
+        (acct ? '<p>' + esc(t('sync_code')) + '</p><div class="code"><code>' + esc(acct.id + '.' + acct.key) + '</code><button class="btn btn-o" type="button" data-copycode>' + esc(t('copy_code')) + '</button></div><p class="pass-hint">' + esc(t('sync_keep')) + '</p>' : '<p class="pass-hint">' + esc(t('rev_load')) + '</p>') + '</details>' +
+      '<details class="move"><summary>' + esc(t('sync_enter')) + '</summary><div class="code"><input id="codein" autocomplete="off" spellcheck="false" placeholder="xxxxxxxxxxxx.xxxxxxxx…"><button class="btn btn-w" type="button" id="codego">' + esc(t('sync_apply')) + '</button></div><p class="pass-hint" id="codemsg"></p></details>';
+    syncLine();
+    const mv = $('#mvcode'); mv.addEventListener('toggle', () => { box.dataset.mv = mv.open ? '1' : ''; if (mv.open && !acct) ensureAcct().then(renderLib, () => { cloud = 'off'; syncLine(); }); });
+    $('#codego').onclick = () => useCode($('#codein').value);
     const n = $('#nick');
-    n.addEventListener('input', () => { me.nick = n.value.slice(0, 20); save(); const av = box.querySelector('.ava'); if (av) av.outerHTML = avatar(me.nick); passChip(); });
+    n.addEventListener('input', () => { me.nick = n.value.slice(0, 20); save(); const av = box.querySelector('.ava'); if (av) av.outerHTML = avatar(me.nick, sup > 0); passChip(); });
     const tabs = [['mine', 'lib_mine', me.own], ['wish', 'lib_wish', me.wish], ['recent', 'lib_recent', me.recent]];
     $('#libtabs').innerHTML = tabs.map((x) => '<button class="' + (x[0] === libTab ? 'on' : '') + '" data-libtab="' + x[0] + '">' + esc(t(x[1])) + ' <small>' + x[2].length + '</small></button>').join('');
     const list = tabs.filter((x) => x[0] === libTab)[0][2].map(P).filter(Boolean);
@@ -593,8 +608,166 @@
   }
   function passChip() {
     const c = $('#passchip'); if (!c) return;
-    c.innerHTML = avatar(me.nick) + '<b>LV ' + lvlOf(me.xp) + '</b>';
+    c.innerHTML = avatar(me.nick, sup > 0) + '<b>LV ' + lvlOf(me.xp) + '</b>';
     c.title = t('pass_title'); c.setAttribute('aria-label', t('pass_title') + ' — ' + t('pass_lvl') + ' ' + lvlOf(me.xp));
+  }
+
+  /* ---------- 6 дек: профиль на сервере, отзывы, спонсорство (server/site.js в office-dreams) ----------
+     Аккаунт создаётся при первом действии (желаемое, ник, открыл проект…), ключ — только в этом браузере и в «коде переноса».
+     Нет связи — всё работает по-старому, профиль досохранится позже. */
+  const API = SUPPORT.api || '';
+  let acct = null;
+  try { const a = JSON.parse(localStorage.getItem('yg_acc') || 'null'); if (a && /^[A-Za-z0-9_-]{12}$/.test(a.id) && a.key) acct = a; } catch (e) {}
+  let cloud = acct ? 'wait' : 'local';   // ok | off | wait | local
+  let sup = 0;
+  const setAcct = (a) => { acct = a; try { localStorage.setItem('yg_acc', JSON.stringify(a)); } catch (e) {} };
+  async function api(path, method, body, key) {
+    if (!API || !window.fetch) throw new Error('noapi');
+    const ctl = window.AbortController ? new AbortController() : null, tm = ctl && setTimeout(() => ctl.abort(), 12000);
+    const k = key || acct, h = { 'content-type': 'application/json' };
+    if (k) h.authorization = 'Bearer ' + k.id + '.' + k.key;
+    try {
+      const r = await fetch(API + path, { method: method || 'GET', headers: h, body: body ? JSON.stringify(body) : undefined, signal: ctl ? ctl.signal : undefined });
+      const j = await r.json().catch(() => ({})); j._st = r.status; return j;
+    } finally { if (tm) clearTimeout(tm); }
+  }
+  const uniq = (a, b, n) => [...new Set((a || []).concat(b || []))].filter((id) => P(id)).slice(0, n || 60);
+  function merge(d) {
+    if (!d || typeof d !== 'object') return;
+    me.xp = Math.max(me.xp, +d.xp || 0);
+    ['seen', 'own', 'wish'].forEach((k) => { me[k] = uniq(me[k], d[k]); });
+    me.recent = uniq(me.recent, d.recent, 8);
+    me.days = [...new Set(me.days.concat(d.days || []))].sort().slice(-30);
+    me.badges = [...new Set(me.badges.concat(d.badges || []))];
+    me.f = Object.assign({}, d.f || {}, me.f);
+    if (!me.nick && d.nick) me.nick = d.nick;
+  }
+  const active = () => me.wish.length || me.own.length || me.seen.length || me.nick;
+  let pushT = 0, creating = null;
+  function pushSoon(ms) { if (!API) return; clearTimeout(pushT); pushT = setTimeout(push, ms === undefined ? 1500 : ms); }
+  async function ensureAcct() {
+    if (acct) return acct;
+    if (!creating) creating = api('acc', 'POST', { data: me }).then((j) => { if (!j.ok) throw new Error(j.err || 'acc'); setAcct({ id: j.id, key: j.key }); cloud = 'ok'; return acct; }).finally(() => { creating = null; });
+    return creating;
+  }
+  async function push() {
+    if (!acct && !active()) return;
+    try {
+      if (!acct) { await ensureAcct(); }
+      else { const j = await api('me', 'PUT', { data: me }); if (j._st === 401) { acct = null; try { localStorage.removeItem('yg_acc'); } catch (e) {} return pushSoon(0); } if (!j.ok) throw new Error('put'); setSup(j.sup); }
+      cloud = 'ok';
+    } catch (e) { cloud = 'off'; pushSoon(30000); }
+    syncLine();
+  }
+  function setSup(n) {
+    n = +n || 0; if (n === sup) return; sup = n;
+    if (sup > 0 && !me.f.sponsor) { me.f.sponsor = 1; gain(50); }
+    passChip(); renderLib(); renderSupX();
+  }
+  async function pull() {
+    if (!acct) return;
+    try {
+      const j = await api('me');
+      if (j._st === 401) { acct = null; try { localStorage.removeItem('yg_acc'); } catch (e) {} cloud = 'local'; pushSoon(0); return; }
+      if (!j.ok) throw new Error('get');
+      merge(j.data); cloud = 'ok'; save(); setSup(j.sup); renderLib(); passChip(); pushSoon(500);
+    } catch (e) { cloud = 'off'; pushSoon(30000); }
+    syncLine();
+  }
+  function syncLine() {
+    const el = $('#syncline'); if (!el) return;
+    el.className = 'syncline ' + cloud;
+    el.textContent = cloud === 'ok' ? '☁ ' + t('sync_on') : cloud === 'off' ? '⚠ ' + t('sync_off') : '';
+  }
+  async function useCode(code) {
+    const m = /^\s*([A-Za-z0-9_-]{12})\.([A-Za-z0-9_-]{20,64})\s*$/.exec(code || '');
+    const msg = $('#codemsg');
+    if (!m) { if (msg) msg.textContent = t('sync_bad'); return; }
+    try {
+      const k = { id: m[1], key: m[2] }, j = await api('me', 'GET', null, k);
+      if (!j.ok) { if (msg) msg.textContent = j._st === 401 ? t('sync_bad') : t('rev_err'); return; }
+      setAcct(k); merge(j.data); cloud = 'ok'; save(); setSup(j.sup); renderLib(); passChip(); note('☁ ' + t('sync_done')); pushSoon(300);
+    } catch (e) { if (msg) msg.textContent = t('rev_err'); }
+  }
+  // «Стать спонсором»: бот привязывает Telegram к профилю (?start=games_<id>), звёзды дают рамку и значок
+  async function becomeSponsor() {
+    const base = String(SUPPORT.stars || '').replace(/start=games.*$/, 'start=games');
+    if (!base) return;
+    const w = window.open('', '_blank');
+    let url = base;
+    try { await ensureAcct(); url = base + '_' + acct.id; } catch (e) { /* без связи — обычные донаты */ }
+    me.f.patron = 1; gain(15);
+    if (w) w.location.href = url; else location.href = url;
+  }
+  function renderSupX() {
+    const el = $('#supx'); if (!el) return;
+    const goal = +SUPPORT.goalStars || 0, m = sponsors && typeof sponsors.month === 'number' ? sponsors.month : null;
+    const pct = goal && m !== null ? Math.min(100, Math.round((m / goal) * 100)) : 0;
+    el.innerHTML = (goal && m !== null ? '<div class="goal pxc"><div class="goal-head"><b>' + esc(t('goal_t')) + '</b><span>' + esc(t('goal_n').replace('%a', m).replace('%b', goal)) + '</span></div>' +
+      '<div class="xpbar gold"><i style="width:' + pct + '%"></i><span>' + pct + '%</span></div></div>' : '') +
+      '<div class="perks pxc"><div><b class="perks-t">' + esc(t('perks_t')) + '</b><ul>' + ['perk1', 'perk2', 'perk3'].map((k) => '<li>' + esc(t(k)) + '</li>').join('') + '</ul></div>' +
+      (sup > 0 ? '<p class="sup-you">' + esc(t('sup_you')) + '</p>' : '<button class="btn btn-w" type="button" data-sponsor>' + esc(t('sup_be')) + '</button>') + '</div>';
+  }
+  /* отзывы как в Steam: «Рекомендую / Не рекомендую» и текст; один на проект, можно изменить */
+  let rev = { pid: null, data: null, up: true };
+  const revLabel = (up, down) => { const n = up + down; if (n < 5) return t('rev_few'); const r = up / n; return t(r >= 0.8 ? 'rev_vpos' : r >= 0.7 ? 'rev_pos' : r >= 0.4 ? 'rev_mix' : 'rev_neg'); };
+  const THUMB = (dn) => '<svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"' + (dn ? ' style="transform:scaleY(-1)"' : '') + '><path d="M4 0h1v3h4v4H8v2H2V4h1V1h1zM0 4h1v5H0z"/></svg>';
+  async function loadReviews(pid) {
+    rev = { pid, data: null, up: true }; renderRev();
+    try { const j = await api('reviews?pid=' + encodeURIComponent(pid)); if (rev.pid !== pid) return; rev.data = j.ok ? j : 'off'; if (j.mine) rev.up = j.mine.up; }
+    catch (e) { if (rev.pid === pid) rev.data = 'off'; }
+    renderRev();
+  }
+  function renderRev() {
+    const box = $('#revbox'); if (!box) return;
+    const d = rev.data;
+    let h = '<h4>' + esc(t('rev_title')) + '</h4>';
+    if (!d) { box.innerHTML = h + '<p class="rev-note">' + esc(t('rev_load')) + '</p>'; return; }
+    if (d === 'off') { box.innerHTML = h + '<p class="rev-note">' + esc(t('rev_off')) + '</p>'; return; }
+    const n = d.up + d.down;
+    h += n ? '<div class="rev-sum"><b class="' + (n >= 5 && d.up / n < 0.4 ? 'neg' : 'pos') + '">' + esc(revLabel(d.up, d.down)) + '</b><span>' + THUMB() + d.up + '</span><span>' + THUMB(1) + d.down + '</span></div>' : '';
+    const mine = d.mine;
+    h += '<form class="rev-form" id="revform"><div class="rev-pick"><button type="button" class="' + (rev.up ? 'on' : '') + '" data-revup="1">' + THUMB() + esc(t('rev_up')) + '</button>' +
+      '<button type="button" class="' + (!rev.up ? 'on dn' : '') + '" data-revup="0">' + THUMB(1) + esc(t('rev_down')) + '</button></div>' +
+      '<textarea id="revtext" maxlength="800" rows="3" placeholder="' + esc(t('rev_ph')) + '">' + esc(mine ? mine.text : '') + '</textarea>' +
+      '<div class="rev-go"><button class="btn btn-w" type="submit">' + esc(t('rev_send')) + '</button><span id="revmsg" role="status"></span></div></form>';
+    h += d.list.length ? '<div class="rev-list">' + d.list.map((r) => '<article class="rev' + (r.me ? ' me' : '') + '"><div class="rev-who">' + avatar(r.nick || r.seed, r.sup) +
+      '<b>' + esc(r.nick || t('anon')) + (r.sup ? ' <i class="star">★</i>' : '') + '</b><span class="rev-v ' + (r.up ? 'pos' : 'neg') + '">' + THUMB(!r.up) + esc(t(r.up ? 'rev_up' : 'rev_down')) + '</span>' +
+      '<time>' + esc(fmtDate(new Date(r.ts).toISOString().slice(0, 10))) + '</time></div>' + (r.text ? '<p>' + esc(r.text) + '</p>' : '') + '</article>').join('') + '</div>'
+      : '<p class="rev-note">' + esc(t('rev_none')) + '</p>';
+    box.innerHTML = h;
+    $('#revform').onsubmit = sendReview;
+  }
+  async function sendReview(e) {
+    e.preventDefault();
+    const pid = rev.pid, b = e.target.querySelector('[type=submit]'), msg = $('#revmsg'), text = $('#revtext').value;
+    b.disabled = true; msg.textContent = '';
+    try {
+      await ensureAcct();
+      const j = await api('reviews', 'POST', { pid, up: rev.up, text, lang });
+      if (!j.ok) throw new Error('rev');
+      rev.data = j; renderRev(); $('#revmsg').textContent = t('rev_ok');
+      if (!me.f.critic) { me.f.critic = 1; gain(15); }
+      loadScores();
+    } catch (err) { b.disabled = false; msg.textContent = t('rev_err'); }
+  }
+  let scores = {};
+  async function loadScores() {
+    try { const j = await api('scores'); if (j.ok) { scores = j.scores || {}; paintScores(); } } catch (e) {}
+  }
+  function paintScores() {
+    document.querySelectorAll('[data-sc]').forEach((el) => { const s = scores[el.dataset.sc]; if (!s || !(s.up + s.down)) { el.textContent = ''; return; }
+      el.innerHTML = THUMB() + Math.round((s.up / (s.up + s.down)) * 100) + '% <small>(' + (s.up + s.down) + ')</small>'; el.title = revLabel(s.up, s.down); });
+  }
+  // после скачивания — раз за визит мягкая просьба поддержать (не спонсорам)
+  let nudged = false;
+  function nudge() {
+    if (nudged || sup > 0) return; nudged = true;
+    const el = document.createElement('div'); el.className = 'nudge pxc'; el.setAttribute('role', 'dialog');
+    el.innerHTML = '<b>' + esc(t('thx_dl')) + '</b><p>' + esc(t('thx_dl_d')) + '</p><div><a class="btn btn-w" href="#support" data-nx>' + esc(t('nav_support')) + '</a><button class="btn btn-o" type="button" data-nx>' + esc(t('later')) + '</button></div>';
+    document.body.appendChild(el);
+    el.addEventListener('click', (e) => { if (e.target.closest('[data-nx]')) { if (e.target.closest('a')) closeSheet(); el.remove(); } });
+    setTimeout(() => el.classList.add('on'), 30);
   }
 
   /* ---------- общее ---------- */
@@ -612,6 +785,8 @@
     renderNews();
     renderLib();
     passChip();
+    renderSupX();
+    paintScores();
     renderSupport();
     renderWall();
     observe();
@@ -640,6 +815,10 @@
     if (g('[data-slide]')) { const i = +g('[data-slide]').dataset.slide; if (i !== slide) go(i); return; }
     if (g('[data-submit]')) { openSubmit(); return; }
     if (g('[data-wish]')) { toggleWish(g('[data-wish]').dataset.wish); return; }
+    if (g('[data-sponsor]')) { becomeSponsor(); return; }
+    if (g('[data-revup]')) { rev.up = g('[data-revup]').dataset.revup === '1'; document.querySelectorAll('[data-revup]').forEach((b) => { const on = (b.dataset.revup === '1') === rev.up; b.classList.toggle('on', on); b.classList.toggle('dn', on && !rev.up); }); return; }
+    if (g('[data-copycode]') && acct) { const v = acct.id + '.' + acct.key; const ok = () => toast('✓ ' + t('copy_code'));
+      if (navigator.clipboard) navigator.clipboard.writeText(v).then(ok, () => {}); else { const ta = document.createElement('textarea'); ta.value = v; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); ok(); } return; }
     if (g('[data-libtab]')) { libTab = g('[data-libtab]').dataset.libtab; renderLib(); return; }
     if (g('#rnd')) { const pool = PROJECTS.filter(shown).length ? PROJECTS.filter(shown) : PROJECTS; openSheet(pool[Math.floor(Math.random() * pool.length)].id); return; }
     if (g('a[data-own]')) own(g('a[data-own]').dataset.own);
@@ -712,7 +891,9 @@
   requestAnimationFrame(() => setTimeout(() => { buildBg(); requestAnimationFrame(drawBg); }, 0));
   loader();
   loadSponsors();
-  setTimeout(visit, REDUCED || !$('#loader') ? 300 : 2600);   // значки и опыт за визит — после заставки
+  setTimeout(visit, REDUCED || !$('#loader') ? 300 : 2600);
+  pull(); loadScores();
+  addEventListener('online', () => { if (cloud === 'off') pushSoon(0); });   // значки и опыт за визит — после заставки
   if ($('#q')) $('#q').addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); applyFilter(); });
   setView(P(location.hash.slice(1)) ? 'projects' : location.hash.slice(1) || 'projects', true);
   if (P(location.hash.slice(1))) openSheet(location.hash.slice(1), false);

@@ -13,7 +13,9 @@ const SUPPORT = {
   paypal: 'mailto:yompixgames01@gmail.com',       // PayPal владельца: почта (mailto:…) — платёж через paypal.com в валюте посетителя; или ссылка PayPal.me, напр. 'https://paypal.me/yompix' — посетитель платит в своей валюте (кнопки сумм: ¥, €, zł, $…)
   buy: 'https://play.google.com/store/apps/details?id=com.yompix.hushtillsix',   // купить игру — тоже поддержка
   channel: 'https://t.me/yompixgames',
-  discord: 'yompixgames',   // ник в Discord для связи (ссылки на профиль нет — показываем ник с кнопкой «Скопировать»)
+  discord: 'yompixgames',
+  goalStars: 2500,   // 6 дек: «цель месяца» на странице поддержки (звёзды Telegram за текущий месяц). 0 — не показывать
+  api: 'https://office-dreams-production.up.railway.app/api/site/',   // профиль, отзывы, спонсорство (server/site.js)   // ник в Discord для связи (ссылки на профиль нет — показываем ник с кнопкой «Скопировать»)
 };
 
 const UI = {
@@ -89,7 +91,7 @@ const UI = {
 /* Проекты. key — главная картинка (или art — нарисованная обложка), shots — галерея. */
 const PROJECTS = [
   {
-    id: 'hts', web: true, cat: 'games', featured: true, accent: '#f5c518',
+    id: 'hts', langs: 13, web: true, cat: 'games', featured: true, accent: '#f5c518',
     name: 'Hush Till Six', version: '1.2.20', status: 'st_live', age: '18+',
     key: 'img/hts-key.webp', shots: ['img/hts-1.webp', 'img/hts-2.webp', 'img/hts-3.webp'], shotsByLang: { en: ['img/hts-en-1.webp', 'img/hts-en-2.webp', 'img/hts-en-3.webp'], ru: ['img/hts-ru-1.webp', 'img/hts-ru-2.webp', 'img/hts-ru-3.webp'], uk: ['img/hts-uk-1.webp', 'img/hts-uk-2.webp', 'img/hts-uk-3.webp'], de: ['img/hts-de-1.webp', 'img/hts-de-2.webp', 'img/hts-de-3.webp'], es: ['img/hts-es-1.webp', 'img/hts-es-2.webp', 'img/hts-es-3.webp'], fr: ['img/hts-fr-1.webp', 'img/hts-fr-2.webp', 'img/hts-fr-3.webp'], it: ['img/hts-it-1.webp', 'img/hts-it-2.webp', 'img/hts-it-3.webp'], pl: ['img/hts-pl-1.webp', 'img/hts-pl-2.webp', 'img/hts-pl-3.webp'], pt: ['img/hts-pt-1.webp', 'img/hts-pt-2.webp', 'img/hts-pt-3.webp'], tr: ['img/hts-tr-1.webp', 'img/hts-tr-2.webp', 'img/hts-tr-3.webp'], zh: ['img/hts-zh-1.webp', 'img/hts-zh-2.webp', 'img/hts-zh-3.webp'], ja: ['img/hts-ja-1.webp', 'img/hts-ja-2.webp', 'img/hts-ja-3.webp'], ko: ['img/hts-ko-1.webp', 'img/hts-ko-2.webp', 'img/hts-ko-3.webp'] },
     type: { ru: 'Хоррор-игра', uk: 'Хорор-гра', en: 'Horror game' },
@@ -147,7 +149,7 @@ const PROJECTS = [
     links: [{ t: { ru: 'Открыть бота', uk: 'Відкрити бота', en: 'Open the bot' }, url: 'https://t.me/yurkvpn_bot' }],
   },
   {
-    id: 'dub', web: true, cat: 'tools', featured: true, accent: '#ff3048',
+    id: 'dub', langs: 13, web: true, cat: 'tools', featured: true, accent: '#ff3048',
     name: { ru: 'Дубляж', uk: 'Дубляж', en: 'Dub Studio' }, version: '2.0', status: 'st_live',
     key: 'img/dub-key.webp', shotsByLang: { en: ['img/dub-en-1.webp', 'img/dub-en-2.webp', 'img/dub-en-3.webp'], ru: ['img/dub-ru-1.webp', 'img/dub-ru-2.webp', 'img/dub-ru-3.webp'], uk: ['img/dub-uk-1.webp', 'img/dub-uk-2.webp', 'img/dub-uk-3.webp'], de: ['img/dub-de-1.webp', 'img/dub-de-2.webp', 'img/dub-de-3.webp'], es: ['img/dub-es-1.webp', 'img/dub-es-2.webp', 'img/dub-es-3.webp'], fr: ['img/dub-fr-1.webp', 'img/dub-fr-2.webp', 'img/dub-fr-3.webp'], it: ['img/dub-it-1.webp', 'img/dub-it-2.webp', 'img/dub-it-3.webp'], pl: ['img/dub-pl-1.webp', 'img/dub-pl-2.webp', 'img/dub-pl-3.webp'], pt: ['img/dub-pt-1.webp', 'img/dub-pt-2.webp', 'img/dub-pt-3.webp'], tr: ['img/dub-tr-1.webp', 'img/dub-tr-2.webp', 'img/dub-tr-3.webp'], zh: ['img/dub-zh-1.webp', 'img/dub-zh-2.webp', 'img/dub-zh-3.webp'], ja: ['img/dub-ja-1.webp', 'img/dub-ja-2.webp', 'img/dub-ja-3.webp'], ko: ['img/dub-ko-1.webp', 'img/dub-ko-2.webp', 'img/dub-ko-3.webp'] },
     type: { ru: 'Приложение · озвучка видео', uk: 'Застосунок · озвучка відео', en: 'App · AI dubbing studio' },
@@ -159,7 +161,7 @@ const PROJECTS = [
     links: [{ t: { ru: 'Открыть «Дубляж»', uk: 'Відкрити «Дубляж»', en: 'Open Dub Studio' }, url: 'https://yompix.github.io/dub/' }],
   },
   {
-    id: 'minus', web: true, cat: 'tools', accent: '#b07bff',
+    id: 'minus', langs: 13, web: true, cat: 'tools', accent: '#b07bff',
     name: { ru: 'Минусовка', uk: 'Мінусовка', en: 'Vocal Split' }, version: '1.0', status: 'st_live',
     key: 'img/minus-key.webp', shotsByLang: { en: ['img/minus-en-1.webp', 'img/minus-en-2.webp'], ru: ['img/minus-ru-1.webp', 'img/minus-ru-2.webp'], uk: ['img/minus-uk-1.webp', 'img/minus-uk-2.webp'], de: ['img/minus-de-1.webp', 'img/minus-de-2.webp'], es: ['img/minus-es-1.webp', 'img/minus-es-2.webp'], fr: ['img/minus-fr-1.webp', 'img/minus-fr-2.webp'], it: ['img/minus-it-1.webp', 'img/minus-it-2.webp'], pl: ['img/minus-pl-1.webp', 'img/minus-pl-2.webp'], pt: ['img/minus-pt-1.webp', 'img/minus-pt-2.webp'], tr: ['img/minus-tr-1.webp', 'img/minus-tr-2.webp'], zh: ['img/minus-zh-1.webp', 'img/minus-zh-2.webp'], ja: ['img/minus-ja-1.webp', 'img/minus-ja-2.webp'], ko: ['img/minus-ko-1.webp', 'img/minus-ko-2.webp'] },
     type: { ru: 'Приложение · минус из песни', uk: 'Застосунок · мінус із пісні', en: 'App · AI vocal remover' },
