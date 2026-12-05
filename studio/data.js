@@ -88,10 +88,14 @@ const UI = {
   foot_fonts: { ru: 'шрифты Press Start 2P, Handjet и Inter (SIL OFL)', uk: 'шрифти Press Start 2P, Handjet та Inter (SIL OFL)', en: 'fonts: Press Start 2P, Handjet and Inter (SIL OFL)' },
 };
 
+/* 5 дек: на каких языках проект (ll). Магазин не показывает проект тем, чей язык он не поддерживает (владелец: «игра, которая
+   не поддерживает язык какой-то страны, просто не будет показываться»). Языки СНГ (кроме украинского) принимают русский. all — любой язык. */
+const L13 = ['ru', 'uk', 'en', 'de', 'es', 'fr', 'it', 'pl', 'pt', 'tr', 'zh', 'ja', 'ko'];
+
 /* Проекты. key — главная картинка (или art — нарисованная обложка), shots — галерея. */
 const PROJECTS = [
   {
-    id: 'hts', langs: 13, web: true, cat: 'games', featured: true, accent: '#f5c518',
+    id: 'hts', ll: L13, langs: 13, web: true, cat: 'games', featured: true, accent: '#f5c518',
     name: 'Hush Till Six', version: '1.2.20', status: 'st_live', age: '18+',
     key: 'img/hts-key.webp', shots: ['img/hts-1.webp', 'img/hts-2.webp', 'img/hts-3.webp'], shotsByLang: { en: ['img/hts-en-1.webp', 'img/hts-en-2.webp', 'img/hts-en-3.webp'], ru: ['img/hts-ru-1.webp', 'img/hts-ru-2.webp', 'img/hts-ru-3.webp'], uk: ['img/hts-uk-1.webp', 'img/hts-uk-2.webp', 'img/hts-uk-3.webp'], de: ['img/hts-de-1.webp', 'img/hts-de-2.webp', 'img/hts-de-3.webp'], es: ['img/hts-es-1.webp', 'img/hts-es-2.webp', 'img/hts-es-3.webp'], fr: ['img/hts-fr-1.webp', 'img/hts-fr-2.webp', 'img/hts-fr-3.webp'], it: ['img/hts-it-1.webp', 'img/hts-it-2.webp', 'img/hts-it-3.webp'], pl: ['img/hts-pl-1.webp', 'img/hts-pl-2.webp', 'img/hts-pl-3.webp'], pt: ['img/hts-pt-1.webp', 'img/hts-pt-2.webp', 'img/hts-pt-3.webp'], tr: ['img/hts-tr-1.webp', 'img/hts-tr-2.webp', 'img/hts-tr-3.webp'], zh: ['img/hts-zh-1.webp', 'img/hts-zh-2.webp', 'img/hts-zh-3.webp'], ja: ['img/hts-ja-1.webp', 'img/hts-ja-2.webp', 'img/hts-ja-3.webp'], ko: ['img/hts-ko-1.webp', 'img/hts-ko-2.webp', 'img/hts-ko-3.webp'] },
     type: { ru: 'Хоррор-игра', uk: 'Хорор-гра', en: 'Horror game' },
@@ -107,7 +111,7 @@ const PROJECTS = [
     ],
   },
   {
-    id: 'novograd', cat: 'mods', game: 'Minecraft', featured: true, accent: '#ff4fa0',
+    id: 'novograd', ll: ['ru', 'uk', 'en'], cat: 'mods', game: 'Minecraft', featured: true, accent: '#ff4fa0',
     name: { ru: 'Новоград: Тёмные улицы', uk: 'Новоград: Темні вулиці', en: 'Novograd: Dark Streets' }, version: '0.9.10', status: 'st_download',
     art: 'novograd',
     type: { ru: 'Мод для Minecraft', uk: 'Мод для Minecraft', en: 'Minecraft mod' },
@@ -122,7 +126,7 @@ const PROJECTS = [
     ],
   },
   {
-    id: 'lantern', cat: 'tools', featured: true, frame: true, accent: '#ffa33a',
+    id: 'lantern', ll: ['ru', 'uk', 'en', 'es', 'fr', 'pl', 'pt'], cat: 'tools', featured: true, frame: true, accent: '#ffa33a',
     name: 'LANTERN', version: '2.0.3', status: 'st_download',
     art: 'lantern', keyByLang: { ru: 'img/lantern-1.webp' }, shotsByLang: { ru: ['img/lantern-1.webp', 'img/lantern-2.webp', 'img/lantern-3.webp', 'img/lantern-4.webp'] },   /* приложение пока только на русском: остальным — рисунок без текста */
     type: { ru: "Приложение · сетевая игра с друзьями", uk: "Застосунок · мережева гра з друзями", en: "App · play together online" },
@@ -137,7 +141,7 @@ const PROJECTS = [
     ],
   },
   {
-    id: 'vpn', cat: 'tools', accent: '#3fd1c0',
+    id: 'vpn', ll: ['ru', 'uk', 'en', 'es', 'tr', 'zh'], cat: 'tools', accent: '#3fd1c0',
     name: 'YURK VPN', version: '0.1.0', status: 'st_live',
     art: 'vpn', shotsByLang: { ru: ['img/vpn-ru-1.webp', 'img/vpn-ru-2.webp', 'img/vpn-ru-3.webp'], en: ['img/vpn-en-1.webp', 'img/vpn-en-2.webp', 'img/vpn-en-3.webp'] },
     type: { ru: 'VPN в Telegram', uk: 'VPN у Telegram', en: 'VPN in Telegram' },
@@ -149,7 +153,7 @@ const PROJECTS = [
     links: [{ t: { ru: 'Открыть бота', uk: 'Відкрити бота', en: 'Open the bot' }, url: 'https://t.me/yurkvpn_bot' }],
   },
   {
-    id: 'dub', langs: 13, web: true, cat: 'tools', featured: true, accent: '#ff3048',
+    id: 'dub', ll: L13, langs: 13, web: true, cat: 'tools', featured: true, accent: '#ff3048',
     name: { ru: 'Дубляж', uk: 'Дубляж', en: 'Dub Studio' }, version: '2.0', status: 'st_live',
     key: 'img/dub-key.webp', shotsByLang: { en: ['img/dub-en-1.webp', 'img/dub-en-2.webp', 'img/dub-en-3.webp'], ru: ['img/dub-ru-1.webp', 'img/dub-ru-2.webp', 'img/dub-ru-3.webp'], uk: ['img/dub-uk-1.webp', 'img/dub-uk-2.webp', 'img/dub-uk-3.webp'], de: ['img/dub-de-1.webp', 'img/dub-de-2.webp', 'img/dub-de-3.webp'], es: ['img/dub-es-1.webp', 'img/dub-es-2.webp', 'img/dub-es-3.webp'], fr: ['img/dub-fr-1.webp', 'img/dub-fr-2.webp', 'img/dub-fr-3.webp'], it: ['img/dub-it-1.webp', 'img/dub-it-2.webp', 'img/dub-it-3.webp'], pl: ['img/dub-pl-1.webp', 'img/dub-pl-2.webp', 'img/dub-pl-3.webp'], pt: ['img/dub-pt-1.webp', 'img/dub-pt-2.webp', 'img/dub-pt-3.webp'], tr: ['img/dub-tr-1.webp', 'img/dub-tr-2.webp', 'img/dub-tr-3.webp'], zh: ['img/dub-zh-1.webp', 'img/dub-zh-2.webp', 'img/dub-zh-3.webp'], ja: ['img/dub-ja-1.webp', 'img/dub-ja-2.webp', 'img/dub-ja-3.webp'], ko: ['img/dub-ko-1.webp', 'img/dub-ko-2.webp', 'img/dub-ko-3.webp'] },
     type: { ru: 'Приложение · озвучка видео', uk: 'Застосунок · озвучка відео', en: 'App · AI dubbing studio' },
@@ -161,7 +165,7 @@ const PROJECTS = [
     links: [{ t: { ru: 'Открыть «Дубляж»', uk: 'Відкрити «Дубляж»', en: 'Open Dub Studio' }, url: 'https://yompix.github.io/dub/' }],
   },
   {
-    id: 'minus', langs: 13, web: true, cat: 'tools', accent: '#b07bff',
+    id: 'minus', ll: L13, langs: 13, web: true, cat: 'tools', accent: '#b07bff',
     name: { ru: 'Минусовка', uk: 'Мінусовка', en: 'Vocal Split' }, version: '1.0', status: 'st_live',
     key: 'img/minus-key.webp', shotsByLang: { en: ['img/minus-en-1.webp', 'img/minus-en-2.webp'], ru: ['img/minus-ru-1.webp', 'img/minus-ru-2.webp'], uk: ['img/minus-uk-1.webp', 'img/minus-uk-2.webp'], de: ['img/minus-de-1.webp', 'img/minus-de-2.webp'], es: ['img/minus-es-1.webp', 'img/minus-es-2.webp'], fr: ['img/minus-fr-1.webp', 'img/minus-fr-2.webp'], it: ['img/minus-it-1.webp', 'img/minus-it-2.webp'], pl: ['img/minus-pl-1.webp', 'img/minus-pl-2.webp'], pt: ['img/minus-pt-1.webp', 'img/minus-pt-2.webp'], tr: ['img/minus-tr-1.webp', 'img/minus-tr-2.webp'], zh: ['img/minus-zh-1.webp', 'img/minus-zh-2.webp'], ja: ['img/minus-ja-1.webp', 'img/minus-ja-2.webp'], ko: ['img/minus-ko-1.webp', 'img/minus-ko-2.webp'] },
     type: { ru: 'Приложение · минус из песни', uk: 'Застосунок · мінус із пісні', en: 'App · AI vocal remover' },
@@ -173,7 +177,7 @@ const PROJECTS = [
     links: [{ t: { ru: 'Открыть «Минусовку»', uk: 'Відкрити «Мінусовку»', en: 'Open Vocal Split' }, url: 'https://yompix.github.io/minus/' }],
   },
   {
-    id: 'babelframe', cat: 'tools', featured: true, frame: true, accent: '#f0eee6',
+    id: 'babelframe', ll: ['all'], cat: 'tools', featured: true, frame: true, accent: '#f0eee6',
     name: 'BABELFRAME', version: '0.6.5', status: 'st_download',
     keyByLang: { ru: 'img/bf2-ru-3.webp', en: 'img/bf2-en-3.webp' }, shotsByLang: { ru: ['img/bf2-ru-3.webp', 'img/bf2-ru-1.webp', 'img/bf2-ru-2.webp'], en: ['img/bf2-en-3.webp', 'img/bf2-en-1.webp', 'img/bf2-en-2.webp'] },
     type: { ru: 'Программа для Windows', uk: 'Програма для Windows', en: 'Windows app' },
@@ -185,7 +189,7 @@ const PROJECTS = [
     links: [{ t: { ru: 'Скачать для Windows', uk: 'Завантажити для Windows', en: 'Download for Windows' }, url: 'dl/BABELFRAME-0.6.5.zip', size: '26 MB', dl: true }],
   },
   {
-    id: 'ub', cat: 'tools', accent: '#7be08f',
+    id: 'ub', ll: ['all'], cat: 'tools', accent: '#7be08f',
     name: 'Unity Boost', version: '1.1.0', status: 'st_download',
     art: 'boost',
     type: { ru: 'Утилита для Unity-игр', uk: 'Утиліта для Unity-ігор', en: 'Utility for Unity games' },

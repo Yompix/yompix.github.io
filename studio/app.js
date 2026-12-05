@@ -49,7 +49,7 @@
   const t = (k) => T(UI[k]);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const P = (id) => PROJECTS.filter((p) => p.id === id)[0];
-  const FEAT = PROJECTS.filter((p) => p.featured);
+  let FEAT = PROJECTS.filter((p) => p.featured);
   // английские названия (Hush Till Six, LANTERN…) — английские правила заглавных букв (иначе в азербайджанском i → İ)
   const nl = (p) => (typeof p.name === 'string' ? ' lang="en"' : '');
   const pad2 = (n) => (n < 10 ? '0' : '') + n;
@@ -84,13 +84,15 @@
     return '';
   }
   const media = (p, lazy) => (keyOf(p) ? '<img src="' + keyOf(p) + '" alt="' + esc(T(p.name)) + '" decoding="async"' + (lazy ? ' loading="lazy"' : '') + '>' : art(p.art));
-  const status = (p) => '<span class="tag' + (p.ugc ? ' ugc' : '') + '"><i class="blink"></i>' + esc(t(p.status)) + '</span>' + (p.age16 ? '<span class="tag age">16+</span>' : '');
+  const status = (p) => '<span class="tag' + (p.ugc ? ' ugc' : '') + '"><i class="blink"></i>' + esc(t(p.status)) + '</span>' + (p.age16 ? '<span class="tag age">16+</span>' : '') + (p.price ? '<span class="tag price">⭐ ' + p.price + '</span>' : '');
   const btns = (p) => (p.links || []).map((l, i) =>
     '<a class="btn ' + (i === 0 ? 'btn-w' : 'btn-o') + '" href="' + esc(l.url) + '"' + (l.url.indexOf('http') === 0 ? ' target="_blank" rel="noopener' + (p.ugc ? ' nofollow ugc' : '') + '"' : '') +
     (l.dl ? ' download' : '') + (p.id ? ' data-own="' + p.id + '"' : '') + '>' + (l.dl ? DL : GO) + esc(T(l.t)) + (l.size ? ' <small>' + l.size + '</small>' : '') + '</a>').join('');
 
   /* ---------- витрина ---------- */
   function renderHero() {
+    FEAT = PROJECTS.filter((p) => p.featured && speaks(p)); if (!FEAT.length) FEAT = PROJECTS.filter((p) => p.featured);
+    if (slide >= FEAT.length) slide = 0;
     $('#slides').innerHTML = FEAT.map((p, i) =>
       '<div class="slide' + (i === slide ? ' on' : '') + '">' +
         '<div class="shot" data-open="' + p.id + '">' + media(p) + '<span class="rec">' + pad2(i + 1) + ' / ' + pad2(FEAT.length) + '</span></div>' +
@@ -163,7 +165,26 @@
   let query = '';
   const hay = (p) => [T(p.name), T(p.type), T(p.hook), p.game || '', typeof p.name === 'object' ? p.name.en + ' ' + p.name.ru : '', p.type && p.type.en].join(' ').toLowerCase();
   const match = (p) => !query || query.split(/\s+/).every((w) => hay(p).indexOf(w) >= 0);
-  const shown = (p) => !p.preview && inCat(p) && match(p);
+  /* 5 дек (владелец: «игра, которая не поддерживает язык какой-то страны, просто не будет показываться»): фильтр по языку сайта.
+     Языки проекта — ll (data.js) или языки, которые отметил автор. СНГ (кроме украинского) и Молдова принимают русский; all/none — для всех.
+     «Показать остальные» — только до перезагрузки страницы (не запоминается). */
+  const RU_OK = ['kk', 'be', 'ky', 'uz', 'tg', 'tk', 'hy', 'az', 'ro'];
+  let allLangs = false;
+  const speaks = (p) => { const l = p.ll; if (!Array.isArray(l) || !l.length) return true;
+    return l.indexOf('all') >= 0 || l.indexOf('none') >= 0 || l.indexOf(lang) >= 0 || (RU_OK.indexOf(lang) >= 0 && l.indexOf('ru') >= 0); };
+  const shown = (p) => !p.preview && (allLangs || speaks(p)) && inCat(p) && match(p);
+  function langLine() {
+    const el = $('#langhide'); if (!el) return;
+    const n = PROJECTS.filter((p) => !p.preview && inCat(p) && match(p) && !speaks(p)).length;
+    el.hidden = !n;
+    if (n) el.innerHTML = '<span>' + esc(t(allLangs ? 'lf_all' : 'lf_hid').replace('%n', n)) + '</span><button type="button" class="linkbtn" data-alllangs>' + esc(t(allLangs ? 'lf_hide' : 'lf_show')) + '</button>';
+  }
+  function renderPromo() {
+    const el = $('#promo'); if (!el) return;
+    const list = PROJECTS.filter((p) => p.promo && !p.preview && speaks(p));
+    el.hidden = !list.length || !!query || cat !== 'all';
+    el.innerHTML = list.length ? '<div class="promo-h"><span class="kicker">' + esc(t('promo_t')) + '</span><span class="tag adtag">' + esc(t('promo_ad')) + '</span></div><div class="grid promo-grid">' + list.slice(0, 6).map((p) => tile(p).replace(' reveal', ' in')).join('') + '</div>' : '';
+  }
   const NEWS_L = typeof NEWS !== 'undefined' ? NEWS : [];
   const isUpd = (id) => NEWS_L.some((n) => n.id === id && (Date.now() - Date.parse(n.d)) / 864e5 < 14);
   const HEART = '<svg viewBox="0 0 11 10" shape-rendering="crispEdges"><path d="M1 1h3v1h1v1h1V2h1V1h3v1h1v3h-1v1H9v1H8v1H7v1H4V8H3V7H2V6H1V5H0V2h1z"/></svg>';
@@ -183,7 +204,7 @@
     $('#chips').innerHTML = CATS.map((c) => '<button class="' + (c === cat ? 'on' : '') + '" data-cat="' + c + '">' + t('cat_' + c) + '</button>').join('');
     renderGames();
     $('#grid').innerHTML = PROJECTS.map((p) => tile(p, !shown(p))).join('') + subTile(!subShown());
-    nothingMsg();
+    nothingMsg(); langLine(); renderPromo();
   }
   function nothingMsg() { const n = $('#nothing'); if (n) n.hidden = PROJECTS.some(shown) || subShown(); }
   function applyFilter() {
@@ -194,7 +215,7 @@
       el.classList.toggle('hide', !show);
       if (show && !was) { el.classList.remove('in'); void el.offsetWidth; el.style.animationDelay = '0s'; el.classList.add('in'); }
     });
-    nothingMsg();
+    nothingMsg(); langLine(); renderPromo();
   }
   const SUB_API = 'https://office-dreams-production.up.railway.app/api/studio/mod-submit';
   function openSubmit() {
@@ -219,19 +240,26 @@
   const LINKK = ['itch', 'gp', 'appstore', 'steam', 'github', 'dl', 'site'];
   const LINK_N = { itch: 'itch.io', gp: 'Google Play', appstore: 'App Store', steam: 'Steam', github: 'GitHub' };
   const linkName = (k) => LINK_N[k] || t('pb_l_' + k);
+  // языки игры — как называют себя сами (без перевода), none — «без текста»
+  const LANG_N = { ru: 'Русский', uk: 'Українська', en: 'English', kk: 'Қазақша', be: 'Беларуская', ky: 'Кыргызча', uz: 'Oʻzbekcha', tg: 'Тоҷикӣ', tk: 'Türkmençe', hy: 'Հայերեն', az: 'Azərbaycanca', ro: 'Română',
+    de: 'Deutsch', es: 'Español', fr: 'Français', it: 'Italiano', pt: 'Português', pl: 'Polski', tr: 'Türkçe', zh: '中文', ja: '日本語', ko: '한국어' };
+  const GLANGS = Object.keys(LANG_N).concat(['none']);
+  const langNames = (a) => (Array.isArray(a) ? a.map((x) => (x === 'none' ? t('pb_nolang') : LANG_N[x] || x)).join(', ') : String(a || ''));
+  const unlocked = {};   // ссылки платных игр, которые этот человек купил (или это его игры)
   const imgUrl = (id) => (id ? (SUPPORT.api || '') + 'img/' + id : '');
   let UGC = [];
   try { const c = JSON.parse(localStorage.getItem('yg_ugc') || 'null'); if (Array.isArray(c)) UGC = c; } catch (e) {}
   function ugcP(g) {
-    const links = [];
-    if (g.play) links.push({ t: t('pb_play'), url: g.play });
-    (g.links || []).forEach((l) => links.push({ t: (l.k === 'dl' || l.k === 'site' ? '' : t('pb_get') + ' · ') + linkName(l.k), url: l.url }));
+    const links = [], u = g.locked ? unlocked[g.id] : null, play = u ? u.play : g.play;
+    if (play) links.push({ t: t('pb_play'), url: play });
+    ((u ? u.links : g.links) || []).forEach((l) => { if (l.url) links.push({ t: (l.k === 'dl' || l.k === 'site' ? '' : t('pb_get') + ' · ') + linkName(l.k), url: l.url }); });
     if (g.video) links.push({ t: t('pb_trailer'), url: g.video });
     return { id: g.id, ugc: true, preview: !!g.preview, cat: g.kind || 'games', game: g.kind === 'mods' ? g.forGame || undefined : undefined, web: !!g.play, accent: '#9fe870',
       name: g.title || '…', version: g.version || '', status: 'st_ugc', age16: !!g.age16, key: imgUrl(g.cover), shots: [g.cover].concat(g.shots || []).filter(Boolean).map(imgUrl),
       type: (g.genres && g.genres.length ? g.genres.map((x) => t('g_' + x)).join(' · ') : t('cat_' + (g.kind || 'games'))), hook: g.short || '', about: g.about || '',
       features: g.feats || [], platforms: (g.plat || []).map((x) => PLAT_N[x] || t('pb_pl_web')).join(' · ') || '—', how: g.how || '', links,
-      dev: g.dev || 'Indie', devSeed: g.devSeed || '', langsTxt: g.langs || '', ts: g.ts };
+      dev: g.dev || 'Indie', devSeed: g.devSeed || '', langsTxt: langNames(g.langs), ll: Array.isArray(g.langs) ? g.langs : null, ts: g.ts,
+      price: g.price || 0, locked: !!g.locked && !u, owned: !!u, promo: !!g.promo };
   }
   function applyUgc() {
     for (let i = PROJECTS.length - 1; i >= 0; i--) if (PROJECTS[i].ugc) PROJECTS.splice(i, 1);
@@ -266,15 +294,16 @@
   const STATE_C = { draft: '', pending: 'wait', live: 'ok', rejected: 'bad', hidden: 'bad' };
   async function loadMine() {
     if (!acct) { pb.list = []; return renderPublish(); }
-    try { const j = await api('mygames'); if (j.ok) { pb.list = j.games; if (j.games.some((g) => g.live) && !me.f.dev) { me.f.dev = 1; gain(40); } } else pb.list = pb.list || []; }
+    try { const j = await api('mygames'); if (j.ok) { pb.list = j.games; pb.money = j.money || null; if (j.games.some((g) => g.live) && !me.f.dev) { me.f.dev = 1; gain(40); } } else pb.list = pb.list || []; }
     catch (e) { pb.msg = t('rev_err'); pb.list = pb.list || []; }
     renderPublish();
   }
-  const empty = () => ({ title: '', kind: 'games', forGame: '', genres: [], short: '', about: '', feats: [], how: '', plat: [], play: '', links: [{ k: 'itch', url: '' }], langs: '', version: '', cover: '', shots: [], video: '', age16: false, dev: me.nick || '', contact: '', agree: false });
+  const empty = () => ({ title: '', kind: 'games', forGame: '', genres: [], short: '', about: '', feats: [], how: '', plat: [], play: '', links: [{ k: 'itch', url: '' }], langs: [LANG_N[lang] ? lang : 'en'], price: 0, version: '', cover: '', shots: [], video: '', age16: false, dev: me.nick || '', contact: '', agree: false });
   function editGame(id, kind) {
     const row = id && pb.list && pb.list.filter((g) => g.id === id)[0];
     const g = Object.assign(empty(), row ? row.draft : {}, kind && !row ? { kind } : {});
     if (!g.links.length) g.links = [{ k: 'itch', url: '' }];
+    if (!Array.isArray(g.langs)) g.langs = [];   // старые игры: языки были строкой — выбрать заново
     pb.edit = { id: row ? row.id : null, g, row }; pb.msg = '';
     renderPublish();
     const e = $('#pbform'); if (e) e.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
@@ -287,8 +316,11 @@
         return '<div class="pb-row"><div class="pb-th">' + (d.cover ? '<img src="' + esc(imgUrl(d.cover)) + '" alt="" loading="lazy">' : '<span class="mark">?</span>') + '</div>' +
           '<div class="pb-info"><b>' + esc(d.title || '…') + '</b><span class="pb-st ' + (STATE_C[st] || '') + '">' + esc(t('pb_st_' + st)) + '</span>' + (r.live && st !== 'live' ? ' <span class="pb-st ok">' + esc(t('pb_st_live')) + '</span>' : '') +
           (r.state === 'rejected' && r.note ? '<p class="pb-note">' + esc(t('pb_note')) + ': ' + esc(r.note) + '</p>' : '') +
-          (r.stats ? '<p class="pb-stats">👁 ' + r.stats.views + ' · ♥ ' + r.stats.wish + ' · 👍 ' + r.stats.up + ' · 👎 ' + r.stats.down + '</p>' : '') + '</div>' +
-          '<div class="pb-acts"><button class="btn btn-o" type="button" data-pbedit="' + r.id + '">' + esc(t('pb_edit')) + '</button>' + (r.live ? '<a class="btn btn-o" href="#' + r.id + '">' + esc(t('pb_open')) + '</a>' : '') + '</div></div>'; }).join('') + '</div>';
+          (r.state === 'pending' ? '<p class="pb-note">' + esc(t('pb_wait_owner')) + '</p>' : '') +
+          (r.stats ? '<p class="pb-stats">👁 ' + r.stats.views + ' · ♥ ' + r.stats.wish + ' · 👍 ' + r.stats.up + ' · 👎 ' + r.stats.down + (r.stats.sales ? ' · 🛒 ' + r.stats.sales + ' · ⭐ ' + r.stats.earned : '') + '</p>' : '') +
+          (r.promo ? '<p class="pb-promo">📣 ' + esc(t('pb_promo_on').replace('%d', fmtDate(new Date(r.promo).toISOString().slice(0, 10)))) + '</p>' : '') + '</div>' +
+          '<div class="pb-acts"><button class="btn btn-o" type="button" data-pbedit="' + r.id + '">' + esc(t('pb_edit')) + '</button>' + (r.live ? '<a class="btn btn-o" href="#' + r.id + '">' + esc(t('pb_open')) + '</a>' +
+          '<button class="btn btn-o pb-pro" type="button" data-pbpromo="' + r.id + '">📣 ' + esc(t(r.promo ? 'pb_promo_more' : 'pb_promo')) + ' · ⭐ 300</button>' : '') + '</div></div>'; }).join('') + '</div>' + moneyBox();
     let form = '';
     const E = pb.edit;
     if (E) {
@@ -315,7 +347,10 @@
           '<input type="url" inputmode="url" maxlength="400" placeholder="https://…" data-pblu="' + i + '" value="' + esc(l.url || '') + '"><button type="button" class="pb-x" data-pblrm="' + i + '" aria-label="' + esc(t('pb_rm')) + '">×</button></div>').join('') +
           (g.links.length < 4 ? '<button type="button" class="btn btn-o pb-more" data-pbladd>+ ' + esc(t('pb_add_link')) + '</button>' : '') + '</div>', 1, t('pb_h_links')) +
         fld('video', '<input name="video" type="url" inputmode="url" maxlength="400" placeholder="https://youtu.be/…" value="' + v('video') + '">') +
-        '<div class="pb-two">' + fld('version', '<input name="version" maxlength="20" value="' + v('version') + '" placeholder="1.0">') + fld('langs', '<input name="langs" maxlength="80" value="' + v('langs') + '" placeholder="English, Русский">') + '</div>' +
+        fld('langs', chips('langs', GLANGS, g.langs, (x) => (x === 'none' ? t('pb_nolang') : LANG_N[x])), 1, t('pb_h_langs')) +
+        '<div class="pb-two">' + fld('version', '<input name="version" maxlength="20" value="' + v('version') + '" placeholder="1.0">') +
+        fld('price', '<input name="price" type="number" inputmode="numeric" min="0" max="5000" step="1" value="' + (g.price || '') + '" placeholder="0">') + '</div>' +
+        '<p class="pass-hint pb-ph">' + esc(t('pb_h_price')) + (wal.tg ? '' : ' ' + esc(t('pb_h_price_tg'))) + '</p>' +
         fld('dev', '<input name="dev" maxlength="40" value="' + v('dev') + '">') +
         fld('contact', '<input name="contact" maxlength="120" value="' + v('contact') + '" placeholder="@telegram / e-mail">') +
         '<label class="pb-check"><input type="checkbox" name="age16"' + (g.age16 ? ' checked' : '') + '><span>' + esc(t('pb_f_age')) + '</span></label>' +
@@ -332,7 +367,8 @@
   }
   function readForm() {
     const f = $('#pbform'), g = pb.edit && pb.edit.g; if (!f || !g) return;
-    ['title', 'forGame', 'short', 'about', 'how', 'play', 'video', 'version', 'langs', 'dev', 'contact'].forEach((k) => { const i = f.elements[k]; if (i) g[k] = i.value; });
+    ['title', 'forGame', 'short', 'about', 'how', 'play', 'video', 'version', 'dev', 'contact'].forEach((k) => { const i = f.elements[k]; if (i) g[k] = i.value; });
+    if (f.elements.price) { const n = Math.round(+f.elements.price.value || 0); g.price = n >= 10 ? Math.min(5000, n) : 0; }
     g.feats = (f.elements.feats ? f.elements.feats.value : '').split('\n');
     g.age16 = !!(f.elements.age16 && f.elements.age16.checked); g.agree = !!(f.elements.agree && f.elements.agree.checked);
     g.links = g.links.map((l, i) => ({ k: (f.querySelector('[data-pblk="' + i + '"]') || {}).value || l.k, url: ((f.querySelector('[data-pblu="' + i + '"]') || {}).value || '').trim() }));
@@ -400,23 +436,55 @@
       await ensureAcct();
       const j = await api('mygame' + (pb.edit.id ? '/' + pb.edit.id : ''), 'POST', { game: g, send: !!sendIt });
       if (j.game) { pb.edit.id = j.game.id; pb.edit.row = j.game; const i = (pb.list || []).findIndex((x) => x.id === j.game.id); if (i >= 0) pb.list[i] = j.game; else (pb.list = pb.list || []).push(j.game); }
-      if (j.err === 'missing') { pb.msg = t('pb_need').replace('%s', j.missing.map((k) => t(k === 'links' ? 'pb_f_links' : k === 'agree' ? 'pb_f_agree_s' : 'pb_f_' + k)).join(', ')); pb.miss = j.missing; }
+      if (j.err === 'link') { pb.msg = t('pb_h_price_tg'); }
+      else if (j.err === 'missing') { pb.msg = t('pb_need').replace('%s', j.missing.map((k) => t(k === 'links' ? 'pb_f_links' : k === 'agree' ? 'pb_f_agree_s' : 'pb_f_' + k)).join(', ')); pb.miss = j.missing; }
       else if (!j.ok) throw new Error(j.err || 'save');
-      else if (sendIt) { pb.msg = ''; pb.edit = null; note('✓ ' + t('pb_sent')); if (!me.f.modder) { me.f.modder = 1; gain(20); } thanks(innerWidth / 2, innerHeight / 2); }
+      else if (sendIt) { pb.msg = ''; pb.edit = null; note('✓ ' + t(j.game && j.game.state === 'live' ? 'pb_live_now' : 'pb_sent')); if (j.game && j.game.state === 'live') loadUgc(); if (!me.f.modder) { me.f.modder = 1; gain(20); } thanks(innerWidth / 2, innerHeight / 2); }
       else pb.msg = '✓ ' + t('pb_saved');
     } catch (e) { pb.msg = t(e.message === 'many' ? 'pb_many' : 'rev_err'); }
     pb.busy = false; renderPublish();
     (pb.miss || []).forEach((k) => { const x = document.querySelector('#pbform [data-f="' + k + '"]'); if (x) x.classList.add('miss'); }); pb.miss = null;
     const m = $('#pbmsg'); if (m && pb.msg) m.scrollIntoView({ block: 'center' });
   }
+  // заработок автора и вывод
+  function moneyBox() {
+    const m = pb.money;
+    if (!pb.list || !pb.list.length) return '';
+    if (!m || !m.tg) return '<div class="pb-money"><h4>' + esc(t('pb_money_t')) + '</h4><p class="pass-hint">' + esc(t('pb_money_tg')) + '</p><button class="btn btn-o" type="button" data-sponsor>' + esc(t('pb_link_tg')) + '</button></div>';
+    return '<div class="pb-money"><h4>' + esc(t('pb_money_t')) + '</h4><div class="pb-mrow"><div><small>' + esc(t('pb_earned')) + '</small><b>⭐ ' + m.earned + '</b></div><div><small>' + esc(t('pb_can')) + '</small><b>⭐ ' + m.can + '</b></div>' +
+      (m.wait ? '<div><small>' + esc(t('pb_waiting')) + '</small><b>⭐ ' + m.wait + '</b></div>' : '') + '</div><p class="pass-hint">' + esc(t('pb_money_d').replace('%m', m.min)) + '</p>' +
+      (m.can >= m.min ? '<div class="code"><input id="payhow" maxlength="200" autocomplete="off" placeholder="' + esc(t('pb_pay_ph')) + '"><button class="btn btn-w" type="button" data-payout>' + esc(t('pb_pay')) + '</button></div>' : '') +
+      '<p class="pass-hint" id="paymsg" role="status"></p></div>';
+  }
+  async function payout(b) {
+    const how = ($('#payhow') || {}).value || '', msg = $('#paymsg');
+    if (how.trim().length < 4) { if (msg) msg.textContent = t('pb_pay_ph'); return; }
+    b.disabled = true;
+    try { const j = await api('payout', 'POST', { how }); if (j.money) pb.money = j.money;
+      if (!j.ok) throw new Error(j.err || 'pay');
+      pull(); renderPublish(); note('✓ ' + t('pb_pay_ok')); }
+    catch (e) { b.disabled = false; if (msg) msg.textContent = t(e.message === 'min' ? 'pb_pay_min' : 'rev_err').replace('%m', (pb.money || {}).min || 500); }
+  }
+  async function promote(id, b) {
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = t('w_sure').replace('%n', 300); b.classList.add('sure'); clearTimeout(b._t); b._t = setTimeout(() => { if (b.isConnected) renderPublish(); }, 4000); return; }
+    clearTimeout(b._t); b.disabled = true;
+    try { const j = await api('promo', 'POST', { id });
+      if (!j.ok) { pb.msg = ''; renderPublish(); return note(t(j.err === 'money' ? 'w_money' : j.err === 'full' ? 'pb_promo_full' : j.err === 'link' ? 'w_link' : 'rev_err')); }
+      pull(); loadMine(); loadUgc(); note('📣 ' + t('pb_promo_ok')); }
+    catch (e) { renderPublish(); note(t('rev_err')); }
+  }
   function pbClick(g) {
+    if (g('[data-payout]')) { payout(g('[data-payout]')); return true; }
+    if (g('[data-pbpromo]')) { promote(g('[data-pbpromo]').dataset.pbpromo, g('[data-pbpromo]')); return true; }
     if (g('[data-pbnew]')) { editGame(null, view === 'workshop' ? 'mods' : null); return true; }
     if (g('[data-pbedit]')) { editGame(g('[data-pbedit]').dataset.pbedit); return true; }
     if (!pb.edit) return false;
     const G = pb.edit.g;
     if (g('[data-pbkind]')) { readForm(); G.kind = g('[data-pbkind]').dataset.pbkind; renderPublish(); return true; }
     if (g('[data-pbchip]')) { readForm(); const b = g('[data-pbchip]'), arr = G[b.dataset.pbchip], v = b.dataset.v, i = arr.indexOf(v);
-      if (i >= 0) arr.splice(i, 1); else if (b.dataset.pbchip !== 'genres' || arr.length < 3) arr.push(v); renderPublish(); return true; }
+      if (i >= 0) arr.splice(i, 1); else if (b.dataset.pbchip !== 'genres' || arr.length < 3) arr.push(v);
+      if (b.dataset.pbchip === 'langs') G.langs = v === 'none' && i < 0 ? ['none'] : G.langs.filter((x) => x !== 'none');
+      renderPublish(); return true; }
     if (g('[data-pbrm]')) { readForm(); const b = g('[data-pbrm]'); if (b.dataset.pbrm === 'cover') G.cover = ''; else G.shots = G.shots.filter((x) => x !== b.dataset.v); renderPublish(); return true; }
     if (g('[data-pbladd]')) { readForm(); G.links.push({ k: 'dl', url: '' }); renderPublish(); return true; }
     if (g('[data-pblrm]')) { readForm(); G.links.splice(+g('[data-pblrm]').dataset.pblrm, 1); if (!G.links.length) G.links.push({ k: 'itch', url: '' }); renderPublish(); return true; }
@@ -442,17 +510,52 @@
       (p.ugc ? '<div><small>' + t('dev') + '</small><b class="ugc-dev">' + avatar(p.dev + p.devSeed) + esc(p.dev) + '</b></div><div><small>' + t('pub') + '</small><b>' + esc(t('pub_ugc')) + '</b></div>' :
       '<div><small>' + t('dev') + '</small><b><a href="' + SUPPORT.channel + '" target="_blank" rel="noopener" lang="en">Yompix Games</a></b></div><div><small>' + t('pub') + '</small><b>' + esc(t('pub_self')) + '</b></div>') +
       (p.langs ? '<div><small>' + t('langs') + '</small><b>' + esc(t('langs_n').replace('%n', p.langs)) + '</b></div>' : p.langsTxt ? '<div><small>' + t('langs') + '</small><b>' + esc(p.langsTxt) + '</b></div>' : '') +
+      (p.price ? '<div><small>' + esc(t('g_price')) + '</small><b>⭐ ' + p.price + '</b></div>' : '') +
       (NEWS_L.filter((n) => n.id === p.id)[0] ? '<div><small>' + t('upd') + '</small><b>' + esc(fmtDate(NEWS_L.filter((n) => n.id === p.id)[0].d)) + '</b></div>' : '') + '</div>' +
-      '<div class="cta">' + btns(p) + (p.preview ? '' : wishBtn(p.id)) + '</div>' + (p.ugc ? '<p class="ugc-note">' + esc(t(p.preview ? 'pv_banner' : 'ugc_note')) + '</p>' : '') + '</div></div>' +
+      '<div class="cta">' + (p.locked && !p.preview ? '<button class="btn btn-w" type="button" data-gbuy="' + p.id + '">' + DL + esc(t('g_buy')) + ' · ⭐ ' + p.price + '</button>' : btns(p)) + (p.preview ? '' : wishBtn(p.id)) + '</div>' +
+      (p.owned ? '<p class="ugc-note ok">✓ ' + esc(t('g_owned')) + '</p>' : p.locked && !p.preview ? '<p class="ugc-note">' + esc(t('g_buy_note')) + '</p>' : '') +
+      '<p class="pass-hint" id="gmsg" role="status"></p>' +
+      (p.ugc && !p.preview ? '<div class="g-tip"><small>' + esc(t('g_tip')) + '</small>' + [10, 25, 50, 100].map((n) => '<button type="button" class="btn btn-o" data-gtip="' + n + '">⭐ ' + n + '</button>').join('') + '</div>' : '') +
+      (p.ugc ? '<p class="ugc-note">' + esc(t(p.preview ? 'pv_banner' : 'ugc_note')) + (p.preview ? '' : ' <button type="button" class="linkbtn" data-greport>' + esc(t('g_report')) + '</button>') + '</p><div class="g-rep" id="grep" hidden></div>' : '') + '</div></div>' +
       '<div class="sh-bottom"><div><h4>' + t('features') + '</h4><ul class="feat">' + (T(p.features) || []).map((f) => '<li>' + esc(f) + '</li>').join('') + '</ul></div>' +
       (T(p.how) ? '<div><h4>' + t('how') + '</h4><p>' + esc(T(p.how)) + '</p></div>' : '') + '</div>' + (p.preview ? '' : '<div class="sh-rev" id="revbox"></div>') + sheetExtra(p);
     $('#sheet').hidden = false;
     if (!p.preview) { see(id); loadReviews(id); }
     if (p.ugc && !p.preview && API) api('gview', 'POST', { id }).catch(() => {});
+    if (p.locked && acct && !p.preview && !unlockTried[id]) { unlockTried[id] = 1; unlock(id, true); }
     document.body.classList.add('lock');
     fitGal();
     card.scrollTop = 0;
     if (push !== false) history.replaceState(null, '', '#' + id);
+  }
+  /* 5 дек: платные игры авторов — звёздами с кошелька сайта; ссылки на файлы даёт сервер только купившему */
+  const unlockTried = {};
+  const gmsg = (k, act) => { const m = $('#gmsg'); if (m) m.innerHTML = esc(k) + (act ? ' <button type="button" class="linkbtn" data-topup>' + esc(t('w_top')) + '</button>' : ''); };
+  async function unlock(id, quiet) {
+    try { const j = await api('gamelinks/' + id); if (!j.ok) return false;
+      unlocked[id] = { play: j.play, links: j.links }; applyUgc(); if (!$('#sheet').hidden && location.hash.slice(1) === id) openSheet(id, false); return true; }
+    catch (e) { if (!quiet) gmsg(t('rev_err')); return false; }
+  }
+  async function gpay(id, kind, amount, b) {
+    const p = P(id); if (!p) return;
+    if (!b.dataset.sure) { const keep = b.innerHTML; b.dataset.sure = '1'; b.textContent = t('w_sure').replace('%n', kind === 'tip' ? amount : p.price); b.classList.add('sure');
+      clearTimeout(b._t); b._t = setTimeout(() => { if (b.isConnected) { b.innerHTML = keep; b.classList.remove('sure'); delete b.dataset.sure; } }, 4000); return; }
+    clearTimeout(b._t); b.disabled = true;
+    try {
+      await ensureAcct();
+      const j = await api('pay', 'POST', { id, kind, amount });
+      if (typeof j.bal === 'number') { wal.bal = j.bal; passChip(); }
+      if (!j.ok) { b.disabled = false; return gmsg(t(j.err === 'link' ? 'w_link' : j.err === 'money' ? 'w_money' : j.err === 'own' ? 'g_own' : j.err === 'notip' ? 'g_notip' : 'rev_err'), j.err === 'link' || j.err === 'money'); }
+      pull();
+      if (kind === 'buy') { unlocked[id] = { play: j.play, links: j.links }; applyUgc(); own(id); openSheet(id, false); note('✓ ' + t('g_bought')); thanks(innerWidth / 2, innerHeight / 2); }
+      else { gmsg('💛 ' + t('g_tip_ok')); b.disabled = false; delete b.dataset.sure; b.classList.remove('sure'); b.textContent = '⭐ ' + amount; }
+    } catch (e) { b.disabled = false; gmsg(t('rev_err')); }
+  }
+  async function greport(id, why) {
+    const box = $('#grep');
+    try { await ensureAcct(); const j = await api('report', 'POST', { id, why }); if (!j.ok && j.err !== 'own') throw new Error('r');
+      if (box) { box.hidden = false; box.innerHTML = '<p class="pass-hint">✓ ' + esc(t(j.err === 'own' ? 'g_own' : 'g_rep_ok')) + '</p>'; } }
+    catch (e) { if (box) box.insertAdjacentHTML('beforeend', '<p class="pass-hint">' + esc(t('rev_err')) + '</p>'); }
   }
   function fitGal() {
     const g = $('#galmain'), im = g && g.querySelector('img');
@@ -461,6 +564,7 @@
     if (im.complete) set(); else im.onload = set;
   }
   function closeSheet() {
+    stopLogin();
     $('#sheet').hidden = true;
     document.body.classList.remove('lock');
     if (P(location.hash.slice(1))) history.replaceState(null, '', view === 'projects' ? location.pathname + location.search : '#' + view);
@@ -781,7 +885,7 @@
   const mini = (p) => '<button class="mini" data-open="' + p.id + '"><span class="mthumb">' + media(p, true) + '</span><span><b' + nl(p) + '>' + esc(T(p.name)) + '</b><small>' + esc(T(p.type)) + '</small></span></button>';
   function sheetExtra(p) {
     const news = NEWS_L.filter((n) => n.id === p.id).slice(0, 3);
-    const sim = PROJECTS.filter((x) => !x.preview && x.id !== p.id && x.cat === p.cat).concat(PROJECTS.filter((x) => x.id !== p.id && x.cat !== p.cat)).slice(0, 3);
+    const sim = PROJECTS.filter((x) => !x.preview && speaks(x) && x.id !== p.id && x.cat === p.cat).concat(PROJECTS.filter((x) => !x.preview && speaks(x) && x.id !== p.id && x.cat !== p.cat)).slice(0, 3);
     return '<div class="sh-extra">' +
       (news.length ? '<div><h4>' + t('sh_news') + '</h4>' + news.map((n) => '<p class="upd-row"><time>' + esc(fmtDate(n.d)) + '</time>' + esc(T(n.t)) + '</p>').join('') + '</div>' : '') +
       '<div><h4>' + t('sh_more') + '</h4><div class="minis">' + sim.map(mini).join('') + '</div>' +
@@ -789,7 +893,7 @@
   }
   function renderWs() {
     const g = $('#wsgrid'); if (!g) return;
-    g.innerHTML = PROJECTS.filter((p) => p.cat === 'mods').map((p) => tile(p)).join('') + subTile();
+    g.innerHTML = PROJECTS.filter((p) => p.cat === 'mods' && !p.preview && (allLangs || speaks(p))).map((p) => tile(p)).join('') + subTile();
   }
   function renderNews() {
     const el = $('#newslist'); if (!el) return;
@@ -805,14 +909,16 @@
     box.classList.toggle('gold', sup > 0);
     [...box.classList].filter((c) => c.indexOf('bg-') === 0).forEach((c) => box.classList.remove(c));
     if (wal.equip.bg) box.classList.add('bg-' + wal.equip.bg);
-    box.innerHTML = '<div class="pass-top">' + avatar(me.nick, sup > 0, wal.equip) + '<div><div class="kicker">' + esc(t('pass_title')) + '</div>' +
-      '<label class="nick"><span class="sr">' + esc(t('pass_name')) + '</span><input id="nick"' + (wal.equip.color ? ' class="nc-' + wal.equip.color + '"' : '') + ' maxlength="20" autocomplete="off" spellcheck="false" placeholder="' + esc(t('pass_name')) + '" value="' + esc(me.nick) + '"></label></div>' +
+    box.innerHTML = '<div class="pass-top"><span class="ava-w">' + avatar(me.nick, sup > 0, wal.equip) + petOf(wal.equip) + '</span><div><div class="kicker">' + esc(t('pass_title')) + '</div>' +
+      '<label class="nick"><span class="sr">' + esc(t('pass_name')) + '</span><input id="nick"' + (nickCls(wal.equip) ? ' class="' + nickCls(wal.equip) + '"' : '') + ' maxlength="20" autocomplete="off" spellcheck="false" placeholder="' + esc(t('pass_name')) + '" value="' + esc(me.nick) + '"></label>' + titleOf(wal.equip) + '</div>' +
       '<div class="lvl"><small>' + esc(t('pass_lvl')) + '</small><b>' + l + '</b></div></div>' +
       '<div class="xpbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i><span>' + esc(t('pass_xp')) + ' ' + me.xp + ' / ' + b + '</span></div>' +
       '<div class="badges">' + BADGES.map((x) => { const on = me.badges.indexOf(x[0]) >= 0;
         return '<div class="bdg' + (on ? ' on' : '') + '" title="' + esc(t('b_' + x[0] + '_d')) + '">' + spr(x[2]) + '<b>' + esc(t('b_' + x[0])) + '</b><small>' + esc(t('b_' + x[0] + '_d')) + '</small></div>'; }).join('') + '</div>' +
       (cloud === 'ok' ? '' : '<p class="pass-hint">' + esc(t('pass_hint')) + '</p>') + '<p class="syncline" id="syncline"></p>' +
       (sup > 0 ? '<p class="sup-you">' + esc(t('sup_you')) + '</p>' : '<button class="btn btn-o sup-be" type="button" data-sponsor>' + esc(t('sup_be')) + '</button>') +
+      '<div class="login-box">' + (wal.tg ? '<p class="lg-on">✓ ' + esc(t('lg_on')) + '</p><button class="btn btn-o" type="button" data-logout>' + esc(t('lg_out')) + '</button>' :
+        '<p class="pass-hint">' + esc(t('lg_why')) + '</p><button class="btn btn-w" type="button" data-login>' + esc(t('lg_in_tg')) + '</button>') + '</div>' +
       '<details class="move"' + (acct && box.dataset.mv === '1' ? ' open' : '') + ' id="mvcode"><summary>' + esc(t('sync_move')) + '</summary>' +
         (acct ? '<p>' + esc(t('sync_code')) + '</p><div class="code"><code>' + esc(acct.id + '.' + acct.key) + '</code><button class="btn btn-o" type="button" data-copycode>' + esc(t('copy_code')) + '</button></div><p class="pass-hint">' + esc(t('sync_keep')) + '</p>' : '<p class="pass-hint">' + esc(t('rev_load')) + '</p>') + '</details>' +
       '<details class="move"><summary>' + esc(t('sync_enter')) + '</summary><div class="code"><input id="codein" autocomplete="off" spellcheck="false" placeholder="xxxxxxxxxxxx.xxxxxxxx…"><button class="btn btn-w" type="button" id="codego">' + esc(t('sync_apply')) + '</button></div><p class="pass-hint" id="codemsg"></p></details>';
@@ -820,7 +926,7 @@
     const mv = $('#mvcode'); mv.addEventListener('toggle', () => { box.dataset.mv = mv.open ? '1' : ''; if (mv.open && !acct) ensureAcct().then(renderLib, () => { cloud = 'off'; syncLine(); }); });
     $('#codego').onclick = () => useCode($('#codein').value);
     const n = $('#nick');
-    n.addEventListener('input', () => { me.nick = n.value.slice(0, 20); save(); const av = box.querySelector('.ava'); if (av) av.outerHTML = avatar(me.nick, sup > 0, wal.equip); passChip(); });
+    n.addEventListener('input', () => { me.nick = n.value.slice(0, 20); save(); const av = box.querySelector('.pass-top .ava'); if (av) av.outerHTML = avatar(me.nick, sup > 0, wal.equip); passChip(); });
     const tabs = [['mine', 'lib_mine', me.own], ['wish', 'lib_wish', me.wish], ['recent', 'lib_recent', me.recent]];
     $('#libtabs').innerHTML = tabs.map((x) => '<button class="' + (x[0] === libTab ? 'on' : '') + '" data-libtab="' + x[0] + '">' + esc(t(x[1])) + ' <small>' + x[2].length + '</small></button>').join('');
     const list = tabs.filter((x) => x[0] === libTab)[0][2].map(P).filter(Boolean);
@@ -830,6 +936,7 @@
   function passChip() {
     const c = $('#passchip'); if (!c) return;
     c.innerHTML = avatar(me.nick, sup > 0, wal.equip) + '<b>LV ' + lvlOf(me.xp) + '</b>' + (acct ? '<span class="wbal">⭐ ' + wal.bal + '</span>' : '');
+    const lc = $('#loginchip'); if (lc) { lc.hidden = !!wal.tg || !API; lc.textContent = t('lg_in'); }
     c.title = t('pass_title'); c.setAttribute('aria-label', t('pass_title') + ' — ' + t('pass_lvl') + ' ' + lvlOf(me.xp));
   }
 
@@ -842,7 +949,21 @@
   let cloud = acct ? 'wait' : 'local';   // ok | off | wait | local
   let sup = 0;
   /* 6 дек: кошелёк как в Steam — баланс в звёздах Telegram, предметы профиля. Цены и список — на сервере (SHOP в server/site.js), здесь — для показа. */
-  const SHOP = { f_neon: ['frame', 50], f_fire: ['frame', 100], f_ice: ['frame', 100], f_rainbow: ['frame', 150], b_city: ['bg', 75], b_stars: ['bg', 75], b_matrix: ['bg', 75], c_pink: ['color', 30], c_cyan: ['color', 30], c_lime: ['color', 30] };
+  // 5 дек: шесть мест, редкость (c r e l), сезонные — только до даты (купленное остаётся)
+  const WIN = '2027-01-15';
+  const SHOP = { f_neon: ['frame', 50, 'c'], f_fire: ['frame', 100, 'r'], f_ice: ['frame', 100, 'r'], f_rainbow: ['frame', 150, 'e'], f_gold: ['frame', 250, 'e'], f_glitch: ['frame', 200, 'e'], f_void: ['frame', 400, 'l'], f_snow: ['frame', 120, 'r', WIN],
+    b_city: ['bg', 75, 'c'], b_stars: ['bg', 75, 'c'], b_matrix: ['bg', 75, 'c'], b_aurora: ['bg', 150, 'r'], b_lava: ['bg', 150, 'r'], b_synth: ['bg', 200, 'e'], b_void: ['bg', 400, 'l'], b_snow: ['bg', 120, 'r', WIN],
+    c_pink: ['color', 30, 'c'], c_cyan: ['color', 30, 'c'], c_lime: ['color', 30, 'c'], c_violet: ['color', 30, 'c'], c_gold: ['color', 60, 'r'],
+    x_glow: ['fx', 80, 'r'], x_rainbow: ['fx', 200, 'e'], x_glitch: ['fx', 250, 'e'], x_fire: ['fx', 300, 'l'],
+    t_night: ['title', 60, 'c'], t_indie: ['title', 60, 'c'], t_hunter: ['title', 100, 'r'], t_legend: ['title', 500, 'l'], t_frost: ['title', 100, 'r', WIN],
+    p_cat: ['pet', 120, 'r'], p_ghost: ['pet', 120, 'r'], p_bat: ['pet', 120, 'r'], p_skull: ['pet', 200, 'e'], p_dragon: ['pet', 500, 'l'], p_tree: ['pet', 150, 'r', WIN] };
+  const onSale = (k) => !SHOP[k][3] || Date.now() < Date.parse(SHOP[k][3] + 'T23:59:59Z');
+  const PETS = { p_cat: ['1000001,1100011,1111111,1101011,1111111,0111110,0100010', '#ffb347'], p_ghost: ['0111110,1111111,1011011,1111111,1111111,1111111,1010101', '#e8f0ff'],
+    p_bat: ['0000000,1000001,1101011,1111111,0111110,0010100,0000000', '#a77bff'], p_skull: ['0111110,1111111,1001001,1111111,0110110,0111110,0101010', '#f0eee6'],
+    p_dragon: ['1100000,0111000,0111111,1111101,1111110,0011000,0110000', '#4fe08f'], p_tree: ['0001000,0011100,0111110,0011100,0111110,1111111,0001000', '#3fcf6a'] };
+  const petOf = (eq) => (eq && PETS[eq.pet] ? '<span class="pet ' + eq.pet + '" style="--pc:' + PETS[eq.pet][1] + '" title="' + esc(t('i_' + eq.pet)) + '">' + spr(PETS[eq.pet][0]) + '</span>' : '');
+  const titleOf = (eq) => (eq && SHOP[eq.title] ? '<span class="ptitle r-' + SHOP[eq.title][2] + '">' + esc(t('i_' + eq.title)) + '</span>' : '');
+  const nickCls = (eq) => [eq && eq.color ? 'nc-' + eq.color : '', eq && eq.fx ? 'fx-' + eq.fx : ''].filter(Boolean).join(' ');
   let wal = { bal: 0, items: [], equip: {}, tg: false };
   try { const w = JSON.parse(localStorage.getItem('yg_wal') || 'null'); if (acct && w && typeof w.bal === 'number' && w.equip) wal = w; } catch (e) {}
   function setWal(j) {
@@ -856,18 +977,22 @@
     const el = $('#wallet'); if (!el) return;
     const card = (k) => {
       const slot = SHOP[k][0], price = SHOP[k][1], have = wal.items.indexOf(k) >= 0, on = wal.equip[slot] === k;
-      const prev = slot === 'frame' ? avatar(me.nick, false, { frame: k }) : slot === 'bg' ? '<span class="wal-bgp bg-' + k + '"></span>' : '<span class="wal-nick nc-' + k + '">' + esc(me.nick || 'Yompix') + '</span>';
+      const nk = esc(me.nick || 'Yompix');
+      const prev = slot === 'frame' ? avatar(me.nick, false, { frame: k }) : slot === 'bg' ? '<span class="wal-bgp bg-' + k + '"></span>' : slot === 'color' ? '<span class="wal-nick nc-' + k + '">' + nk + '</span>' :
+        slot === 'fx' ? '<span class="wal-nick fx-' + k + '" data-n="' + nk + '">' + nk + '</span>' : slot === 'title' ? titleOf({ title: k }) : '<span class="wal-pet">' + petOf({ pet: k }) + '</span>';
       const btn = on ? '<button class="btn btn-o" type="button" data-wear="' + slot + '" data-item="">' + esc(t('w_off')) + '</button>' :
         have ? '<button class="btn btn-w" type="button" data-wear="' + slot + '" data-item="' + k + '">' + esc(t('w_wear')) + '</button>' :
         '<button class="btn btn-w" type="button" data-buy="' + k + '">' + esc(t('w_buy')) + ' · ⭐ ' + price + '</button>';
-      return '<div class="wal-it' + (on ? ' on' : '') + '"><div class="wal-prev">' + prev + '</div><b>' + esc(t('i_' + k)) + '</b><small>' + (on ? '✓ ' + esc(t('w_on')) : have ? '✓' : '⭐ ' + price) + '</small>' + btn + '</div>';
+      const r = SHOP[k][2], until = SHOP[k][3];
+      return '<div class="wal-it r-' + r + (on ? ' on' : '') + '"><i class="rar r-' + r + '">' + esc(t('rar_' + r)) + '</i><div class="wal-prev">' + prev + '</div><b>' + esc(t('i_' + k)) + '</b><small>' + (on ? '✓ ' + esc(t('w_on')) : have ? '✓' : '⭐ ' + price) + '</small>' +
+        (until && !have ? '<small class="season">❄ ' + esc(t('w_until').replace('%d', fmtDate(until))) + '</small>' : '') + btn + '</div>';
     };
     el.innerHTML = '<div class="wal-head"><div><div class="kicker">' + esc(t('w_title')) + '</div><div class="wal-bal"><small>' + esc(t('w_bal')) + '</small><b>⭐ ' + wal.bal + '</b></div></div>' +
       '<div class="wal-act"><button class="btn btn-w" type="button" data-topup>+ ' + esc(t('w_top')) + '</button><button class="btn btn-o" type="button" data-walref>↻ ' + esc(t('w_refresh')) + '</button></div></div>' +
       '<p class="wal-note">' + esc(t('w_note')) + '</p><p class="pass-hint" id="walmsg" role="status"></p>' +
       '<h3 class="wal-shop">' + esc(t('w_shop')) + '</h3><p class="pass-hint">' + esc(t('w_seen')) + '</p>' +
-      [['frame', 'w_frames'], ['bg', 'w_bgs'], ['color', 'w_colors']].map((g) => '<div class="wal-g"><h4>' + esc(t(g[1])) + '</h4><div class="wal-items">' +
-        Object.keys(SHOP).filter((k) => SHOP[k][0] === g[0]).map(card).join('') + '</div></div>').join('');
+      [['frame', 'w_frames'], ['bg', 'w_bgs'], ['color', 'w_colors'], ['fx', 'w_fx'], ['title', 'w_titles'], ['pet', 'w_pets']].map((g) => '<div class="wal-g"><h4>' + esc(t(g[1])) + '</h4><div class="wal-items">' +
+        Object.keys(SHOP).filter((k) => SHOP[k][0] === g[0] && (onSale(k) || wal.items.indexOf(k) >= 0)).map(card).join('') + '</div></div>').join('');
   }
   const walMsg = (k) => { const m = $('#walmsg'); if (m) { m.textContent = k; m.classList.add('warn'); } };
   async function buy(k, b) {
@@ -882,6 +1007,7 @@
       const j = await api('buy', 'POST', { item: k });
       if (j.err === 'link') { renderWallet(); return walMsg(t('w_link')); }
       if (j.err === 'money') { setWal(j); return walMsg(t('w_money')); }
+      if (j.err === 'gone') { setWal(j); return walMsg(t('w_gone')); }
       if (!j.ok) throw new Error(j.err || 'buy');
       setWal(j); note('✓ ' + t('w_got') + ': ' + t('i_' + k));
     } catch (e) { renderWallet(); walMsg(t('rev_err')); }
@@ -963,6 +1089,72 @@
       setAcct(k); merge(j.data); cloud = 'ok'; save(); setWal(j); renderLib(); passChip(); note('☁ ' + t('sync_done')); pushSoon(300);
     } catch (e) { if (msg) msg.textContent = t('rev_err'); }
   }
+  /* 5 дек (владелец: «способы авторизации как в Стиме, но чтоб у нас удобнее»): вход без паролей.
+     1) «Войти через Telegram» — бот спрашивает «Войти?», кнопка — и профиль этого Telegram открыт здесь.
+     2) QR — навести камеру телефона: там, где профиль уже открыт, нажать «Войти»; если нет — откроется тот же Telegram.
+     Устройство получает свой ключ; что накопилось здесь без входа (желаемое, опыт, значки), добавляется в профиль. */
+  const BOT = String(SUPPORT.stars || '').replace(/\?.*$/, '');
+  let lg = null;   // { token, at, timer }
+  const loadQR = () => (window.qrcode ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'qrcode.js?v=1'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); }));
+  function stopLogin() { if (lg) clearTimeout(lg.timer); lg = null; }
+  async function openLogin() {
+    stopLogin();
+    const card = $('#sheetcard');
+    card.innerHTML = '<button class="sheet-x" data-close aria-label="' + t('close') + '">×</button><div class="sheet-body lg-sheet"><div class="kicker">Yompix</div><h2>' + esc(t('lg_t')) + '</h2><p>' + esc(t('lg_d')) + '</p>' +
+      '<div class="lg-cols"><div><a class="btn btn-w lg-tg" id="lgtg" target="_blank" rel="noopener" href="' + esc(BOT) + '" aria-disabled="true">✈ ' + esc(t('lg_in_tg')) + '</a><p class="pass-hint">' + esc(t('lg_tg_d')) + '</p></div>' +
+      '<div class="lg-qrbox"><div class="lg-qr" id="lgqr"><span class="pass-hint">' + esc(t('rev_load')) + '</span></div><p class="pass-hint">' + esc(t('lg_qr_d')) + '</p></div></div>' +
+      '<p class="lg-st" id="lgst" role="status">' + esc(t('rev_load')) + '</p></div>';
+    $('#sheet').hidden = false; document.body.classList.add('lock');
+    let j = null;
+    try { j = await api('login', 'POST', {}); } catch (e) { j = null; }
+    if (!j || !j.ok) { const st = $('#lgst'); if (st) st.innerHTML = esc(t('lg_err')) + ' <button type="button" class="linkbtn" data-login>' + esc(t('lg_again')) + '</button>'; return; }
+    lg = { token: j.token, at: Date.now(), timer: 0 };
+    const tgUrl = BOT + '?start=login_' + j.token, qrUrl = location.origin + location.pathname + '?login=' + j.token;
+    const a = $('#lgtg'); if (a) { a.href = tgUrl; a.removeAttribute('aria-disabled'); }
+    const st = $('#lgst'); if (st) st.textContent = t('lg_wait');
+    loadQR().then(() => { const q = window.qrcode(0, 'M'); q.addData(qrUrl); q.make(); const box = $('#lgqr'); if (box) box.innerHTML = q.createSvgTag(4, 2); }).catch(() => { const box = $('#lgqr'); if (box) box.innerHTML = '<span class="pass-hint">' + esc(t('lg_err')) + '</span>'; });
+    pollLogin();
+  }
+  async function pollLogin() {
+    if (!lg || $('#sheet').hidden) return stopLogin();
+    const tok = lg.token;
+    if (!document.hidden) {
+      try {
+        const j = await api('login/' + tok);
+        if (!lg || lg.token !== tok) return;
+        if (j.ok && j.state === 'done') return finishLogin({ id: j.id, key: j.key }, j.data);
+        if (!j.ok) { const st = $('#lgst'); if (st) st.innerHTML = esc(t('lg_old')) + ' <button type="button" class="linkbtn" data-login>' + esc(t('lg_again')) + '</button>'; stopLogin(); return; }
+      } catch (e) { /* нет связи — пробуем дальше */ }
+    }
+    if (lg) lg.timer = setTimeout(pollLogin, 2000);
+  }
+  async function finishLogin(k, data) {
+    stopLogin();
+    setAcct(k); merge(data); cloud = 'ok'; save();
+    try { localStorage.removeItem('yg_wal'); } catch (e) {}
+    await pull();
+    closeSheet(); renderLib(); passChip(); note('✓ ' + t('lg_ok'));
+  }
+  // телефон открыл QR с другого устройства (?login=…)
+  async function confirmLogin(tok) {
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+    const card = $('#sheetcard');
+    card.innerHTML = '<button class="sheet-x" data-close aria-label="' + t('close') + '">×</button><div class="sheet-body lg-sheet"><div class="kicker">Yompix</div><h2>' + esc(t('lg_pc_t')) + '</h2><p>' + esc(t('lg_pc_d')) + '</p>' +
+      '<div class="lg-acts">' + (acct ? '<button class="btn btn-w" type="button" data-lgok="' + esc(tok) + '">✓ ' + esc(t('lg_pc_ok')) + '</button>' : '') +
+      '<a class="btn ' + (acct ? 'btn-o' : 'btn-w') + '" target="_blank" rel="noopener" href="' + esc(BOT + '?start=login_' + tok) + '">✈ ' + esc(t('lg_in_tg')) + '</a><button class="btn btn-o" type="button" data-close>' + esc(t('later')) + '</button></div><p class="lg-st" id="lgst" role="status"></p></div>';
+    $('#sheet').hidden = false; document.body.classList.add('lock');
+  }
+  async function lgOk(tok, b) {
+    b.disabled = true;
+    const st = $('#lgst');
+    try { const j = await api('login/' + tok + '/ok', 'POST', {}); if (!j.ok) throw new Error(j.err || 'x'); if (st) st.textContent = '✓ ' + t('lg_pc_done'); b.remove(); }
+    catch (e) { b.disabled = false; if (st) st.textContent = t(e.message === 'gone' || e.message === 'used' ? 'lg_old' : 'rev_err'); }
+  }
+  function logout(b) {
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = t('lg_out_sure'); b.classList.add('sure'); setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = t('lg_out'); b.classList.remove('sure'); } }, 4000); return; }
+    try { ['yg_acc', 'yg_wal', ST_KEY].forEach((k) => localStorage.removeItem(k)); } catch (e) {}
+    location.href = location.pathname;
+  }
   // «Стать спонсором»: бот привязывает Telegram к профилю (?start=games_<id>), звёзды дают рамку и значок
   async function becomeSponsor() {
     const base = String(SUPPORT.stars || '').replace(/start=games.*$/, 'start=games');
@@ -1005,8 +1197,8 @@
       '<button type="button" class="' + (!rev.up ? 'on dn' : '') + '" data-revup="0">' + THUMB(1) + esc(t('rev_down')) + '</button></div>' +
       '<textarea id="revtext" maxlength="800" rows="3" placeholder="' + esc(t('rev_ph')) + '">' + esc(mine ? mine.text : '') + '</textarea>' +
       '<div class="rev-go"><button class="btn btn-w" type="submit">' + esc(t('rev_send')) + '</button><span id="revmsg" role="status"></span></div></form>';
-    h += d.list.length ? '<div class="rev-list">' + d.list.map((r) => '<article class="rev' + (r.me ? ' me' : '') + (r.eq && r.eq.bg ? ' bg-' + r.eq.bg : '') + '"><div class="rev-who">' + avatar(r.nick || r.seed, r.sup, r.eq) +
-      '<b' + (r.eq && r.eq.color ? ' class="nc-' + r.eq.color + '"' : '') + '>' + esc(r.nick || t('anon')) + (r.sup ? ' <i class="star">★</i>' : '') + '</b><span class="rev-v ' + (r.up ? 'pos' : 'neg') + '">' + THUMB(!r.up) + esc(t(r.up ? 'rev_up' : 'rev_down')) + '</span>' +
+    h += d.list.length ? '<div class="rev-list">' + d.list.map((r) => '<article class="rev' + (r.me ? ' me' : '') + (r.eq && r.eq.bg ? ' bg-' + r.eq.bg : '') + '"><div class="rev-who">' + avatar(r.nick || r.seed, r.sup, r.eq) + petOf(r.eq) +
+      '<span class="rev-nk"><b' + (nickCls(r.eq) ? ' class="' + nickCls(r.eq) + '" data-n="' + esc(r.nick || t('anon')) + '"' : '') + '>' + esc(r.nick || t('anon')) + (r.sup ? ' <i class="star">★</i>' : '') + '</b>' + titleOf(r.eq) + '</span><span class="rev-v ' + (r.up ? 'pos' : 'neg') + '">' + THUMB(!r.up) + esc(t(r.up ? 'rev_up' : 'rev_down')) + '</span>' +
       '<time>' + esc(fmtDate(new Date(r.ts).toISOString().slice(0, 10))) + '</time></div>' + (r.text ? '<p>' + esc(r.text) + '</p>' : '') + '</article>').join('') + '</div>'
       : '<p class="rev-note">' + esc(t('rev_none')) + '</p>';
     box.innerHTML = h;
@@ -1092,8 +1284,15 @@
     if (g('[data-slide]')) { const i = +g('[data-slide]').dataset.slide; if (i !== slide) go(i); return; }
     if (g('[data-submit]')) { const ws = view === 'workshop'; if (!$('#sheet').hidden) closeSheet(); history.pushState(null, '', '#publish'); setView('publish'); if (ws && !pb.edit) editGame(null, 'mods'); return; }
     if (pbClick(g)) return;
+    if (g('[data-gbuy]')) { gpay(g('[data-gbuy]').dataset.gbuy, 'buy', 0, g('[data-gbuy]')); return; }
+    if (g('[data-gtip]')) { gpay(location.hash.slice(1), 'tip', +g('[data-gtip]').dataset.gtip, g('[data-gtip]')); return; }
+    if (g('[data-greport]')) { const box = $('#grep'); if (box) { box.hidden = !box.hidden; box.innerHTML = '<p class="pass-hint">' + esc(t('g_rep_q')) + '</p><div class="g-reps">' + ['virus', 'adult', 'steal', 'broken', 'scam', 'other'].map((k) => '<button type="button" class="btn btn-o" data-grep="' + k + '">' + esc(t('g_rep_' + k)) + '</button>').join('') + '</div>'; } return; }
+    if (g('[data-grep]')) { greport(location.hash.slice(1), g('[data-grep]').dataset.grep); return; }
     if (g('[data-wish]')) { toggleWish(g('[data-wish]').dataset.wish); return; }
     if (g('[data-sponsor]') || g('[data-topup]')) { becomeSponsor(); return; }
+    if (g('[data-login]') || g('#loginchip')) { e.preventDefault(); openLogin(); return; }
+    if (g('[data-lgok]')) { lgOk(g('[data-lgok]').dataset.lgok, g('[data-lgok]')); return; }
+    if (g('[data-logout]')) { logout(g('[data-logout]')); return; }
     if (g('[data-walref]')) { pulledAt = Date.now(); if (acct) pull(); else renderWallet(); return; }
     if (g('[data-buy]')) { buy(g('[data-buy]').dataset.buy, g('[data-buy]')); return; }
     if (g('[data-wear]')) { const b = g('[data-wear]'); wear(b.dataset.wear, b.dataset.item, b); return; }
@@ -1101,7 +1300,8 @@
     if (g('[data-copycode]') && acct) { const v = acct.id + '.' + acct.key; const ok = () => toast('✓ ' + t('copy_code'));
       if (navigator.clipboard) navigator.clipboard.writeText(v).then(ok, () => {}); else { const ta = document.createElement('textarea'); ta.value = v; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); ok(); } return; }
     if (g('[data-libtab]')) { libTab = g('[data-libtab]').dataset.libtab; renderLib(); return; }
-    if (g('#rnd')) { const pool = PROJECTS.filter(shown).length ? PROJECTS.filter(shown) : PROJECTS; openSheet(pool[Math.floor(Math.random() * pool.length)].id); return; }
+    if (g('[data-alllangs]')) { allLangs = !allLangs; applyFilter(); renderWs(); return; }
+    if (g('#rnd')) { const pool = PROJECTS.filter(shown).length ? PROJECTS.filter(shown) : PROJECTS.filter((x) => !x.preview); openSheet(pool[Math.floor(Math.random() * pool.length)].id); return; }
     if (g('a[data-own]')) own(g('a[data-own]').dataset.own);
     if (g('#chips [data-cat]') || g('[data-game]')) {
       if (g('[data-game]')) game = g('[data-game]').dataset.game; else { cat = g('[data-cat]').dataset.cat; game = 'all'; }
@@ -1175,6 +1375,7 @@
   loadSponsors();
   setTimeout(visit, REDUCED || !$('#loader') ? 300 : 2600);
   pull(); loadScores(); loadUgc(); loadPreview();
+  { const lt = new URLSearchParams(location.search).get('login'); if (/^[A-Za-z0-9_-]{22}$/.test(lt || '')) setTimeout(() => confirmLogin(lt), REDUCED || !$('#loader') ? 0 : 2400); }
   addEventListener('online', () => { if (cloud === 'off') pushSoon(0); });   // значки и опыт за визит — после заставки
   if ($('#q')) $('#q').addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); applyFilter(); });
   setView(P(location.hash.slice(1)) ? 'projects' : location.hash.slice(1) || 'projects', true);

@@ -726,3 +726,90 @@ body:not([data-page="projects"]) main > .block:first-of-type, body:not([data-pag
   .pb-img, .pb-add { width: calc(50% - 4px); }
 }
 .pb-newbtn { margin: 0 0 18px; }
+
+/* ---------- 5 дек: магазин как Steam — предметы, вход, заработок ---------- */
+/* редкость */
+.rar { position: absolute; top: 6px; left: 6px; font: normal 500 14px/1 Pixel, Inter, sans-serif; padding: 3px 6px; text-transform: uppercase; letter-spacing: .04em; }
+.wal-it { position: relative; padding-top: 30px; }
+.rar.r-c { background: #3a3a3a; color: #ddd; } .rar.r-r { background: #2f7bff; color: #fff; } .rar.r-e { background: #b05cff; color: #fff; } .rar.r-l { background: #ffb41f; color: #000; }
+.wal-it.r-r { box-shadow: inset 0 0 0 1px rgba(47, 123, 255, .55); } .wal-it.r-e { box-shadow: inset 0 0 0 1px rgba(176, 92, 255, .6); } .wal-it.r-l { box-shadow: inset 0 0 0 1px rgba(255, 180, 31, .7), inset 0 0 24px rgba(255, 180, 31, .12); }
+.wal-it.on { box-shadow: inset 0 0 0 2px #ffd23f; }
+.season { color: #9fdcff !important; }
+/* новые рамки */
+.ava.fr.f_gold { box-shadow: 0 0 0 2px #fff3b0, 0 0 0 4px #d4a017, 0 0 16px rgba(255, 210, 63, .7) !important; }
+.ava.fr.f_glitch { box-shadow: 2px 0 0 2px #ff2a6d, -2px 0 0 2px #05d9e8 !important; animation: frGlitch 1.6s steps(2) infinite; }
+.ava.fr.f_void { box-shadow: 0 0 0 2px #000, 0 0 0 4px #6c2bd9, 0 0 22px 4px rgba(108, 43, 217, .85) !important; animation: frVoid 3s ease-in-out infinite; }
+.ava.fr.f_snow { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #9fdcff, 0 0 14px rgba(255, 255, 255, .8) !important; }
+@keyframes frGlitch { 0%, 80%, 100% { box-shadow: 2px 0 0 2px #ff2a6d, -2px 0 0 2px #05d9e8; } 85% { box-shadow: -3px 1px 0 2px #ff2a6d, 3px -1px 0 2px #05d9e8; } 90% { box-shadow: 0 0 0 3px #fff; } }
+@keyframes frVoid { 50% { box-shadow: 0 0 0 2px #000, 0 0 0 4px #b05cff, 0 0 30px 8px rgba(176, 92, 255, .6); } }
+/* новые фоны */
+.bg-b_aurora { background: radial-gradient(120% 60% at 20% 0%, rgba(57, 255, 170, .35), transparent 60%), radial-gradient(100% 50% at 80% 10%, rgba(176, 92, 255, .35), transparent 60%), linear-gradient(180deg, #03111a, #0a0620) !important; background-size: 200% 100%, 200% 100%, 100% 100% !important; animation: bgAur 12s ease-in-out infinite alternate; }
+.bg-b_lava { background: radial-gradient(40% 30% at 20% 100%, rgba(255, 90, 31, .7), transparent 70%), radial-gradient(35% 25% at 75% 100%, rgba(255, 180, 31, .55), transparent 70%), linear-gradient(180deg, #120404, #3a0b05) !important; }
+.bg-b_synth { background: linear-gradient(180deg, transparent 58%, rgba(255, 42, 109, .0) 58%), repeating-linear-gradient(90deg, rgba(255, 42, 109, .5) 0 1px, transparent 1px 26px), repeating-linear-gradient(180deg, rgba(255, 42, 109, .5) 0 1px, transparent 1px 14px), linear-gradient(180deg, #1a0533 0 58%, #0d0221 58%) !important; background-size: 100% 100%, 100% 42%, 100% 42%, 100% 100% !important; background-position: 0 0, 0 100%, 0 100%, 0 0 !important; background-repeat: no-repeat !important; }
+.bg-b_void { background: radial-gradient(60% 60% at 50% 50%, rgba(108, 43, 217, .35), transparent 70%), radial-gradient(1px 1px at 30% 40%, #b05cff 99%, transparent), radial-gradient(1px 1px at 70% 65%, #fff 99%, transparent), #000 !important; background-size: 100% 100%, 90px 70px, 90px 70px, 100% 100% !important; }
+.bg-b_snow { background: radial-gradient(2px 2px at 10% 20%, #fff 99%, transparent), radial-gradient(1px 1px at 40% 60%, #fff 99%, transparent), radial-gradient(2px 2px at 70% 30%, #e8f4ff 99%, transparent), radial-gradient(1px 1px at 85% 80%, #fff 99%, transparent), linear-gradient(180deg, #0b1a2e, #1c3350) !important; background-size: 120px 100px, 120px 100px, 120px 100px, 120px 100px, 100% 100% !important; animation: bgSnow 9s linear infinite; }
+@keyframes bgAur { to { background-position: 100% 0, 0 0, 0 0; } }
+@keyframes bgSnow { to { background-position: 0 100px, 0 100px, 0 100px, 0 100px, 0 0; } }
+/* цвета и эффекты ника (без ::after — работает и в поле ввода) */
+.nc-c_violet { color: #c08bff !important; } .nc-c_gold { color: #ffd23f !important; text-shadow: 0 0 6px rgba(255, 210, 63, .45); }
+.fx-x_glow { text-shadow: 0 0 6px currentColor, 0 0 14px currentColor !important; }
+.fx-x_rainbow { background: linear-gradient(90deg, #ff3b5c, #ffb41f, #ffe23f, #39ff14, #4fc3f7, #b05cff, #ff3b5c) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent !important; -webkit-text-fill-color: transparent; animation: fxRain 3s linear infinite; }
+input.fx-x_rainbow { background: rgba(0, 0, 0, .3); -webkit-background-clip: border-box; background-clip: border-box; -webkit-text-fill-color: currentColor; color: #ff3b5c !important; animation: fxHue 3s steps(6) infinite; }
+@keyframes fxHue { 0%, 100% { color: #ff3b5c; } 17% { color: #ffb41f; } 33% { color: #ffe23f; } 50% { color: #39ff14; } 67% { color: #4fc3f7; } 83% { color: #b05cff; } }
+.fx-x_glitch { text-shadow: 2px 0 #ff2a6d, -2px 0 #05d9e8 !important; animation: fxGlitch 2.2s steps(2) infinite; }
+.fx-x_fire { text-shadow: 0 -1px 4px #ffb41f, 0 -3px 8px #ff5a1f, 0 -6px 14px rgba(255, 59, 31, .7) !important; animation: fxFire 1.2s ease-in-out infinite alternate; }
+@keyframes fxRain { to { background-position: 200% 0; } }
+@keyframes fxGlitch { 0%, 85%, 100% { text-shadow: 2px 0 #ff2a6d, -2px 0 #05d9e8; } 90% { text-shadow: -3px 1px #ff2a6d, 3px -1px #05d9e8; } 95% { text-shadow: 0 0 #fff; } }
+@keyframes fxFire { to { text-shadow: 0 -2px 5px #ffe23f, 0 -4px 10px #ff5a1f, 0 -8px 18px rgba(255, 59, 31, .6); } }
+/* титул и питомец */
+.ptitle { display: inline-block; margin-top: 4px; font: 500 15px/1 Pixel, Inter, sans-serif; padding: 3px 7px; text-transform: uppercase; letter-spacing: .05em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.ptitle.r-c { background: rgba(255, 255, 255, .12); color: #ddd; } .ptitle.r-r { background: rgba(47, 123, 255, .25); color: #9cc2ff; } .ptitle.r-e { background: rgba(176, 92, 255, .25); color: #d4b0ff; } .ptitle.r-l { background: #ffb41f; color: #000; }
+.rev-nk .ptitle { margin: 0 0 0 8px; font-size: 13px; }
+.ava-w, .rev-who { position: relative; }
+.pet { position: absolute; right: -10px; bottom: -6px; width: 26px; height: 26px; color: var(--pc, #fff); fill: currentColor; filter: drop-shadow(0 0 3px rgba(0, 0, 0, .9)); animation: petBob 1.8s steps(2) infinite; pointer-events: none; }
+.pet svg { width: 100%; height: 100%; display: block; }
+.rev-who .pet { position: relative; right: auto; bottom: auto; width: 18px; height: 18px; margin: 0 4px 0 -8px; align-self: flex-end; }
+.wal-pet { display: grid; place-items: center; } .wal-pet .pet { position: static; width: 44px; height: 44px; }
+@keyframes petBob { 50% { transform: translateY(-3px); } }
+/* продвижение и фильтр языков */
+.promo { margin: 0 0 22px; padding: 16px; background: rgba(255, 210, 63, .05); box-shadow: inset 0 0 0 1px rgba(255, 210, 63, .35); }
+.promo-h { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; } .promo-h .kicker { margin: 0; color: #ffd23f; }
+.tag.adtag { font-size: 14px; padding: 4px 8px; color: var(--mute); }
+.tag.price { background: #ffd23f; color: #000; box-shadow: none; margin-left: 6px; }
+.langhide { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 14px 0 0; color: var(--mute); font-size: 14px; }
+.linkbtn { background: none; border: 0; padding: 0; color: #9fe870; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.linkbtn:hover { color: #fff; }
+/* страница игры */
+.g-tip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+.g-tip small { flex-basis: 100%; color: var(--mute); font-size: 14px; }
+.g-tip .btn, .g-reps .btn { padding: 8px 12px; font-size: 18px; }
+.g-rep { margin-top: 10px; } .g-reps { display: flex; flex-wrap: wrap; gap: 8px; }
+/* заработок автора */
+.pb-money { margin-top: 18px; padding: 16px; background: rgba(255, 210, 63, .05); box-shadow: inset 0 0 0 1px rgba(255, 210, 63, .35); }
+.pb-money h4 { margin: 0 0 12px; font: 500 22px/1 Pixel, Inter, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: #ffd23f; }
+.pb-mrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.pb-mrow > div { padding: 10px; background: rgba(0, 0, 0, .4); min-width: 0; } .pb-mrow small { display: block; color: var(--mute); font-size: 13px; } .pb-mrow b { font: 600 22px/1.2 Inter, sans-serif; }
+.pb-money input { width: 100%; box-sizing: border-box; background: #0c0c0c; color: #f0eee6; border: 1px solid var(--line2); padding: 11px 12px; font: 16px Inter, sans-serif; margin: 8px 0; }
+.pb-promo { margin: 6px 0 0; color: #ffd23f; font-size: 14px; }
+.pb-acts .pb-pro { font-size: 16px; }
+/* вход */
+.login-chip { --px: 3px; padding: 8px 14px; background: #2aabee; color: #fff; border: 0; font: 600 21px/1 Pixel, Inter, sans-serif; cursor: pointer; white-space: nowrap; }
+.login-chip:hover { background: #fff; color: #000; }
+.login-box { margin-top: 16px; padding-top: 14px; box-shadow: inset 0 1px 0 var(--line); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.login-box p { margin: 0; flex: 1 1 220px; color: #cfcfcb; font-size: 14px; line-height: 1.4; } .lg-on { color: #9fe870 !important; }
+.lg-cols { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 22px; align-items: start; margin-top: 16px; }
+.lg-tg { background: #2aabee !important; color: #fff !important; width: 100%; justify-content: center; }
+.lg-tg[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+.lg-qr { width: 200px; height: 200px; background: #fff; display: grid; place-items: center; padding: 8px; box-sizing: border-box; }
+.lg-qr svg, .lg-qr img { width: 100%; height: 100%; image-rendering: pixelated; }
+.lg-qr .pass-hint { color: #000; }
+.lg-st { margin: 14px 0 0; color: var(--mute); font-size: 14px; } .lg-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+@media (max-width: 760px) {
+  .lg-cols { grid-template-columns: 1fr; } .lg-qrbox { display: grid; justify-items: center; text-align: center; }
+  .pb-mrow { grid-template-columns: 1fr 1fr; } .pb-mrow > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .login-chip { font-size: 17px; padding: 7px 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .pet, .fx-x_rainbow, input.fx-x_rainbow, .fx-x_glitch, .fx-x_fire, .bg-b_aurora, .bg-b_snow { animation: none !important; } }
+.sheet-card:has(.lg-sheet) { width: min(720px, 100%); }
+.lg-sheet { padding: 34px 36px 30px; } .lg-sheet h2 { margin: 0 70px 10px 0; font: 400 30px/1.15 Arcade, monospace; overflow-wrap: anywhere; } .lg-sheet > p { color: #cfcfcb; line-height: 1.45; margin: 0; }
+@media (max-width: 760px) { .lg-sheet { padding: 70px 18px 28px; } .lg-sheet h2 { margin-right: 0; font-size: 24px; } }

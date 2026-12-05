@@ -17,7 +17,7 @@
 (function () { var s = (window.devicePixelRatio || 1) < 2 ? 'Solid' : '', h = '', L = '';
   [['Arcade', 'YompixDisplay'], ['Pixel', 'YompixPixel', 'font-weight:100 900;']].forEach(function (f) { var u = 'fonts/' + f[1] + s + '.woff2?v=2'; h += '@font-face{font-family:' + f[0] + ';src:url(' + u + ') format("woff2");' + (f[2] || '') + 'font-display:swap}'; L += '<link rel="preload" href="' + u + '" as="font" type="font/woff2" crossorigin>'; });
   document.write(L + '<style>' + h + '</style>'); })();</script>
-<link rel="stylesheet" href="style.css?v=34">
+<link rel="stylesheet" href="style.css?v=35">
 </head>
 <body>
 
@@ -38,6 +38,7 @@
     <a href="#library" data-t="nav_lib"></a>
     <a href="#support" class="nav-cta" data-t="nav_support"></a>
   </nav>
+  <button class="login-chip" id="loginchip" type="button" hidden></button>
   <a class="pass-chip" id="passchip" href="#library"></a>
   <div class="langs" id="langs"></div>
 </header>
@@ -66,8 +67,10 @@
       <label class="search"><svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 0h3v1h1v1h1v3H7v1H6v1H3V6H2V5H1V2h1V1h1zm0 2v3h3V2zm4 5h2v1h1v1h1v1h1v2h-2v-1h-1V9H8V8H7z"/></svg><input id="q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
       <button class="btn btn-o rnd" id="rnd" type="button" data-tt="random"><svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h9v9H0zm1 1v7h7V1zm1 1h1v1H2zm4 0h1v1H6zM4 4h1v1H4zM2 6h1v1H2zm4 0h1v1H6z"/></svg><span data-t="random"></span></button>
     </div>
+    <div class="promo" id="promo" hidden></div>
     <p class="nothing" id="nothing" hidden data-t="nothing"></p>
     <div class="grid" id="grid"></div>
+    <p class="langhide" id="langhide" hidden></p>
   </section>
 
   <section class="block" id="workshop" data-view="workshop">
@@ -155,6 +158,7 @@
 <script src="store-i18n.js?v=4"></script>
 <script src="wallet-i18n.js?v=1"></script>
 <script src="publish-i18n.js?v=1"></script>
-<script src="app.js?v=34"></script>
+<script src="market-i18n.js?v=1"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>
