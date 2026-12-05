@@ -84,9 +84,9 @@
     return '';
   }
   const media = (p, lazy) => (keyOf(p) ? '<img src="' + keyOf(p) + '" alt="' + esc(T(p.name)) + '" decoding="async"' + (lazy ? ' loading="lazy"' : '') + '>' : art(p.art));
-  const status = (p) => '<span class="tag"><i class="blink"></i>' + esc(t(p.status)) + '</span>';
+  const status = (p) => '<span class="tag' + (p.ugc ? ' ugc' : '') + '"><i class="blink"></i>' + esc(t(p.status)) + '</span>' + (p.age16 ? '<span class="tag age">16+</span>' : '');
   const btns = (p) => (p.links || []).map((l, i) =>
-    '<a class="btn ' + (i === 0 ? 'btn-w' : 'btn-o') + '" href="' + l.url + '"' + (l.url.indexOf('http') === 0 ? ' target="_blank" rel="noopener"' : '') +
+    '<a class="btn ' + (i === 0 ? 'btn-w' : 'btn-o') + '" href="' + esc(l.url) + '"' + (l.url.indexOf('http') === 0 ? ' target="_blank" rel="noopener' + (p.ugc ? ' nofollow ugc' : '') + '"' : '') +
     (l.dl ? ' download' : '') + (p.id ? ' data-own="' + p.id + '"' : '') + '>' + (l.dl ? DL : GO) + esc(T(l.t)) + (l.size ? ' <small>' + l.size + '</small>' : '') + '</a>').join('');
 
   /* ---------- витрина ---------- */
@@ -163,7 +163,7 @@
   let query = '';
   const hay = (p) => [T(p.name), T(p.type), T(p.hook), p.game || '', typeof p.name === 'object' ? p.name.en + ' ' + p.name.ru : '', p.type && p.type.en].join(' ').toLowerCase();
   const match = (p) => !query || query.split(/\s+/).every((w) => hay(p).indexOf(w) >= 0);
-  const shown = (p) => inCat(p) && match(p);
+  const shown = (p) => !p.preview && inCat(p) && match(p);
   const NEWS_L = typeof NEWS !== 'undefined' ? NEWS : [];
   const isUpd = (id) => NEWS_L.some((n) => n.id === id && (Date.now() - Date.parse(n.d)) / 864e5 < 14);
   const HEART = '<svg viewBox="0 0 11 10" shape-rendering="crispEdges"><path d="M1 1h3v1h1v1h1V2h1V1h3v1h1v3h-1v1H9v1H8v1H7v1H4V8H3V7H2V6H1V5H0V2h1z"/></svg>';
@@ -172,11 +172,11 @@
       '<article class="tile reveal' + (hide ? ' hide' : '') + '" data-open="' + p.id + '" data-cat="' + p.cat + '" data-g="' + esc(p.game || '') + '" tabindex="0">' +
         '<div class="tile-media">' + media(p, true) + '<div class="tags">' + status(p) + (isUpd(p.id) ? '<span class="tag upd">' + esc(t('upd')) + '</span>' : '') + '</div>' + heart(p.id) + '</div>' +
         '<div class="tile-body"><div class="tile-type">' + esc(T(p.type)) + '</div><h3' + nl(p) + '>' + esc(T(p.name)) + '</h3><p>' + esc(T(p.hook)) + '</p>' +
-        '<div class="tile-foot"><span>' + t('version') + ' <b>' + p.version + '</b> <span class="sc" data-sc="' + p.id + '"></span></span><span class="go">' + t('more') + ' →</span></div></div>' +
+        '<div class="tile-foot"><span>' + (p.version ? t('version') + ' <b>' + esc(p.version) + '</b> ' : '') + '<span class="sc" data-sc="' + p.id + '"></span></span><span class="go">' + t('more') + ' →</span></div></div>' +
       '</article>';
-  const subTile = (hide) => '<article class="tile submit reveal' + (hide ? ' hide' : '') + '" data-submit tabindex="0"><div class="tile-body"><div class="tile-type">' + t('cat_mods') + '</div><h3>' + esc(t('sub_title')) + '</h3><p>' + esc(t('sub_d')) + '</p>' +
-      '<div class="tile-foot"><span></span><span class="go">' + esc(t('sub_btn')) + ' →</span></div></div></article>';
-  const subShown = () => !query && (cat === 'all' || cat === 'mods');
+  const subTile = (hide) => '<article class="tile submit reveal' + (hide ? ' hide' : '') + '" data-submit tabindex="0"><div class="tile-body"><div class="tile-type">' + esc(t('pb_tile_k')) + '</div><h3>' + esc(t('pb_tile_t')) + '</h3><p>' + esc(t('pb_tile_d')) + '</p>' +
+      '<div class="tile-foot"><span></span><span class="go">' + esc(t('pb_btn')) + ' →</span></div></div></article>';
+  const subShown = () => !query && cat !== 'web';
   function renderGames() { const g = $('#gchips'); if (!g) return; g.hidden = cat !== 'mods';
     g.innerHTML = ['all'].concat(GAMES()).map((x) => '<button class="' + (x === game ? 'on' : '') + '" data-game="' + esc(x) + '">' + (x === 'all' ? t('mods_all') : esc(x)) + '</button>').join(''); }
   function renderGrid() {
@@ -209,6 +209,223 @@
       catch (err) { $('#submsg').textContent = t('f_err'); b.disabled = false; } };
   }
 
+  /* ---------- 6 дек: игры авторов (владелец: «как люди будут выкладывать свои игры… как в Стиме, только по-своему») ----------
+     Автор заполняет страницу на #publish, картинки грузятся на наш сервер, файлы игры — ссылками на его страницы.
+     После проверки владельцем (/gameok в боте) игра появляется в магазине с меткой «Сообщество»: отзывы, желаемое, статистика.
+     Сервер — server/sitegames.js в office-dreams. */
+  const GENRES = ['horror', 'action', 'adventure', 'puzzle', 'rpg', 'strategy', 'sim', 'casual', 'arcade', 'story', 'multi', 'other'];
+  const PLATS = ['web', 'android', 'ios', 'windows', 'mac', 'linux', 'minecraft'];
+  const PLAT_N = { android: 'Android', ios: 'iPhone', windows: 'Windows', mac: 'macOS', linux: 'Linux', minecraft: 'Minecraft' };
+  const LINKK = ['itch', 'gp', 'appstore', 'steam', 'github', 'dl', 'site'];
+  const LINK_N = { itch: 'itch.io', gp: 'Google Play', appstore: 'App Store', steam: 'Steam', github: 'GitHub' };
+  const linkName = (k) => LINK_N[k] || t('pb_l_' + k);
+  const imgUrl = (id) => (id ? (SUPPORT.api || '') + 'img/' + id : '');
+  let UGC = [];
+  try { const c = JSON.parse(localStorage.getItem('yg_ugc') || 'null'); if (Array.isArray(c)) UGC = c; } catch (e) {}
+  function ugcP(g) {
+    const links = [];
+    if (g.play) links.push({ t: t('pb_play'), url: g.play });
+    (g.links || []).forEach((l) => links.push({ t: (l.k === 'dl' || l.k === 'site' ? '' : t('pb_get') + ' · ') + linkName(l.k), url: l.url }));
+    if (g.video) links.push({ t: t('pb_trailer'), url: g.video });
+    return { id: g.id, ugc: true, preview: !!g.preview, cat: g.kind || 'games', game: g.kind === 'mods' ? g.forGame || undefined : undefined, web: !!g.play, accent: '#9fe870',
+      name: g.title || '…', version: g.version || '', status: 'st_ugc', age16: !!g.age16, key: imgUrl(g.cover), shots: [g.cover].concat(g.shots || []).filter(Boolean).map(imgUrl),
+      type: (g.genres && g.genres.length ? g.genres.map((x) => t('g_' + x)).join(' · ') : t('cat_' + (g.kind || 'games'))), hook: g.short || '', about: g.about || '',
+      features: g.feats || [], platforms: (g.plat || []).map((x) => PLAT_N[x] || t('pb_pl_web')).join(' · ') || '—', how: g.how || '', links,
+      dev: g.dev || 'Indie', devSeed: g.devSeed || '', langsTxt: g.langs || '', ts: g.ts };
+  }
+  function applyUgc() {
+    for (let i = PROJECTS.length - 1; i >= 0; i--) if (PROJECTS[i].ugc) PROJECTS.splice(i, 1);
+    UGC.forEach((g) => { if (g && /^u-[a-z0-9]{8}$/.test(g.id)) PROJECTS.push(ugcP(g)); });
+  }
+  async function loadUgc() {
+    if (!API) return;
+    try {
+      const j = await api('games');
+      if (!j.ok || !Array.isArray(j.games)) return;
+      const keep = UGC.filter((g) => g.preview);
+      UGC = j.games.concat(keep);
+      try { localStorage.setItem('yg_ugc', JSON.stringify(j.games)); } catch (e) {}
+      applyUgc(); renderGrid(); renderWs(); renderLib(); paintScores(); observe();
+      const h = location.hash.slice(1);
+      if (/^u-/.test(h) && P(h) && $('#sheet').hidden) openSheet(h, false);
+    } catch (e) { /* нет связи — показываем то, что было в прошлый раз */ }
+  }
+  // предпросмотр черновика по ссылке из бота (?pv=…#u-xxxx) — для владельца и автора
+  async function loadPreview() {
+    const pv = new URLSearchParams(location.search).get('pv'), id = location.hash.slice(1);
+    if (!pv || !/^u-[a-z0-9]{8}$/.test(id) || !API) return;
+    try {
+      const j = await api('game/' + id + '?pv=' + encodeURIComponent(pv));
+      if (!j.ok) return;
+      UGC = UGC.filter((g) => g.id !== id).concat([j.game]); applyUgc(); openSheet(id, false);
+    } catch (e) {}
+  }
+
+  // страница «Выложить игру»
+  let pb = { list: null, edit: null, msg: '', busy: false };
+  const STATE_C = { draft: '', pending: 'wait', live: 'ok', rejected: 'bad', hidden: 'bad' };
+  async function loadMine() {
+    if (!acct) { pb.list = []; return renderPublish(); }
+    try { const j = await api('mygames'); if (j.ok) { pb.list = j.games; if (j.games.some((g) => g.live) && !me.f.dev) { me.f.dev = 1; gain(40); } } else pb.list = pb.list || []; }
+    catch (e) { pb.msg = t('rev_err'); pb.list = pb.list || []; }
+    renderPublish();
+  }
+  const empty = () => ({ title: '', kind: 'games', forGame: '', genres: [], short: '', about: '', feats: [], how: '', plat: [], play: '', links: [{ k: 'itch', url: '' }], langs: '', version: '', cover: '', shots: [], video: '', age16: false, dev: me.nick || '', contact: '', agree: false });
+  function editGame(id, kind) {
+    const row = id && pb.list && pb.list.filter((g) => g.id === id)[0];
+    const g = Object.assign(empty(), row ? row.draft : {}, kind && !row ? { kind } : {});
+    if (!g.links.length) g.links = [{ k: 'itch', url: '' }];
+    pb.edit = { id: row ? row.id : null, g, row }; pb.msg = '';
+    renderPublish();
+    const e = $('#pbform'); if (e) e.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
+  }
+  const fld = (k, inner, req, hint) => '<label class="pf" data-f="' + k + '"><span>' + esc(t('pb_f_' + k)) + (req ? ' *' : '') + '</span>' + inner + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</label>';
+  function renderPublish() {
+    const el = $('#pbbox'); if (!el) return;
+    const mine = pb.list === null ? '<p class="pass-hint">' + esc(t('rev_load')) + '</p>' : !pb.list.length ? '<p class="lib-empty">' + esc(t('pb_none')) + '</p>' :
+      '<div class="pb-mine">' + pb.list.map((r) => { const d = r.draft || {}, st = r.state === 'live' && r.live ? 'live' : r.state;
+        return '<div class="pb-row"><div class="pb-th">' + (d.cover ? '<img src="' + esc(imgUrl(d.cover)) + '" alt="" loading="lazy">' : '<span class="mark">?</span>') + '</div>' +
+          '<div class="pb-info"><b>' + esc(d.title || '…') + '</b><span class="pb-st ' + (STATE_C[st] || '') + '">' + esc(t('pb_st_' + st)) + '</span>' + (r.live && st !== 'live' ? ' <span class="pb-st ok">' + esc(t('pb_st_live')) + '</span>' : '') +
+          (r.state === 'rejected' && r.note ? '<p class="pb-note">' + esc(t('pb_note')) + ': ' + esc(r.note) + '</p>' : '') +
+          (r.stats ? '<p class="pb-stats">👁 ' + r.stats.views + ' · ♥ ' + r.stats.wish + ' · 👍 ' + r.stats.up + ' · 👎 ' + r.stats.down + '</p>' : '') + '</div>' +
+          '<div class="pb-acts"><button class="btn btn-o" type="button" data-pbedit="' + r.id + '">' + esc(t('pb_edit')) + '</button>' + (r.live ? '<a class="btn btn-o" href="#' + r.id + '">' + esc(t('pb_open')) + '</a>' : '') + '</div></div>'; }).join('') + '</div>';
+    let form = '';
+    const E = pb.edit;
+    if (E) {
+      const g = E.g, v = (k) => esc(g[k] || '');
+      const chips = (name, list, sel, lab) => '<div class="pb-chips">' + list.map((x) => '<button type="button" class="' + (sel.indexOf(x) >= 0 ? 'on' : '') + '" data-pbchip="' + name + '" data-v="' + x + '">' + esc(lab(x)) + '</button>').join('') + '</div>';
+      const imgs = (ids, k, max) => '<div class="pb-imgs">' + ids.map((id) => '<span class="pb-img"><img src="' + esc(imgUrl(id)) + '" alt=""><button type="button" data-pbrm="' + k + '" data-v="' + id + '" aria-label="' + esc(t('pb_rm')) + '">×</button></span>').join('') +
+        (ids.length < max ? '<label class="pb-add"><input type="file" accept="image/png,image/jpeg,image/webp" data-pbimg="' + k + '"' + (k === 'shots' ? ' multiple' : '') + '><span>+ ' + esc(t('pb_add_img')) + '</span></label>' : '') + '</div>';
+      form = '<form class="pb-form pxc" id="pbform" novalidate><div class="pb-cols"><div>' +
+        '<h3>' + esc(E.id ? t('pb_edit') + ': ' + (g.title || '') : t('pb_new')) + '</h3>' +
+        (E.row && E.row.live ? '<p class="pass-hint">' + esc(t('pb_edit_live')) + '</p>' : '') +
+        fld('title', '<input name="title" maxlength="60" value="' + v('title') + '">', 1) +
+        fld('kind', '<div class="pb-chips">' + ['games', 'mods', 'tools'].map((k) => '<button type="button" class="' + (g.kind === k ? 'on' : '') + '" data-pbkind="' + k + '">' + esc(t('cat_' + k)) + '</button>').join('') + '</div>', 1) +
+        (g.kind === 'mods' ? fld('forGame', '<input name="forGame" maxlength="40" value="' + v('forGame') + '" placeholder="Minecraft">', 1) : '') +
+        fld('genre', chips('genres', GENRES, g.genres, (x) => t('g_' + x))) +
+        fld('short', '<input name="short" maxlength="140" value="' + v('short') + '">', 1) +
+        fld('about', '<textarea name="about" rows="6" maxlength="3000">' + v('about') + '</textarea>', 1, t('pb_h_about')) +
+        fld('feats', '<textarea name="feats" rows="4" maxlength="700">' + esc((g.feats || []).join('\n')) + '</textarea>') +
+        fld('how', '<textarea name="how" rows="3" maxlength="600">' + v('how') + '</textarea>') +
+        fld('cover', imgs(g.cover ? [g.cover] : [], 'cover', 1), 1, t('pb_h_cover')) +
+        fld('shots', imgs(g.shots, 'shots', 6)) +
+        fld('plat', chips('plat', PLATS, g.plat, (x) => PLAT_N[x] || t('pb_pl_web'))) +
+        fld('play', '<input name="play" type="url" inputmode="url" maxlength="400" placeholder="https://…" value="' + v('play') + '">', 0, t('pb_h_play')) +
+        fld('links', '<div class="pb-links">' + g.links.map((l, i) => '<div class="pb-link"><select data-pblk="' + i + '">' + LINKK.map((k) => '<option value="' + k + '"' + (l.k === k ? ' selected' : '') + '>' + esc(linkName(k)) + '</option>').join('') + '</select>' +
+          '<input type="url" inputmode="url" maxlength="400" placeholder="https://…" data-pblu="' + i + '" value="' + esc(l.url || '') + '"><button type="button" class="pb-x" data-pblrm="' + i + '" aria-label="' + esc(t('pb_rm')) + '">×</button></div>').join('') +
+          (g.links.length < 4 ? '<button type="button" class="btn btn-o pb-more" data-pbladd>+ ' + esc(t('pb_add_link')) + '</button>' : '') + '</div>', 1, t('pb_h_links')) +
+        fld('video', '<input name="video" type="url" inputmode="url" maxlength="400" placeholder="https://youtu.be/…" value="' + v('video') + '">') +
+        '<div class="pb-two">' + fld('version', '<input name="version" maxlength="20" value="' + v('version') + '" placeholder="1.0">') + fld('langs', '<input name="langs" maxlength="80" value="' + v('langs') + '" placeholder="English, Русский">') + '</div>' +
+        fld('dev', '<input name="dev" maxlength="40" value="' + v('dev') + '">') +
+        fld('contact', '<input name="contact" maxlength="120" value="' + v('contact') + '" placeholder="@telegram / e-mail">') +
+        '<label class="pb-check"><input type="checkbox" name="age16"' + (g.age16 ? ' checked' : '') + '><span>' + esc(t('pb_f_age')) + '</span></label>' +
+        '<label class="pb-check" data-f="agree"><input type="checkbox" name="agree"' + (g.agree ? ' checked' : '') + '><span>' + esc(t('pb_f_agree')) + ' *</span></label>' +
+        '<p class="pb-msg" id="pbmsg" role="status">' + esc(pb.msg) + '</p>' +
+        '<div class="pb-go"><button class="btn btn-w" type="button" data-pbsend' + (pb.busy ? ' disabled' : '') + '>' + esc(t('pb_send')) + '</button><button class="btn btn-o" type="button" data-pbsave' + (pb.busy ? ' disabled' : '') + '>' + esc(t('pb_save')) + '</button><button class="btn btn-o" type="button" data-pbcancel>' + esc(t('close')) + '</button></div>' +
+        '</div><aside class="pb-prev"><div class="kicker">' + esc(t('pb_preview')) + '</div><div class="grid" id="pbtile"></div></aside></div></form>';
+    }
+    el.innerHTML = '<div class="pb-top pxc"><div><p class="pb-lead">' + esc(t('pb_lead')) + '</p>' + (E ? '' : '<button class="btn btn-w pb-newbtn" type="button" data-pbnew>+ ' + esc(t('pb_new')) + '</button>') +
+      '<ul class="pb-perks">' + ['pb_p1', 'pb_p2', 'pb_p3', 'pb_p4', 'pb_p5'].map((k) => '<li>' + esc(t(k)) + '</li>').join('') + '</ul></div>' +
+      '<div class="pb-rules"><b>' + esc(t('pb_rules_t')) + '</b><p>' + esc(t('pb_rules')) + '</p></div></div>' +
+      form + '<div class="pb-list pxc"><h3>' + esc(t('pb_mine')) + '</h3>' + mine + '</div>';
+    if (E) { prevTile(); bindForm(); }
+  }
+  function readForm() {
+    const f = $('#pbform'), g = pb.edit && pb.edit.g; if (!f || !g) return;
+    ['title', 'forGame', 'short', 'about', 'how', 'play', 'video', 'version', 'langs', 'dev', 'contact'].forEach((k) => { const i = f.elements[k]; if (i) g[k] = i.value; });
+    g.feats = (f.elements.feats ? f.elements.feats.value : '').split('\n');
+    g.age16 = !!(f.elements.age16 && f.elements.age16.checked); g.agree = !!(f.elements.agree && f.elements.agree.checked);
+    g.links = g.links.map((l, i) => ({ k: (f.querySelector('[data-pblk="' + i + '"]') || {}).value || l.k, url: ((f.querySelector('[data-pblu="' + i + '"]') || {}).value || '').trim() }));
+  }
+  function prevTile() {
+    const b = $('#pbtile'); if (!b || !pb.edit) return;
+    const p = ugcP(Object.assign({}, pb.edit.g, { id: 'u-preview0', feats: [] }));
+    b.innerHTML = tile(p).replace(' reveal', ' in').replace(/data-open="[^"]*"/, '').replace(/<button class="heart[\s\S]*?<\/button>/, '');
+  }
+  let prevT = 0;
+  function bindForm() {
+    const f = $('#pbform');
+    f.addEventListener('input', () => { clearTimeout(prevT); prevT = setTimeout(() => { readForm(); prevTile(); }, 250); });
+    f.querySelectorAll('[data-pbimg]').forEach((i) => i.addEventListener('change', () => addImgs(i.dataset.pbimg, [...i.files])));
+  }
+  // картинка → WebP (JPEG, если браузер не умеет) не больше ~450 КБ; обложка — обрезка 16:9
+  function shrink(file, cover) {
+    return new Promise((res, rej) => {
+      const u = URL.createObjectURL(file), im = new Image();
+      im.onload = async () => {
+        URL.revokeObjectURL(u);
+        let sw = im.naturalWidth, sh = im.naturalHeight, sx = 0, sy = 0;
+        if (!sw || !sh) return rej(new Error('img'));
+        if (cover) { const r = 16 / 9; if (sw / sh > r) { const w = sh * r; sx = (sw - w) / 2; sw = w; } else { const h = sw / r; sy = (sh - h) / 2; sh = h; } }
+        let max = cover ? 1280 : 1600, q = 0.85;
+        for (let k = 0; k < 6; k++) {
+          const s = Math.min(1, max / Math.max(sw, sh)), cv = document.createElement('canvas');
+          cv.width = Math.round(sw * s); cv.height = Math.round(sh * s);
+          const c2 = cv.getContext('2d'); c2.fillStyle = '#000'; c2.fillRect(0, 0, cv.width, cv.height); c2.drawImage(im, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+          let blob = await new Promise((r) => cv.toBlob(r, 'image/webp', q));
+          if (!blob || blob.type !== 'image/webp') blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', q));
+          if (blob && blob.size <= 460 * 1024) return res(blob);
+          q -= 0.1; max = Math.round(max * 0.85);
+        }
+        rej(new Error('big'));
+      };
+      im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('read')); };
+      im.src = u;
+    });
+  }
+  const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+  async function addImgs(k, files) {
+    if (!pb.edit || !files.length) return;
+    readForm(); const g = pb.edit.g;
+    pb.busy = true; pb.msg = t('pb_up'); renderPublish();
+    try {
+      await ensureAcct();
+      for (const f of files.slice(0, k === 'cover' ? 1 : 6 - g.shots.length)) {
+        let blob; try { blob = await shrink(f, k === 'cover'); } catch (e) { pb.msg = t('pb_bad_img'); continue; }
+        let j = null;
+        for (let a = 0; a < 3 && !(j && j.ok); a++) { try { j = await api('img', 'POST', { data: await b64(blob) }); } catch (e) { j = null; } if (!(j && j.ok)) await new Promise((r) => setTimeout(r, 1000 * (a + 1))); }   // мобильный интернет — до трёх попыток
+        if (!j || !j.ok) { pb.msg = j && j.err === 'img' ? t('pb_bad_img') : t('pb_img_err'); break; }
+        if (k === 'cover') g.cover = j.id; else g.shots.push(j.id);
+        pb.msg = '';
+      }
+    } catch (e) { pb.msg = t('pb_img_err'); }
+    pb.busy = false; renderPublish();
+  }
+  async function saveGame(sendIt) {
+    if (!pb.edit || pb.busy) return;
+    readForm();
+    const g = pb.edit.g;
+    pb.busy = true; pb.msg = ''; renderPublish();
+    try {
+      await ensureAcct();
+      const j = await api('mygame' + (pb.edit.id ? '/' + pb.edit.id : ''), 'POST', { game: g, send: !!sendIt });
+      if (j.game) { pb.edit.id = j.game.id; pb.edit.row = j.game; const i = (pb.list || []).findIndex((x) => x.id === j.game.id); if (i >= 0) pb.list[i] = j.game; else (pb.list = pb.list || []).push(j.game); }
+      if (j.err === 'missing') { pb.msg = t('pb_need').replace('%s', j.missing.map((k) => t(k === 'links' ? 'pb_f_links' : k === 'agree' ? 'pb_f_agree_s' : 'pb_f_' + k)).join(', ')); pb.miss = j.missing; }
+      else if (!j.ok) throw new Error(j.err || 'save');
+      else if (sendIt) { pb.msg = ''; pb.edit = null; note('✓ ' + t('pb_sent')); if (!me.f.modder) { me.f.modder = 1; gain(20); } thanks(innerWidth / 2, innerHeight / 2); }
+      else pb.msg = '✓ ' + t('pb_saved');
+    } catch (e) { pb.msg = t(e.message === 'many' ? 'pb_many' : 'rev_err'); }
+    pb.busy = false; renderPublish();
+    (pb.miss || []).forEach((k) => { const x = document.querySelector('#pbform [data-f="' + k + '"]'); if (x) x.classList.add('miss'); }); pb.miss = null;
+    const m = $('#pbmsg'); if (m && pb.msg) m.scrollIntoView({ block: 'center' });
+  }
+  function pbClick(g) {
+    if (g('[data-pbnew]')) { editGame(null, view === 'workshop' ? 'mods' : null); return true; }
+    if (g('[data-pbedit]')) { editGame(g('[data-pbedit]').dataset.pbedit); return true; }
+    if (!pb.edit) return false;
+    const G = pb.edit.g;
+    if (g('[data-pbkind]')) { readForm(); G.kind = g('[data-pbkind]').dataset.pbkind; renderPublish(); return true; }
+    if (g('[data-pbchip]')) { readForm(); const b = g('[data-pbchip]'), arr = G[b.dataset.pbchip], v = b.dataset.v, i = arr.indexOf(v);
+      if (i >= 0) arr.splice(i, 1); else if (b.dataset.pbchip !== 'genres' || arr.length < 3) arr.push(v); renderPublish(); return true; }
+    if (g('[data-pbrm]')) { readForm(); const b = g('[data-pbrm]'); if (b.dataset.pbrm === 'cover') G.cover = ''; else G.shots = G.shots.filter((x) => x !== b.dataset.v); renderPublish(); return true; }
+    if (g('[data-pbladd]')) { readForm(); G.links.push({ k: 'dl', url: '' }); renderPublish(); return true; }
+    if (g('[data-pblrm]')) { readForm(); G.links.splice(+g('[data-pblrm]').dataset.pblrm, 1); if (!G.links.length) G.links.push({ k: 'itch', url: '' }); renderPublish(); return true; }
+    if (g('[data-pbsave]')) { saveGame(false); return true; }
+    if (g('[data-pbsend]')) { saveGame(true); return true; }
+    if (g('[data-pbcancel]')) { pb.edit = null; pb.msg = ''; renderPublish(); return true; }
+    return false;
+  }
+
   /* ---------- страница проекта ---------- */
   function openSheet(id, push) {
     const p = P(id);
@@ -221,16 +438,17 @@
       '<div class="sh-top"><div class="gal"><div class="gal-main" id="galmain">' + (shots ? '<img src="' + shots[0] + '" alt="">' : media(p)) + '</div>' +
       (shots && shots.length > 1 ? '<div class="gal-row">' + shots.map((s, i) => '<button class="' + (i ? '' : 'on') + '" data-shot="' + s + '"><img src="' + s + '" alt="" loading="lazy"></button>').join('') + '</div>' : '') +
       '</div><div class="sh-info"><div class="type">' + esc(T(p.type)) + '</div><h2' + nl(p) + '>' + esc(T(p.name)) + '</h2><p class="hook">' + esc(T(p.hook)) + '</p><p class="about">' + esc(T(p.about)) + '</p>' +
-      '<div class="meta"><div><small>' + t('version') + '</small><b>' + p.version + '</b></div><div><small>' + t('platforms') + '</small><b>' + esc(T(p.platforms)) + '</b></div>' +
-      '<div><small>' + t('dev') + '</small><b><a href="' + SUPPORT.channel + '" target="_blank" rel="noopener" lang="en">Yompix Games</a></b></div><div><small>' + t('pub') + '</small><b>' + esc(t('pub_self')) + '</b></div>' +
-      (p.langs ? '<div><small>' + t('langs') + '</small><b>' + esc(t('langs_n').replace('%n', p.langs)) + '</b></div>' : '') +
+      '<div class="meta">' + (p.version ? '<div><small>' + t('version') + '</small><b>' + esc(p.version) + '</b></div>' : '') + '<div><small>' + t('platforms') + '</small><b>' + esc(T(p.platforms)) + '</b></div>' +
+      (p.ugc ? '<div><small>' + t('dev') + '</small><b class="ugc-dev">' + avatar(p.dev + p.devSeed) + esc(p.dev) + '</b></div><div><small>' + t('pub') + '</small><b>' + esc(t('pub_ugc')) + '</b></div>' :
+      '<div><small>' + t('dev') + '</small><b><a href="' + SUPPORT.channel + '" target="_blank" rel="noopener" lang="en">Yompix Games</a></b></div><div><small>' + t('pub') + '</small><b>' + esc(t('pub_self')) + '</b></div>') +
+      (p.langs ? '<div><small>' + t('langs') + '</small><b>' + esc(t('langs_n').replace('%n', p.langs)) + '</b></div>' : p.langsTxt ? '<div><small>' + t('langs') + '</small><b>' + esc(p.langsTxt) + '</b></div>' : '') +
       (NEWS_L.filter((n) => n.id === p.id)[0] ? '<div><small>' + t('upd') + '</small><b>' + esc(fmtDate(NEWS_L.filter((n) => n.id === p.id)[0].d)) + '</b></div>' : '') + '</div>' +
-      '<div class="cta">' + btns(p) + wishBtn(p.id) + '</div></div></div>' +
+      '<div class="cta">' + btns(p) + (p.preview ? '' : wishBtn(p.id)) + '</div>' + (p.ugc ? '<p class="ugc-note">' + esc(t(p.preview ? 'pv_banner' : 'ugc_note')) + '</p>' : '') + '</div></div>' +
       '<div class="sh-bottom"><div><h4>' + t('features') + '</h4><ul class="feat">' + (T(p.features) || []).map((f) => '<li>' + esc(f) + '</li>').join('') + '</ul></div>' +
-      '<div><h4>' + t('how') + '</h4><p>' + esc(T(p.how)) + '</p></div></div>' + '<div class="sh-rev" id="revbox"></div>' + sheetExtra(p);
+      (T(p.how) ? '<div><h4>' + t('how') + '</h4><p>' + esc(T(p.how)) + '</p></div>' : '') + '</div>' + (p.preview ? '' : '<div class="sh-rev" id="revbox"></div>') + sheetExtra(p);
     $('#sheet').hidden = false;
-    see(id);
-    loadReviews(id);
+    if (!p.preview) { see(id); loadReviews(id); }
+    if (p.ugc && !p.preview && API) api('gview', 'POST', { id }).catch(() => {});
     document.body.classList.add('lock');
     fitGal();
     card.scrollTop = 0;
@@ -515,6 +733,7 @@
     ['dream', () => me.wish.length >= 3, '0110110,1111111,1111111,1111111,0111110,0011100,0001000'],
     ['modder', () => !!me.f.modder, '1100000,1110000,0111000,0011100,0001110,0000111,0000011'],
     ['patron', () => !!me.f.patron, '0011100,0111110,1101011,1101011,1101011,0111110,0011100'],
+    ['dev', () => !!me.f.dev, '1111111,1000001,1011101,1010101,1011101,1000001,1111111'],
     ['regular', () => me.days.length >= 3, '1111111,1000001,1010101,1000001,1011101,1000001,1111111'],
     ['critic', () => !!me.f.critic, '1111111,1000001,1011101,1000001,1011001,1111111,0110000'],
     ['sponsor', () => !!me.f.sponsor, '1010101,1111111,0111110,1101011,0111110,0011100,0001000'],
@@ -562,11 +781,11 @@
   const mini = (p) => '<button class="mini" data-open="' + p.id + '"><span class="mthumb">' + media(p, true) + '</span><span><b' + nl(p) + '>' + esc(T(p.name)) + '</b><small>' + esc(T(p.type)) + '</small></span></button>';
   function sheetExtra(p) {
     const news = NEWS_L.filter((n) => n.id === p.id).slice(0, 3);
-    const sim = PROJECTS.filter((x) => x.id !== p.id && x.cat === p.cat).concat(PROJECTS.filter((x) => x.id !== p.id && x.cat !== p.cat)).slice(0, 3);
+    const sim = PROJECTS.filter((x) => !x.preview && x.id !== p.id && x.cat === p.cat).concat(PROJECTS.filter((x) => x.id !== p.id && x.cat !== p.cat)).slice(0, 3);
     return '<div class="sh-extra">' +
       (news.length ? '<div><h4>' + t('sh_news') + '</h4>' + news.map((n) => '<p class="upd-row"><time>' + esc(fmtDate(n.d)) + '</time>' + esc(T(n.t)) + '</p>').join('') + '</div>' : '') +
       '<div><h4>' + t('sh_more') + '</h4><div class="minis">' + sim.map(mini).join('') + '</div>' +
-      '<a class="devcard" href="' + SUPPORT.channel + '" target="_blank" rel="noopener"><span class="mark">Y</span><span><small>' + esc(t('dev')) + '</small><b lang="en">Yompix Games</b><em>' + esc(t('studio_d').replace('%n', PROJECTS.length)) + '</em></span><span class="go">Telegram →</span></a></div></div>';
+      (p.ugc ? '' : '<a class="devcard" href="' + SUPPORT.channel + '" target="_blank" rel="noopener"><span class="mark">Y</span><span><small>' + esc(t('dev')) + '</small><b lang="en">Yompix Games</b><em>' + esc(t('studio_d').replace('%n', PROJECTS.length)) + '</em></span><span class="go">Telegram →</span></a>') + '</div></div>';
   }
   function renderWs() {
     const g = $('#wsgrid'); if (!g) return;
@@ -686,7 +905,7 @@
       const j = await r.json().catch(() => ({})); j._st = r.status; return j;
     } finally { if (tm) clearTimeout(tm); }
   }
-  const uniq = (a, b, n) => [...new Set((a || []).concat(b || []))].filter((id) => P(id)).slice(0, n || 60);
+  const uniq = (a, b, n) => [...new Set((a || []).concat(b || []))].filter((id) => P(id) || /^u-[a-z0-9]{8}$/.test(id)).slice(0, n || 60);   // игры авторов могут ещё не загрузиться
   function merge(d) {
     if (!d || typeof d !== 'object') return;
     me.xp = Math.max(me.xp, +d.xp || 0);
@@ -827,6 +1046,7 @@
 
   /* ---------- общее ---------- */
   function render() {
+    applyUgc();
     document.documentElement.lang = lang;
     document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
     $('#langs').innerHTML = LANGS.length > 1 ? LANGS.map((x) => '<button class="' + (x[0] === lang ? 'on' : '') + '" data-l="' + x[0] + '">' + x[1] + '</button>').join('') : '';
@@ -844,6 +1064,7 @@
     paintScores();
     renderSupport();
     renderWall();
+    renderPublish();
     observe();
     if (!$('#sheet').hidden) openSheet(location.hash.slice(1), false);
   }
@@ -869,7 +1090,8 @@
     }
     if (g('[data-l]')) { lang = g('[data-l]').dataset.l; try { localStorage.setItem('yg_lang', lang); } catch (e) {} render(); return; }
     if (g('[data-slide]')) { const i = +g('[data-slide]').dataset.slide; if (i !== slide) go(i); return; }
-    if (g('[data-submit]')) { openSubmit(); return; }
+    if (g('[data-submit]')) { const ws = view === 'workshop'; if (!$('#sheet').hidden) closeSheet(); history.pushState(null, '', '#publish'); setView('publish'); if (ws && !pb.edit) editGame(null, 'mods'); return; }
+    if (pbClick(g)) return;
     if (g('[data-wish]')) { toggleWish(g('[data-wish]').dataset.wish); return; }
     if (g('[data-sponsor]') || g('[data-topup]')) { becomeSponsor(); return; }
     if (g('[data-walref]')) { pulledAt = Date.now(); if (acct) pull(); else renderWallet(); return; }
@@ -917,7 +1139,7 @@
   addEventListener('scroll', () => { const v = scrollY > 40; if (v !== solid) { solid = v; $('#topbar').classList.toggle('solid', v); } }, { passive: true });
   /* 6 дек (владелец: «людям надоест листать вниз… рассортируй»): каждый раздел — своя страница, как вкладки в Steam.
      Адрес: #workshop, #news, #library, #support; магазин — без адреса или #projects. Кнопка «назад» в браузере работает. */
-  const VIEWS = ['projects', 'workshop', 'news', 'library', 'support'];
+  const VIEWS = ['projects', 'workshop', 'news', 'library', 'support', 'publish'];
   let view = 'projects';
   function setView(v, keepScroll) {
     if (VIEWS.indexOf(v) < 0) v = 'projects';
@@ -925,6 +1147,7 @@
     document.querySelectorAll('[data-view]').forEach((el) => { el.hidden = el.dataset.view !== v; });
     document.querySelectorAll('.nav a, #tabbar a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + v));
     document.body.dataset.page = v;
+    if (v === 'publish' && (pb.list === null || changed)) loadMine();
     if (!keepScroll && (changed || v !== 'projects')) scrollTo({ top: 0, behavior: 'instant' });
     observe();
   }
@@ -951,7 +1174,7 @@
   loader();
   loadSponsors();
   setTimeout(visit, REDUCED || !$('#loader') ? 300 : 2600);
-  pull(); loadScores();
+  pull(); loadScores(); loadUgc(); loadPreview();
   addEventListener('online', () => { if (cloud === 'off') pushSoon(0); });   // значки и опыт за визит — после заставки
   if ($('#q')) $('#q').addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); applyFilter(); });
   setView(P(location.hash.slice(1)) ? 'projects' : location.hash.slice(1) || 'projects', true);

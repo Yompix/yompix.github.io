@@ -17,7 +17,7 @@
 (function () { var s = (window.devicePixelRatio || 1) < 2 ? 'Solid' : '', h = '', L = '';
   [['Arcade', 'YompixDisplay'], ['Pixel', 'YompixPixel', 'font-weight:100 900;']].forEach(function (f) { var u = 'fonts/' + f[1] + s + '.woff2?v=2'; h += '@font-face{font-family:' + f[0] + ';src:url(' + u + ') format("woff2");' + (f[2] || '') + 'font-display:swap}'; L += '<link rel="preload" href="' + u + '" as="font" type="font/woff2" crossorigin>'; });
   document.write(L + '<style>' + h + '</style>'); })();</script>
-<link rel="stylesheet" href="style.css?v=33">
+<link rel="stylesheet" href="style.css?v=34">
 </head>
 <body>
 
@@ -78,6 +78,11 @@
       <button class="btn btn-w" type="button" data-submit><span data-t="sub_btn"></span></button>
     </div>
     <div class="grid" id="wsgrid"></div>
+  </section>
+
+  <section class="block" id="publish" data-view="publish">
+    <div class="block-head reveal"><h2 data-t="pb_title"></h2></div>
+    <div id="pbbox"></div>
   </section>
 
   <section class="block" id="news" data-view="news">
@@ -149,6 +154,7 @@
 </script>
 <script src="store-i18n.js?v=4"></script>
 <script src="wallet-i18n.js?v=1"></script>
-<script src="app.js?v=33"></script>
+<script src="publish-i18n.js?v=1"></script>
+<script src="app.js?v=34"></script>
 </body>
 </html>

@@ -669,3 +669,60 @@ body:not([data-page="projects"]) main > .block:first-of-type, body:not([data-pag
   .wal-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wal-act { width: 100%; } .wal-act .btn { flex: 1 1 auto; justify-content: center; }
 }
+
+/* ---------- 6 дек: «Выложить игру» — публикация игр авторами ---------- */
+.tag.ugc { background: #9fe870; color: #000; box-shadow: none; }
+.tag.age { background: #ff3b5c; color: #fff; box-shadow: none; margin-left: 6px; }
+.ugc-dev { display: inline-flex; align-items: center; gap: 8px; } .ugc-dev .ava { width: 22px; height: 22px; flex: none; }
+.ugc-note { margin: 12px 0 0; color: var(--mute); font-size: 13px; }
+.pb-top, .pb-list, .pb-form { --px: 10px; padding: 26px; background: rgba(12, 12, 12, .88); box-shadow: inset 0 0 0 1px var(--line2); margin-bottom: 22px; }
+.pb-top { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 28px; box-shadow: inset 0 0 0 1px rgba(159, 232, 112, .5); }
+.pb-lead { margin: 0 0 14px; font-size: 18px; line-height: 1.45; color: #f0eee6; }
+.pb-perks { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.pb-perks li { position: relative; padding-left: 26px; color: #cfcfcb; font-size: 15px; line-height: 1.45; }
+.pb-perks li::before { content: ''; position: absolute; left: 4px; top: .45em; width: 10px; height: 10px; background: #9fe870; }
+.pb-rules b { font: 500 20px/1 Pixel, Inter, sans-serif; text-transform: uppercase; letter-spacing: .06em; }
+.pb-rules p { color: #bdbdb8; font-size: 14px; line-height: 1.5; margin: 10px 0 18px; }
+.pb-list h3, .pb-form h3 { margin: 0 0 16px; font: 400 22px/1.2 Arcade, monospace; overflow-wrap: anywhere; }
+.pb-mine { display: grid; gap: 10px; }
+.pb-row { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 10px; background: rgba(255, 255, 255, .03); box-shadow: inset 0 0 0 1px var(--line); }
+.pb-th { aspect-ratio: 16/9; background: #000; display: grid; place-items: center; overflow: hidden; } .pb-th img { width: 100%; height: 100%; object-fit: cover; }
+.pb-info b { font-weight: 600; margin-right: 8px; overflow-wrap: anywhere; }
+.pb-st { display: inline-block; font: 500 17px/1 Pixel, Inter, sans-serif; padding: 4px 8px; background: rgba(255, 255, 255, .08); text-transform: uppercase; letter-spacing: .04em; }
+.pb-st.wait { background: #ffd23f; color: #000; } .pb-st.ok { background: #9fe870; color: #000; } .pb-st.bad { background: #ff3b5c; color: #fff; }
+.pb-note { margin: 8px 0 0; color: #ffb3c0; font-size: 14px; } .pb-stats { margin: 8px 0 0; color: var(--mute); font-size: 14px; }
+.pb-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; } .pb-acts .btn { padding: 10px 14px; font-size: 19px; }
+.pb-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
+.pb-prev { position: sticky; top: 90px; } .pb-prev .grid { grid-template-columns: 1fr; margin-top: 10px; } .pb-prev .tile { cursor: default; }
+.pf { display: grid; gap: 6px; margin-bottom: 16px; }
+.pf > span { font: 500 19px/1.1 Pixel, Inter, sans-serif; color: #cfcfcb; letter-spacing: .03em; }
+.pf small { color: var(--mute); font-size: 13px; line-height: 1.4; }
+.pf input, .pf textarea, .pf select { width: 100%; box-sizing: border-box; background: #0c0c0c; color: #f0eee6; border: 1px solid var(--line2); padding: 11px 12px; font: 16px Inter, sans-serif; border-radius: 0; }
+.pf textarea { resize: vertical; line-height: 1.5; }
+.pf input:focus, .pf textarea:focus, .pf select:focus { outline: 2px solid #fff; outline-offset: -2px; }
+.pf.miss > span, .pb-check.miss span { color: #ff6b85; } .pf.miss input, .pf.miss textarea, .pf.miss .pb-imgs { outline: 2px solid #ff3b5c; outline-offset: -2px; }
+.pb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pb-chips button { --px: 3px; border: 0; cursor: pointer; padding: 8px 11px; background: rgba(255, 255, 255, .07); color: #cfcfcb; font: 500 18px/1 Pixel, Inter, sans-serif; }
+.pb-chips button.on { background: #9fe870; color: #000; }
+.pb-imgs { display: flex; flex-wrap: wrap; gap: 8px; }
+.pb-img { position: relative; width: 150px; aspect-ratio: 16/9; background: #000; } .pb-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pb-img button, .pb-x { border: 0; cursor: pointer; width: 34px; height: 34px; background: rgba(0, 0, 0, .8); color: #fff; font-size: 20px; line-height: 1; }
+.pb-img button { position: absolute; right: 0; top: 0; }
+.pb-add { width: 150px; aspect-ratio: 16/9; display: grid; place-items: center; text-align: center; padding: 6px; box-sizing: border-box; border: 1px dashed var(--line2); cursor: pointer; color: #cfcfcb; font-size: 14px; position: relative; }
+.pb-add:hover { border-color: #fff; color: #fff; } .pb-add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.pb-links { display: grid; gap: 8px; } .pb-link { display: grid; grid-template-columns: 150px minmax(0, 1fr) 34px; gap: 6px; } .pb-x { height: auto; }
+.pb-more { justify-self: start; padding: 9px 14px; font-size: 18px; }
+.pb-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pb-check { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; color: #ddd; font-size: 15px; line-height: 1.4; cursor: pointer; }
+.pb-check input { width: 20px; height: 20px; flex: none; margin: 1px 0 0; accent-color: #9fe870; }
+.pb-msg { min-height: 1.3em; color: #ffd23f; margin: 14px 0; }
+.pb-go { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 1000px) { .pb-top, .pb-cols { grid-template-columns: minmax(0, 1fr); } .pb-prev { position: static; max-width: 420px; } }
+@media (max-width: 760px) {
+  .pb-top, .pb-list, .pb-form { padding: 20px 16px; }
+  .pb-row { grid-template-columns: 96px minmax(0, 1fr); } .pb-acts { grid-column: 1 / -1; justify-content: stretch; } .pb-acts .btn { flex: 1; justify-content: center; }
+  .pb-link { grid-template-columns: minmax(0, 1fr) 34px; } .pb-link select { grid-column: 1 / -1; }
+  .pb-two { grid-template-columns: 1fr; } .pb-go .btn { flex: 1 1 100%; justify-content: center; }
+  .pb-img, .pb-add { width: calc(50% - 4px); }
+}
+.pb-newbtn { margin: 0 0 18px; }
