@@ -290,16 +290,44 @@
   }
 
   // страница «Выложить игру»
-  let pb = { list: null, edit: null, msg: '', busy: false };
+  let pb = { list: null, edit: null, msg: '', busy: false, dev: null, can: false, tab: 'home', devForm: false, devMsg: '' };
   const STATE_C = { draft: '', pending: 'wait', live: 'ok', rejected: 'bad', hidden: 'bad' };
   async function loadMine() {
     if (!acct) { pb.list = []; return renderPublish(); }
-    try { const j = await api('mygames'); if (j.ok) { pb.list = j.games; pb.money = j.money || null; if (j.games.some((g) => g.live) && !me.f.dev) { me.f.dev = 1; gain(40); } } else pb.list = pb.list || []; }
+    try { const j = await api('mygames'); if (j.ok) { pb.list = j.games; pb.money = j.money || null; pb.dev = j.dev || null; pb.can = !!j.can; if (j.games.some((g) => g.live) && !me.f.dev) { me.f.dev = 1; gain(40); } } else pb.list = pb.list || []; }
     catch (e) { pb.msg = t('rev_err'); pb.list = pb.list || []; }
+    if (pb.want && pb.dev) { const k = pb.want; pb.want = null; return editGame(null, k); }
+    if (pb.want && !pb.dev) pb.devMsg = t('dv_need_dev');
     renderPublish();
+  }
+  async function saveDev() {
+    const f = $('#dvform'); if (!f || pb.busy) return;
+    const d = { name: f.elements.name.value.trim(), about: f.elements.about.value, site: f.elements.site.value.trim() }, first = !pb.dev;
+    if (d.name.length < 2) { pb.devMsg = t('dv_e_name'); renderPublish(); return; }
+    pb.busy = true; pb.devMsg = ''; renderPublish();
+    let j = null;
+    try { await ensureAcct(); j = await api('dev', 'POST', d); } catch (e) { j = null; }
+    pb.busy = false;
+    if (!j || !j.ok) {
+      if (j && j.err === 'login') pb.can = false;
+      pb.devMsg = t(!j ? 'rev_err' : j._st === 429 ? 'lg_e_slow' : { login: 'dv_login_d', name: 'dv_e_name', ours: 'dv_e_ours' }[j.err] || 'rev_err');
+      renderPublish(); const m = $('#dvmsg'); if (m && m.textContent) { m.textContent = pb.devMsg; }
+      // поля формы не теряем: вписываем введённое обратно
+      const f2 = $('#dvform'); if (f2) { f2.elements.name.value = d.name; f2.elements.about.value = d.about; f2.elements.site.value = d.site; }
+      return;
+    }
+    pb.dev = j.dev; pb.can = true; pb.devForm = false; pb.devMsg = '';
+    if (first) note('✓ ' + t('dv_welcome'));
+    if (pb.want) { const k = pb.want; pb.want = null; return editGame(null, k); }
+    renderPublish(); scrollTo({ top: 0, behavior: REDUCED ? 'auto' : 'smooth' });
   }
   const empty = () => ({ title: '', kind: 'games', forGame: '', genres: [], short: '', about: '', feats: [], how: '', plat: [], play: '', links: [{ k: 'itch', url: '' }], langs: [LANG_N[lang] ? lang : 'en'], price: 0, version: '', cover: '', shots: [], video: '', age16: false, dev: me.nick || '', contact: '', agree: false });
   function editGame(id, kind) {
+    if (!id && !pb.dev) {   // сначала профиль разработчика; форма откроется сама, когда он появится
+      pb.want = kind || 'games';
+      if (pb.list !== null) { pb.devMsg = t('dv_need_dev'); renderPublish(); const x = $('.dv-steps'); if (x) x.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' }); }
+      return;
+    }
     const row = id && pb.list && pb.list.filter((g) => g.id === id)[0];
     const g = Object.assign(empty(), row ? row.draft : {}, kind && !row ? { kind } : {});
     if (!g.links.length) g.links = [{ k: 'itch', url: '' }];
@@ -309,18 +337,57 @@
     const e = $('#pbform'); if (e) e.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
   }
   const fld = (k, inner, req, hint) => '<label class="pf" data-f="' + k + '"><span>' + esc(t('pb_f_' + k)) + (req ? ' *' : '') + '</span>' + inner + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</label>';
-  function renderPublish() {
-    const el = $('#pbbox'); if (!el) return;
-    const mine = pb.list === null ? '<p class="pass-hint">' + esc(t('rev_load')) + '</p>' : !pb.list.length ? '<p class="lib-empty">' + esc(t('pb_none')) + '</p>' :
-      '<div class="pb-mine">' + pb.list.map((r) => { const d = r.draft || {}, st = r.state === 'live' && r.live ? 'live' : r.state;
+  /* 5 дек (владелец: «есть просто человек, а есть разработчик… свои инструменты»): раздел «Авторам».
+     Не разработчик — объяснение, 3 шага и кнопка «Стать разработчиком» (только со входом).
+     Разработчик — кабинет: Обзор · Игры · Моды · Заработок · Правила, кнопки «Новая игра» и «Новый мод». */
+  const canDev = () => !!(pb.can || wal.tg || wal.mail || wal.google);
+  const pbRow = (r) => { const d = r.draft || {}, st = r.state === 'live' && r.live ? 'live' : r.state;
         return '<div class="pb-row"><div class="pb-th">' + (d.cover ? '<img src="' + esc(imgUrl(d.cover)) + '" alt="" loading="lazy">' : '<span class="mark">?</span>') + '</div>' +
           '<div class="pb-info"><b>' + esc(d.title || '…') + '</b><span class="pb-st ' + (STATE_C[st] || '') + '">' + esc(t('pb_st_' + st)) + '</span>' + (r.live && st !== 'live' ? ' <span class="pb-st ok">' + esc(t('pb_st_live')) + '</span>' : '') +
+          (d.kind === 'mods' && d.forGame ? '<span class="pb-for">' + esc(d.forGame) + '</span>' : '') +
           (r.state === 'rejected' && r.note ? '<p class="pb-note">' + esc(t('pb_note')) + ': ' + esc(r.note) + '</p>' : '') +
           (r.state === 'pending' ? '<p class="pb-note">' + esc(t('pb_wait_owner')) + '</p>' : '') +
           (r.stats ? '<p class="pb-stats">👁 ' + r.stats.views + ' · ♥ ' + r.stats.wish + ' · 👍 ' + r.stats.up + ' · 👎 ' + r.stats.down + (r.stats.sales ? ' · 🛒 ' + r.stats.sales + ' · ⭐ ' + r.stats.earned : '') + '</p>' : '') +
           (r.promo ? '<p class="pb-promo">📣 ' + esc(t('pb_promo_on').replace('%d', fmtDate(new Date(r.promo).toISOString().slice(0, 10)))) + '</p>' : '') + '</div>' +
           '<div class="pb-acts"><button class="btn btn-o" type="button" data-pbedit="' + r.id + '">' + esc(t('pb_edit')) + '</button>' + (r.live ? '<a class="btn btn-o" href="#' + r.id + '">' + esc(t('pb_open')) + '</a>' +
-          '<button class="btn btn-o pb-pro" type="button" data-pbpromo="' + r.id + '">📣 ' + esc(t(r.promo ? 'pb_promo_more' : 'pb_promo')) + ' · ⭐ 300</button>' : '') + '</div></div>'; }).join('') + '</div>' + moneyBox();
+          '<button class="btn btn-o pb-pro" type="button" data-pbpromo="' + r.id + '">📣 ' + esc(t(r.promo ? 'pb_promo_more' : 'pb_promo')) + ' · ⭐ 300</button>' : '') + '</div></div>'; };
+  function devFormHtml() {
+    const d = pb.dev || {};
+    return '<form class="dv-form" id="dvform" novalidate><h3>' + esc(t('dv_form_t')) + '</h3>' +
+      '<label class="pf"><span>' + esc(t('dv_name')) + ' *</span><input name="name" maxlength="40" autocomplete="nickname" value="' + esc(d.name || me.nick || '') + '"></label>' +
+      '<label class="pf"><span>' + esc(t('dv_about')) + '</span><textarea name="about" rows="3" maxlength="400">' + esc(d.about || '') + '</textarea></label>' +
+      '<label class="pf"><span>' + esc(t('dv_site')) + '</span><input name="site" type="url" inputmode="url" maxlength="400" placeholder="https://…" value="' + esc(d.site || '') + '"></label>' +
+      '<p class="pb-msg" id="dvmsg" role="status">' + esc(pb.devMsg) + '</p>' +
+      '<div class="pb-go"><button class="btn btn-w" type="button" data-dvsave' + (pb.busy ? ' disabled' : '') + '>' + esc(t(pb.dev ? 'dv_save' : 'dv_become')) + '</button>' + (pb.dev ? '<button class="btn btn-o" type="button" data-dvcancel>' + esc(t('close')) + '</button>' : '') + '</div></form>';
+  }
+  function devIntro() {
+    return '<div class="dv-who"><div class="dv-card"><h3>🎮 ' + esc(t('dv_pl_t')) + '</h3><p>' + esc(t('dv_pl_d')) + '</p><a class="btn btn-o" href="#projects">' + esc(t('dv_pl_go')) + '</a></div>' +
+      '<div class="dv-card dv-main"><h3>🛠 ' + esc(t('dv_dv_t')) + '</h3><p>' + esc(t('dv_dv_d')) + '</p></div></div>' +
+      '<div class="dv-steps pxc"><h3>' + esc(t('dv_steps_t')) + '</h3><ol>' + ['dv_s1', 'dv_s2', 'dv_s3'].map((k, i) => '<li class="' + (i === 0 && canDev() ? 'done' : '') + '"><b>' + (i + 1) + '</b><span>' + esc(t(k)) + '</span></li>').join('') + '</ol>' +
+      (canDev() ? devFormHtml() : '<div class="dv-login"><p>' + (pb.devMsg ? '<b>' + esc(pb.devMsg) + '</b> ' : '') + esc(t('dv_login_d')) + '</p><button class="btn btn-w" type="button" data-login>' + esc(t('lg_in')) + '</button></div>') + '</div>' +
+      '<div class="pb-top pxc"><div><p class="pb-lead">' + esc(t('pb_lead')) + '</p><ul class="pb-perks">' + ['pb_p1', 'pb_p2', 'pb_p3', 'pb_p4', 'pb_p5'].map((k) => '<li>' + esc(t(k)) + '</li>').join('') + '</ul></div>' +
+      '<div class="pb-rules"><b>' + esc(t('pb_rules_t')) + '</b><p>' + esc(t('pb_rules')) + '</p></div></div>';
+  }
+  function devTab() {
+    const L = pb.list || [], tab = pb.tab;
+    if (pb.list === null) return '<p class="pass-hint">' + esc(t('rev_load')) + '</p>';
+    if (tab === 'games' || tab === 'mods') {
+      const rows = L.filter((r) => ((r.draft || {}).kind === 'mods') === (tab === 'mods'));
+      return (rows.length ? '<div class="pb-mine">' + rows.map(pbRow).join('') + '</div>' : '<p class="lib-empty">' + esc(t(tab === 'mods' ? 'dv_none_mods' : 'pb_none')) + '</p>') +
+        '<button class="btn btn-w pb-newbtn" type="button" data-pbnew="' + tab + '">+ ' + esc(t(tab === 'mods' ? 'dv_new_mod' : 'dv_new_game')) + '</button>';
+    }
+    if (tab === 'money') return moneyBox(true) + '<p class="pass-hint">' + esc(t('pb_h_price')) + '</p>';
+    if (tab === 'rules') return '<div class="pb-top"><div><ul class="pb-perks">' + ['pb_p1', 'pb_p2', 'pb_p3', 'pb_p4', 'pb_p5'].map((k) => '<li>' + esc(t(k)) + '</li>').join('') + '</ul>' +
+      '<h4>' + esc(t('dv_check_t')) + '</h4><p class="pass-hint">' + esc(t('dv_check_d')) + '</p></div><div class="pb-rules"><b>' + esc(t('pb_rules_t')) + '</b><p>' + esc(t('pb_rules')) + '</p></div></div>';
+    const sum = (k) => L.reduce((n, r) => n + ((r.stats || {})[k] || 0), 0);
+    const kpi = [['dv_k_live', L.filter((r) => r.live).length + ' / ' + L.length], ['dv_k_views', sum('views')], ['dv_k_wish', sum('wish')], ['dv_k_sales', sum('sales')], ['dv_k_earned', '⭐ ' + ((pb.money || {}).earned || 0)]];
+    const wait = L.filter((r) => r.state === 'pending' || r.state === 'rejected');
+    return '<div class="dv-kpi">' + kpi.map((x) => '<div><small>' + esc(t(x[0])) + '</small><b>' + esc(String(x[1])) + '</b></div>').join('') + '</div>' +
+      (wait.length ? '<div class="pb-mine">' + wait.map(pbRow).join('') + '</div>' : '') +
+      '<div class="dv-tips"><h4>' + esc(t('dv_tips_t')) + '</h4><ul>' + ['dv_tip1', 'dv_tip2', 'dv_tip3'].map((k) => '<li>' + esc(t(k)) + '</li>').join('') + '</ul></div>';
+  }
+  function renderPublish() {
+    const el = $('#pbbox'); if (!el) return;
     let form = '';
     const E = pb.edit;
     if (E) {
@@ -351,7 +418,7 @@
         '<div class="pb-two">' + fld('version', '<input name="version" maxlength="20" value="' + v('version') + '" placeholder="1.0">') +
         fld('price', '<input name="price" type="number" inputmode="numeric" min="0" max="5000" step="1" value="' + (g.price || '') + '" placeholder="0">') + '</div>' +
         '<p class="pass-hint pb-ph">' + esc(t('pb_h_price')) + (wal.tg ? '' : ' ' + esc(t('pb_h_price_tg'))) + '</p>' +
-        fld('dev', '<input name="dev" maxlength="40" value="' + v('dev') + '">') +
+        (pb.dev ? '' : fld('dev', '<input name="dev" maxlength="40" value="' + v('dev') + '">')) +
         fld('contact', '<input name="contact" maxlength="120" value="' + v('contact') + '" placeholder="@telegram / e-mail">') +
         '<label class="pb-check"><input type="checkbox" name="age16"' + (g.age16 ? ' checked' : '') + '><span>' + esc(t('pb_f_age')) + '</span></label>' +
         '<label class="pb-check" data-f="agree"><input type="checkbox" name="agree"' + (g.agree ? ' checked' : '') + '><span>' + esc(t('pb_f_agree')) + ' *</span></label>' +
@@ -359,10 +426,15 @@
         '<div class="pb-go"><button class="btn btn-w" type="button" data-pbsend' + (pb.busy ? ' disabled' : '') + '>' + esc(t('pb_send')) + '</button><button class="btn btn-o" type="button" data-pbsave' + (pb.busy ? ' disabled' : '') + '>' + esc(t('pb_save')) + '</button><button class="btn btn-o" type="button" data-pbcancel>' + esc(t('close')) + '</button></div>' +
         '</div><aside class="pb-prev"><div class="kicker">' + esc(t('pb_preview')) + '</div><div class="grid" id="pbtile"></div></aside></div></form>';
     }
-    el.innerHTML = '<div class="pb-top pxc"><div><p class="pb-lead">' + esc(t('pb_lead')) + '</p>' + (E ? '' : '<button class="btn btn-w pb-newbtn" type="button" data-pbnew>+ ' + esc(t('pb_new')) + '</button>') +
-      '<ul class="pb-perks">' + ['pb_p1', 'pb_p2', 'pb_p3', 'pb_p4', 'pb_p5'].map((k) => '<li>' + esc(t(k)) + '</li>').join('') + '</ul></div>' +
-      '<div class="pb-rules"><b>' + esc(t('pb_rules_t')) + '</b><p>' + esc(t('pb_rules')) + '</p></div></div>' +
-      form + '<div class="pb-list pxc"><h3>' + esc(t('pb_mine')) + '</h3>' + mine + '</div>';
+    const tabs = ['home', 'games', 'mods', 'money', 'rules'];
+    el.innerHTML = E ? form :
+      !pb.dev ? (pb.list === null && acct ? '<p class="pass-hint">' + esc(t('rev_load')) + '</p>' : devIntro() + (pb.list && pb.list.length ? '<div class="pb-list pxc"><h3>' + esc(t('pb_mine')) + '</h3><div class="pb-mine">' + pb.list.map(pbRow).join('') + '</div></div>' : '')) :
+      '<div class="dv-head pxc"><div class="dv-me"><span class="mark">' + esc((pb.dev.name || '?').slice(0, 1).toUpperCase()) + '</span><div><b>' + esc(pb.dev.name) + '</b><small>' + esc(t('b_dev')) + (pb.dev.site ? ' · ' + esc(pb.dev.site.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '')) : '') + '</small>' +
+        '<button class="linkbtn" type="button" data-dvedit>' + esc(t('dv_edit')) + '</button></div></div>' +
+        '<div class="dv-new"><button class="btn btn-w" type="button" data-pbnew="games">+ ' + esc(t('dv_new_game')) + '</button><button class="btn btn-o" type="button" data-pbnew="mods">+ ' + esc(t('dv_new_mod')) + '</button></div></div>' +
+      (pb.devForm ? '<div class="pxc dv-edit">' + devFormHtml() + '</div>' : '') +
+      '<div class="dv-tabs" role="tablist">' + tabs.map((k) => '<button type="button" role="tab" aria-selected="' + (pb.tab === k) + '" class="' + (pb.tab === k ? 'on' : '') + '" data-dvtab="' + k + '">' + esc(t('dv_t_' + k)) + '</button>').join('') + '</div>' +
+      '<div class="dv-body pxc">' + devTab() + '</div>';
     if (E) { prevTile(); bindForm(); }
   }
   function readForm() {
@@ -437,19 +509,21 @@
       const j = await api('mygame' + (pb.edit.id ? '/' + pb.edit.id : ''), 'POST', { game: g, send: !!sendIt });
       if (j.game) { pb.edit.id = j.game.id; pb.edit.row = j.game; const i = (pb.list || []).findIndex((x) => x.id === j.game.id); if (i >= 0) pb.list[i] = j.game; else (pb.list = pb.list || []).push(j.game); }
       if (j.err === 'link') { pb.msg = t('pb_h_price_tg'); }
+      else if (j.err === 'dev' || j.err === 'login') { pb.msg = t(j.err === 'dev' ? 'dv_need_dev' : 'dv_login_d'); if (j.err === 'login') pb.can = false; pb.dev = null; }
       else if (j.err === 'missing') { pb.msg = t('pb_need').replace('%s', j.missing.map((k) => t(k === 'links' ? 'pb_f_links' : k === 'agree' ? 'pb_f_agree_s' : 'pb_f_' + k)).join(', ')); pb.miss = j.missing; }
       else if (!j.ok) throw new Error(j.err || 'save');
-      else if (sendIt) { pb.msg = ''; pb.edit = null; note('✓ ' + t(j.game && j.game.state === 'live' ? 'pb_live_now' : 'pb_sent')); if (j.game && j.game.state === 'live') loadUgc(); if (!me.f.modder) { me.f.modder = 1; gain(20); } thanks(innerWidth / 2, innerHeight / 2); }
+      else if (sendIt) { pb.msg = ''; pb.tab = g.kind === 'mods' ? 'mods' : 'games'; pb.edit = null; note('✓ ' + t(j.game && j.game.state === 'live' ? 'pb_live_now' : 'pb_sent')); if (j.game && j.game.state === 'live') loadUgc(); if (!me.f.modder) { me.f.modder = 1; gain(20); } pb.toTabs = true; }
       else pb.msg = '✓ ' + t('pb_saved');
     } catch (e) { pb.msg = t(e.message === 'many' ? 'pb_many' : 'rev_err'); }
     pb.busy = false; renderPublish();
+    if (pb.toTabs) { pb.toTabs = false; const x = $('.dv-tabs'); if (x) x.scrollIntoView({ block: 'start' }); }
     (pb.miss || []).forEach((k) => { const x = document.querySelector('#pbform [data-f="' + k + '"]'); if (x) x.classList.add('miss'); }); pb.miss = null;
     const m = $('#pbmsg'); if (m && pb.msg) m.scrollIntoView({ block: 'center' });
   }
   // заработок автора и вывод
-  function moneyBox() {
+  function moneyBox(always) {
     const m = pb.money;
-    if (!pb.list || !pb.list.length) return '';
+    if (!always && (!pb.list || !pb.list.length)) return '';
     if (!m || !m.tg) return '<div class="pb-money"><h4>' + esc(t('pb_money_t')) + '</h4><p class="pass-hint">' + esc(t('pb_money_tg')) + '</p><button class="btn btn-o" type="button" data-sponsor>' + esc(t('pb_link_tg')) + '</button></div>';
     return '<div class="pb-money"><h4>' + esc(t('pb_money_t')) + '</h4><div class="pb-mrow"><div><small>' + esc(t('pb_earned')) + '</small><b>⭐ ' + m.earned + '</b></div><div><small>' + esc(t('pb_can')) + '</small><b>⭐ ' + m.can + '</b></div>' +
       (m.wait ? '<div><small>' + esc(t('pb_waiting')) + '</small><b>⭐ ' + m.wait + '</b></div>' : '') + '</div><p class="pass-hint">' + esc(t('pb_money_d').replace('%m', m.min)) + '</p>' +
@@ -476,7 +550,11 @@
   function pbClick(g) {
     if (g('[data-payout]')) { payout(g('[data-payout]')); return true; }
     if (g('[data-pbpromo]')) { promote(g('[data-pbpromo]').dataset.pbpromo, g('[data-pbpromo]')); return true; }
-    if (g('[data-pbnew]')) { editGame(null, view === 'workshop' ? 'mods' : null); return true; }
+    if (g('[data-pbnew]')) { const k = g('[data-pbnew]').dataset.pbnew; editGame(null, k === 'mods' || view === 'workshop' ? 'mods' : 'games'); return true; }
+    if (g('[data-dvtab]')) { pb.tab = g('[data-dvtab]').dataset.dvtab; renderPublish(); return true; }
+    if (g('[data-dvedit]')) { pb.devForm = !pb.devForm; pb.devMsg = ''; renderPublish(); return true; }
+    if (g('[data-dvcancel]')) { pb.devForm = false; pb.devMsg = ''; renderPublish(); return true; }
+    if (g('[data-dvsave]')) { saveDev(); return true; }
     if (g('[data-pbedit]')) { editGame(g('[data-pbedit]').dataset.pbedit); return true; }
     if (!pb.edit) return false;
     const G = pb.edit.g;
@@ -789,7 +867,7 @@
     let seen = false;
     try { seen = !!sessionStorage.getItem('yg_seen'); sessionStorage.setItem('yg_seen', '1'); } catch (e) { /* приватный режим */ }
     if (REDUCED || seen || /[?&]noloader/.test(location.search)) { el.remove(); return; }
-    const cv = $('#loadc'), S = 12, word = 'YOMPIX';
+    const cv = $('#loadc'), S = 12, word = 'YOMP';
     cv.width = (word.length * 6 - 1) * S; cv.height = 9 * S;
     const ctx = cv.getContext('2d');
     const px = [];
@@ -1068,6 +1146,7 @@
       if (j._st === 401) { acct = null; wal = { bal: 0, items: [], equip: {}, tg: false }; try { localStorage.removeItem('yg_acc'); localStorage.removeItem('yg_wal'); } catch (e) {} cloud = 'local'; pushSoon(0); return; }
       if (!j.ok) throw new Error('get');
       merge(j.data); cloud = 'ok'; save(); setWal(j); renderLib(); passChip(); pushSoon(500);
+      if (view === 'publish' && !pb.edit && !pb.dev && !$('#dvform')) renderPublish();
     } catch (e) { cloud = 'off'; pushSoon(30000); }
     syncLine();
   }
@@ -1175,6 +1254,7 @@
     try { localStorage.removeItem('yg_wal'); } catch (e) {}
     await pull();
     closeSheet(); renderLib(); passChip(); note('✓ ' + t('lg_ok'));
+    if (view === 'publish') loadMine();
   }
   // телефон открыл QR с другого устройства (?login=…)
   async function confirmLogin(tok) {

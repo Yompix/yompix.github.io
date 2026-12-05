@@ -533,7 +533,7 @@ html { scroll-padding-top: 84px; }
   .rnd span { display: none; }
 }
 .nav .nav-cta { white-space: nowrap; }
-@media (max-width: 420px) { .tabbar a { font-size: 16px; } .lvl small { font-size: 15px; } }
+@media (max-width: 420px) { .tabbar a { font-size: 14px; letter-spacing: 0; } .lvl small { font-size: 15px; } }
 
 /* 6 дек: разделы — отдельные страницы */
 .nav a.on { color: #fff; }
@@ -836,3 +836,57 @@ input.fx-x_rainbow { background: rgba(0, 0, 0, .3); -webkit-background-clip: bor
 .login-box .lg-acts { margin-top: 0; width: 100%; }
 .lg-google { margin-top: 18px; display: grid; gap: 8px; justify-items: start; } .lg-gbtn { width: 100%; max-width: 400px; min-height: 44px; } .lg-google .lg-st { margin: 0; color: #ffb3c0; }
 @media (max-width: 760px) { .lg-qrbox { display: none !important; } }
+
+/* 5 дек: магазин называется YOMP; раздел «Авторам» — игрок / разработчик, 3 шага, кабинет с вкладками */
+.ylogo { display: flex; align-items: baseline; gap: 8px; font-size: 18px; }
+.ylogo small { font: 400 9px/1 Arcade, sans-serif; color: #9a9a95; letter-spacing: .04em; }
+@media (max-width: 1180px) { .top .logo > span.ylogo { display: flex; } .top .ylogo small { display: none; } }
+.dv-who { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; margin-bottom: 22px; }
+.dv-card { --px: 10px; padding: 22px; background: rgba(12, 12, 12, .88); box-shadow: inset 0 0 0 1px var(--line2); }
+.dv-card.dv-main { box-shadow: inset 0 0 0 1px rgba(159, 232, 112, .6); background: rgba(159, 232, 112, .06); }
+.dv-card h3, .dv-steps h3, .dv-form h3 { margin: 0 0 10px; font: 400 20px/1.25 Arcade, monospace; overflow-wrap: anywhere; }
+.dv-card p { margin: 0 0 14px; color: #cfcfcb; line-height: 1.5; }
+.dv-card.dv-main p { font-size: 18px; color: #f0eee6; margin: 0; }
+.dv-steps, .dv-head, .dv-body, .dv-edit { --px: 10px; padding: 24px; background: rgba(12, 12, 12, .88); box-shadow: inset 0 0 0 1px var(--line2); margin-bottom: 22px; }
+.dv-steps ol { list-style: none; margin: 0 0 18px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.dv-steps li { display: flex; gap: 12px; align-items: flex-start; padding: 14px; background: rgba(0, 0, 0, .4); color: #cfcfcb; line-height: 1.45; min-width: 0; overflow-wrap: anywhere; }
+.dv-steps li b { flex: none; width: 32px; height: 32px; display: grid; place-items: center; background: #fff; color: #000; font: 400 16px/1 Arcade, monospace; }
+.dv-steps li.done b { background: #9fe870; }
+.dv-login { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; padding: 16px; background: rgba(255, 210, 63, .06); box-shadow: inset 0 0 0 1px rgba(255, 210, 63, .35); }
+.dv-login p { margin: 0; flex: 1 1 260px; color: #f0eee6; line-height: 1.45; }
+.dv-form { max-width: 560px; }
+.dv-form .pf input, .dv-form .pf textarea { width: 100%; box-sizing: border-box; }
+.dv-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
+.dv-me { display: flex; gap: 14px; align-items: center; min-width: 0; }
+.dv-me .mark { width: 48px; height: 48px; font-size: 22px; flex: none; }
+.dv-me b { display: block; font: 400 20px/1.2 Arcade, monospace; overflow-wrap: anywhere; }
+.dv-me small { display: block; color: var(--mute); font-size: 14px; margin-top: 4px; overflow-wrap: anywhere; }
+.dv-me .linkbtn { margin-top: 6px; font-size: 15px; padding: 0; }
+.dv-me > div { min-width: 0; }
+.dv-new { display: flex; flex-wrap: wrap; gap: 10px; }
+.dv-tabs { display: flex; gap: 6px; margin: 0 0 -1px; overflow-x: auto; scrollbar-width: none; }
+.dv-tabs::-webkit-scrollbar { display: none; }
+.dv-tabs button { flex: none; border: 0; cursor: pointer; padding: 12px 16px; background: rgba(255, 255, 255, .06); color: #b4b4b0; font: 500 20px/1 Pixel, Inter, sans-serif; letter-spacing: .02em; }
+.dv-tabs button.on { background: #fff; color: #000; }
+.dv-body { margin-top: 0; }
+.dv-kpi { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+.dv-kpi > div { padding: 12px; background: rgba(0, 0, 0, .4); min-width: 0; }
+.dv-kpi small { display: block; color: var(--mute); font-size: 13px; overflow-wrap: anywhere; }
+.dv-kpi b { font: 600 24px/1.2 Inter, sans-serif; }
+.dv-tips h4, .dv-body h4 { margin: 18px 0 8px; font-size: 16px; }
+.dv-tips ul { margin: 0; padding-left: 20px; color: #cfcfcb; line-height: 1.55; }
+.dv-body .pb-top { padding: 0; background: none; box-shadow: none; margin: 0; }
+.dv-body .pb-money { margin-top: 0; }
+.pb-for { display: inline-block; margin-left: 6px; font-size: 13px; color: var(--mute); }
+@media (max-width: 760px) {
+  .tabbar { grid-template-columns: repeat(5, 1fr); }
+  .dv-who, .dv-steps ol { grid-template-columns: minmax(0, 1fr); }
+  .dv-steps, .dv-head, .dv-body, .dv-edit, .dv-card { padding: 16px; }
+  .dv-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dv-kpi > div:first-child { grid-column: 1 / -1; }
+  .dv-new { width: 100%; } .dv-new .btn { flex: 1 1 0; justify-content: center; text-align: center; }
+  .dv-tabs button { flex: 1 0 auto; padding: 11px 8px; font-size: 17px; letter-spacing: 0; }
+  .tabbar a { font-size: 15px; letter-spacing: 0; }
+}
+@media (max-width: 440px) { .top .logo > span.ylogo { display: none; } }
+@media (max-width: 400px) { .top .pass-chip { display: none; } .langs button { padding: 7px 8px; font-size: 18px; } }
