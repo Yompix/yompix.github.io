@@ -890,3 +890,12 @@ input.fx-x_rainbow { background: rgba(0, 0, 0, .3); -webkit-background-clip: bor
 }
 @media (max-width: 440px) { .top .logo > span.ylogo { display: none; } }
 @media (max-width: 400px) { .top .pass-chip { display: none; } .langs button { padding: 7px 8px; font-size: 18px; } }
+/* 7 дек: игры 18+ — размытая обложка в магазине и вопрос о возрасте перед страницей */
+.tile.adult .tile-media > img, .tile.adult .tile-media > canvas, .tile.adult .tile-media > svg { filter: blur(22px) saturate(.6); transform: scale(1.12); }
+.tile.adult .tile-media { overflow: hidden; }
+.agegate { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.82); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.agegate .agebox { max-width: 380px; width: 100%; background: #111; border: 2px solid #ff3b5c; padding: 22px; text-align: center; }
+.agegate .agebox h3 { margin: 12px 0 8px; overflow-wrap: anywhere; }
+.agegate .agebox p { margin: 0 0 16px; color: #ccc; overflow-wrap: anywhere; }
+.agegate .tag.age { margin: 0; font-size: 18px; padding: 4px 10px; }
+.agegate .pb-go { justify-content: center; flex-wrap: wrap; }

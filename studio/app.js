@@ -84,7 +84,7 @@
     return '';
   }
   const media = (p, lazy) => (keyOf(p) ? '<img src="' + keyOf(p) + '" alt="' + esc(T(p.name)) + '" decoding="async"' + (lazy ? ' loading="lazy"' : '') + '>' : art(p.art));
-  const status = (p) => '<span class="tag' + (p.ugc ? ' ugc' : '') + '"><i class="blink"></i>' + esc(t(p.status)) + '</span>' + (p.age16 ? '<span class="tag age">16+</span>' : '') + (p.price ? '<span class="tag price">⭐ ' + p.price + '</span>' : '');
+  const status = (p) => '<span class="tag' + (p.ugc ? ' ugc' : '') + '"><i class="blink"></i>' + esc(t(p.status)) + '</span>' + (p.age18 ? '<span class="tag age">18+</span>' : p.age16 ? '<span class="tag age">16+</span>' : '') + (p.price ? '<span class="tag price">⭐ ' + p.price + '</span>' : '');
   const btns = (p) => (p.links || []).map((l, i) =>
     '<a class="btn ' + (i === 0 ? 'btn-w' : 'btn-o') + '" href="' + esc(l.url) + '"' + (l.url.indexOf('http') === 0 ? ' target="_blank" rel="noopener' + (p.ugc ? ' nofollow ugc' : '') + '"' : '') +
     (l.dl ? ' download' : '') + (p.id ? ' data-own="' + p.id + '"' : '') + '>' + (l.dl ? DL : GO) + esc(T(l.t)) + (l.size ? ' <small>' + l.size + '</small>' : '') + '</a>').join('');
@@ -190,7 +190,7 @@
   const HEART = '<svg viewBox="0 0 11 10" shape-rendering="crispEdges"><path d="M1 1h3v1h1v1h1V2h1V1h3v1h1v3h-1v1H9v1H8v1H7v1H4V8H3V7H2V6H1V5H0V2h1z"/></svg>';
   const heart = (id) => '<button class="heart' + (wished(id) ? ' on' : '') + '" data-wish="' + id + '" aria-pressed="' + wished(id) + '" title="' + esc(t(wished(id) ? 'wish_on' : 'wish_add')) + '" aria-label="' + esc(t(wished(id) ? 'wish_on' : 'wish_add')) + '">' + HEART + '</button>';
   const tile = (p, hide) =>
-      '<article class="tile reveal' + (hide ? ' hide' : '') + '" data-open="' + p.id + '" data-cat="' + p.cat + '" data-g="' + esc(p.game || '') + '" tabindex="0">' +
+      '<article class="tile reveal' + (hide ? ' hide' : '') + (p.age18 && !adultOk() ? ' adult' : '') + '" data-open="' + p.id + '" data-cat="' + p.cat + '" data-g="' + esc(p.game || '') + '" tabindex="0">' +
         '<div class="tile-media">' + media(p, true) + '<div class="tags">' + status(p) + (isUpd(p.id) ? '<span class="tag upd">' + esc(t('upd')) + '</span>' : '') + '</div>' + heart(p.id) + '</div>' +
         '<div class="tile-body"><div class="tile-type">' + esc(T(p.type)) + '</div><h3' + nl(p) + '>' + esc(T(p.name)) + '</h3><p>' + esc(T(p.hook)) + '</p>' +
         '<div class="tile-foot"><span>' + (p.version ? t('version') + ' <b>' + esc(p.version) + '</b> ' : '') + '<span class="sc" data-sc="' + p.id + '"></span></span><span class="go">' + t('more') + ' →</span></div></div>' +
@@ -255,7 +255,7 @@
     ((u ? u.links : g.links) || []).forEach((l) => { if (l.url) links.push({ t: (l.k === 'dl' || l.k === 'site' ? '' : t('pb_get') + ' · ') + linkName(l.k), url: l.url }); });
     if (g.video) links.push({ t: t('pb_trailer'), url: g.video });
     return { id: g.id, ugc: true, preview: !!g.preview, cat: g.kind || 'games', game: g.kind === 'mods' ? g.forGame || undefined : undefined, web: !!g.play, accent: '#9fe870',
-      name: g.title || '…', version: g.version || '', status: 'st_ugc', age16: !!g.age16, key: imgUrl(g.cover), shots: [g.cover].concat(g.shots || []).filter(Boolean).map(imgUrl),
+      name: g.title || '…', version: g.version || '', status: 'st_ugc', age16: !!g.age16, age18: !!g.age18, key: imgUrl(g.cover), shots: [g.cover].concat(g.shots || []).filter(Boolean).map(imgUrl),
       type: (g.genres && g.genres.length ? g.genres.map((x) => t('g_' + x)).join(' · ') : t('cat_' + (g.kind || 'games'))), hook: g.short || '', about: g.about || '',
       features: g.feats || [], platforms: (g.plat || []).map((x) => PLAT_N[x] || t('pb_pl_web')).join(' · ') || '—', how: g.how || '', links,
       dev: g.dev || 'Indie', devSeed: g.devSeed || '', langsTxt: langNames(g.langs), ll: Array.isArray(g.langs) ? g.langs : null, ts: g.ts,
@@ -420,7 +420,7 @@
         '<p class="pass-hint pb-ph">' + esc(t('pb_h_price')) + (wal.tg ? '' : ' ' + esc(t('pb_h_price_tg'))) + '</p>' +
         (pb.dev ? '' : fld('dev', '<input name="dev" maxlength="40" value="' + v('dev') + '">')) +
         fld('contact', '<input name="contact" maxlength="120" value="' + v('contact') + '" placeholder="@telegram / e-mail">') +
-        '<label class="pb-check"><input type="checkbox" name="age16"' + (g.age16 ? ' checked' : '') + '><span>' + esc(t('pb_f_age')) + '</span></label>' +
+        fld('age', '<div class="pb-chips">' + [0, 16, 18].map((a) => '<button type="button" class="' + ((g.age18 ? 18 : g.age16 ? 16 : 0) === a ? 'on' : '') + '" data-pbage="' + a + '">' + esc(a ? a + '+' : t('pb_age_0')) + '</button>').join('') + '</div>', 0, t('pb_h_age')) +
         '<label class="pb-check" data-f="agree"><input type="checkbox" name="agree"' + (g.agree ? ' checked' : '') + '><span>' + esc(t('pb_f_agree')) + ' *</span></label>' +
         '<p class="pb-msg" id="pbmsg" role="status">' + esc(pb.msg) + '</p>' +
         '<div class="pb-go"><button class="btn btn-w" type="button" data-pbsend' + (pb.busy ? ' disabled' : '') + '>' + esc(t('pb_send')) + '</button><button class="btn btn-o" type="button" data-pbsave' + (pb.busy ? ' disabled' : '') + '>' + esc(t('pb_save')) + '</button><button class="btn btn-o" type="button" data-pbcancel>' + esc(t('close')) + '</button></div>' +
@@ -442,7 +442,7 @@
     ['title', 'forGame', 'short', 'about', 'how', 'play', 'video', 'version', 'dev', 'contact'].forEach((k) => { const i = f.elements[k]; if (i) g[k] = i.value; });
     if (f.elements.price) { const n = Math.round(+f.elements.price.value || 0); g.price = n >= 10 ? Math.min(5000, n) : 0; }
     g.feats = (f.elements.feats ? f.elements.feats.value : '').split('\n');
-    g.age16 = !!(f.elements.age16 && f.elements.age16.checked); g.agree = !!(f.elements.agree && f.elements.agree.checked);
+    g.agree = !!(f.elements.agree && f.elements.agree.checked);
     g.links = g.links.map((l, i) => ({ k: (f.querySelector('[data-pblk="' + i + '"]') || {}).value || l.k, url: ((f.querySelector('[data-pblu="' + i + '"]') || {}).value || '').trim() }));
   }
   function prevTile() {
@@ -558,6 +558,7 @@
     if (g('[data-pbedit]')) { editGame(g('[data-pbedit]').dataset.pbedit); return true; }
     if (!pb.edit) return false;
     const G = pb.edit.g;
+    if (g('[data-pbage]')) { readForm(); const a = +g('[data-pbage]').dataset.pbage; G.age16 = a >= 16; G.age18 = a === 18; renderPublish(); return true; }
     if (g('[data-pbkind]')) { readForm(); G.kind = g('[data-pbkind]').dataset.pbkind; renderPublish(); return true; }
     if (g('[data-pbchip]')) { readForm(); const b = g('[data-pbchip]'), arr = G[b.dataset.pbchip], v = b.dataset.v, i = arr.indexOf(v);
       if (i >= 0) arr.splice(i, 1); else if (b.dataset.pbchip !== 'genres' || arr.length < 3) arr.push(v);
@@ -573,9 +574,23 @@
   }
 
   /* ---------- страница проекта ---------- */
+  // 7 дек (владелец: «всё можно, если 18+, как в Стиме»): игры авторов с меткой 18+ — обложка размыта, страница после «Мне есть 18»
+  let adultMem = false;
+  function adultOk() { if (adultMem) return true; try { return localStorage.getItem('yg_18') === '1'; } catch (e) { return false; } }
+  function askAdult(yes) {
+    const old = $('#agegate'); if (old) old.remove();
+    const d = document.createElement('div'); d.id = 'agegate'; d.className = 'agegate'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
+    d.innerHTML = '<div class="agebox pxc"><b class="tag age">18+</b><h3>' + esc(t('ag_t')) + '</h3><p>' + esc(t('ag_d')) + '</p><div class="pb-go"><button class="btn btn-w" type="button" data-ageyes>' + esc(t('ag_yes')) + '</button><button class="btn btn-o" type="button" data-ageno>' + esc(t('ag_no')) + '</button></div></div>';
+    d.addEventListener('click', (e) => {
+      if (e.target.closest('[data-ageyes]')) { adultMem = true; try { localStorage.setItem('yg_18', '1'); } catch (x) {} d.remove(); renderGrid(); observe(); yes(); }
+      else if (e.target.closest('[data-ageno]') || e.target === d) { d.remove(); if (/^#u-/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
+    });
+    document.body.appendChild(d); const b = d.querySelector('[data-ageyes]'); if (b) b.focus();
+  }
   function openSheet(id, push) {
     const p = P(id);
     if (!p) return;
+    if (p.age18 && !adultOk() && !p.preview) return askAdult(() => openSheet(id, push));
     const list = p.shotsByLang ? (p.shotsByLang[lang] || (CIS_L.indexOf(lang) >= 0 ? p.shotsByLang.ru : p.shotsByLang.en)) : p.shots;   // скриншотов на языке нет — русские для СНГ, иначе английские (нет английских — без скриншотов)
     const shots = list && list.length ? list : null;
     const card = $('#sheetcard');
@@ -1413,7 +1428,7 @@
     if (g('[data-mlstep]')) { const e = $('#mlemail'); if (e) ml.email = e.value.trim(); mailStep(g('[data-mlstep]').dataset.mlstep); return; }
     if (g('[data-mleye]')) { const p = $('#mlpass'); if (p) p.type = p.type === 'password' ? 'text' : 'password'; return; }
     if (g('[data-mailadd]')) { ml.step = 'reg'; openLogin(); return; }
-    if (g('[data-greport]')) { const box = $('#grep'); if (box) { box.hidden = !box.hidden; box.innerHTML = '<p class="pass-hint">' + esc(t('g_rep_q')) + '</p><div class="g-reps">' + ['virus', 'adult', 'steal', 'broken', 'scam', 'other'].map((k) => '<button type="button" class="btn btn-o" data-grep="' + k + '">' + esc(t('g_rep_' + k)) + '</button>').join('') + '</div>'; } return; }
+    if (g('[data-greport]')) { const box = $('#grep'); if (box) { box.hidden = !box.hidden; box.innerHTML = '<p class="pass-hint">' + esc(t('g_rep_q')) + '</p><div class="g-reps">' + ['virus', 'adult', 'steal', 'broken', 'scam', 'other'].filter((k) => !(k === 'adult' && (P(location.hash.slice(1)) || {}).age18)).map((k) => '<button type="button" class="btn btn-o" data-grep="' + k + '">' + esc(t('g_rep_' + k)) + '</button>').join('') + '</div>'; } return; }
     if (g('[data-grep]')) { greport(location.hash.slice(1), g('[data-grep]').dataset.grep); return; }
     if (g('[data-wish]')) { toggleWish(g('[data-wish]').dataset.wish); return; }
     if (g('[data-sponsor]') || g('[data-topup]')) { becomeSponsor(); return; }
