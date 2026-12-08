@@ -60,6 +60,11 @@ public class MainActivity extends Activity {
     private final Set<String> alerted = new HashSet<>();
     private SharedPreferences prefs;
     private boolean busyGps = false;
+    private boolean darkMode;
+    private int cBg, cCard, cText, cGrey, cBad, cBadText;
+    // трафік: key -> {день(yyyymmdd), ↓день, ↑день, місяць(yyyymm), ↓міс, ↑міс}
+    private final Map<String, double[]> traffic = new HashMap<>();
+    private long lastTrafficSave = 0;
 
     // ---------- UI ----------
     private float dp;
@@ -86,14 +91,18 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         dp = getResources().getDisplayMetrics().density;
         prefs = getSharedPreferences("devices", MODE_PRIVATE);
-        int grey = Color.rgb(110,115,125), dark = Color.rgb(25,28,35);
+        darkMode = prefs.getBoolean("dark", false); GraphView.dark = darkMode;
+        if (darkMode) { cBg = Color.rgb(24,26,31); cCard = Color.rgb(34,37,44); cText = Color.rgb(230,232,236); cGrey = Color.rgb(150,156,166); cBad = Color.rgb(90,30,34); cBadText = Color.rgb(255,170,170); }
+        else { cBg = Color.rgb(244,245,248); cCard = Color.WHITE; cText = Color.rgb(25,28,35); cGrey = Color.rgb(110,115,125); cBad = Color.rgb(255,228,228); cBadText = Color.rgb(150,0,0); }
+        if (darkMode) getWindow().setStatusBarColor(cBg);
+        int grey = cGrey, dark = cText;
 
-        ScrollView sv = new ScrollView(this); sv.setBackgroundColor(Color.rgb(244,245,248));
+        ScrollView sv = new ScrollView(this); sv.setBackgroundColor(cBg);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(px(12), px(12), px(12), px(24)); sv.addView(root);
 
         // картка стану
-        LinearLayout c1 = new LinearLayout(this); c1.setOrientation(LinearLayout.VERTICAL); c1.setBackground(card(Color.WHITE)); c1.setPadding(px(14), px(12), px(14), px(12));
+        LinearLayout c1 = new LinearLayout(this); c1.setOrientation(LinearLayout.VERTICAL); c1.setBackground(card(cCard)); c1.setPadding(px(14), px(12), px(14), px(12));
         tState = tv(26, grey, true); c1.addView(tState);
         LinearLayout r1 = new LinearLayout(this);
         tPing = tv(20, dark, true); tDrop = tv(20, dark, true);
@@ -110,6 +119,11 @@ public class MainActivity extends Activity {
         bGps = new Button(this); bGps.setText("GPS: ..."); bGps.setAllCaps(false); bGps.setOnClickListener(v -> toggleGps());
         gr.addView(tGps); gr.addView(bGps); c1.addView(gr);
         tAlerts = tv(14, Color.rgb(200,120,0), false); c1.addView(tAlerts);
+        LinearLayout br = new LinearLayout(this);
+        Button bMap = new Button(this); bMap.setText("Карта перешкод"); bMap.setAllCaps(false); bMap.setOnClickListener(v -> showObstructionMap());
+        Button bTheme = new Button(this); bTheme.setText(darkMode ? "Світла тема" : "Темна тема"); bTheme.setAllCaps(false);
+        bTheme.setOnClickListener(v -> { prefs.edit().putBoolean("dark", !darkMode).apply(); recreate(); });
+        br.addView(bMap); br.addView(bTheme); c1.addView(br);
         root.addView(c1);
 
         // графік
@@ -131,7 +145,7 @@ public class MainActivity extends Activity {
         root.addView(bAll);
         HorizontalScrollView hs = new HorizontalScrollView(this);
         sortRow = new LinearLayout(this); hs.addView(sortRow); root.addView(hs);
-        String[] sorts = { "Статус", "Ім'я", "IP", "▼ Швидкість", "▲ Швидкість", "Підключення" };
+        String[] sorts = { "Статус", "Ім'я", "IP", "▼ Швидкість", "▲ Швидкість", "Підключення", "Трафік за місяць" };
         for (int i = 0; i < sorts.length; i++) {
             final int m = i; TextView ch = tv(14, dark, false); ch.setText(sorts[i]);
             ch.setPadding(px(12), px(6), px(12), px(6));
@@ -248,6 +262,7 @@ public class MainActivity extends Activity {
                     double dt = (now - p[2]) / 1000.0;
                     if (dt > 0.5 && d.rx >= p[0] && d.tx >= p[1]) {
                         d.down = (float) ((d.tx - p[1]) * 8.0 / dt / 1e6); d.up = (float) ((d.rx - p[0]) * 8.0 / dt / 1e6);
+                        addTraffic(d.key, d.tx - p[1], d.rx - p[0]);
                         List<float[]> h = devHist.computeIfAbsent(d.key, k -> new ArrayList<>());
                         h.add(new float[]{ d.down, d.up }); if (h.size() > 120) h.remove(0);
                     }
@@ -255,8 +270,59 @@ public class MainActivity extends Activity {
                 prevBytes.put(d.key, new long[]{ d.rx, d.tx, now });
             }
             devHist.keySet().retainAll(seen);
+            if (now - lastTrafficSave > 30000) { saveTraffic(); lastTrafficSave = now; }
             devs = list;
         }
+    }
+
+    // ---------- трафік ----------
+    private static long[] todayMon() { java.util.Calendar c = java.util.Calendar.getInstance(); long d = c.get(java.util.Calendar.YEAR) * 10000L + (c.get(java.util.Calendar.MONTH) + 1) * 100 + c.get(java.util.Calendar.DAY_OF_MONTH); return new long[]{ d, d / 100 }; }
+    private double[] traf(String key) {   // викликати під lock
+        double[] t = traffic.get(key);
+        if (t == null) {
+            t = new double[6];
+            String s = prefs.getString("tr:" + key, null);
+            if (s != null) { String[] p = s.split(","); for (int i = 0; i < 6 && i < p.length; i++) try { t[i] = Double.parseDouble(p[i]); } catch (Exception ignored) { } }
+            traffic.put(key, t);
+        }
+        long[] tm = todayMon();
+        if ((long) t[0] != tm[0]) { t[0] = tm[0]; t[1] = 0; t[2] = 0; }
+        if ((long) t[3] != tm[1]) { t[3] = tm[1]; t[4] = 0; t[5] = 0; }
+        return t;
+    }
+    private void addTraffic(String key, double down, double up) { double[] t = traf(key); t[1] += down; t[2] += up; t[4] += down; t[5] += up; }
+    private void saveTraffic() {
+        SharedPreferences.Editor e = prefs.edit();
+        for (Map.Entry<String, double[]> x : traffic.entrySet()) { double[] t = x.getValue(); e.putString("tr:" + x.getKey(), (long) t[0] + "," + t[1] + "," + t[2] + "," + (long) t[3] + "," + t[4] + "," + t[5]); }
+        e.apply();
+    }
+    @Override protected void onStop() { super.onStop(); synchronized (lock) { saveTraffic(); } }
+    private static String gb(double bytes) { double g = bytes / 1e9; return g < 0.0005 ? "0 ГБ" : String.format(Locale.US, g < 10 ? "%.2f ГБ" : "%.1f ГБ", g); }
+
+    // ---------- карта перешкод ----------
+    private void showObstructionMap() {
+        ObstructionView v = new ObstructionView(this);
+        TextView legend = tv(13, cText, false);
+        legend.setText("■ синє — чисте небо, сигнал проходить\n■ червоне — перешкода (дерево, стіна, дах)\n■ сіре — тарілка ще не бачила цю ділянку");
+        legend.setPadding(px(16), px(8), px(16), px(8));
+        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setBackgroundColor(cBg);
+        box.addView(v); box.addView(legend);
+        new AlertDialog.Builder(this).setTitle("Карта перешкод").setView(box).setPositiveButton("Закрити", null).show();
+        new Thread(() -> {
+            try {
+                Proto om = Proto.parse(Net.grpcWeb(Net.DISH, 9201, Proto.request(Proto.REQ_OBSTRUCTION_MAP))).msg(2008);
+                if (om == null) throw new Exception("тарілка не віддала карту");
+                int rows = (int) om.u(1), cols = (int) om.u(2), frame = (int) om.u(6);
+                List<Float> vals = new ArrayList<>();
+                for (Proto.F f : om.all(3)) {
+                    if (f.wt == 2) { java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(f.b).order(java.nio.ByteOrder.LITTLE_ENDIAN); while (bb.remaining() >= 4) vals.add(bb.getFloat()); }
+                    else if (f.wt == 5) vals.add(Float.intBitsToFloat((int) f.v));
+                }
+                if (rows <= 0 || rows * cols != vals.size()) throw new Exception("карта ще не накопичена тарілкою");
+                float[] arr = new float[vals.size()]; for (int i = 0; i < arr.length; i++) arr[i] = vals.get(i);
+                ui.post(() -> v.set(arr, rows, cols, frame));
+            } catch (Exception e) { String m = "Не вдалося: " + e.getMessage(); ui.post(() -> v.error(m)); }
+        }).start();
     }
 
     // ---------- дії ----------
@@ -316,7 +382,7 @@ public class MainActivity extends Activity {
                 if (selTitle == null) selectedKey = null;
             }
         }
-        int grey = Color.rgb(110,115,125), dark = Color.rgb(25,28,35), red = Color.rgb(200,30,30), green = Color.rgb(20,150,60);
+        int grey = cGrey, dark = cText, red = Color.rgb(220,50,50), green = Color.rgb(30,160,70);
         if (!s.ok) { tState.setText("Тарілка не відповідає"); tState.setTextColor(red); tPing.setText("—"); tDrop.setText("—"); tDown.setText("—"); tUp.setText("—");
                      tObstr.setText("Підключіться до Wi-Fi Starlink (" + s.err + ")"); tUptime.setText(""); tSignal.setText(""); tGps.setText(""); }
         else {
@@ -349,6 +415,7 @@ public class MainActivity extends Activity {
                 case 3: r = -Float.compare(a.down, b.down); break;
                 case 4: r = -Float.compare(a.up, b.up); break;
                 case 5: r = a.iface.compareTo(b.iface); break;
+                case 6: { double ta, tb; synchronized (lock) { double[] x = traf(a.key), y = traf(b.key); ta = x[4] + x[5]; tb = y[4] + y[5]; } r = -Double.compare(ta, tb); break; }
                 default: r = Boolean.compare(trusted(a), trusted(b)); if (r == 0) r = Integer.compare(ipNum(a.ip), ipNum(b.ip)); return asc ? r : -r;
             }
             if (r == 0) r = Integer.compare(ipNum(a.ip), ipNum(b.ip));
@@ -356,30 +423,34 @@ public class MainActivity extends Activity {
         });
         for (int i = 0; i < sortRow.getChildCount(); i++) {
             TextView ch = (TextView) sortRow.getChildAt(i);
-            ch.setBackground(card(i == sm ? Color.rgb(30,110,220) : Color.WHITE));
+            ch.setBackground(card(i == sm ? Color.rgb(30,110,220) : cCard));
             ch.setTextColor(i == sm ? Color.WHITE : dark);
         }
 
-        int unknown = 0;
+        int unknown = 0; double totalToday = 0;
         list.removeAllViews();
         List<String> newcomers = new ArrayList<>();
         for (Dev d : ds) {
             boolean t = trusted(d);
             if (!t) { unknown++; if (!alerted.contains(d.key)) { alerted.add(d.key); newcomers.add(shown(d)); } }
             LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.VERTICAL);
-            row.setBackground(card(t ? Color.WHITE : Color.rgb(255,228,228)));
-            if (d.key.equals(selectedKey)) { GradientDrawable g = card(t ? Color.WHITE : Color.rgb(255,228,228)); g.setStroke(px(2), Color.rgb(30,110,220)); row.setBackground(g); }
+            row.setBackground(card(t ? cCard : cBad));
+            if (d.key.equals(selectedKey)) { GradientDrawable g = card(t ? cCard : cBad); g.setStroke(px(2), Color.rgb(30,110,220)); row.setBackground(g); }
             row.setPadding(px(12), px(8), px(12), px(8));
             LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); rl.topMargin = px(8);
             row.setLayoutParams(rl);
             LinearLayout top = new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
-            TextView nm = tv(16, t ? dark : Color.rgb(150,0,0), true); nm.setText((t ? "✔ " : "⚠ ") + shown(d));
+            TextView nm = tv(16, t ? dark : cBadText, true); nm.setText((t ? "✔ " : "⚠ ") + shown(d));
             nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
             TextView sp = tv(14, dark, false); sp.setText("▼" + (d.down < 0 ? "—" : String.format(Locale.US, "%.2f", d.down)) + "  ▲" + (d.up < 0 ? "—" : String.format(Locale.US, "%.2f", d.up)));
             top.addView(nm); top.addView(sp); row.addView(top);
             TextView info = tv(13, grey, false);
             info.setText(d.ip + "  •  " + d.iface + (d.signal != 0 ? ", " + d.signal + " дБм" : "") + "  •  " + d.mac);
             row.addView(info);
+            double[] tr; synchronized (lock) { tr = traf(d.key).clone(); }
+            totalToday += tr[1] + tr[2];
+            TextView tinfo = tv(13, grey, false); tinfo.setText("Сьогодні: " + gb(tr[1] + tr[2]) + "  •  За місяць: " + gb(tr[4] + tr[5]) + "  (▼" + gb(tr[4]) + " ▲" + gb(tr[5]) + ")");
+            row.addView(tinfo);
             GraphView mini = new GraphView(this, true);
             List<float[]> h; synchronized (lock) { List<float[]> x = devHist.get(d.key); h = x == null ? new ArrayList<>() : new ArrayList<>(x); }
             mini.set(h, 120, "");
@@ -391,7 +462,7 @@ public class MainActivity extends Activity {
         }
         tUnknown.setText(ds.isEmpty() ? "Пристрої" : unknown > 0 ? "⚠ Невідомих пристроїв: " + unknown + " з " + ds.size() : "✔ Усі " + ds.size() + " пристроїв — ваші");
         tUnknown.setTextColor(unknown > 0 ? red : dark);
-        tRouter.setText(rs + "\nНатисніть пристрій — його графік, утримуйте — дії.");
+        tRouter.setText(rs + "\nСьогодні вся мережа: " + gb(totalToday) + "\nНатисніть пристрій — його графік, утримуйте — дії.");
         tRouter.setTextColor(rs.startsWith("✔") ? green : grey);
         if (!newcomers.isEmpty() && prefs.getBoolean("seenBefore", false))
             Toast.makeText(this, "Новий невідомий пристрій: " + newcomers.get(0), Toast.LENGTH_LONG).show();

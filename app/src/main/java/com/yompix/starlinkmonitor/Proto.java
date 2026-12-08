@@ -47,9 +47,9 @@ final class Proto {
     byte[] bytes(int f) { F x = get(f); return x == null ? null : x.b; }
 
     // ---------- запити ----------
-    // БЕЗПЕКА: дозволені лише get_status (1004), wifi_get_clients (3002) і dish_inhibit_gps (2014).
+    // БЕЗПЕКА: дозволені лише get_status (1004), wifi_get_clients (3002), dish_get_obstruction_map (2008) і dish_inhibit_gps (2014).
     // (1001 = reboot — ніколи не надсилається.) Номери звірено з описами протоколу, отриманими з самої тарілки.
-    static final int REQ_GET_STATUS = 1004, REQ_WIFI_GET_CLIENTS = 3002, REQ_INHIBIT_GPS = 2014;
+    static final int REQ_GET_STATUS = 1004, REQ_WIFI_GET_CLIENTS = 3002, REQ_INHIBIT_GPS = 2014, REQ_OBSTRUCTION_MAP = 2008;
 
     private static void putVar(ByteArrayOutputStream o, long v) { while ((v & ~0x7fL) != 0) { o.write((int) ((v & 0x7f) | 0x80)); v >>>= 7; } o.write((int) v); }
     private static byte[] frame(byte[] r) {
@@ -58,7 +58,7 @@ final class Proto {
         o.write(r, 0, r.length); return o.toByteArray();
     }
     static byte[] request(int field) {
-        if (field != REQ_GET_STATUS && field != REQ_WIFI_GET_CLIENTS) throw new IllegalArgumentException("заборонена команда");
+        if (field != REQ_GET_STATUS && field != REQ_WIFI_GET_CLIENTS && field != REQ_OBSTRUCTION_MAP) throw new IllegalArgumentException("заборонена команда");
         ByteArrayOutputStream r = new ByteArrayOutputStream();
         putVar(r, (1 << 3)); putVar(r, 1);
         putVar(r, ((long) field << 3) | 2); putVar(r, 0);
