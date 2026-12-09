@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
         long uptime; int snrOk = -1; boolean gpsKnown, gpsInhibit, gpsValid; int gpsSats; String alerts = "";
     }
     static final class Dev {
-        String key, mac, ip, name, iface = "—"; int signal; boolean hasBytes; long rx, tx;
+        String key, oldKey, mac, ip, name, iface = "—"; int signal; boolean hasBytes; long rx, tx;
         float down = -1, up = -1;
     }
 
@@ -65,6 +65,9 @@ public class MainActivity extends Activity {
     // трафік: key -> {день(yyyymmdd), ↓день, ↑день, місяць(yyyymm), ↓міс, ↑міс}
     private final Map<String, double[]> traffic = new HashMap<>();
     private long lastTrafficSave = 0;
+    private volatile boolean syncSoon = true;
+    private long lastSync = 0;
+    private String syncStatus = "";
 
     // ---------- UI ----------
     private float dp;
@@ -84,15 +87,30 @@ public class MainActivity extends Activity {
         l.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1)); return l;
     }
     private GradientDrawable card(int color) {
-        GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(px(12)); return g;
+        GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(px(16));
+        if (darkMode) g.setStroke(px(1), Color.rgb(40,43,50));
+        return g;
     }
+    /** Кнопка-«пігулка» як у застосунку Starlink */
+    private Button pill(String text, boolean primary, View.OnClickListener l) {
+        Button b = new Button(this); b.setText(text); b.setAllCaps(false); b.setTextSize(14);
+        GradientDrawable g = new GradientDrawable(); g.setCornerRadius(px(22));
+        if (primary) { g.setColor(darkMode ? Color.rgb(240,242,245) : Color.rgb(20,22,26)); b.setTextColor(darkMode ? Color.rgb(10,10,12) : Color.WHITE); }
+        else { g.setColor(cCard); g.setStroke(px(1), darkMode ? Color.rgb(52,56,64) : Color.rgb(210,214,220)); b.setTextColor(cText); }
+        b.setBackground(g); b.setStateListAnimator(null);
+        b.setPadding(px(16), 0, px(16), 0); b.setMinHeight(px(40)); b.setMinimumHeight(px(40));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(42)); lp.rightMargin = px(8); lp.topMargin = px(8);
+        b.setLayoutParams(lp); b.setOnClickListener(l);
+        return b;
+    }
+    private TextView label(String t) { TextView v = tv(11, cGrey, true); v.setText(t.toUpperCase(Locale.getDefault())); v.setLetterSpacing(0.08f); return v; }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         dp = getResources().getDisplayMetrics().density;
         prefs = getSharedPreferences("devices", MODE_PRIVATE);
-        darkMode = prefs.getBoolean("dark", false); GraphView.dark = darkMode;
-        if (darkMode) { cBg = Color.rgb(24,26,31); cCard = Color.rgb(34,37,44); cText = Color.rgb(230,232,236); cGrey = Color.rgb(150,156,166); cBad = Color.rgb(90,30,34); cBadText = Color.rgb(255,170,170); }
+        darkMode = prefs.getBoolean("dark", true); GraphView.dark = darkMode;
+        if (darkMode) { cBg = Color.rgb(8,9,11); cCard = Color.rgb(22,24,28); cText = Color.rgb(240,242,245); cGrey = Color.rgb(138,143,152); cBad = Color.rgb(70,22,26); cBadText = Color.rgb(255,150,150); }
         else { cBg = Color.rgb(244,245,248); cCard = Color.WHITE; cText = Color.rgb(25,28,35); cGrey = Color.rgb(110,115,125); cBad = Color.rgb(255,228,228); cBadText = Color.rgb(150,0,0); }
         if (darkMode) getWindow().setStatusBarColor(cBg);
         int grey = cGrey, dark = cText;
@@ -103,27 +121,28 @@ public class MainActivity extends Activity {
 
         // картка стану
         LinearLayout c1 = new LinearLayout(this); c1.setOrientation(LinearLayout.VERTICAL); c1.setBackground(card(cCard)); c1.setPadding(px(14), px(12), px(14), px(12));
-        tState = tv(26, grey, true); c1.addView(tState);
+        tState = tv(28, grey, false); tState.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); c1.addView(tState);
         LinearLayout r1 = new LinearLayout(this);
-        tPing = tv(20, dark, true); tDrop = tv(20, dark, true);
-        TextView lp = tv(13, grey, false); lp.setText("Пінг"); TextView ld = tv(13, grey, false); ld.setText("Втрати пакетів");
+        tPing = tv(24, dark, false); tDrop = tv(24, dark, false);
+        TextView lp = label("Пінг"); TextView ld = label("Втрати пакетів");
         r1.addView(col(lp, tPing)); r1.addView(col(ld, tDrop)); c1.addView(r1);
         LinearLayout r2 = new LinearLayout(this);
-        tDown = tv(20, dark, true); tUp = tv(20, dark, true);
-        TextView l1 = tv(13, Color.rgb(30,110,220), false); l1.setText("▼ Завантаження"); TextView l2 = tv(13, Color.rgb(20,150,90), false); l2.setText("▲ Віддача");
+        tDown = tv(24, dark, false); tUp = tv(24, dark, false);
+        TextView l1 = label("▼ Завантаження"); l1.setTextColor(Color.rgb(61,139,253)); TextView l2 = label("▲ Віддача"); l2.setTextColor(Color.rgb(52,199,120));
         r2.addView(col(l1, tDown)); r2.addView(col(l2, tUp)); c1.addView(r2);
         tObstr = tv(14, dark, false); tUptime = tv(14, dark, false); tSignal = tv(14, dark, false);
         c1.addView(tObstr); c1.addView(tUptime); c1.addView(tSignal);
         LinearLayout gr = new LinearLayout(this); gr.setGravity(Gravity.CENTER_VERTICAL);
         tGps = tv(14, dark, false); tGps.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        bGps = new Button(this); bGps.setText("GPS: ..."); bGps.setAllCaps(false); bGps.setOnClickListener(v -> toggleGps());
+        bGps = pill("GPS: ...", false, v -> toggleGps());
         gr.addView(tGps); gr.addView(bGps); c1.addView(gr);
         tAlerts = tv(14, Color.rgb(200,120,0), false); c1.addView(tAlerts);
         LinearLayout br = new LinearLayout(this);
-        Button bMap = new Button(this); bMap.setText("Карта перешкод"); bMap.setAllCaps(false); bMap.setOnClickListener(v -> showObstructionMap());
-        Button bTheme = new Button(this); bTheme.setText(darkMode ? "Світла тема" : "Темна тема"); bTheme.setAllCaps(false);
-        bTheme.setOnClickListener(v -> { prefs.edit().putBoolean("dark", !darkMode).apply(); recreate(); });
-        br.addView(bMap); br.addView(bTheme); c1.addView(br);
+        Button bMap = pill("Карта перешкод", false, v -> showObstructionMap());
+        Button bSync = pill("Синхронізація з ПК", false, v -> pairDialog());
+        Button bTheme = pill(darkMode ? "Світла тема" : "Темна тема", false, v -> { prefs.edit().putBoolean("dark", !darkMode).apply(); recreate(); });
+        HorizontalScrollView bs = new HorizontalScrollView(this); bs.setHorizontalScrollBarEnabled(false);
+        br.addView(bMap); br.addView(bSync); br.addView(bTheme); bs.addView(br); c1.addView(bs);
         root.addView(c1);
 
         // графік
@@ -131,16 +150,16 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(190)); gp.topMargin = px(10);
         graph.setLayoutParams(gp); graph.setOnClickListener(v -> { selectedKey = null; render(); });
         root.addView(graph);
-        bTotal = new Button(this); bTotal.setText("◀ Загальний графік"); bTotal.setAllCaps(false); bTotal.setVisibility(View.GONE);
+        bTotal = pill("◀  Загальний графік", false, null); bTotal.setVisibility(View.GONE);
         bTotal.setOnClickListener(v -> { selectedKey = null; render(); }); root.addView(bTotal);
 
         // пристрої
         tUnknown = tv(18, dark, true); tUnknown.setPadding(0, px(12), 0, 0); root.addView(tUnknown);
         tRouter = tv(13, grey, false); root.addView(tRouter);
-        bAll = new Button(this); bAll.setText("Усі, що зараз у мережі, — мої"); bAll.setAllCaps(false);
+        bAll = pill("Усі в мережі — мої", true, null);
         bAll.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Підтвердження")
                 .setMessage("Позначити ВСІ пристрої, які зараз у мережі, як ваші?\nРобіть це, лише коли впевнені, що чужих немає.")
-                .setPositiveButton("Так", (d, w) -> { SharedPreferences.Editor e = prefs.edit(); synchronized (lock) { for (Dev x : devs) e.putBoolean("t:" + x.key, true); } e.apply(); render(); })
+                .setPositiveButton("Так", (d, w) -> { List<Dev> all; synchronized (lock) { all = new ArrayList<>(devs); } for (Dev x : all) setLabel(x, nick(x), true); render(); })
                 .setNegativeButton("Ні", null).show());
         root.addView(bAll);
         HorizontalScrollView hs = new HorizontalScrollView(this);
@@ -168,6 +187,7 @@ public class MainActivity extends Activity {
         while (running) {
             pollStatus();
             if (tick % 3 == 0 && routerFails < 3) pollRouter();
+            if (!prefs.getString("pairCode", "").isEmpty() && (syncSoon || System.currentTimeMillis() - lastSync > 30000)) { syncSoon = false; lastSync = System.currentTimeMillis(); syncWithPc(); }
             ui.post(this::render);
             tick++;
             for (int i = 0; i < 20 && running; i++) try { Thread.sleep(100); } catch (InterruptedException e) { return; }
@@ -247,7 +267,8 @@ public class MainActivity extends Activity {
             Proto rxs = c.msg(5), txs = c.msg(6);
             if (rxs != null && txs != null) { d.rx = rxs.u(1); d.tx = txs.u(1); d.hasBytes = true; }
             else if (c.has(13) && c.has(14)) { d.rx = c.u(13); d.tx = c.u(14); d.hasBytes = true; }
-            d.key = d.mac + "|" + (d.name.isEmpty() ? d.ip : d.name);
+            d.oldKey = d.mac + "|" + (d.name.isEmpty() ? d.ip : d.name);
+            d.key = (d.mac.length() >= 8 ? d.mac.substring(0, 8) : d.mac).toLowerCase(Locale.US) + "|" + (d.name.isEmpty() ? d.ip : d.name).toLowerCase(Locale.US);
             list.add(d);
         }
         synchronized (lock) {
@@ -325,9 +346,77 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    // ---------- синхронізація підписів з ПК (порт 47810, код з програми на ПК) ----------
+    private static String http(String ip, String method, String path, String code, String body) throws Exception {
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://" + ip + ":47810" + path).openConnection();
+        c.setConnectTimeout(700); c.setReadTimeout(3000); c.setRequestMethod(method);
+        if (code != null) c.setRequestProperty("X-Code", code);
+        if (body != null) { byte[] b = body.getBytes(java.nio.charset.StandardCharsets.UTF_8); c.setDoOutput(true); c.setFixedLengthStreamingMode(b.length); try (java.io.OutputStream o = c.getOutputStream()) { o.write(b); } }
+        int rc = c.getResponseCode();
+        if (rc == 401) throw new Exception("невірний код");
+        if (rc != 200) throw new Exception("HTTP " + rc);
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[4096]; int n;
+        try (java.io.InputStream in = c.getInputStream()) { while ((n = in.read(buf)) > 0) o.write(buf, 0, n); }
+        return new String(o.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+    }
+    private String findPc() {
+        String cached = prefs.getString("pcIp", "");
+        if (!cached.isEmpty()) try { if (http(cached, "GET", "/hello", null, null).startsWith("STARLINKMON")) return cached; } catch (Exception ignored) { }
+        List<String> ips = new ArrayList<>(); synchronized (lock) { for (Dev d : devs) if (!d.ip.isEmpty()) ips.add(d.ip); }
+        final String[] found = { null };
+        List<Thread> ts = new ArrayList<>();
+        for (String ip : ips) {
+            Thread t = new Thread(() -> { try { if (found[0] == null && http(ip, "GET", "/hello", null, null).startsWith("STARLINKMON")) found[0] = ip; } catch (Exception ignored) { } });
+            ts.add(t); t.start();
+        }
+        for (Thread t : ts) try { t.join(4000); } catch (InterruptedException ignored) { }
+        if (found[0] != null) prefs.edit().putString("pcIp", found[0]).apply();
+        return found[0];
+    }
+    private void syncWithPc() {
+        String code = prefs.getString("pairCode", "");
+        try {
+            String pc = findPc();
+            if (pc == null) throw new Exception("ПК з програмою не знайдено в мережі");
+            StringBuilder sb = new StringBuilder();
+            for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
+                if (!e.getKey().startsWith("ts:")) continue;
+                String k = e.getKey().substring(3);
+                String n = prefs.getString("n:" + k, "").replace('\t', ' ').replace('\n', ' ');
+                sb.append(k).append('\t').append(n).append('\t').append(prefs.getBoolean("t:" + k, false) ? "1" : "0").append('\t').append(prefs.getLong("ts:" + k, 0)).append('\n');
+            }
+            String resp = http(pc, "POST", "/sync", code, sb.toString());
+            SharedPreferences.Editor ed = prefs.edit(); int changed = 0;
+            for (String line : resp.split("\n")) {
+                String[] p = line.split("\t", -1); if (p.length < 4) continue;
+                long ts; try { ts = Long.parseLong(p[3].trim()); } catch (Exception ex) { continue; }
+                if (ts > prefs.getLong("ts:" + p[0], 0)) { ed.putString("n:" + p[0], p[1]).putBoolean("t:" + p[0], p[2].equals("1")).putLong("ts:" + p[0], ts); changed++; }
+            }
+            ed.apply();
+            String time = new java.text.SimpleDateFormat("HH:mm", Locale.US).format(new java.util.Date());
+            synchronized (lock) { syncStatus = "✔ Синхронізовано з ПК (" + pc + ") о " + time + (changed > 0 ? ", оновлено " + changed : ""); }
+        } catch (Exception e) {
+            if (e.getMessage() != null && e.getMessage().contains("код")) prefs.edit().remove("pcIp").apply();
+            synchronized (lock) { syncStatus = "Синхронізація з ПК: " + e.getMessage(); }
+        }
+    }
+    private void pairDialog() {
+        EditText e = new EditText(this); e.setInputType(InputType.TYPE_CLASS_NUMBER); e.setHint("6 цифр"); e.setText(prefs.getString("pairCode", ""));
+        new AlertDialog.Builder(this).setTitle("Синхронізація з ПК")
+            .setMessage("На комп'ютері: Starlink Monitor → «☰ Меню» → «Синхронізація з телефоном». Введіть код, який там показано. Телефон і ПК мають бути в мережі Starlink.")
+            .setView(e)
+            .setPositiveButton("Зберегти", (a, b) -> { prefs.edit().putString("pairCode", e.getText().toString().trim()).remove("pcIp").apply(); syncSoon = true; })
+            .setNegativeButton("Скасувати", null).show();
+    }
+
     // ---------- дії ----------
-    private boolean trusted(Dev d) { return prefs.getBoolean("t:" + d.key, false); }
-    private String nick(Dev d) { return prefs.getString("n:" + d.key, ""); }
+    // Підписи зберігаються під ключем «перші 3 байти MAC + ім'я від роутера» — так само, як на ПК.
+    private boolean trusted(Dev d) { return prefs.contains("t:" + d.key) ? prefs.getBoolean("t:" + d.key, false) : prefs.getBoolean("t:" + d.oldKey, false); }
+    private String nick(Dev d) { return prefs.contains("n:" + d.key) ? prefs.getString("n:" + d.key, "") : prefs.getString("n:" + d.oldKey, ""); }
+    private void setLabel(Dev d, String nick, boolean trusted) {
+        prefs.edit().putString("n:" + d.key, nick).putBoolean("t:" + d.key, trusted).putLong("ts:" + d.key, System.currentTimeMillis()).apply();
+        syncSoon = true;
+    }
     private String shown(Dev d) { String n = nick(d); return !n.isEmpty() ? n : !d.name.isEmpty() ? d.name : "(ім'я невідоме)"; }
 
     private void toggleGps() {
@@ -358,11 +447,11 @@ public class MainActivity extends Activity {
         boolean t = trusted(d);
         String[] items = { t ? "Позначити як невідоме" : "✔ Це мій пристрій", "Дати своє ім'я...", "Показати графік" };
         new AlertDialog.Builder(this).setTitle(shown(d) + "  " + d.ip).setItems(items, (dlg, w) -> {
-            if (w == 0) { prefs.edit().putBoolean("t:" + d.key, !t).apply(); render(); }
+            if (w == 0) { setLabel(d, nick(d), !t); render(); }
             else if (w == 1) {
                 EditText e = new EditText(this); e.setInputType(InputType.TYPE_CLASS_TEXT); e.setText(nick(d));
                 new AlertDialog.Builder(this).setTitle("Ім'я пристрою").setView(e)
-                    .setPositiveButton("Зберегти", (a, b) -> { prefs.edit().putString("n:" + d.key, e.getText().toString().trim()).apply(); render(); })
+                    .setPositiveButton("Зберегти", (a, b) -> { setLabel(d, e.getText().toString().trim(), trusted(d)); render(); })
                     .setNegativeButton("Скасувати", null).show();
             } else { selectedKey = d.key; render(); }
         }).show();
@@ -462,7 +551,8 @@ public class MainActivity extends Activity {
         }
         tUnknown.setText(ds.isEmpty() ? "Пристрої" : unknown > 0 ? "⚠ Невідомих пристроїв: " + unknown + " з " + ds.size() : "✔ Усі " + ds.size() + " пристроїв — ваші");
         tUnknown.setTextColor(unknown > 0 ? red : dark);
-        tRouter.setText(rs + "\nСьогодні вся мережа: " + gb(totalToday) + "\nНатисніть пристрій — його графік, утримуйте — дії.");
+        String ss; synchronized (lock) { ss = syncStatus; }
+        tRouter.setText(rs + "\nСьогодні вся мережа: " + gb(totalToday) + (ss.isEmpty() ? "" : "\n" + ss) + "\nНатисніть пристрій — його графік, утримуйте — дії.");
         tRouter.setTextColor(rs.startsWith("✔") ? green : grey);
         if (!newcomers.isEmpty() && prefs.getBoolean("seenBefore", false))
             Toast.makeText(this, "Новий невідомий пристрій: " + newcomers.get(0), Toast.LENGTH_LONG).show();

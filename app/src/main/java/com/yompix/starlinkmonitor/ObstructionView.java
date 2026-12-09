@@ -22,7 +22,7 @@ final class ObstructionView extends View {
 
     @Override protected void onDraw(Canvas c) {
         boolean dark = GraphView.dark;
-        c.drawColor(dark ? Color.rgb(24,26,31) : Color.WHITE);
+        c.drawColor(dark ? Color.rgb(8,9,11) : Color.WHITE);
         int pad = (int) (26 * d), size = getWidth() - 2 * pad;
         p.setTextSize(14 * d);
         if (data != null && rows > 0 && cols > 0 && data.length == rows * cols) {

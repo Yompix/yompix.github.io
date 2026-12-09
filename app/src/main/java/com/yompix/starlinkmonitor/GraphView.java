@@ -25,14 +25,14 @@ final class GraphView extends View {
 
     @Override protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight();
-        p.setStyle(Paint.Style.FILL); p.setColor(dark ? Color.rgb(34,37,44) : mini ? Color.rgb(250,250,252) : Color.WHITE);
+        p.setStyle(Paint.Style.FILL); p.setColor(dark ? Color.rgb(22,24,28) : mini ? Color.rgb(250,250,252) : Color.WHITE);
         c.drawRect(0, 0, w, h, p);
         float top = mini ? 2 * d : 22 * d, bottom = mini ? h - 2 * d : h - 20 * d, gh = bottom - top;
         float mx = mini ? 0.5f : 1f;
         for (float[] x : data) mx = Math.max(mx, Math.max(x[0], x[1]));
         if (!mini) { float[] st = {1,2,5,10,20,50,100,200,300,500,1000}; for (float s : st) if (s >= mx) { mx = s; break; } }
         if (!mini) {
-            p.setColor(dark ? Color.rgb(52,56,64) : Color.rgb(232,234,238)); p.setStrokeWidth(1 * d);
+            p.setColor(dark ? Color.rgb(40,43,50) : Color.rgb(232,234,238)); p.setStrokeWidth(1 * d);
             for (int k = 1; k < 4; k++) { float y = top + gh * k / 4; c.drawLine(0, y, w, y, p); }
         }
         int n = data.size();
@@ -41,12 +41,12 @@ final class GraphView extends View {
             Path area = new Path(); area.moveTo(x0, bottom);
             for (int i = 0; i < n; i++) area.lineTo(x0 + step * i, bottom - gh * Math.min(data.get(i)[0], mx) / mx);
             area.lineTo(x0 + step * (n - 1), bottom); area.close();
-            p.setStyle(Paint.Style.FILL); p.setColor(dark ? Color.rgb(38,64,104) : Color.rgb(205,225,250)); c.drawPath(area, p);
+            p.setStyle(Paint.Style.FILL); p.setColor(dark ? Color.rgb(22,48,92) : Color.rgb(205,225,250)); c.drawPath(area, p);
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth((mini ? 1.2f : 2f) * d);
             for (int s = 0; s < 2; s++) {
                 Path l = new Path();
                 for (int i = 0; i < n; i++) { float x = x0 + step * i, y = bottom - gh * Math.min(data.get(i)[s], mx) / mx; if (i == 0) l.moveTo(x, y); else l.lineTo(x, y); }
-                p.setColor(s == 0 ? Color.rgb(30,110,220) : Color.rgb(20,150,90)); c.drawPath(l, p);
+                p.setColor(s == 0 ? Color.rgb(61,139,253) : Color.rgb(52,199,120)); c.drawPath(l, p);
             }
         }
         if (mini) return;
@@ -57,7 +57,7 @@ final class GraphView extends View {
         c.drawText(left, 6 * d, h - 5 * d, p);
         float rw = p.measureText("зараз"); c.drawText("зараз", w - rw - 6 * d, h - 5 * d, p);
         if (n < 2) { String m = "Збираю дані..."; c.drawText(m, (w - p.measureText(m)) / 2, top + gh / 2, p); }
-        p.setColor(Color.rgb(30,110,220)); c.drawText("▼ завантаж.", w / 2 - 95 * d, h - 5 * d, p);
-        p.setColor(Color.rgb(20,150,90)); c.drawText("▲ віддача", w / 2 + 5 * d, h - 5 * d, p);
+        p.setColor(Color.rgb(61,139,253)); c.drawText("▼ завантаж.", w / 2 - 95 * d, h - 5 * d, p);
+        p.setColor(Color.rgb(52,199,120)); c.drawText("▲ віддача", w / 2 + 5 * d, h - 5 * d, p);
     }
 }
