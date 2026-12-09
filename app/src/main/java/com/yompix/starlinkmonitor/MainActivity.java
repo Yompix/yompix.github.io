@@ -111,6 +111,12 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((th, ex) -> {
+            java.io.StringWriter sw = new java.io.StringWriter(); ex.printStackTrace(new java.io.PrintWriter(sw));
+            getSharedPreferences("devices", MODE_PRIVATE).edit().putString("lastCrash", sw.toString()).commit();
+            if (prev != null) prev.uncaughtException(th, ex);
+        });
         dp = getResources().getDisplayMetrics().density;
         prefs = getSharedPreferences("devices", MODE_PRIVATE);
         darkMode = prefs.getBoolean("dark", DESIGN); GraphView.dark = darkMode;
@@ -180,6 +186,14 @@ public class MainActivity extends Activity {
         }
         list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); root.addView(list);
         setContentView(sv);
+        String crash = prefs.getString("lastCrash", "");
+        if (!crash.isEmpty()) {
+            prefs.edit().remove("lastCrash").apply();
+            TextView ct = tv(11, cText, false); ct.setText(crash); ct.setTextIsSelectable(true); ct.setPadding(px(16), px(8), px(16), px(8));
+            ScrollView cs = new ScrollView(this); cs.addView(ct);
+            new AlertDialog.Builder(this).setTitle("Минулого разу програма впала").setMessage("Зробіть скріншот і надішліть розробнику:")
+                .setView(cs).setPositiveButton("OK", null).show();
+        }
         render();
     }
 
@@ -274,7 +288,9 @@ public class MainActivity extends Activity {
             else if (c.has(13) && c.has(14)) { d.rx = c.u(13); d.tx = c.u(14); d.hasBytes = true; }
             d.oldKey = d.mac + "|" + (d.name.isEmpty() ? d.ip : d.name);
             d.key = (d.mac.length() >= 8 ? d.mac.substring(0, 8) : d.mac).toLowerCase(Locale.US) + "|" + (d.name.isEmpty() ? d.ip : d.name).toLowerCase(Locale.US);
-            list.add(d);
+            boolean dup = false;
+            for (Dev x : list) if (x.key.equals(d.key)) { dup = true; if (!x.hasBytes && d.hasBytes) { x.hasBytes = true; x.rx = d.rx; x.tx = d.tx; } break; }
+            if (!dup) list.add(d);   // роутер іноді віддає той самий пристрій двічі
         }
         synchronized (lock) {
             routerFails = 0; routerFails = 0;
@@ -550,6 +566,7 @@ public class MainActivity extends Activity {
         Set<String> present = new HashSet<>();
         List<String> order = new ArrayList<>();
         for (Dev d : ds) {
+            if (present.contains(d.key)) continue;
             boolean t = trusted(d);
             if (!t) { unknown++; if (!alerted.contains(d.key)) { alerted.add(d.key); newcomers.add(shown(d)); } }
             Row r = rows.get(d.key);
