@@ -608,12 +608,12 @@ public class MainActivity extends Activity {
             try (java.net.ServerSocket ss = new java.net.ServerSocket(47812)) {
                 phoneServer = ss;
                 while (true) {
-                    try (Socket c = ss.accept()) {
+                    try (java.net.Socket c = ss.accept()) {
                         byte[] ab = c.getInetAddress().getAddress();
                         int o1 = ab[0] & 255, o2 = ab.length > 1 ? ab[1] & 255 : 0;
                         boolean lan = ab.length == 4 && (o1 == 192 && o2 == 168 || o1 == 10 || o1 == 172 && o2 >= 16 && o2 <= 31);
                         c.setSoTimeout(4000);
-                        java.io.InputStream in = c.getInputStream(); ByteArrayOutputStream req = new ByteArrayOutputStream(); byte[] buf = new byte[4096];
+                        java.io.InputStream in = c.getInputStream(); java.io.ByteArrayOutputStream req = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[4096];
                         int hdrEnd = -1, need = 0;
                         while (req.size() < 1000000) {
                             int n = in.read(buf); if (n <= 0) break; req.write(buf, 0, n);
@@ -641,7 +641,7 @@ public class MainActivity extends Activity {
                             }
                         } else status = "404 Not Found";
                         byte[] bb = body.getBytes(Proto.UTF8);
-                        OutputStream o = c.getOutputStream();
+                        java.io.OutputStream o = c.getOutputStream();
                         o.write(("HTTP/1.0 " + status + "\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: " + bb.length + "\r\nConnection: close\r\n\r\n").getBytes(Proto.UTF8)); o.write(bb); o.flush();
                     } catch (Exception ignored) { }
                 }
