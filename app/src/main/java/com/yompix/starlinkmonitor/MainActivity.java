@@ -540,9 +540,9 @@ public class MainActivity extends Activity {
     private Dev findDev(String key) { synchronized (lock) { for (Dev d : devs) if (d.key.equals(key)) return d; } return null; }
     private final class Bridge {
         @android.webkit.JavascriptInterface public void setLabel(String key, String nick, String tr) {
-            Dev d = findDev(key); if (d != null) setLabel(d, nick, "true".equals(tr)); ui.post(MainActivity.this::pushWeb); }
+            Dev d = findDev(key); if (d != null) MainActivity.this.setLabel(d, nick, "true".equals(tr)); ui.post(MainActivity.this::pushWeb); }
         @android.webkit.JavascriptInterface public void trustAll() {
-            List<Dev> all; synchronized (lock) { all = new ArrayList<>(devs); } for (Dev d : all) setLabel(d, nick(d), true); ui.post(MainActivity.this::pushWeb); }
+            List<Dev> all; synchronized (lock) { all = new ArrayList<>(devs); } for (Dev d : all) MainActivity.this.setLabel(d, nick(d), true); ui.post(MainActivity.this::pushWeb); }
         @android.webkit.JavascriptInterface public String getPairCode() { return prefs.getString("pairCode", ""); }
         @android.webkit.JavascriptInterface public void setPairCode(String c) { prefs.edit().putString("pairCode", c).remove("pcIp").apply(); syncSoon = true; }
         @android.webkit.JavascriptInterface public void setClassic(String v) { }
