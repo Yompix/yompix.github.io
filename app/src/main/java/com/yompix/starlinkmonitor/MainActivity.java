@@ -198,19 +198,33 @@ public class MainActivity extends Activity {
         render();
     }
 
-    @Override protected void onResume() { super.onResume(); running = true; new Thread(this::loop).start(); }
-    @Override protected void onPause() { super.onPause(); running = false; }
+    @Override protected void onResume() { super.onResume(); running = true; gen++; new Thread(this::loop).start(); }
+    @Override protected void onPause() { super.onPause(); running = false; gen++; }
 
     // ---------- фоновий цикл ----------
+    // Два незалежні потоки з рівним кроком: тарілка щосекунди, роутер кожні 2 с.
+    private volatile int gen = 0;
+    private static void sleepUntil(long t, int myGen, MainActivity a) {
+        while (a.gen == myGen) { long d = t - android.os.SystemClock.elapsedRealtime(); if (d <= 0) return; try { Thread.sleep(Math.min(d, 100)); } catch (InterruptedException e) { return; } }
+    }
     private void loop() {
-        int tick = 0;
-        while (running) {
+        final int my = gen;
+        new Thread(() -> {   // роутер + синхронізація
+            long next = android.os.SystemClock.elapsedRealtime();
+            while (gen == my) {
+                if (routerFails < 3) pollRouter();
+                if (!prefs.getString("pairCode", "").isEmpty() && (syncSoon || System.currentTimeMillis() - lastSync > 30000)) { syncSoon = false; lastSync = System.currentTimeMillis(); syncWithPc(); }
+                ui.post(DESIGN ? this::pushWeb : this::render);
+                next += 2000; long now = android.os.SystemClock.elapsedRealtime(); if (now > next + 2000) next = now;
+                sleepUntil(next, my, this);
+            }
+        }).start();
+        long next = android.os.SystemClock.elapsedRealtime();
+        while (gen == my) {
             pollStatus();
-            if (tick % 2 == 0 && routerFails < 3) pollRouter();
-            if (!prefs.getString("pairCode", "").isEmpty() && (syncSoon || System.currentTimeMillis() - lastSync > 30000)) { syncSoon = false; lastSync = System.currentTimeMillis(); syncWithPc(); }
             ui.post(DESIGN ? this::pushWeb : this::render);
-            tick++;
-            for (int i = 0; i < 10 && running; i++) try { Thread.sleep(100); } catch (InterruptedException e) { return; }
+            next += 1000; long now = android.os.SystemClock.elapsedRealtime(); if (now > next + 1000) next = now;
+            sleepUntil(next, my, this);
         }
     }
 
@@ -277,7 +291,7 @@ public class MainActivity extends Activity {
             synchronized (lock) { routerFails++; routerStatus = "Список пристроїв недоступний (" + why + ")" + (routerFails >= 3 ? " — опитування зупинено" : ""); }
             return;
         }
-        long now = System.currentTimeMillis();
+        long now = android.os.SystemClock.elapsedRealtime();   // монотонний годинник — точний інтервал
         for (Proto.F f : wc.all(1)) {
             Proto c = Proto.parse(f.b); Dev d = new Dev();
             d.name = c.s(1); d.mac = normMac(c.bytes(2)); d.ip = c.s(3);
