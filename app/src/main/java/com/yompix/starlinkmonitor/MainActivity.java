@@ -117,7 +117,7 @@ public class MainActivity extends Activity {
         b.setLayoutParams(lp); b.setOnClickListener(l);
         return b;
     }
-    private TextView label(String t) { if (!DESIGN) { TextView c = tv(13, cGrey, false); c.setText(t); return c; } TextView v = tv(11, cGrey, true); v.setText(t.toUpperCase(Locale.getDefault())); v.setLetterSpacing(0.08f); return v; }
+    private TextView label(String t) { if (!DESIGN) { TextView c = tv(13, cGrey, false); c.setText(t); return c; } TextView v = tv(11, cGrey, true); v.setText(t.toUpperCase(Locale.getDefault())); if (android.os.Build.VERSION.SDK_INT >= 21) v.setLetterSpacing(0.08f); return v; }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
