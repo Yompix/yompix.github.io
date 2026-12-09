@@ -206,11 +206,11 @@ public class MainActivity extends Activity {
         int tick = 0;
         while (running) {
             pollStatus();
-            if (tick % 3 == 0 && routerFails < 3) pollRouter();
+            if (tick % 2 == 0 && routerFails < 3) pollRouter();
             if (!prefs.getString("pairCode", "").isEmpty() && (syncSoon || System.currentTimeMillis() - lastSync > 30000)) { syncSoon = false; lastSync = System.currentTimeMillis(); syncWithPc(); }
             ui.post(DESIGN ? this::pushWeb : this::render);
             tick++;
-            for (int i = 0; i < 20 && running; i++) try { Thread.sleep(100); } catch (InterruptedException e) { return; }
+            for (int i = 0; i < 10 && running; i++) try { Thread.sleep(100); } catch (InterruptedException e) { return; }
         }
     }
 
@@ -242,7 +242,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) { s.ok = false; s.err = String.valueOf(e.getMessage()); }
         synchronized (lock) {
             status = s;
-            if (s.ok) { totalHist.add(new float[]{ s.down, s.up }); if (totalHist.size() > 300) totalHist.remove(0); }
+            if (s.ok) { totalHist.add(new float[]{ s.down, s.up }); if (totalHist.size() > 600) totalHist.remove(0); }
         }
     }
     private static float nz(float v) { return Float.isNaN(v) ? 0 : v; }
@@ -307,7 +307,7 @@ public class MainActivity extends Activity {
                         d.down = (float) ((d.tx - p[1]) * 8.0 / dt / 1e6); d.up = (float) ((d.rx - p[0]) * 8.0 / dt / 1e6);
                         addTraffic(d.key, d.tx - p[1], d.rx - p[0]);
                         List<float[]> h = devHist.computeIfAbsent(d.key, k -> new ArrayList<>());
-                        h.add(new float[]{ d.down, d.up }); if (h.size() > 120) h.remove(0);
+                        h.add(new float[]{ d.down, d.up }); if (h.size() > 300) h.remove(0);
                     }
                 }
                 prevBytes.put(d.key, new long[]{ d.rx, d.tx, now });
@@ -636,7 +636,7 @@ public class MainActivity extends Activity {
         tAlerts.setVisibility(s.alerts.isEmpty() ? View.GONE : View.VISIBLE);
 
         graph.left = selectedKey != null ? "10 хв тому" : "10 хв тому";
-        if (selectedKey != null) graph.set(selHist, 120, selTitle); else graph.set(hist, 300, "Уся мережа Starlink");
+        if (selectedKey != null) graph.set(selHist, 300, selTitle); else graph.set(hist, 600, "Уся мережа Starlink");
         bTotal.setVisibility(selectedKey != null ? View.VISIBLE : View.GONE);
 
         // сортування
@@ -688,7 +688,7 @@ public class MainActivity extends Activity {
             totalToday += tr[1] + tr[2];
             setIfChanged(r.traffic, "Сьогодні: " + gb(tr[1] + tr[2]) + "  •  За місяць: " + gb(tr[4] + tr[5]) + "  (▼" + gb(tr[4]) + " ▲" + gb(tr[5]) + ")");
             List<float[]> h; synchronized (lock) { List<float[]> x = devHist.get(d.key); h = x == null ? new ArrayList<>() : new ArrayList<>(x); }
-            r.mini.set(h, 120, "");
+            r.mini.set(h, 300, "");
             present.add(d.key); order.add(d.key);
         }
         rows.keySet().retainAll(present);

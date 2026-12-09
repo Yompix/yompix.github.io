@@ -273,8 +273,8 @@ function kindOf(d) {
 
 SM.update = function (s) {
   SM.s = s;
-  if (s.dishOk) { SM.hist.push([s.down, s.up]); if (SM.hist.length > 300) SM.hist.shift(); }
-  (s.devices || []).forEach(d => { if (d.down != null && d.down >= 0) { const h = SM.devHist[d.key] || (SM.devHist[d.key] = []); h.push([d.down, d.up]); if (h.length > 120) h.shift(); } });
+  if (s.dishOk) { SM.hist.push([s.down, s.up]); if (SM.hist.length > 600) SM.hist.shift(); }
+  (s.devices || []).forEach(d => { if (d.down != null && d.down >= 0) { const h = SM.devHist[d.key] || (SM.devHist[d.key] = []); h.push([d.down, d.up]); if (h.length > 300) h.shift(); } });
   render();
 };
 
@@ -338,7 +338,7 @@ function spark(cv, h) {
   if (h.length < 2) return;
   const mx = Math.max(.5, ...h.map(p => Math.max(p[0], p[1])));
   [[0, '#5b9bff'], [1, '#4fd1a5']].forEach(([k, col]) => {
-    c.beginPath(); h.forEach((p, i) => { const x = W * i / 119 + W * (120 - h.length) / 119, y = H - 3 - (H - 6) * p[k] / mx; i ? c.lineTo(x, y) : c.moveTo(x, y); });
+    c.beginPath(); h.forEach((p, i) => { const x = W * i / 299 + W * (300 - h.length) / 299, y = H - 3 - (H - 6) * p[k] / mx; i ? c.lineTo(x, y) : c.moveTo(x, y); });
     c.strokeStyle = col; c.lineWidth = 2.5; c.stroke();
   });
 }
@@ -348,8 +348,8 @@ function drawChart() {
   if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
   const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
   const devMode = SM.sel != null;
-  let h = devMode ? (SM.devHist[SM.sel] || []) : SM.hist, cap = devMode ? 120 : 300;
-  if (!devMode && SM.range === 2) { h = h.slice(-60); cap = 60; }
+  let h = devMode ? (SM.devHist[SM.sel] || []) : SM.hist, cap = devMode ? 300 : 600;
+  if (!devMode && SM.range === 2) { h = h.slice(-120); cap = 120; }
   const who = devMode ? ((SM.s.devices || []).find(d => d.key === SM.sel) || {}).name : null;
   $('chartWho').textContent = devMode ? (who || 'пристрій') + ' · показати всю мережу' : 'уся мережа';
   let mx = 1; h.forEach(p => mx = Math.max(mx, p[0], p[1]));
@@ -508,7 +508,7 @@ window.addEventListener('resize', () => drawChart());
 
 setTimeout(() => native('requestSky'), 400);
 setInterval(() => native('requestSky'), 120000);
-if (PC) { const poll = () => fetch('/api/state').then(r => r.json()).then(j => SM.update(j)).catch(() => SM.update({ dishOk: false, devices: (SM.s && SM.s.devices) || [] })); poll(); setInterval(poll, 2000);
+if (PC) { const poll = () => fetch('/api/state').then(r => r.json()).then(j => SM.update(j)).catch(() => SM.update({ dishOk: false, devices: (SM.s && SM.s.devices) || [] })); poll(); setInterval(poll, 1000);
   $('pairSub').textContent = 'показати код для телефону'; $('themeRow').parentElement.parentElement.style.display = 'none'; }
 </script>
 </body>
