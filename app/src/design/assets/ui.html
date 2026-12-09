@@ -27,6 +27,14 @@ body{min-height:100vh;display:flex;justify-content:center}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:focus-visible,.row:focus-visible{outline:2px solid var(--down);outline-offset:2px}
 .tabs-view{display:none}.tabs-view.on{display:block}
+.evchips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}.evchips::-webkit-scrollbar{display:none}
+.evchips button{flex:none;padding:7px 13px;border-radius:99px;border:1px solid var(--line);color:var(--muted);font-size:13px}
+.evchips button.on{background:var(--raise);color:var(--text)}
+.evday{color:var(--muted);font-size:12px;padding:14px 16px 4px}
+.evrow{display:grid;grid-template-columns:46px 12px 1fr;gap:10px;align-items:start;padding:10px 16px;font-size:14px;line-height:1.4}
+.evrow+.evrow{border-top:1px solid var(--line)}
+.evrow time{color:var(--muted);font-variant-numeric:tabular-nums}
+.evrow i{width:9px;height:9px;border-radius:50%;margin-top:6px}
 
 /* ---------- top bar ---------- */
 .top{display:flex;align-items:center;justify-content:space-between;padding:18px 22px 0}
@@ -211,6 +219,15 @@ nav .badge{position:absolute;top:-2px;right:10px;min-width:16px;height:16px;bord
     </section>
   </main>
 
+  <!-- ===== Події ===== -->
+  <main class="tabs-view" id="v-events">
+    <section style="margin-top:14px">
+      <h2>Події <span>поки програма відкрита</span></h2>
+      <div class="evchips" id="evChips"><button class="on" data-f="0">Усі</button><button data-f="1">Зв'язок</button><button data-f="2">Перешкоди</button><button data-f="3">Пристрої</button><button data-f="6">Попередження</button><button data-f="4">Тарілка</button><button data-f="5">Роутер</button></div>
+      <div class="panel" id="evList"><p class="note" style="padding:16px">Подій поки немає</p></div>
+    </section>
+  </main>
+
   <!-- ===== Налаштування ===== -->
   <main class="tabs-view" id="v-settings">
     <section style="margin-top:14px">
@@ -227,7 +244,7 @@ nav .badge{position:absolute;top:-2px;right:10px;min-width:16px;height:16px;bord
     </section>
     <section>
       <h2>Про програму</h2>
-      <div class="panel"><div class="row"><div class="t"><b>Starlink Monitor</b><span class="sub" style="white-space:normal">Лише читає дані тарілки й роутера. Змінює тільки GPS — і лише після вашого підтвердження.</span></div></div></div>
+      <div class="panel"><div class="row"><div class="t"><b>Starlink Monitor</b><span class="sub" style="white-space:normal">Лише читає дані тарілки й роутера. Змінює тільки GPS і складання тарілки — і лише після вашого підтвердження.</span></div></div></div>
     </section>
   </main>
 
@@ -235,6 +252,7 @@ nav .badge{position:absolute;top:-2px;right:10px;min-width:16px;height:16px;bord
     <button class="on" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg>Головна</button>
     <button data-tab="devices"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg>Пристрої<span class="badge" id="navBadge">2</span></button>
     <button data-tab="sky"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>Небо</button>
+    <button data-tab="events"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/></svg>Події</button>
     <button data-tab="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Налаштування</button>
   </nav>
 </div>
@@ -509,11 +527,29 @@ function go(tab) {
   window.scrollTo(0, 0);
   if (tab === 'sky') { drawSky(SM.map || null); native('requestSky'); }
   if (tab === 'home') drawChart();
+  if (tab === 'events') { renderEvents(); native('requestEvents'); }
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => go(b.dataset.tab));
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
 document.querySelectorAll('#sortbar button').forEach(b => b.onclick = () => { SM.sort = b.dataset.s; document.querySelectorAll('#sortbar button').forEach(x => x.classList.toggle('on', x === b)); renderDevices(); });
 document.querySelectorAll('#seg button').forEach(b => b.onclick = () => { SM.range = +b.dataset.r; SM.sel = null; document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x === b)); drawChart(); });
+// ================= Події =================
+const EVC = { 1: '#5b9bff', 2: '#ffb547', 3: '#4fd1a5', 4: '#868c95', 5: '#b08cff', 6: '#ff5c5c' };
+SM.evs = []; SM.evF = 0;
+const evHm = t => { const d = new Date(t * 1000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+function evDay(t) { const d = new Date(t * 1000), n = new Date(), y = new Date(); y.setDate(n.getDate() - 1);
+  if (d.toDateString() === n.toDateString()) return 'Сьогодні'; if (d.toDateString() === y.toDateString()) return 'Учора';
+  return d.toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' }); }
+function renderEvents() {
+  const list = SM.evs.filter(e => !SM.evF || e.type === SM.evF);
+  if (!list.length) { $('evList').innerHTML = '<p class="note" style="padding:16px">Подій поки немає. Програма записує їх, поки відкрита.</p>'; return; }
+  let h = '', last = '';
+  list.slice(0, 300).forEach(e => { const dn = evDay(e.t); if (dn !== last) { h += `<div class="evday">${dn}</div>`; last = dn; }
+    h += `<div class="evrow"><time>${evHm(e.t)}</time><i style="background:${EVC[e.type] || '#868c95'}"></i><span>${esc(e.text)}</span></div>`; });
+  $('evList').innerHTML = h;
+}
+SM.events = list => { SM.evs = list || []; if ($('v-events').classList.contains('on')) renderEvents(); };
+document.querySelectorAll('#evChips button').forEach(b => b.onclick = () => { SM.evF = +b.dataset.f; document.querySelectorAll('#evChips button').forEach(x => x.classList.toggle('on', x === b)); renderEvents(); });
 SM.sky = m => { SM.map = m; HERO.pts = domeFromMap(m); drawSky(m); };
 window.addEventListener('resize', () => drawChart());
 

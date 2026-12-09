@@ -36,7 +36,16 @@ import java.util.Set;
 public class MainActivity extends Activity {
     /** «Класична» збірка — вигляд як раніше; «Дизайн» — новий вигляд. Логіка однакова. */
     // На Android старше 5.0 вбудований браузер не тягне новий дизайн — там автоматично класичний вигляд.
-    static final boolean DESIGN = BuildConfig.DESIGN && android.os.Build.VERSION.SDK_INT >= 21;
+    // Новий дизайн потребує сучасного вбудованого браузера (WebView/Chrome 61+). Інакше — класичний вигляд, усі функції ті самі.
+    static boolean DESIGN = false;
+    private static boolean webOk(android.content.Context c) {
+        if (android.os.Build.VERSION.SDK_INT < 21) return false;
+        try {
+            String ua = android.webkit.WebSettings.getDefaultUserAgent(c);
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("Chrome/(\\d+)").matcher(ua);
+            return m.find() && Integer.parseInt(m.group(1)) >= 61;
+        } catch (Throwable t) { return false; }
+    }
     // ---------- дані ----------
     static final class Status {
         boolean ok; String err = ""; String state = "—"; int color = Color.GRAY;
@@ -118,8 +127,10 @@ public class MainActivity extends Activity {
             getSharedPreferences("devices", MODE_PRIVATE).edit().putString("lastCrash", sw.toString()).commit();
             if (prev != null) prev.uncaughtException(th, ex);
         });
+        DESIGN = BuildConfig.DESIGN && webOk(this);
         dp = getResources().getDisplayMetrics().density;
         prefs = getSharedPreferences("devices", MODE_PRIVATE);
+        loadEvents();
         darkMode = prefs.getBoolean("dark", DESIGN); GraphView.dark = darkMode;
         if (darkMode && DESIGN) { cBg = Color.rgb(8,9,11); cCard = Color.rgb(22,24,28); cText = Color.rgb(240,242,245); cGrey = Color.rgb(138,143,152); cBad = Color.rgb(70,22,26); cBadText = Color.rgb(255,150,150); }
         else if (darkMode) { cBg = Color.rgb(24,26,31); cCard = Color.rgb(34,37,44); cText = Color.rgb(230,232,236); cGrey = Color.rgb(150,156,166); cBad = Color.rgb(90,30,34); cBadText = Color.rgb(255,170,170); }
@@ -153,9 +164,10 @@ public class MainActivity extends Activity {
         LinearLayout br = new LinearLayout(this);
         Button bMap = pill("Карта перешкод", false, v -> showObstructionMap());
         Button bSync = pill("Синхронізація з ПК", false, v -> pairDialog());
+        Button bEv = pill("Події", false, v -> showEventsDialog());
         Button bTheme = pill(darkMode ? "Світла тема" : "Темна тема", false, v -> { prefs.edit().putBoolean("dark", !darkMode).apply(); recreate(); });
         HorizontalScrollView bs = new HorizontalScrollView(this); bs.setHorizontalScrollBarEnabled(false);
-        br.addView(bMap); br.addView(bSync); br.addView(bTheme); bs.addView(br); c1.addView(bs);
+        br.addView(bEv); br.addView(bMap); br.addView(bSync); br.addView(bTheme); bs.addView(br); c1.addView(bs);
         root.addView(c1);
 
         // графік
@@ -258,6 +270,7 @@ public class MainActivity extends Activity {
                 s.alerts = sb.toString();
             }
         } catch (Exception e) { s.ok = false; s.err = String.valueOf(e.getMessage()); }
+        dishEvents(s);
         synchronized (lock) {
             status = s;
             if (s.ok) { totalHist.add(new float[]{ s.down, s.up }); if (totalHist.size() > 600) totalHist.remove(0); }
@@ -316,6 +329,7 @@ public class MainActivity extends Activity {
             routerNext = android.os.SystemClock.elapsedRealtime() + routerBack;
             String hint = Net.wifi == null ? "Телефон не підключений до Wi-Fi Starlink" : "Немає зв'язку з роутером Starlink";
             synchronized (lock) { routerFails++; routerStatus = hint + " — повторю через " + (routerBack / 1000) + " с"; }
+            if (routerUp == 1) addEvent(EV_ROUTER, "Немає зв'язку з роутером Starlink"); routerUp = 0;
             return;
         }
         long now = android.os.SystemClock.elapsedRealtime();   // монотонний годинник — точний інтервал
@@ -358,6 +372,122 @@ public class MainActivity extends Activity {
             if (now - lastTrafficSave > 30000) { saveTraffic(); lastTrafficSave = now; }
             devs = list;
         }
+        if (routerUp == 0) addEvent(EV_ROUTER, "Зв'язок з роутером Starlink відновлено"); routerUp = 1;
+        deviceEvents(list);
+    }
+
+    // ---------- журнал подій («Події») ----------
+    static final int EV_CONN = 1, EV_OBSTR = 2, EV_DEV = 3, EV_DISH = 4, EV_ROUTER = 5, EV_ALERT = 6;
+    static final class Ev { long t; int type; String text; Ev(long t, int type, String text) { this.t = t; this.type = type; this.text = text; } }
+    private final List<Ev> events = new ArrayList<>();   // від старих до нових; доступ під events
+    private volatile boolean eventsDirty = true;
+    private java.io.File evFile() { return new java.io.File(getFilesDir(), "events.txt"); }
+    private void loadEvents() {
+        synchronized (events) {
+            events.clear();
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(evFile()), Proto.UTF8))) {
+                String l; while ((l = r.readLine()) != null) { String[] p = l.split("\t", 3); if (p.length == 3) try { events.add(new Ev(Long.parseLong(p[0]), Integer.parseInt(p[1]), p[2])); } catch (NumberFormatException ignored) { } }
+            } catch (Exception ignored) { }
+            if (events.size() > 1000) { events.subList(0, events.size() - 1000).clear(); rewriteEvents(); }
+        }
+    }
+    private void rewriteEvents() {
+        try (java.io.Writer w = new java.io.OutputStreamWriter(new java.io.FileOutputStream(evFile()), Proto.UTF8)) {
+            for (Ev e : events) w.write(e.t + "\t" + e.type + "\t" + e.text + "\n");
+        } catch (Exception ignored) { }
+    }
+    private void addEvent(int type, String text) {
+        text = text.replace('\t', ' ').replace('\n', ' ');
+        Ev e = new Ev(System.currentTimeMillis() / 1000, type, text);
+        synchronized (events) {
+            events.add(e);
+            if (events.size() > 1200) { events.subList(0, 200).clear(); rewriteEvents(); }
+            else try (java.io.Writer w = new java.io.OutputStreamWriter(new java.io.FileOutputStream(evFile(), true), Proto.UTF8)) { w.write(e.t + "\t" + e.type + "\t" + e.text + "\n"); } catch (Exception ignored) { }
+        }
+        eventsDirty = true;
+    }
+    private static String dur(long s) {
+        if (s < 60) return s + " с";
+        if (s < 3600) return (s / 60) + " хв " + (s % 60) + " с";
+        return (s / 3600) + " год " + (s % 3600 / 60) + " хв";
+    }
+    // стан для відстеження змін
+    private boolean evInit, pOk, pObs, pStow; private String pState = "", pAlerts = ""; private int pInh = -1, pValid = -1;
+    private long offSince, obsSince, lossSince; private int routerUp = -1;
+    private final Map<String, String> lastName = new HashMap<>(); private final Set<String> present = new HashSet<>(); private final Map<String, Integer> miss = new HashMap<>(); private boolean devInit;
+    private static Set<String> splitAlerts(String a) { Set<String> r = new HashSet<>(); for (String x : a.split(", ")) if (!x.isEmpty()) r.add(x); return r; }
+    private void dishEvents(Status s) {
+        long now = System.currentTimeMillis() / 1000;
+        if (!evInit) {
+            evInit = true; pOk = s.ok; pState = s.state; pAlerts = s.alerts; pObs = s.obstructedNow; pStow = s.stowed;
+            pInh = s.ok ? (s.gpsInhibit ? 1 : 0) : -1; pValid = s.ok ? (s.gpsValid ? 1 : 0) : -1;
+            addEvent(EV_DISH, s.ok ? "Програму запущено, тарілка на зв'язку" : "Програму запущено, тарілка не відповідає");
+            return;
+        }
+        if (pOk && !s.ok) { offSince = now; addEvent(EV_CONN, "Тарілка перестала відповідати"); }
+        if (!pOk && s.ok) addEvent(EV_CONN, "Тарілка знову відповідає" + (offSince > 0 ? " — не було " + dur(now - offSince) : ""));
+        if (s.ok && pOk && !s.state.equals(pState)) {
+            boolean was = "Підключено".equals(pState), is = "Підключено".equals(s.state);
+            if (was && !is) { lossSince = now; addEvent(EV_CONN, "Зв'язок із супутниками пропав: " + s.state); }
+            else if (!was && is) addEvent(EV_CONN, "Зв'язок із супутниками відновлено" + (lossSince > 0 ? " — не було " + dur(now - lossSince) : ""));
+            else addEvent(EV_DISH, "Стан тарілки: " + s.state);
+        }
+        if (s.ok) {
+            if (!pObs && s.obstructedNow) obsSince = now;
+            if (pObs && !s.obstructedNow && obsSince > 0 && now - obsSince >= 3) addEvent(EV_OBSTR, "Перешкода на шляху сигналу тривала " + dur(now - obsSince));
+            if (!s.alerts.equals(pAlerts)) {
+                Set<String> a = splitAlerts(pAlerts), b = splitAlerts(s.alerts);
+                for (String x : b) if (!a.contains(x)) addEvent(EV_ALERT, "Попередження тарілки: " + x);
+                for (String x : a) if (!b.contains(x)) addEvent(EV_DISH, "Попередження зникло: " + x);
+            }
+            int inh = s.gpsInhibit ? 1 : 0, val = s.gpsValid ? 1 : 0;
+            if (pInh != -1 && inh != pInh) addEvent(EV_DISH, s.gpsInhibit ? "GPS вимкнено — тарілка його ігнорує" : "GPS знову увімкнено");
+            else if (!s.gpsInhibit && pValid != -1 && val != pValid) addEvent(s.gpsValid ? EV_DISH : EV_ALERT, s.gpsValid ? "GPS знову визначає положення" : "GPS втратив фіксацію (можливо, глушіння)");
+            if (s.stowed != pStow) addEvent(EV_DISH, s.stowed ? "Тарілку складено" : "Тарілку розкладено");
+            pState = s.state; pAlerts = s.alerts; pObs = s.obstructedNow; pInh = inh; pValid = val; pStow = s.stowed;
+        }
+        pOk = s.ok;
+    }
+    private void deviceEvents(List<Dev> list) {
+        Set<String> cur = new HashSet<>(); for (Dev d : list) cur.add(d.key);
+        if (!devInit) { devInit = true; present.addAll(cur); for (Dev d : list) lastName.put(d.key, shown(d)); for (Dev d : list) prefs.edit().putBoolean("seen:" + d.key, true).apply(); return; }
+        for (Dev d : list) {
+            miss.put(d.key, 0); lastName.put(d.key, shown(d));
+            if (present.contains(d.key)) continue;
+            present.add(d.key);
+            boolean ever = prefs.getBoolean("seen:" + d.key, false);
+            if (!ever) prefs.edit().putBoolean("seen:" + d.key, true).apply();
+            String who = shown(d) + " (" + d.ip + ")";
+            if (!ever) addEvent(trusted(d) ? EV_DEV : EV_ALERT, "Новий пристрій у мережі: " + who + (trusted(d) ? "" : " — невідомий"));
+            else addEvent(EV_DEV, "Підключився: " + who);
+        }
+        for (java.util.Iterator<String> it = present.iterator(); it.hasNext(); ) {
+            String k = it.next(); if (cur.contains(k)) continue;
+            Integer m = miss.get(k); m = m == null ? 1 : m + 1; miss.put(k, m);
+            if (m >= 20) {   // ~40 с поспіль немає в списку роутера
+                String nm = lastName.get(k); if (nm == null) nm = k;
+                addEvent(EV_DEV, "Відключився: " + nm); miss.remove(k); it.remove();
+            }
+        }
+    }
+    private String eventsJson() {
+        org.json.JSONArray a = new org.json.JSONArray();
+        synchronized (events) {
+            for (int i = events.size() - 1, n = 0; i >= 0 && n < 400; i--, n++) {
+                Ev e = events.get(i);
+                try { org.json.JSONObject o = new org.json.JSONObject(); o.put("t", e.t); o.put("type", e.type); o.put("text", e.text); a.put(o); } catch (Exception ignored) { }
+            }
+        }
+        return a.toString();
+    }
+    private void showEventsDialog() {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("dd.MM HH:mm", Locale.US);
+        StringBuilder sb = new StringBuilder();
+        synchronized (events) { for (int i = events.size() - 1, n = 0; i >= 0 && n < 300; i--, n++) { Ev e = events.get(i); sb.append(f.format(new java.util.Date(e.t * 1000))).append("  ").append(e.text).append("\n\n"); } }
+        TextView t = new TextView(this); t.setText(sb.length() == 0 ? "Подій поки немає. Програма записує їх, поки відкрита." : sb.toString());
+        t.setTextSize(14); t.setTextColor(cText); t.setPadding(px(18), px(10), px(18), px(10));
+        ScrollView sv = new ScrollView(this); sv.addView(t);
+        new AlertDialog.Builder(this).setTitle("Події").setView(sv).setPositiveButton("Закрити", null).show();
     }
 
     // ---------- трафік ----------
@@ -579,6 +709,7 @@ public class MainActivity extends Activity {
             String routerLine; synchronized (lock) { routerLine = routerStatus; }
             if (!routerLine.startsWith("✔")) o.put("syncStatus", routerLine + (ss.isEmpty() ? "" : "\n" + ss));
             web.evaluateJavascript("SM.update(" + o + ")", null);
+            if (eventsDirty) { eventsDirty = false; web.evaluateJavascript("SM.events&&SM.events(" + eventsJson() + ")", null); }
         } catch (Exception ignored) { }
     }
     private Dev findDev(String key) { synchronized (lock) { for (Dev d : devs) if (d.key.equals(key)) return d; } return null; }
@@ -612,6 +743,7 @@ public class MainActivity extends Activity {
                 final String m = res; ui.post(() -> Toast.makeText(MainActivity.this, m, Toast.LENGTH_LONG).show());
             }).start();
         }
+        @android.webkit.JavascriptInterface public void requestEvents() { eventsDirty = true; ui.post(MainActivity.this::pushWeb); }
         @android.webkit.JavascriptInterface public void requestSky() {
             new Thread(() -> {
                 try {
