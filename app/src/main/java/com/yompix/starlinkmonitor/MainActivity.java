@@ -124,6 +124,7 @@ public class MainActivity extends Activity {
         else if (darkMode) { cBg = Color.rgb(24,26,31); cCard = Color.rgb(34,37,44); cText = Color.rgb(230,232,236); cGrey = Color.rgb(150,156,166); cBad = Color.rgb(90,30,34); cBadText = Color.rgb(255,170,170); }
         else { cBg = Color.rgb(244,245,248); cCard = Color.WHITE; cText = Color.rgb(25,28,35); cGrey = Color.rgb(110,115,125); cBad = Color.rgb(255,228,228); cBadText = Color.rgb(150,0,0); }
         if (darkMode) getWindow().setStatusBarColor(cBg);
+        if (DESIGN) { setupWeb(); return; }
         int grey = cGrey, dark = cText;
 
         ScrollView sv = new ScrollView(this); sv.setBackgroundColor(cBg);
@@ -207,7 +208,7 @@ public class MainActivity extends Activity {
             pollStatus();
             if (tick % 3 == 0 && routerFails < 3) pollRouter();
             if (!prefs.getString("pairCode", "").isEmpty() && (syncSoon || System.currentTimeMillis() - lastSync > 30000)) { syncSoon = false; lastSync = System.currentTimeMillis(); syncWithPc(); }
-            ui.post(this::render);
+            ui.post(DESIGN ? this::pushWeb : this::render);
             tick++;
             for (int i = 0; i < 20 && running; i++) try { Thread.sleep(100); } catch (InterruptedException e) { return; }
         }
@@ -476,6 +477,106 @@ public class MainActivity extends Activity {
                     .setNegativeButton("Скасувати", null).show();
             } else { selectedKey = d.key; render(); }
         }).show();
+    }
+
+
+    // ================= Інтерфейс «Дизайн»: HTML у WebView =================
+    private android.webkit.WebView web;
+    private void setupWeb() {
+        getWindow().setStatusBarColor(Color.BLACK); getWindow().setNavigationBarColor(Color.BLACK);
+        web = new android.webkit.WebView(this);
+        web.setBackgroundColor(Color.BLACK);
+        android.webkit.WebSettings ws = web.getSettings();
+        ws.setJavaScriptEnabled(true); ws.setAllowFileAccess(true); ws.setDomStorageEnabled(true);
+        web.addJavascriptInterface(new Bridge(), "Native");
+        web.setWebViewClient(new android.webkit.WebViewClient());
+        web.loadUrl("file:///android_asset/ui.html");
+        setContentView(web);
+        String crash = prefs.getString("lastCrash", "");
+        if (!crash.isEmpty()) {
+            prefs.edit().remove("lastCrash").apply();
+            TextView ct = new TextView(this); ct.setText(crash); ct.setTextSize(11); ct.setTextIsSelectable(true); ct.setPadding(px(16), px(8), px(16), px(8));
+            ScrollView cs = new ScrollView(this); cs.addView(ct);
+            new AlertDialog.Builder(this).setTitle("Минулого разу програма впала").setMessage("Зробіть скріншот і надішліть розробнику:").setView(cs).setPositiveButton("OK", null).show();
+        }
+    }
+    @Override public void onBackPressed() {
+        if (web != null) { web.evaluateJavascript("(function(){var s=document.getElementById('sheet');if(s&&s.classList.contains('on')){closeSheet();return 1}return 0})()",
+            v -> { if (!"1".equals(v)) MainActivity.super.onBackPressed(); }); return; }
+        super.onBackPressed();
+    }
+    private void js(String code) { if (web != null) ui.post(() -> web.evaluateJavascript(code, null)); }
+    private void pushWeb() {
+        if (web == null) return;
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            Status s; List<Dev> ds; String ss;
+            synchronized (lock) { s = status; ds = new ArrayList<>(devs); ss = syncStatus; }
+            o.put("dishOk", s.ok); o.put("state", s.ok ? s.state : "Тарілка не відповідає");
+            o.put("uptime", s.uptime); o.put("down", s.down); o.put("up", s.up);
+            o.put("ping", Float.isNaN(s.ping) ? 0 : s.ping); o.put("drop", s.drop); o.put("snrOk", s.snrOk == 1);
+            o.put("obstr", s.obstr); o.put("obstructedNow", s.obstructedNow);
+            o.put("gpsInhibit", s.gpsInhibit); o.put("gpsValid", s.gpsValid); o.put("gpsSats", s.gpsSats);
+            o.put("alerts", s.alerts); o.put("syncStatus", ss);
+            org.json.JSONArray arr = new org.json.JSONArray(); double todayAll = 0; Set<String> seen = new HashSet<>();
+            for (Dev d : ds) {
+                if (!seen.add(d.key)) continue;
+                double[] tr; synchronized (lock) { tr = traf(d.key).clone(); }
+                todayAll += tr[1] + tr[2];
+                org.json.JSONObject j = new org.json.JSONObject();
+                j.put("key", d.key); j.put("name", shown(d)); j.put("nick", nick(d)); j.put("ip", d.ip);
+                j.put("conn", d.iface + (d.signal != 0 ? ", " + d.signal + " дБм" : "")); j.put("mac", d.mac);
+                j.put("trusted", trusted(d)); j.put("down", d.down); j.put("up", d.up);
+                j.put("today", tr[1] + tr[2]); j.put("month", tr[4] + tr[5]);
+                arr.put(j);
+            }
+            o.put("devices", arr); o.put("todayBytes", todayAll);
+            if (s.ok) synchronized (lock) { } // нічого
+            String routerLine; synchronized (lock) { routerLine = routerStatus; }
+            if (!routerLine.startsWith("✔")) o.put("syncStatus", routerLine + (ss.isEmpty() ? "" : "\n" + ss));
+            web.evaluateJavascript("SM.update(" + o + ")", null);
+        } catch (Exception ignored) { }
+    }
+    private Dev findDev(String key) { synchronized (lock) { for (Dev d : devs) if (d.key.equals(key)) return d; } return null; }
+    private final class Bridge {
+        @android.webkit.JavascriptInterface public void setLabel(String key, String nick, String tr) {
+            Dev d = findDev(key); if (d != null) setLabel(d, nick, "true".equals(tr)); ui.post(MainActivity.this::pushWeb); }
+        @android.webkit.JavascriptInterface public void trustAll() {
+            List<Dev> all; synchronized (lock) { all = new ArrayList<>(devs); } for (Dev d : all) setLabel(d, nick(d), true); ui.post(MainActivity.this::pushWeb); }
+        @android.webkit.JavascriptInterface public String getPairCode() { return prefs.getString("pairCode", ""); }
+        @android.webkit.JavascriptInterface public void setPairCode(String c) { prefs.edit().putString("pairCode", c).remove("pcIp").apply(); syncSoon = true; }
+        @android.webkit.JavascriptInterface public void setClassic(String v) { }
+        @android.webkit.JavascriptInterface public void setGps(String want) {
+            final boolean w = "true".equals(want);
+            new Thread(() -> {
+                String res;
+                try {
+                    Proto r = Proto.parse(Net.grpcWeb(Net.DISH, 9201, Proto.inhibitGps(w))).msg(2013);
+                    res = r != null && (r.u(1) != 0) == w ? (w ? "Готово: GPS ігнорується" : "Готово: GPS увімкнено") : "Тарілка не підтвердила зміну";
+                } catch (Exception e) { res = "Не вдалося: " + e.getMessage(); }
+                final String m = res; ui.post(() -> Toast.makeText(MainActivity.this, m, Toast.LENGTH_LONG).show());
+            }).start();
+        }
+        @android.webkit.JavascriptInterface public void requestSky() {
+            new Thread(() -> {
+                try {
+                    Proto om = Proto.parse(Net.grpcWeb(Net.DISH, 9201, Proto.request(Proto.REQ_OBSTRUCTION_MAP))).msg(2008);
+                    if (om == null) return;
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("rows", om.u(1)); o.put("cols", om.u(2)); o.put("frame", om.u(6));
+                    float me = om.fl(4); o.put("minEl", Float.isNaN(me) ? 25 : me);
+                    StringBuilder sb = new StringBuilder("[");
+                    for (Proto.F f : om.all(3)) {
+                        if (f.wt == 2) { java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(f.b).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                            while (bb.remaining() >= 4) { if (sb.length() > 1) sb.append(','); float v = bb.getFloat(); sb.append(Float.isNaN(v) ? "-1" : String.format(Locale.US, "%.2f", v)); } }
+                        else if (f.wt == 5) { if (sb.length() > 1) sb.append(','); sb.append(String.format(Locale.US, "%.2f", Float.intBitsToFloat((int) f.v))); }
+                    }
+                    sb.append(']');
+                    String json = o.toString(); json = json.substring(0, json.length() - 1) + ",\"snr\":" + sb + "}";
+                    js("SM.sky(" + json + ")");
+                } catch (Exception ignored) { }
+            }).start();
+        }
     }
 
     // ---------- рядок пристрою ----------
