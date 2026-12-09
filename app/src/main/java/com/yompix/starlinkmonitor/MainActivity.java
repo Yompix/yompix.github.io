@@ -278,7 +278,7 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
         return "192.168.1.1";
     }
-    @android.annotation.TargetApi(21) private static final class GwApi21 { static String gateway(Context ctx) throws Exception {
+    @android.annotation.TargetApi(21) private static final class GwApi21 { static String gateway(android.content.Context ctx) throws Exception {
         {
             ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(CONNECTIVITY_SERVICE);
             Network wifiNet = null;
