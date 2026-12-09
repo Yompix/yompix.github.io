@@ -406,7 +406,7 @@ public class MainActivity extends Activity {
         }
         eventsDirty = true;
     }
-    private static String dur(long s) {
+    private static String evDur(long s) {
         if (s < 60) return s + " с";
         if (s < 3600) return (s / 60) + " хв " + (s % 60) + " с";
         return (s / 3600) + " год " + (s % 3600 / 60) + " хв";
@@ -425,16 +425,16 @@ public class MainActivity extends Activity {
             return;
         }
         if (pOk && !s.ok) { offSince = now; addEvent(EV_CONN, "Тарілка перестала відповідати"); }
-        if (!pOk && s.ok) addEvent(EV_CONN, "Тарілка знову відповідає" + (offSince > 0 ? " — не було " + dur(now - offSince) : ""));
+        if (!pOk && s.ok) addEvent(EV_CONN, "Тарілка знову відповідає" + (offSince > 0 ? " — не було " + evDur(now - offSince) : ""));
         if (s.ok && pOk && !s.state.equals(pState)) {
             boolean was = "Підключено".equals(pState), is = "Підключено".equals(s.state);
             if (was && !is) { lossSince = now; addEvent(EV_CONN, "Зв'язок із супутниками пропав: " + s.state); }
-            else if (!was && is) addEvent(EV_CONN, "Зв'язок із супутниками відновлено" + (lossSince > 0 ? " — не було " + dur(now - lossSince) : ""));
+            else if (!was && is) addEvent(EV_CONN, "Зв'язок із супутниками відновлено" + (lossSince > 0 ? " — не було " + evDur(now - lossSince) : ""));
             else addEvent(EV_DISH, "Стан тарілки: " + s.state);
         }
         if (s.ok) {
             if (!pObs && s.obstructedNow) obsSince = now;
-            if (pObs && !s.obstructedNow && obsSince > 0 && now - obsSince >= 3) addEvent(EV_OBSTR, "Перешкода на шляху сигналу тривала " + dur(now - obsSince));
+            if (pObs && !s.obstructedNow && obsSince > 0 && now - obsSince >= 3) addEvent(EV_OBSTR, "Перешкода на шляху сигналу тривала " + evDur(now - obsSince));
             if (!s.alerts.equals(pAlerts)) {
                 Set<String> a = splitAlerts(pAlerts), b = splitAlerts(s.alerts);
                 for (String x : b) if (!a.contains(x)) addEvent(EV_ALERT, "Попередження тарілки: " + x);
