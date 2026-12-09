@@ -6,8 +6,8 @@ android {
         applicationId 'com.yompix.starlinkmonitor'
         minSdk 24
         targetSdk 34
-        versionCode 20
-        versionName "2.0"
+        versionCode 21
+        versionName "2.1"
     }
     // Постійний ключ підпису: кожна нова збірка встановлюється ПОВЕРХ старої, дані (імена, трафік) зберігаються
     signingConfigs {

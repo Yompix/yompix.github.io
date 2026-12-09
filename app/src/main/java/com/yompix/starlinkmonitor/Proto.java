@@ -71,6 +71,15 @@ final class Proto {
         putVar(r, (1 << 3)); putVar(r, inhibit ? 1 : 0);
         return frame(r.toByteArray());
     }
+    // Скласти / розкласти тарілку: dish_stow = 2002 { unstow(1) }. Лише після підтвердження користувача.
+    static final int REQ_STOW = 2002;
+    static byte[] stow(boolean unstow) {
+        ByteArrayOutputStream r = new ByteArrayOutputStream();
+        putVar(r, (1 << 3)); putVar(r, 1);
+        putVar(r, ((long) REQ_STOW << 3) | 2);
+        if (unstow) { putVar(r, 2); putVar(r, (1 << 3)); putVar(r, 1); } else putVar(r, 0);
+        return frame(r.toByteArray());
+    }
     /** Витягнути перше повідомлення з gRPC-кадрів (5 байт префікса). */
     static byte[] unframe(byte[] data) {
         int i = 0;

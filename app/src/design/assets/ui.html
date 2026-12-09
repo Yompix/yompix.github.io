@@ -180,6 +180,7 @@ nav .badge{position:absolute;top:-2px;right:10px;min-width:16px;height:16px;bord
         <div class="row"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 18c3-9 13-9 16 0"/><path d="M8 18c1.5-4 6.5-4 8 0"/><circle cx="12" cy="18" r="1"/></svg></div><div class="t"><b>Сигнал</b><span class="sub">рівень над шумом</span></div><div class="v" id="rSignal">—</div></div>
         <div class="row" role="button" tabindex="0" data-go="sky"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M7 9c2 1 3 4 2 7M15 6l2 5"/></svg></div><div class="t"><b>Перешкоди</b><span class="sub">дерева, стіни, дах</span></div><div class="v" id="rObstr">—</div></div>
         <div class="row"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/></svg></div><div class="t"><b>GPS</b><span class="sub" id="gpsSub">визначення положення</span></div><button class="pill ghost" id="gpsBtn">Ігнорувати</button></div>
+        <div class="row"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 15l16-3M12 13.5V20M8 20h8"/></svg></div><div class="t"><b>Скласти / розкласти</b><span class="sub" id="stowSub">тарілка в робочому положенні</span></div><button class="pill ghost" id="stowBtn">Скласти</button></div>
       </div>
     </section>
   </main>
@@ -288,7 +289,9 @@ function render() {
   hero.classList.toggle('down', !s.dishOk); hero.classList.toggle('warn', s.dishOk && s.obstructedNow);
   $('chip').classList.toggle('bad', !s.dishOk);
   $('chipText').textContent = s.dishOk ? 'Онлайн' : 'Немає зв’язку';
-  $('state').textContent = s.dishOk ? s.state : 'Тарілка не відповідає';
+  $('state').textContent = !s.dishOk ? 'Тарілка не відповідає' : s.stowed ? 'Тарілка складена' : s.state;
+  $('stowSub').textContent = s.stowed ? 'складена — інтернету немає' : 'тарілка в робочому положенні';
+  $('stowBtn').textContent = s.stowed ? 'Розкласти' : 'Скласти';
   $('stateSub').textContent = s.dishOk ? `Працює ${dur(s.uptime || 0)}` : 'Підключіться до Wi-Fi Starlink';
   $('vDown').innerHTML = s.dishOk ? `${fmt(s.down)}<small>Мбіт/с</small>` : '—';
   $('vUp').innerHTML = s.dishOk ? `${fmt(s.up)}<small>Мбіт/с</small>` : '—';
@@ -486,6 +489,10 @@ function openDevice(key) {
 $('chartWho').onclick = () => { SM.sel = null; drawChart(); };
 $('allMine').onclick = () => sheet(`<h3>Усі пристрої в мережі — ваші?</h3><p class="sub">Позначте, лише якщо впевнені, що чужих зараз немає.</p>
   <div class="acts"><button class="pill" id="yesAll">Так, усі мої</button><button class="pill ghost" onclick="closeSheet()">Скасувати</button></div>`) || ($('yesAll').onclick = () => { native('trustAll'); closeSheet(); });
+$('stowBtn').onclick = () => { const st = SM.s && SM.s.stowed;
+  sheet(`<h3>${st ? 'Розкласти тарілку?' : 'Скласти тарілку?'}</h3><p class="sub">${st ? 'Тарілка підніметься, знайде супутники, і за хвилину-дві інтернет повернеться.' : 'Тарілка опуститься горизонтально (перед бурею, снігом або перевезенням). Інтернет пропаде, доки ви її не розкладете.'}</p>
+  <div class="acts"><button class="pill" id="stowYes">${st ? 'Розкласти' : 'Скласти'}</button><button class="pill ghost" onclick="closeSheet()">Скасувати</button></div>`);
+  $('stowYes').onclick = () => { native('stow', st ? 'unstow' : 'stow'); closeSheet(); }; };
 $('gpsBtn').onclick = () => { const inh = SM.s && SM.s.gpsInhibit;
   sheet(`<h3>${inh ? 'Увімкнути GPS?' : 'Ігнорувати GPS?'}</h3><p class="sub">${inh ? 'Тарілка знову використовуватиме GPS.' : 'Корисно, коли GPS глушать. Тарілка визначатиме положення по супутниках Starlink. Після перезавантаження тарілки GPS увімкнеться сам.'}</p>
   <div class="acts"><button class="pill" id="gpsYes">${inh ? 'Увімкнути GPS' : 'Ігнорувати GPS'}</button><button class="pill ghost" onclick="closeSheet()">Скасувати</button></div>`);

@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
     static final class Status {
         boolean ok; String err = ""; String state = "—"; int color = Color.GRAY;
         float ping = Float.NaN, drop = 0, down = 0, up = 0, obstr = 0; boolean obstructedNow;
-        long uptime; int snrOk = -1; boolean gpsKnown, gpsInhibit, gpsValid; int gpsSats; String alerts = "";
+        long uptime; int snrOk = -1; boolean gpsKnown, gpsInhibit, gpsValid, stowed; int gpsSats; String alerts = "";
     }
     static final class Dev {
         String key, oldKey, mac, ip, name, iface = "—"; int signal; boolean hasBytes; long rx, tx; long clientId; boolean blocked;
@@ -245,6 +245,7 @@ public class MainActivity extends Activity {
             s.drop = nz(st.fl(1003)); s.down = nz(st.fl(1007)) / 1e6f; s.up = nz(st.fl(1008)) / 1e6f; s.ping = st.fl(1009);
             Proto ds = st.msg(2); if (ds != null) s.uptime = ds.u(1);
             Proto ob = st.msg(1004); if (ob != null) { s.obstr = nz(ob.fl(1)); s.obstructedNow = ob.u(5) != 0; }
+            s.stowed = st.u(1010) != 0;
             Proto gs = st.msg(1015); s.gpsKnown = true;
             if (gs != null) { s.gpsValid = gs.u(1) != 0; s.gpsSats = (int) gs.u(2); s.gpsInhibit = gs.u(4) != 0; }
             s.snrOk = st.u(1018) != 0 ? 1 : 0;
@@ -545,7 +546,7 @@ public class MainActivity extends Activity {
             o.put("uptime", s.uptime); o.put("down", s.down); o.put("up", s.up);
             o.put("ping", Float.isNaN(s.ping) ? 0 : s.ping); o.put("drop", s.drop); o.put("snrOk", s.snrOk == 1);
             o.put("obstr", s.obstr); o.put("obstructedNow", s.obstructedNow);
-            o.put("gpsInhibit", s.gpsInhibit); o.put("gpsValid", s.gpsValid); o.put("gpsSats", s.gpsSats);
+            o.put("gpsInhibit", s.gpsInhibit); o.put("gpsValid", s.gpsValid); o.put("gpsSats", s.gpsSats); o.put("stowed", s.stowed);
             o.put("alerts", s.alerts); o.put("syncStatus", ss);
             org.json.JSONArray arr = new org.json.JSONArray(); double todayAll = 0; Set<String> seen = new HashSet<>();
             for (Dev d : ds) {
@@ -584,6 +585,17 @@ public class MainActivity extends Activity {
                     Proto r = Proto.parse(Net.grpcWeb(Net.DISH, 9201, Proto.inhibitGps(w))).msg(2013);
                     res = r != null && (r.u(1) != 0) == w ? (w ? "Готово: GPS ігнорується" : "Готово: GPS увімкнено") : "Тарілка не підтвердила зміну";
                 } catch (Exception e) { res = "Не вдалося: " + e.getMessage(); }
+                final String m = res; ui.post(() -> Toast.makeText(MainActivity.this, m, Toast.LENGTH_LONG).show());
+            }).start();
+        }
+        @android.webkit.JavascriptInterface public void stow(String what) {
+            final boolean un = "unstow".equals(what);
+            new Thread(() -> {
+                String res;
+                try {
+                    Proto r = Proto.parse(Net.grpcWeb(Net.DISH, 9201, Proto.stow(un)));
+                    res = r.has(2002) ? (un ? "Тарілка розкладається. Це займе до хвилини." : "Тарілка складається. Інтернет пропаде, доки ви її не розкладете.") : "Тарілка не прийняла команду. Можливо, ваша модель не вміє складатися сама.";
+                } catch (Exception e) { res = un ? "Не вдалося: " + e.getMessage() : "Команду надіслано. Тарілка складається."; }
                 final String m = res; ui.post(() -> Toast.makeText(MainActivity.this, m, Toast.LENGTH_LONG).show());
             }).start();
         }
