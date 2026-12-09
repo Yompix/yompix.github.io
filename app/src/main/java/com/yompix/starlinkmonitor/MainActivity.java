@@ -124,7 +124,7 @@ public class MainActivity extends Activity {
         if (darkMode && DESIGN) { cBg = Color.rgb(8,9,11); cCard = Color.rgb(22,24,28); cText = Color.rgb(240,242,245); cGrey = Color.rgb(138,143,152); cBad = Color.rgb(70,22,26); cBadText = Color.rgb(255,150,150); }
         else if (darkMode) { cBg = Color.rgb(24,26,31); cCard = Color.rgb(34,37,44); cText = Color.rgb(230,232,236); cGrey = Color.rgb(150,156,166); cBad = Color.rgb(90,30,34); cBadText = Color.rgb(255,170,170); }
         else { cBg = Color.rgb(244,245,248); cCard = Color.WHITE; cText = Color.rgb(25,28,35); cGrey = Color.rgb(110,115,125); cBad = Color.rgb(255,228,228); cBadText = Color.rgb(150,0,0); }
-        if (darkMode) getWindow().setStatusBarColor(cBg);
+        if (darkMode && android.os.Build.VERSION.SDK_INT >= 21) getWindow().setStatusBarColor(cBg);
         if (DESIGN) { setupWeb(); return; }
         int grey = cGrey, dark = cText;
 
@@ -524,7 +524,7 @@ public class MainActivity extends Activity {
 
     // ================= Інтерфейс «Дизайн»: HTML у WebView =================
     private android.webkit.WebView web;
-    private void setupWeb() {
+    @android.annotation.TargetApi(21) private void setupWeb() {
         getWindow().setStatusBarColor(Color.BLACK); getWindow().setNavigationBarColor(Color.BLACK);   // сюди потрапляємо лише на Android 5.0+
         web = new android.webkit.WebView(this);
         web.setBackgroundColor(Color.BLACK);
@@ -544,12 +544,12 @@ public class MainActivity extends Activity {
         }
     }
     @Override public void onBackPressed() {
-        if (web != null) { web.evaluateJavascript("(function(){var s=document.getElementById('sheet');if(s&&s.classList.contains('on')){closeSheet();return 1}return 0})()",
+        if (web != null && android.os.Build.VERSION.SDK_INT >= 21) { web.evaluateJavascript("(function(){var s=document.getElementById('sheet');if(s&&s.classList.contains('on')){closeSheet();return 1}return 0})()",
             v -> { if (!"1".equals(v)) MainActivity.super.onBackPressed(); }); return; }
         super.onBackPressed();
     }
-    private void js(String code) { if (web != null) ui.post(() -> web.evaluateJavascript(code, null)); }
-    private void pushWeb() {
+    @android.annotation.TargetApi(21) private void js(String code) { if (web != null) ui.post(() -> web.evaluateJavascript(code, null)); }
+    @android.annotation.TargetApi(21) private void pushWeb() {
         if (web == null) return;
         try {
             org.json.JSONObject o = new org.json.JSONObject();
