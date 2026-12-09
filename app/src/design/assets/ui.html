@@ -83,6 +83,9 @@ section h2 span{color:var(--muted);font-weight:400;font-size:13px}
 .ico.alert::after{content:"";position:absolute;right:0;top:0;width:11px;height:11px;border-radius:50%;background:var(--bad);border:2px solid var(--surface)}
 .pill{padding:9px 16px;border-radius:99px;background:var(--text);color:#000;font-weight:500;font-size:14px}
 .pill.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.row.blocked .t b,.row.blocked .ico,.row.blocked .spark{opacity:.45}
+.row.blocked .t .sub{color:var(--warn)}
+.row .t .tag.blk{background:rgba(255,181,71,.14);color:var(--warn)}
 .row .t .tag{display:inline-block;font-size:11px;font-weight:500;padding:2px 8px;border-radius:99px;background:rgba(255,92,92,.14);color:var(--bad);margin-left:8px;vertical-align:2px}
 
 /* devices tab */
@@ -272,6 +275,7 @@ function kindOf(d) {
 }
 
 SM.update = function (s) {
+  if (s.toast) { sheet(`<h3>Блокування пристрою</h3><p class="sub">${esc(s.toast)}</p><div class="acts"><button class="pill" onclick="closeSheet()">Добре</button></div>`); delete s.toast; }
   SM.s = s;
   if (s.dishOk) { SM.hist.push([s.down, s.up]); if (SM.hist.length > 600) SM.hist.shift(); }
   (s.devices || []).forEach(d => { if (d.down != null && d.down >= 0) { const h = SM.devHist[d.key] || (SM.devHist[d.key] = []); h.push([d.down, d.up]); if (h.length > 300) h.shift(); } });
@@ -322,8 +326,9 @@ function renderDevices() {
     delete keep[d.key];
     el.querySelector('.ico').classList.toggle('alert', !d.trusted);
     el.querySelector('svg').innerHTML = ICONS[kindOf(d)];
-    el.querySelector('b').innerHTML = esc(d.name || 'Без імені') + (d.trusted ? '' : '<span class="tag">невідоме</span>');
-    el.querySelector('.t .sub').textContent = [d.ip, d.conn].filter(Boolean).join(', ');
+    el.querySelector('b').innerHTML = esc(d.name || 'Без імені') + (d.blocked ? '<span class="tag blk">заблоковано</span>' : d.trusted ? '' : '<span class="tag">невідоме</span>');
+    el.querySelector('.t .sub').textContent = (d.blocked ? '⛔ заблоковано, ' : '') + [d.ip, d.conn].filter(Boolean).join(', ');
+    el.classList.toggle('blocked', !!d.blocked);
     el.querySelector('.rate').innerHTML = d.down >= 0 ? `<em>↓ ${fmt(d.down, 2)}</em><br><s>↑ ${fmt(d.up, 2)}</s>` : `<span>${gb(d.month || 0)}</span>`;
     spark(el.querySelector('canvas'), SM.devHist[d.key] || []);
     if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
@@ -474,10 +479,19 @@ function openDevice(key) {
     <label class="sub" for="nick">Своє ім’я</label><input id="nick" value="${esc(d.nick || '')}" placeholder="Напр. телефон мами">
     <div class="acts"><button class="pill" id="saveNick">Зберегти</button>
     <button class="pill ghost" id="trustBtn">${d.trusted ? 'Позначити як невідоме' : 'Це мій пристрій'}</button>
-    <button class="pill ghost" id="graphBtn">Графік пристрою</button></div>`);
+    <button class="pill ghost" id="graphBtn">Графік пристрою</button>
+    ${d.blocked ? '<button class="pill ghost" id="blockBtn">Розблокувати</button>' : d.canBlock ? '<button class="pill ghost" id="blockBtn" style="color:var(--bad);border-color:rgba(255,92,92,.4)">Заблокувати</button>' : ''}</div>`);
   $('saveNick').onclick = () => { native('setLabel', key, $('nick').value.trim(), d.trusted); closeSheet(); };
   $('trustBtn').onclick = () => { native('setLabel', key, d.nick || '', !d.trusted); closeSheet(); };
   $('graphBtn').onclick = () => { SM.sel = key; closeSheet(); go('home'); drawChart(); };
+  const bb = $('blockBtn');
+  if (bb) bb.onclick = () => {
+    const want = !d.blocked;
+    sheet(`<h3>${want ? 'Заблокувати' : 'Розблокувати'} «${esc(d.name || 'пристрій')}»?</h3>
+      <p class="sub">${want ? 'Пристрій лишиться в Wi-Fi, але інтернету не матиме, доки ви його не розблокуєте. Інші налаштування роутера не зміняться.' : 'Пристрій знову матиме інтернет.'}</p>
+      <div class="acts"><button class="pill" id="blkYes">${want ? 'Заблокувати' : 'Розблокувати'}</button><button class="pill ghost" onclick="closeSheet()">Скасувати</button></div>`);
+    $('blkYes').onclick = () => { sheet('<h3>Зачекайте…</h3><p class="sub">Змінюю налаштування роутера.</p>'); native('setBlock', key, want); };
+  };
 }
 $('chartWho').onclick = () => { SM.sel = null; drawChart(); };
 $('allMine').onclick = () => sheet(`<h3>Усі пристрої в мережі — ваші?</h3><p class="sub">Позначте, лише якщо впевнені, що чужих зараз немає.</p>
@@ -503,6 +517,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => go(b.data
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
 document.querySelectorAll('#sortbar button').forEach(b => b.onclick = () => { SM.sort = b.dataset.s; document.querySelectorAll('#sortbar button').forEach(x => x.classList.toggle('on', x === b)); renderDevices(); });
 document.querySelectorAll('#seg button').forEach(b => b.onclick = () => { SM.range = +b.dataset.r; SM.sel = null; document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x === b)); drawChart(); });
+SM.toast = t => sheet(`<h3>Блокування пристрою</h3><p class="sub">${esc(t)}</p><div class="acts"><button class="pill" onclick="closeSheet()">Добре</button></div>`);
 SM.sky = m => { SM.map = m; HERO.pts = domeFromMap(m); drawSky(m); };
 window.addEventListener('resize', () => drawChart());
 

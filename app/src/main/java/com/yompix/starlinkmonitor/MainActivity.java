@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
         long uptime; int snrOk = -1; boolean gpsKnown, gpsInhibit, gpsValid; int gpsSats; String alerts = "";
     }
     static final class Dev {
-        String key, oldKey, mac, ip, name, iface = "—"; int signal; boolean hasBytes; long rx, tx;
+        String key, oldKey, mac, ip, name, iface = "—"; int signal; boolean hasBytes; long rx, tx; long clientId; boolean blocked;
         float down = -1, up = -1;
     }
 
@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
     private final Map<String, List<float[]>> devHist = new HashMap<>();
     private final Map<String, long[]> prevBytes = new HashMap<>();   // key -> rx, tx, time
     private String routerStatus = "роутер ще не опитано";
-    private int routerFails = 0; private long routerNext = 0, routerBack = 0;
+    private int routerFails = 0; private volatile long routerNext = 0; private long routerBack = 0;
     private String selectedKey = null;
     private int sortMode = 0; private boolean sortAsc = true;
     private final Set<String> alerted = new HashSet<>();
@@ -310,6 +310,7 @@ public class MainActivity extends Activity {
             d.name = c.s(1); d.mac = normMac(c.bytes(2)); d.ip = c.s(3);
             Proto.F sf = c.get(4);
             if (sf != null) d.signal = sf.wt == 5 ? Math.round(nz(c.fl(4))) : (int) sf.v;
+            d.clientId = c.u(43); d.blocked = c.u(42) != 0;
             long ifc = c.u(9); d.iface = ifc == 1 ? "Кабель" : ifc == 2 ? "Wi-Fi 2.4 ГГц" : ifc == 3 ? "Wi-Fi 5 ГГц" : "—";
             Proto rxs = c.msg(5), txs = c.msg(6);
             if (rxs != null && txs != null) { d.rx = rxs.u(1); d.tx = txs.u(1); d.hasBytes = true; }
@@ -494,7 +495,7 @@ public class MainActivity extends Activity {
 
     private void deviceMenu(Dev d) {
         boolean t = trusted(d);
-        String[] items = { t ? "Позначити як невідоме" : "✔ Це мій пристрій", "Дати своє ім'я...", "Показати графік" };
+        String[] items = { t ? "Позначити як невідоме" : "✔ Це мій пристрій", "Дати своє ім'я...", "Показати графік", d.blocked ? "Розблокувати (повернути інтернет)" : "⛔ Заблокувати (відключити інтернет)" };
         new AlertDialog.Builder(this).setTitle(shown(d) + "  " + d.ip).setItems(items, (dlg, w) -> {
             if (w == 0) { setLabel(d, nick(d), !t); render(); }
             else if (w == 1) {
@@ -502,7 +503,17 @@ public class MainActivity extends Activity {
                 new AlertDialog.Builder(this).setTitle("Ім'я пристрою").setView(e)
                     .setPositiveButton("Зберегти", (a, b) -> { setLabel(d, e.getText().toString().trim(), trusted(d)); render(); })
                     .setNegativeButton("Скасувати", null).show();
-            } else { selectedKey = d.key; render(); }
+            } else if (w == 2) { selectedKey = d.key; render(); }
+            else {
+                boolean want = !d.blocked;
+                new AlertDialog.Builder(this).setTitle(want ? "Заблокувати «" + shown(d) + "»?" : "Розблокувати «" + shown(d) + "»?")
+                    .setMessage(want ? "Пристрій лишиться в Wi-Fi, але інтернету не матиме, доки ви його не розблокуєте. Інші налаштування роутера не зміняться." : "Пристрій знову матиме інтернет.")
+                    .setPositiveButton(want ? "Заблокувати" : "Розблокувати", (a2, b2) -> new Thread(() -> {
+                        String msg = Block.apply(gateway(), d.clientId, want); routerNext = 0;
+                        ui.post(() -> new AlertDialog.Builder(this).setTitle("Блокування пристрою").setMessage(msg).setPositiveButton("OK", null).show());
+                    }).start())
+                    .setNegativeButton("Скасувати", null).show();
+            }
         }).show();
     }
 
@@ -556,6 +567,7 @@ public class MainActivity extends Activity {
                 j.put("conn", d.iface + (d.signal != 0 ? ", " + d.signal + " дБм" : "")); j.put("mac", d.mac);
                 j.put("trusted", trusted(d)); j.put("down", d.down); j.put("up", d.up);
                 j.put("today", tr[1] + tr[2]); j.put("month", tr[4] + tr[5]);
+                j.put("blocked", d.blocked); j.put("canBlock", d.clientId != 0);
                 arr.put(j);
             }
             o.put("devices", arr); o.put("todayBytes", todayAll);
@@ -571,6 +583,14 @@ public class MainActivity extends Activity {
             Dev d = findDev(key); if (d != null) MainActivity.this.setLabel(d, nick, "true".equals(tr)); ui.post(MainActivity.this::pushWeb); }
         @android.webkit.JavascriptInterface public void trustAll() {
             List<Dev> all; synchronized (lock) { all = new ArrayList<>(devs); } for (Dev d : all) MainActivity.this.setLabel(d, nick(d), true); ui.post(MainActivity.this::pushWeb); }
+        @android.webkit.JavascriptInterface public void setBlock(String key, String want) {
+            Dev d = findDev(key); final boolean w = "true".equals(want);
+            new Thread(() -> {
+                String msg = d == null ? "Пристрій не знайдено — оновіть список." : Block.apply(gateway(), d.clientId, w);
+                routerNext = 0;
+                js("SM.toast(" + org.json.JSONObject.quote(msg) + ")");
+            }).start();
+        }
         @android.webkit.JavascriptInterface public String getPairCode() { return prefs.getString("pairCode", ""); }
         @android.webkit.JavascriptInterface public void setPairCode(String c) { prefs.edit().putString("pairCode", c).remove("pcIp").apply(); syncSoon = true; }
         @android.webkit.JavascriptInterface public void setClassic(String v) { }
@@ -711,7 +731,7 @@ public class MainActivity extends Activity {
             }
             setIfChanged(r.name, (t ? "✔ " : "⚠ ") + shown(d)); r.name.setTextColor(t ? dark : cBadText);
             setIfChanged(r.speed, "▼" + (d.down < 0 ? "—" : String.format(Locale.US, "%.2f", d.down)) + "  ▲" + (d.up < 0 ? "—" : String.format(Locale.US, "%.2f", d.up)));
-            setIfChanged(r.info, d.ip + "  •  " + d.iface + (d.signal != 0 ? ", " + d.signal + " дБм" : "") + "  •  " + d.mac);
+            setIfChanged(r.info, (d.blocked ? "⛔ заблоковано  •  " : "") + d.ip + "  •  " + d.iface + (d.signal != 0 ? ", " + d.signal + " дБм" : "") + "  •  " + d.mac);
             double[] tr; synchronized (lock) { tr = traf(d.key).clone(); }
             totalToday += tr[1] + tr[2];
             setIfChanged(r.traffic, "Сьогодні: " + gb(tr[1] + tr[2]) + "  •  За місяць: " + gb(tr[4] + tr[5]) + "  (▼" + gb(tr[4]) + " ▲" + gb(tr[5]) + ")");
