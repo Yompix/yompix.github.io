@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
     private final Map<String, double[]> traffic = new HashMap<>();
     private long lastTrafficSave = 0;
     private volatile boolean syncSoon = true;
-    private long lastSync = 0;
+    private long lastSync = 0, lastFullScan = 0;
     private String syncStatus = "";
 
     // ---------- UI ----------
@@ -127,9 +127,10 @@ public class MainActivity extends Activity {
             getSharedPreferences("devices", MODE_PRIVATE).edit().putString("lastCrash", sw.toString()).commit();
             if (prev != null) prev.uncaughtException(th, ex);
         });
-        DESIGN = BuildConfig.DESIGN && webOk(this);
         dp = getResources().getDisplayMetrics().density;
         prefs = getSharedPreferences("devices", MODE_PRIVATE);
+        DESIGN = BuildConfig.DESIGN && !prefs.getBoolean("forceClassic", false) && webOk(this);
+        startPhoneServer();
         loadEvents();
         darkMode = prefs.getBoolean("dark", DESIGN); GraphView.dark = darkMode;
         if (darkMode && DESIGN) { cBg = Color.rgb(8,9,11); cCard = Color.rgb(22,24,28); cText = Color.rgb(240,242,245); cGrey = Color.rgb(138,143,152); cBad = Color.rgb(70,22,26); cBadText = Color.rgb(255,150,150); }
@@ -167,7 +168,8 @@ public class MainActivity extends Activity {
         Button bEv = pill("Події", false, v -> showEventsDialog());
         Button bTheme = pill(darkMode ? "Світла тема" : "Темна тема", false, v -> { prefs.edit().putBoolean("dark", !darkMode).apply(); recreate(); });
         HorizontalScrollView bs = new HorizontalScrollView(this); bs.setHorizontalScrollBarEnabled(false);
-        br.addView(bEv); br.addView(bMap); br.addView(bSync); br.addView(bTheme); bs.addView(br); c1.addView(bs);
+        br.addView(bEv); br.addView(bMap); br.addView(bSync);
+        if (BuildConfig.DESIGN && webOk(this)) br.addView(pill("Новий дизайн", false, v -> { prefs.edit().putBoolean("forceClassic", false).commit(); recreate(); })); br.addView(bTheme); bs.addView(br); c1.addView(bs);
         root.addView(c1);
 
         // графік
@@ -226,7 +228,7 @@ public class MainActivity extends Activity {
             long next = android.os.SystemClock.elapsedRealtime();
             while (gen == my) {
                 if (android.os.SystemClock.elapsedRealtime() >= routerNext) pollRouter();
-                if (!prefs.getString("pairCode", "").isEmpty() && (syncSoon || System.currentTimeMillis() - lastSync > 30000)) { syncSoon = false; lastSync = System.currentTimeMillis(); syncWithPc(); }
+                if (!prefs.getString("pairCode", "").isEmpty() && (syncSoon || System.currentTimeMillis() - lastSync > 15000)) { syncSoon = false; lastSync = System.currentTimeMillis(); syncWithPc(); }
                 ui.post(DESIGN ? this::pushWeb : this::render);
                 next += 2000; long now = android.os.SystemClock.elapsedRealtime(); if (now > next + 2000) next = now;
                 sleepUntil(next, my, this);
@@ -553,40 +555,106 @@ public class MainActivity extends Activity {
         try (java.io.InputStream in = c.getInputStream()) { while ((n = in.read(buf)) > 0) o.write(buf, 0, n); }
         return new String(o.toByteArray(), Proto.UTF8);
     }
+    private String myIp() {
+        try {
+            android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+            int a = wm.getConnectionInfo().getIpAddress();
+            if (a != 0) return (a & 255) + "." + (a >> 8 & 255) + "." + (a >> 16 & 255) + "." + (a >>> 24);
+        } catch (Exception ignored) { }
+        return null;
+    }
     private String findPc() {
         String cached = prefs.getString("pcIp", "");
         if (!cached.isEmpty()) try { if (http(cached, "GET", "/hello", null, null).startsWith("STARLINKMON")) return cached; } catch (Exception ignored) { }
         List<String> ips = new ArrayList<>(); synchronized (lock) { for (Dev d : devs) if (!d.ip.isEmpty()) ips.add(d.ip); }
+        // плюс уся локальна підмережа телефону (x.x.x.1–254), якщо список роутера порожній або ПК у ньому немає
+        String my = myIp();
+        boolean full = System.currentTimeMillis() - lastFullScan > 120000;   // повний перебір не частіше ніж раз на 2 хв
+        if (full) lastFullScan = System.currentTimeMillis();
+        if (my != null && full) { String pre = my.substring(0, my.lastIndexOf('.') + 1); for (int i = 1; i < 255; i++) { String ip = pre + i; if (!ip.equals(my) && !ips.contains(ip)) ips.add(ip); } }
         final String[] found = { null };
-        List<Thread> ts = new ArrayList<>();
-        for (String ip : ips) {
-            Thread t = new Thread(() -> { try { if (found[0] == null && http(ip, "GET", "/hello", null, null).startsWith("STARLINKMON")) found[0] = ip; } catch (Exception ignored) { } });
-            ts.add(t); t.start();
-        }
-        for (Thread t : ts) try { t.join(4000); } catch (InterruptedException ignored) { }
+        java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(32);
+        for (String ip : ips) ex.execute(() -> { try { if (found[0] == null && http(ip, "GET", "/hello", null, null).startsWith("STARLINKMON")) found[0] = ip; } catch (Exception ignored) { } });
+        ex.shutdown(); try { ex.awaitTermination(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
         if (found[0] != null) prefs.edit().putString("pcIp", found[0]).apply();
         return found[0];
+    }
+    private String sharedLines() {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
+            if (!e.getKey().startsWith("ts:")) continue;
+            String k = e.getKey().substring(3);
+            String n = prefs.getString("n:" + k, "").replace('\t', ' ').replace('\n', ' ');
+            sb.append(k).append('\t').append(n).append('\t').append(prefs.getBoolean("t:" + k, false) ? "1" : "0").append('\t').append(prefs.getLong("ts:" + k, 0)).append('\n');
+        }
+        return sb.toString();
+    }
+    private synchronized int mergeLines(String resp) {
+        SharedPreferences.Editor ed = prefs.edit(); int changed = 0;
+        for (String line : resp.split("\n")) {
+            String[] p = line.split("\t", -1); if (p.length < 4) continue;
+            long ts; try { ts = Long.parseLong(p[3].trim()); } catch (Exception ex) { continue; }
+            if (ts > prefs.getLong("ts:" + p[0], 0)) { ed.putString("n:" + p[0], p[1]).putBoolean("t:" + p[0], p[2].equals("1")).putLong("ts:" + p[0], ts); changed++; }
+        }
+        ed.commit();
+        if (changed > 0) { eventsDirty = true; ui.post(DESIGN ? this::pushWeb : this::render); }
+        return changed;
+    }
+    // Телефон теж слухає (порт 47812): тоді ПК сам знаходить телефон і надсилає підписи, навіть якщо брандмауер Windows не пускає телефон до ПК.
+    private static volatile java.net.ServerSocket phoneServer;
+    private void startPhoneServer() {
+        if (phoneServer != null) return;
+        new Thread(() -> {
+            try (java.net.ServerSocket ss = new java.net.ServerSocket(47812)) {
+                phoneServer = ss;
+                while (true) {
+                    try (Socket c = ss.accept()) {
+                        byte[] ab = c.getInetAddress().getAddress();
+                        int o1 = ab[0] & 255, o2 = ab.length > 1 ? ab[1] & 255 : 0;
+                        boolean lan = ab.length == 4 && (o1 == 192 && o2 == 168 || o1 == 10 || o1 == 172 && o2 >= 16 && o2 <= 31);
+                        c.setSoTimeout(4000);
+                        java.io.InputStream in = c.getInputStream(); ByteArrayOutputStream req = new ByteArrayOutputStream(); byte[] buf = new byte[4096];
+                        int hdrEnd = -1, need = 0;
+                        while (req.size() < 1000000) {
+                            int n = in.read(buf); if (n <= 0) break; req.write(buf, 0, n);
+                            String sofar = new String(req.toByteArray(), Proto.UTF8);
+                            if (hdrEnd < 0 && (hdrEnd = sofar.indexOf("\r\n\r\n")) >= 0) {
+                                java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)content-length:\\s*(\\d+)").matcher(sofar.substring(0, hdrEnd));
+                                need = m.find() ? Integer.parseInt(m.group(1)) : 0;
+                            }
+                            if (hdrEnd >= 0 && req.toByteArray().length >= hdrEnd + 4 + need) break;
+                        }
+                        String r = new String(req.toByteArray(), Proto.UTF8);
+                        String status = "200 OK", body = "";
+                        if (!lan) status = "403 Forbidden";
+                        else if (r.startsWith("GET /hello")) body = "SMPHONE 1\n";
+                        else if (r.startsWith("POST /sync") && hdrEnd >= 0) {
+                            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)x-code:\\s*(\\S+)").matcher(r.substring(0, hdrEnd));
+                            String mine = prefs.getString("pairCode", "");
+                            if (mine.isEmpty() || !m.find() || !m.group(1).equals(mine)) status = "401 Unauthorized";
+                            else {
+                                int ch = mergeLines(r.substring(hdrEnd + 4)); body = sharedLines();
+                                String time = new java.text.SimpleDateFormat("HH:mm", Locale.US).format(new java.util.Date());
+                                String pc = c.getInetAddress().getHostAddress();
+                                prefs.edit().putString("pcIp", pc).apply();
+                                synchronized (lock) { syncStatus = "✔ Синхронізовано з ПК (" + pc + ") о " + time + (ch > 0 ? ", оновлено " + ch : ""); }
+                            }
+                        } else status = "404 Not Found";
+                        byte[] bb = body.getBytes(Proto.UTF8);
+                        OutputStream o = c.getOutputStream();
+                        o.write(("HTTP/1.0 " + status + "\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: " + bb.length + "\r\nConnection: close\r\n\r\n").getBytes(Proto.UTF8)); o.write(bb); o.flush();
+                    } catch (Exception ignored) { }
+                }
+            } catch (Exception e) { phoneServer = null; }
+        }, "phone-sync-server").start();
     }
     private void syncWithPc() {
         String code = prefs.getString("pairCode", "");
         try {
             String pc = findPc();
-            if (pc == null) throw new Exception("ПК з програмою не знайдено в мережі");
-            StringBuilder sb = new StringBuilder();
-            for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
-                if (!e.getKey().startsWith("ts:")) continue;
-                String k = e.getKey().substring(3);
-                String n = prefs.getString("n:" + k, "").replace('\t', ' ').replace('\n', ' ');
-                sb.append(k).append('\t').append(n).append('\t').append(prefs.getBoolean("t:" + k, false) ? "1" : "0").append('\t').append(prefs.getLong("ts:" + k, 0)).append('\n');
-            }
-            String resp = http(pc, "POST", "/sync", code, sb.toString());
-            SharedPreferences.Editor ed = prefs.edit(); int changed = 0;
-            for (String line : resp.split("\n")) {
-                String[] p = line.split("\t", -1); if (p.length < 4) continue;
-                long ts; try { ts = Long.parseLong(p[3].trim()); } catch (Exception ex) { continue; }
-                if (ts > prefs.getLong("ts:" + p[0], 0)) { ed.putString("n:" + p[0], p[1]).putBoolean("t:" + p[0], p[2].equals("1")).putLong("ts:" + p[0], ts); changed++; }
-            }
-            ed.apply();
+            if (pc == null) throw new Exception("ПК не відповідає. Якщо ПК увімкнений і програма запущена, він сам знайде телефон за хвилину");
+            String resp = http(pc, "POST", "/sync", code, sharedLines());
+            int changed = mergeLines(resp);
             String time = new java.text.SimpleDateFormat("HH:mm", Locale.US).format(new java.util.Date());
             synchronized (lock) { syncStatus = "✔ Синхронізовано з ПК (" + pc + ") о " + time + (changed > 0 ? ", оновлено " + changed : ""); }
         } catch (Exception e) {
@@ -720,7 +788,10 @@ public class MainActivity extends Activity {
             List<Dev> all; synchronized (lock) { all = new ArrayList<>(devs); } for (Dev d : all) MainActivity.this.setLabel(d, nick(d), true); ui.post(MainActivity.this::pushWeb); }
         @android.webkit.JavascriptInterface public String getPairCode() { return prefs.getString("pairCode", ""); }
         @android.webkit.JavascriptInterface public void setPairCode(String c) { prefs.edit().putString("pairCode", c).remove("pcIp").apply(); syncSoon = true; }
-        @android.webkit.JavascriptInterface public void setClassic(String v) { }
+        @android.webkit.JavascriptInterface public void setClassic(String v) {
+            if (!"true".equals(v)) return;
+            prefs.edit().putBoolean("forceClassic", true).putBoolean("dark", false).commit();
+            ui.postDelayed(MainActivity.this::recreate, 250); }
         @android.webkit.JavascriptInterface public void setGps(String want) {
             final boolean w = "true".equals(want);
             new Thread(() -> {
