@@ -35,7 +35,8 @@ import java.util.Set;
 
 public class MainActivity extends Activity {
     /** «Класична» збірка — вигляд як раніше; «Дизайн» — новий вигляд. Логіка однакова. */
-    static final boolean DESIGN = BuildConfig.DESIGN;
+    // На Android старше 5.0 вбудований браузер не тягне новий дизайн — там автоматично класичний вигляд.
+    static final boolean DESIGN = BuildConfig.DESIGN && android.os.Build.VERSION.SDK_INT >= 21;
     // ---------- дані ----------
     static final class Status {
         boolean ok; String err = ""; String state = "—"; int color = Color.GRAY;
@@ -101,7 +102,7 @@ public class MainActivity extends Activity {
         GradientDrawable g = new GradientDrawable(); g.setCornerRadius(px(22));
         if (primary) { g.setColor(darkMode ? Color.rgb(240,242,245) : Color.rgb(20,22,26)); b.setTextColor(darkMode ? Color.rgb(10,10,12) : Color.WHITE); }
         else { g.setColor(cCard); g.setStroke(px(1), darkMode ? Color.rgb(52,56,64) : Color.rgb(210,214,220)); b.setTextColor(cText); }
-        b.setBackground(g); b.setStateListAnimator(null);
+        b.setBackgroundDrawable(g); if (android.os.Build.VERSION.SDK_INT >= 21) b.setStateListAnimator(null);
         b.setPadding(px(16), 0, px(16), 0); b.setMinHeight(px(40)); b.setMinimumHeight(px(40));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(42)); lp.rightMargin = px(8); lp.topMargin = px(8);
         b.setLayoutParams(lp); b.setOnClickListener(l);
@@ -267,24 +268,36 @@ public class MainActivity extends Activity {
     /** Знаходимо мережу Wi-Fi і її шлюз (роутер). */
     private String gateway() {
         try {
-            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (android.os.Build.VERSION.SDK_INT < 21) {   // старі Android: шлюз з DHCP Wi-Fi
+                android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                int g = wm.getDhcpInfo().gateway;
+                if (g != 0) return (g & 255) + "." + (g >> 8 & 255) + "." + (g >> 16 & 255) + "." + (g >>> 24);
+                return "192.168.1.1";
+            }
+            return GwApi21.gateway(this);
+        } catch (Exception ignored) { }
+        return "192.168.1.1";
+    }
+    @android.annotation.TargetApi(21) private static final class GwApi21 { static String gateway(Context ctx) throws Exception {
+        {
+            ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(CONNECTIVITY_SERVICE);
             Network wifiNet = null;
             for (Network n : cm.getAllNetworks()) {
                 android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(n);
                 if (nc != null && nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) { wifiNet = n; break; }
             }
             Net.wifi = wifiNet;
-            LinkProperties lp = cm.getLinkProperties(wifiNet != null ? wifiNet : cm.getActiveNetwork());
+            LinkProperties lp = cm.getLinkProperties(wifiNet != null ? wifiNet : android.os.Build.VERSION.SDK_INT >= 23 ? cm.getActiveNetwork() : null);
             if (lp != null) for (RouteInfo r : lp.getRoutes())
                 if (r.isDefaultRoute() && r.getGateway() instanceof Inet4Address) return r.getGateway().getHostAddress();
-        } catch (Exception ignored) { }
+        }
         return "192.168.1.1";
-    }
+    } }
 
     private static String normMac(byte[] raw) {
         if (raw == null) return "";
         if (raw.length == 6) return String.format(Locale.US, "%02X:%02X:%02X:%02X:%02X:%02X", raw[0], raw[1], raw[2], raw[3], raw[4], raw[5]);
-        return new String(raw, java.nio.charset.StandardCharsets.UTF_8).toUpperCase(Locale.US).replace('-', ':');
+        return new String(raw, Proto.UTF8).toUpperCase(Locale.US).replace('-', ':');
     }
 
     private void pollRouter() {
@@ -335,7 +348,7 @@ public class MainActivity extends Activity {
                     if (dt > 0.5 && d.rx >= p[0] && d.tx >= p[1]) {
                         d.down = (float) ((d.tx - p[1]) * 8.0 / dt / 1e6); d.up = (float) ((d.rx - p[0]) * 8.0 / dt / 1e6);
                         addTraffic(d.key, d.tx - p[1], d.rx - p[0]);
-                        List<float[]> h = devHist.computeIfAbsent(d.key, k -> new ArrayList<>());
+                        List<float[]> h = devHist.get(d.key); if (h == null) { h = new ArrayList<>(); devHist.put(d.key, h); }
                         h.add(new float[]{ d.down, d.up }); if (h.size() > 300) h.remove(0);
                     }
                 }
@@ -402,13 +415,13 @@ public class MainActivity extends Activity {
         java.net.HttpURLConnection c = (java.net.HttpURLConnection) Net.open(new java.net.URL("http://" + ip + ":47810" + path));
         c.setConnectTimeout(700); c.setReadTimeout(3000); c.setRequestMethod(method);
         if (code != null) c.setRequestProperty("X-Code", code);
-        if (body != null) { byte[] b = body.getBytes(java.nio.charset.StandardCharsets.UTF_8); c.setDoOutput(true); c.setFixedLengthStreamingMode(b.length); try (java.io.OutputStream o = c.getOutputStream()) { o.write(b); } }
+        if (body != null) { byte[] b = body.getBytes(Proto.UTF8); c.setDoOutput(true); c.setFixedLengthStreamingMode(b.length); try (java.io.OutputStream o = c.getOutputStream()) { o.write(b); } }
         int rc = c.getResponseCode();
         if (rc == 401) throw new Exception("невірний код");
         if (rc != 200) throw new Exception("HTTP " + rc);
         java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[4096]; int n;
         try (java.io.InputStream in = c.getInputStream()) { while ((n = in.read(buf)) > 0) o.write(buf, 0, n); }
-        return new String(o.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+        return new String(o.toByteArray(), Proto.UTF8);
     }
     private String findPc() {
         String cached = prefs.getString("pcIp", "");
@@ -512,7 +525,7 @@ public class MainActivity extends Activity {
     // ================= Інтерфейс «Дизайн»: HTML у WebView =================
     private android.webkit.WebView web;
     private void setupWeb() {
-        getWindow().setStatusBarColor(Color.BLACK); getWindow().setNavigationBarColor(Color.BLACK);
+        getWindow().setStatusBarColor(Color.BLACK); getWindow().setNavigationBarColor(Color.BLACK);   // сюди потрапляємо лише на Android 5.0+
         web = new android.webkit.WebView(this);
         web.setBackgroundColor(Color.BLACK);
         android.webkit.WebSettings ws = web.getSettings();

@@ -8,15 +8,20 @@ import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
+
 
 /** Транспорт: gRPC-web (тарілка, порт 9201) і gRPC по HTTP/2 без TLS (роутер, порт 9000). */
 final class Net {
     static final String DISH = "192.168.100.1";
     /** Мережа Wi-Fi: усі запити до тарілки/роутера/ПК йдуть саме через неї, навіть коли ввімкнено мобільний інтернет. */
-    static volatile android.net.Network wifi;
-    static java.net.URLConnection open(URL u) throws java.io.IOException { android.net.Network w = wifi; return w != null ? w.openConnection(u) : u.openConnection(); }
-    static Socket socket() throws java.io.IOException { android.net.Network w = wifi; return w != null ? w.getSocketFactory().createSocket() : new Socket(); }
+    /** Тип android.net.Network є лише з Android 5.0, тому зберігаємо як Object і чіпаємо тільки там, де він існує. */
+    static volatile Object wifi;
+    static java.net.URLConnection open(URL u) throws java.io.IOException { Object w = wifi; return w != null && android.os.Build.VERSION.SDK_INT >= 21 ? Api21.open(w, u) : u.openConnection(); }
+    static Socket socket() throws java.io.IOException { Object w = wifi; return w != null && android.os.Build.VERSION.SDK_INT >= 21 ? Api21.socket(w) : new Socket(); }
+    @android.annotation.TargetApi(21) static final class Api21 {
+        static java.net.URLConnection open(Object w, URL u) throws java.io.IOException { return ((android.net.Network) w).openConnection(u); }
+        static Socket socket(Object w) throws java.io.IOException { return ((android.net.Network) w).getSocketFactory().createSocket(); }
+    }
 
     static byte[] grpcWeb(String host, int port, byte[] body) throws Exception {
         HttpURLConnection c = (HttpURLConnection) open(new URL("http://" + host + ":" + port + "/SpaceX.API.Device.Device/Handle"));
@@ -49,7 +54,7 @@ final class Net {
         System.arraycopy(p, 0, f, 9, n); return f;
     }
     private static void lit(ByteArrayOutputStream o, String k, String v) {
-        byte[] kb = k.getBytes(StandardCharsets.US_ASCII), vb = v.getBytes(StandardCharsets.US_ASCII);
+        byte[] kb = k.getBytes(Proto.ASCII), vb = v.getBytes(Proto.ASCII);
         o.write(0); o.write(kb.length); o.write(kb, 0, kb.length); o.write(vb.length); o.write(vb, 0, vb.length);
     }
     static byte[] grpcH2c(String host, int port, byte[] grpcFrame) throws Exception {
@@ -63,7 +68,7 @@ final class Net {
             lit(hb, ":path", "/SpaceX.API.Device.Device/Handle"); lit(hb, ":authority", host + ":" + port);
             lit(hb, "content-type", "application/grpc"); lit(hb, "te", "trailers");
             ByteArrayOutputStream req = new ByteArrayOutputStream();
-            byte[] pre = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
+            byte[] pre = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n".getBytes(Proto.ASCII);
             req.write(pre, 0, pre.length);
             byte[] f1 = frame(4, 0, 0, new byte[0]); req.write(f1, 0, f1.length);
             byte[] f2 = frame(1, 4, 1, hb.toByteArray()); req.write(f2, 0, f2.length);

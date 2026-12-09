@@ -3,7 +3,7 @@ package com.yompix.starlinkmonitor;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.charset.StandardCharsets;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -11,6 +11,7 @@ import java.util.Map;
 
 /** Мінімальний protobuf: розбір у поля та побудова запитів Starlink. */
 final class Proto {
+    static final java.nio.charset.Charset UTF8 = java.nio.charset.Charset.forName("UTF-8"), ASCII = java.nio.charset.Charset.forName("US-ASCII");
     static final class F { int wt; long v; byte[] b; }
     final Map<Integer, List<F>> m = new HashMap<>();
 
@@ -27,7 +28,7 @@ final class Proto {
                 else if (f.wt == 5) { f.v = ByteBuffer.wrap(s, i[0], 4).order(ByteOrder.LITTLE_ENDIAN).getInt() & 0xffffffffL; i[0] += 4; }
                 else if (f.wt == 2) { int n = (int) var(s, i); if (n < 0 || i[0] + n > s.length) break; f.b = new byte[n]; System.arraycopy(s, i[0], f.b, 0, n); i[0] += n; }
                 else break;
-                p.m.computeIfAbsent(fn, k -> new ArrayList<>()).add(f);
+                { List<F> l = p.m.get(fn); if (l == null) { l = new ArrayList<>(); p.m.put(fn, l); } l.add(f); }
             }
         } catch (RuntimeException ignored) { }
         return p;
@@ -43,7 +44,7 @@ final class Proto {
     Proto msg(int f) { F x = get(f); return x != null && x.wt == 2 ? parse(x.b) : null; }
     long u(int f) { F x = get(f); return x == null ? 0 : x.v; }
     float fl(int f) { F x = get(f); return x == null ? Float.NaN : Float.intBitsToFloat((int) x.v); }
-    String s(int f) { F x = get(f); return x == null || x.b == null ? "" : new String(x.b, StandardCharsets.UTF_8); }
+    String s(int f) { F x = get(f); return x == null || x.b == null ? "" : new String(x.b, UTF8); }
     byte[] bytes(int f) { F x = get(f); return x == null ? null : x.b; }
 
     // ---------- запити ----------

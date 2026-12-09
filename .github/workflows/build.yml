@@ -20,7 +20,7 @@ jobs:
       - name: Build
         run: |
           set -o pipefail
-          gradle --no-daemon assembleDebug 2>&1 | tee build.log
+          gradle --no-daemon assembleDebug lintClassicDebug lintDesignDebug 2>&1 | tee build.log
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

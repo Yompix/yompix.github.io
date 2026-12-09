@@ -4,10 +4,10 @@ android {
     compileSdk 34
     defaultConfig {
         applicationId 'com.yompix.starlinkmonitor'
-        minSdk 24
+        minSdk 16   // Android 4.1 і новіші: на 4.x — класичний вигляд, з 5.0 — новий дизайн
         targetSdk 34
-        versionCode 21
-        versionName "2.1"
+        versionCode 22
+        versionName "2.2"
     }
     // Постійний ключ підпису: кожна нова збірка встановлюється ПОВЕРХ старої, дані (імена, трафік) зберігаються
     signingConfigs {
@@ -38,5 +38,7 @@ android {
             manifestPlaceholders = [appLabel: 'Starlink Monitor Дизайн']
         }
     }
+    // Перевірка: жодного виклику, якого немає на старих Android (збірка падає, якщо такий знайдеться)
+    lint { checkOnly 'NewApi', 'InlinedApi'; abortOnError true; checkReleaseBuilds false }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
