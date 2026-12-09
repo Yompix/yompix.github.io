@@ -495,7 +495,7 @@ public class MainActivity extends Activity {
 
     private void deviceMenu(Dev d) {
         boolean t = trusted(d);
-        String[] items = { t ? "Позначити як невідоме" : "✔ Це мій пристрій", "Дати своє ім'я...", "Показати графік", d.blocked ? "Розблокувати (повернути інтернет)" : "⛔ Заблокувати (відключити інтернет)" };
+        String[] items = { t ? "Позначити як невідоме" : "✔ Це мій пристрій", "Дати своє ім'я...", "Показати графік" };
         new AlertDialog.Builder(this).setTitle(shown(d) + "  " + d.ip).setItems(items, (dlg, w) -> {
             if (w == 0) { setLabel(d, nick(d), !t); render(); }
             else if (w == 1) {
@@ -503,17 +503,7 @@ public class MainActivity extends Activity {
                 new AlertDialog.Builder(this).setTitle("Ім'я пристрою").setView(e)
                     .setPositiveButton("Зберегти", (a, b) -> { setLabel(d, e.getText().toString().trim(), trusted(d)); render(); })
                     .setNegativeButton("Скасувати", null).show();
-            } else if (w == 2) { selectedKey = d.key; render(); }
-            else {
-                boolean want = !d.blocked;
-                new AlertDialog.Builder(this).setTitle(want ? "Заблокувати «" + shown(d) + "»?" : "Розблокувати «" + shown(d) + "»?")
-                    .setMessage(want ? "Пристрій лишиться в Wi-Fi, але інтернету не матиме, доки ви його не розблокуєте. Інші налаштування роутера не зміняться." : "Пристрій знову матиме інтернет.")
-                    .setPositiveButton(want ? "Заблокувати" : "Розблокувати", (a2, b2) -> new Thread(() -> {
-                        String msg = Block.apply(gateway(), d.clientId, want); routerNext = 0;
-                        ui.post(() -> new AlertDialog.Builder(this).setTitle("Блокування пристрою").setMessage(msg).setPositiveButton("OK", null).show());
-                    }).start())
-                    .setNegativeButton("Скасувати", null).show();
-            }
+            } else { selectedKey = d.key; render(); }
         }).show();
     }
 
@@ -583,14 +573,6 @@ public class MainActivity extends Activity {
             Dev d = findDev(key); if (d != null) MainActivity.this.setLabel(d, nick, "true".equals(tr)); ui.post(MainActivity.this::pushWeb); }
         @android.webkit.JavascriptInterface public void trustAll() {
             List<Dev> all; synchronized (lock) { all = new ArrayList<>(devs); } for (Dev d : all) MainActivity.this.setLabel(d, nick(d), true); ui.post(MainActivity.this::pushWeb); }
-        @android.webkit.JavascriptInterface public void setBlock(String key, String want) {
-            Dev d = findDev(key); final boolean w = "true".equals(want);
-            new Thread(() -> {
-                String msg = d == null ? "Пристрій не знайдено — оновіть список." : Block.apply(gateway(), d.clientId, w);
-                routerNext = 0;
-                js("SM.toast(" + org.json.JSONObject.quote(msg) + ")");
-            }).start();
-        }
         @android.webkit.JavascriptInterface public String getPairCode() { return prefs.getString("pairCode", ""); }
         @android.webkit.JavascriptInterface public void setPairCode(String c) { prefs.edit().putString("pairCode", c).remove("pcIp").apply(); syncSoon = true; }
         @android.webkit.JavascriptInterface public void setClassic(String v) { }
