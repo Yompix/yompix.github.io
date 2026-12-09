@@ -117,6 +117,7 @@ public class MainActivity extends Activity {
         b.setLayoutParams(lp); b.setOnClickListener(l);
         return b;
     }
+    private Button bAuto;
     private TextView label(String t) { if (!DESIGN) { TextView c = tv(13, cGrey, false); c.setText(t); return c; } TextView v = tv(11, cGrey, true); v.setText(t.toUpperCase(Locale.getDefault())); if (android.os.Build.VERSION.SDK_INT >= 21) v.setLetterSpacing(0.08f); return v; }
 
     @Override protected void onCreate(Bundle b) {
@@ -161,6 +162,12 @@ public class MainActivity extends Activity {
         tGps = tv(14, dark, false); tGps.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         bGps = pill("GPS: ...", false, v -> toggleGps());
         gr.addView(tGps); gr.addView(bGps); c1.addView(gr);
+        bAuto = pill("", false, v -> {
+            if (autoOn()) { setAutoGps(false); return; }
+            new AlertDialog.Builder(this).setTitle("Авто-GPS")
+                .setMessage("Програма сама вимикатиме GPS на тарілці щоразу, коли тарілка його ввімкне (наприклад, після перезапуску). Працює, поки програма відкрита. Увімкнути?")
+                .setPositiveButton("Увімкнути", (d2, w2) -> setAutoGps(true)).setNegativeButton("Скасувати", null).show(); });
+        c1.addView(bAuto);
         tAlerts = tv(14, Color.rgb(200,120,0), false); c1.addView(tAlerts);
         LinearLayout br = new LinearLayout(this);
         Button bMap = pill("Карта перешкод", false, v -> showObstructionMap());
@@ -273,10 +280,31 @@ public class MainActivity extends Activity {
             }
         } catch (Exception e) { s.ok = false; s.err = String.valueOf(e.getMessage()); }
         dishEvents(s);
+        autoGps(s);
         synchronized (lock) {
             status = s;
             if (s.ok) { totalHist.add(new float[]{ s.down, s.up }); if (totalHist.size() > 600) totalHist.remove(0); }
         }
+    }
+    // ---------- авто-GPS: якщо увімкнено, програма сама вимикає GPS, коли тарілка знову його вмикає (перезапуск, оновлення) ----------
+    private volatile boolean autoBusy; private volatile long autoNext; private int autoFails;
+    private boolean autoOn() { return prefs.getBoolean("autoGps", false); }
+    private void setAutoGps(boolean on) {
+        prefs.edit().putBoolean("autoGps", on).apply(); autoNext = 0; autoFails = 0;
+        addEvent(EV_DISH, on ? "Увімкнено авто-GPS: програма сама вимикатиме GPS, якщо тарілка його ввімкне" : "Авто-GPS вимкнено");
+        ui.post(DESIGN ? this::pushWeb : this::render);
+    }
+    private void autoGps(Status s) {
+        if (!autoOn() || !s.ok || !s.gpsKnown || s.gpsInhibit || autoBusy) return;
+        if (android.os.SystemClock.elapsedRealtime() < autoNext) return;
+        autoBusy = true;
+        new Thread(() -> {
+            boolean ok = false;
+            try { Proto r = Proto.parse(Net.grpcWeb(Net.DISH, 9201, Proto.inhibitGps(true))).msg(2013); ok = r != null && r.u(1) != 0; } catch (Exception ignored) { }
+            if (ok) { autoFails = 0; autoNext = android.os.SystemClock.elapsedRealtime() + 20000; addEvent(EV_DISH, "GPS автоматично вимкнено — тарілка знову його увімкнула (перезапуск або оновлення)"); }
+            else { autoFails++; autoNext = android.os.SystemClock.elapsedRealtime() + (autoFails < 3 ? 30000 : 300000); if (autoFails == 1) addEvent(EV_ALERT, "Не вдалося автоматично вимкнути GPS — спробую ще"); }
+            autoBusy = false;
+        }).start();
     }
     private static float nz(float v) { return Float.isNaN(v) ? 0 : v; }
 
@@ -587,11 +615,36 @@ public class MainActivity extends Activity {
             String n = prefs.getString("n:" + k, "").replace('\t', ' ').replace('\n', ' ');
             sb.append(k).append('\t').append(n).append('\t').append(prefs.getBoolean("t:" + k, false) ? "1" : "0").append('\t').append(prefs.getLong("ts:" + k, 0)).append('\n');
         }
+        // трафік: T\tключ\tдень\t↓\t↑\tмісяць\t↓\t↑
+        synchronized (lock) {
+            saveTraffic();
+            Set<String> keys = new HashSet<>(traffic.keySet());
+            for (String pk : prefs.getAll().keySet()) if (pk.startsWith("tr:")) keys.add(pk.substring(3));
+            for (String k : keys) {
+                double[] t = traf(k); if (t[1] + t[2] + t[4] + t[5] <= 0) continue;
+                sb.append("T\t").append(k).append('\t').append((long) t[0]).append('\t').append((long) t[1]).append('\t').append((long) t[2])
+                  .append('\t').append((long) t[3]).append('\t').append((long) t[4]).append('\t').append((long) t[5]).append('\n');
+            }
+        }
         return sb.toString();
     }
     private synchronized int mergeLines(String resp) {
         SharedPreferences.Editor ed = prefs.edit(); int changed = 0;
         for (String line : resp.split("\n")) {
+            if (line.startsWith("T\t")) {   // трафік з ПК: обидва рахують ті самі лічильники роутера — беремо більше, не додаємо
+                String[] q = line.trim().split("\t"); if (q.length < 8) continue;
+                try {
+                    long day = Long.parseLong(q[2]), mon = Long.parseLong(q[5]);
+                    double dd = Double.parseDouble(q[3]), du = Double.parseDouble(q[4]), md = Double.parseDouble(q[6]), mu = Double.parseDouble(q[7]);
+                    synchronized (lock) {
+                        double[] t = traf(q[1]); boolean c = false;
+                        if (day == (long) t[0]) { if (dd > t[1]) { t[1] = dd; c = true; } if (du > t[2]) { t[2] = du; c = true; } }
+                        if (mon == (long) t[3]) { if (md > t[4]) { t[4] = md; c = true; } if (mu > t[5]) { t[5] = mu; c = true; } }
+                        if (c) { changed++; saveTraffic(); }
+                    }
+                } catch (Exception ignored) { }
+                continue;
+            }
             String[] p = line.split("\t", -1); if (p.length < 4) continue;
             long ts; try { ts = Long.parseLong(p[3].trim()); } catch (Exception ex) { continue; }
             if (ts > prefs.getLong("ts:" + p[0], 0)) { ed.putString("n:" + p[0], p[1]).putBoolean("t:" + p[0], p[2].equals("1")).putLong("ts:" + p[0], ts); changed++; }
@@ -689,6 +742,7 @@ public class MainActivity extends Activity {
             .setMessage(want ? "Вимкнути GPS на тарілці (ігнорувати GPS)?\n\nКорисно, коли GPS глушать або підміняють. Після перезавантаження тарілки GPS увімкнеться знову."
                              : "Знову увімкнути GPS на тарілці?")
             .setPositiveButton("Так", (dlg, w) -> {
+                if (!want && autoOn()) setAutoGps(false);
                 busyGps = true;
                 new Thread(() -> {
                     String res;
@@ -757,7 +811,7 @@ public class MainActivity extends Activity {
             o.put("uptime", s.uptime); o.put("down", s.down); o.put("up", s.up);
             o.put("ping", Float.isNaN(s.ping) ? 0 : s.ping); o.put("drop", s.drop); o.put("snrOk", s.snrOk == 1);
             o.put("obstr", s.obstr); o.put("obstructedNow", s.obstructedNow);
-            o.put("gpsInhibit", s.gpsInhibit); o.put("gpsValid", s.gpsValid); o.put("gpsSats", s.gpsSats); o.put("stowed", s.stowed);
+            o.put("gpsInhibit", s.gpsInhibit); o.put("gpsValid", s.gpsValid); o.put("gpsSats", s.gpsSats); o.put("stowed", s.stowed); o.put("autoGps", autoOn());
             o.put("alerts", s.alerts); o.put("syncStatus", ss);
             org.json.JSONArray arr = new org.json.JSONArray(); double todayAll = 0; Set<String> seen = new HashSet<>();
             for (Dev d : ds) {
@@ -792,8 +846,10 @@ public class MainActivity extends Activity {
             if (!"true".equals(v)) return;
             prefs.edit().putBoolean("forceClassic", true).putBoolean("dark", false).commit();
             ui.postDelayed(MainActivity.this::recreate, 250); }
+        @android.webkit.JavascriptInterface public void setAutoGps(String on) { MainActivity.this.setAutoGps("true".equals(on)); }
         @android.webkit.JavascriptInterface public void setGps(String want) {
             final boolean w = "true".equals(want);
+            if (!w && autoOn()) MainActivity.this.setAutoGps(false);   // інакше авто-режим одразу вимкне GPS знову
             new Thread(() -> {
                 String res;
                 try {
@@ -889,6 +945,7 @@ public class MainActivity extends Activity {
             else if (s.gpsValid) { tGps.setText("GPS: працює (" + s.gpsSats + " суп.)"); tGps.setTextColor(green); }
             else { tGps.setText("GPS: без фіксації (" + s.gpsSats + " суп.)"); tGps.setTextColor(red); }
         }
+        if (bAuto != null) bAuto.setText(autoOn() ? "Авто-GPS: увімкнено" : "Авто-GPS: вимкнено");
         bGps.setText(!s.ok ? "GPS: ..." : s.gpsInhibit ? "Увімкнути GPS" : "Ігнорувати GPS");
         tAlerts.setText(s.alerts.isEmpty() ? "" : "Попередження: " + s.alerts);
         tAlerts.setVisibility(s.alerts.isEmpty() ? View.GONE : View.VISIBLE);
