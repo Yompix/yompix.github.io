@@ -13,9 +13,13 @@ import java.nio.charset.StandardCharsets;
 /** Транспорт: gRPC-web (тарілка, порт 9201) і gRPC по HTTP/2 без TLS (роутер, порт 9000). */
 final class Net {
     static final String DISH = "192.168.100.1";
+    /** Мережа Wi-Fi: усі запити до тарілки/роутера/ПК йдуть саме через неї, навіть коли ввімкнено мобільний інтернет. */
+    static volatile android.net.Network wifi;
+    static java.net.URLConnection open(URL u) throws java.io.IOException { android.net.Network w = wifi; return w != null ? w.openConnection(u) : u.openConnection(); }
+    static Socket socket() throws java.io.IOException { android.net.Network w = wifi; return w != null ? w.getSocketFactory().createSocket() : new Socket(); }
 
     static byte[] grpcWeb(String host, int port, byte[] body) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL("http://" + host + ":" + port + "/SpaceX.API.Device.Device/Handle").openConnection();
+        HttpURLConnection c = (HttpURLConnection) open(new URL("http://" + host + ":" + port + "/SpaceX.API.Device.Device/Handle"));
         c.setConnectTimeout(2500); c.setReadTimeout(3500);
         c.setRequestMethod("POST"); c.setDoOutput(true);
         c.setRequestProperty("Content-Type", "application/grpc-web+proto");
@@ -49,7 +53,7 @@ final class Net {
         o.write(0); o.write(kb.length); o.write(kb, 0, kb.length); o.write(vb.length); o.write(vb, 0, vb.length);
     }
     static byte[] grpcH2c(String host, int port, byte[] grpcFrame) throws Exception {
-        try (Socket s = new Socket()) {
+        try (Socket s = socket()) {
             s.connect(new InetSocketAddress(host, port), 2500);
             s.setSoTimeout(3500);
             OutputStream out = s.getOutputStream();

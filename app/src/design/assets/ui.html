@@ -86,7 +86,7 @@ section h2 span{color:var(--muted);font-weight:400;font-size:13px}
 .row .t .tag{display:inline-block;font-size:11px;font-weight:500;padding:2px 8px;border-radius:99px;background:rgba(255,92,92,.14);color:var(--bad);margin-left:8px;vertical-align:2px}
 
 /* devices tab */
-.dev .spark{width:64px;height:26px}
+.dev .spark{display:block;width:100%;max-width:220px;height:18px;margin-top:6px}
 .dev .rate{font-size:13px;line-height:1.25}
 .dev .rate em{font-style:normal;color:var(--down)} .dev .rate s{text-decoration:none;color:var(--up)}
 .banner{display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:var(--r-lg);background:rgba(255,92,92,.08);border:1px solid rgba(255,92,92,.25);margin:0 0 12px}
@@ -316,7 +316,7 @@ function renderDevices() {
     let el = keep[d.key];
     if (!el) {
       el = document.createElement('div'); el.className = 'row dev'; el.tabIndex = 0; el.dataset.k = d.key;
-      el.innerHTML = `<div class="ico"><svg viewBox="0 0 24 24"></svg></div><div class="t"><b></b><span class="sub"></span></div><canvas class="spark" width="128" height="52"></canvas><div class="v rate"></div>`;
+      el.innerHTML = `<div class="ico"><svg viewBox="0 0 24 24"></svg></div><div class="t"><b></b><span class="sub"></span><canvas class="spark" width="440" height="36"></canvas></div><div class="v rate"></div>`;
       el.onclick = () => openDevice(el.dataset.k);
     }
     delete keep[d.key];
@@ -338,7 +338,7 @@ function spark(cv, h) {
   if (h.length < 2) return;
   const mx = Math.max(.5, ...h.map(p => Math.max(p[0], p[1])));
   [[0, '#5b9bff'], [1, '#4fd1a5']].forEach(([k, col]) => {
-    c.beginPath(); h.forEach((p, i) => { const x = W * i / 299 + W * (300 - h.length) / 299, y = H - 3 - (H - 6) * p[k] / mx; i ? c.lineTo(x, y) : c.moveTo(x, y); });
+    c.beginPath(); h.forEach((p, i) => { const x = W * i / 299 + W * (300 - h.length) / 299, y = H - 2 - (H - 4) * p[k] / mx; i ? c.lineTo(x, y) : c.moveTo(x, y); });
     c.strokeStyle = col; c.lineWidth = 2.5; c.stroke();
   });
 }

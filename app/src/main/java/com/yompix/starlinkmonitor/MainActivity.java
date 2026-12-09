@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
     private final Map<String, List<float[]>> devHist = new HashMap<>();
     private final Map<String, long[]> prevBytes = new HashMap<>();   // key -> rx, tx, time
     private String routerStatus = "роутер ще не опитано";
-    private int routerFails = 0;
+    private int routerFails = 0; private long routerNext = 0, routerBack = 0;
     private String selectedKey = null;
     private int sortMode = 0; private boolean sortAsc = true;
     private final Set<String> alerted = new HashSet<>();
@@ -212,7 +212,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {   // роутер + синхронізація
             long next = android.os.SystemClock.elapsedRealtime();
             while (gen == my) {
-                if (routerFails < 3) pollRouter();
+                if (android.os.SystemClock.elapsedRealtime() >= routerNext) pollRouter();
                 if (!prefs.getString("pairCode", "").isEmpty() && (syncSoon || System.currentTimeMillis() - lastSync > 30000)) { syncSoon = false; lastSync = System.currentTimeMillis(); syncWithPc(); }
                 ui.post(DESIGN ? this::pushWeb : this::render);
                 next += 2000; long now = android.os.SystemClock.elapsedRealtime(); if (now > next + 2000) next = now;
@@ -228,7 +228,9 @@ public class MainActivity extends Activity {
         }
     }
 
+    private long wifiCheck = 0;
     private void pollStatus() {
+        if (android.os.SystemClock.elapsedRealtime() - wifiCheck > 5000) { wifiCheck = android.os.SystemClock.elapsedRealtime(); gateway(); }
         Status s = new Status();
         try {
             Proto top = Proto.parse(Net.grpcWeb(Net.DISH, 9201, Proto.request(Proto.REQ_GET_STATUS)));
@@ -261,10 +263,17 @@ public class MainActivity extends Activity {
     }
     private static float nz(float v) { return Float.isNaN(v) ? 0 : v; }
 
+    /** Знаходимо мережу Wi-Fi і її шлюз (роутер). */
     private String gateway() {
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
-            Network n = cm.getActiveNetwork(); LinkProperties lp = cm.getLinkProperties(n);
+            Network wifiNet = null;
+            for (Network n : cm.getAllNetworks()) {
+                android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+                if (nc != null && nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) { wifiNet = n; break; }
+            }
+            Net.wifi = wifiNet;
+            LinkProperties lp = cm.getLinkProperties(wifiNet != null ? wifiNet : cm.getActiveNetwork());
             if (lp != null) for (RouteInfo r : lp.getRoutes())
                 if (r.isDefaultRoute() && r.getGateway() instanceof Inet4Address) return r.getGateway().getHostAddress();
         } catch (Exception ignored) { }
@@ -288,7 +297,11 @@ public class MainActivity extends Activity {
         }
         Proto wc = msg == null ? null : Proto.parse(msg).msg(3002);
         if (wc == null) {
-            synchronized (lock) { routerFails++; routerStatus = "Список пристроїв недоступний (" + why + ")" + (routerFails >= 3 ? " — опитування зупинено" : ""); }
+            // Не здаємося: повтор через 2, 4, 8 ... 30 с. Список лишаємо останній відомий.
+            routerBack = routerBack == 0 ? 2000 : Math.min(30000, routerBack * 2);
+            routerNext = android.os.SystemClock.elapsedRealtime() + routerBack;
+            String hint = Net.wifi == null ? "Телефон не підключений до Wi-Fi Starlink" : "Немає зв'язку з роутером Starlink";
+            synchronized (lock) { routerFails++; routerStatus = hint + " — повторю через " + (routerBack / 1000) + " с"; }
             return;
         }
         long now = android.os.SystemClock.elapsedRealtime();   // монотонний годинник — точний інтервал
@@ -308,7 +321,7 @@ public class MainActivity extends Activity {
             if (!dup) list.add(d);   // роутер іноді віддає той самий пристрій двічі
         }
         synchronized (lock) {
-            routerFails = 0; routerFails = 0;
+            routerFails = 0; routerBack = 0; routerNext = 0;
             routerStatus = "✔ Пристрої отримано через " + (src == null ? "тарілку" : src) + " (" + list.size() + ")";
             Set<String> seen = new HashSet<>();
             for (Dev d : list) {
@@ -384,7 +397,7 @@ public class MainActivity extends Activity {
 
     // ---------- синхронізація підписів з ПК (порт 47810, код з програми на ПК) ----------
     private static String http(String ip, String method, String path, String code, String body) throws Exception {
-        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://" + ip + ":47810" + path).openConnection();
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) Net.open(new java.net.URL("http://" + ip + ":47810" + path));
         c.setConnectTimeout(700); c.setReadTimeout(3000); c.setRequestMethod(method);
         if (code != null) c.setRequestProperty("X-Code", code);
         if (body != null) { byte[] b = body.getBytes(java.nio.charset.StandardCharsets.UTF_8); c.setDoOutput(true); c.setFixedLengthStreamingMode(b.length); try (java.io.OutputStream o = c.getOutputStream()) { o.write(b); } }
@@ -502,6 +515,7 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(Color.BLACK);
         android.webkit.WebSettings ws = web.getSettings();
         ws.setJavaScriptEnabled(true); ws.setAllowFileAccess(true); ws.setDomStorageEnabled(true);
+        ws.setTextZoom(Math.min(ws.getTextZoom(), 110));
         web.addJavascriptInterface(new Bridge(), "Native");
         web.setWebViewClient(new android.webkit.WebViewClient());
         web.loadUrl("file:///android_asset/ui.html");
