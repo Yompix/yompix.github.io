@@ -6,8 +6,8 @@ android {
         applicationId 'com.yompix.starlinkmonitor'
         minSdk 16   // Android 4.1 і новіші: на 4.x — класичний вигляд, з 5.0 — новий дизайн
         targetSdk 34
-        versionCode 26
-        versionName "2.6"
+        versionCode 27
+        versionName "2.7"
     }
     // Постійний ключ підпису: кожна нова збірка встановлюється ПОВЕРХ старої, дані (імена, трафік) зберігаються
     signingConfigs {

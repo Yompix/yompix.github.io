@@ -223,7 +223,7 @@ nav .badge{position:absolute;top:-2px;right:10px;min-width:16px;height:16px;bord
       <div class="panel sky"><div class="seg" id="skySeg"><button class="on" data-m="dome">Купол</button><button data-m="flat">Карта згори</button></div>
         <canvas id="sky"></canvas>
         <div class="bars" id="skyBars"></div>
-        <p class="note">Кожна точка — ділянка неба. Синя: сигнал проходить. Червона: щось закриває — дерева, стіни, дах. Тарілка заповнює карту сама, за кілька годин роботи. Купол можна крутити пальцем.</p>
+        <p class="note">Кожна точка — ділянка неба. Синя: сигнал проходить. Червона: щось закриває — дерева, стіни, дах. Промінь від супутника — ваш зв'язок зараз: сині частинки — завантаження, зелені — віддача. Купол можна крутити пальцем.</p>
       </div>
     </section>
   </main>
@@ -302,7 +302,7 @@ function kindOf(d) {
   return 'other';
 }
 
-SM.update = function (s) {
+SM.update = function (s) { if (typeof SKY !== 'undefined') SKY.setLive(arguments[0]);
   SM.s = s;
   if (s.dishOk) { SM.hist.push([s.down, s.up]); if (SM.hist.length > 600) SM.hist.shift(); }
   (s.devices || []).forEach(d => { if (d.down != null && d.down >= 0) { const h = SM.devHist[d.key] || (SM.devHist[d.key] = []); h.push([d.down, d.up]); if (h.length > 300) h.shift(); } });
@@ -404,20 +404,27 @@ function drawChart() {
   c.fillText(devMode ? '10 хв тому' : SM.range === 2 ? '2 хв тому' : '10 хв тому', 0, H - 2); c.fillText('зараз', W - 30, H - 2);
 }
 
-// ================= Небо над тарілкою: купол і карта (спільне для ПК і телефона) =================
+// ================= Небо над тарілкою (спільне для ПК і телефона) =================
+// Купол і карта згори; живий канал зі супутником (частинки = справжня швидкість), «поїзд» супутників,
+// пульс пінгу, зоряне небо, підсвітка перешкод.
 const SKY = (() => {
-  const BLUE = [91, 155, 255], RED = [255, 92, 92];
+  const BLUE = [91, 155, 255], RED = [255, 92, 92], GREEN = [79, 209, 165];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let cv = null, ctx = null, map = null, mode = 'dome', pts = [], ghost = [], grid = null, stats = null;
+  const TAU = Math.PI * 2;
+  let cv = null, ctx = null, map = null, mode = 'dome', pts = [], ghost = [], stats = null, flat = null;
   let rot = 0.6, drag = null, lastTouch = 0, t0 = performance.now(), reveal = 0, revealT = performance.now(), W = 0, H = 0, dpr = 1;
-  let flat = null;   // готова картинка карти (вид згори), щоб не малювати тисячі точок щокадру
-  const sats = [0, 1, 2].map(i => ({ ph: Math.random(), speed: 1 / (26 + i * 9), tilt: -0.9 + i * 0.85, az0: i * 2.1 + 0.4, trail: [] }));
+  let hoverXY = null, proj = null;
+  const live = { down: 0, up: 0, ping: 40, online: true, obstructed: false, stowed: false };
+  const stars = Array.from({ length: 220 }, () => ({ az: Math.random() * TAU, y: Math.random(), s: Math.random() < .08 ? 1.6 : .9, tw: Math.random() * TAU, sp: .5 + Math.random() * 1.5 }));
+  // «поїзд» із 8 супутників + два поодинокі
+  const sats = [];
+  for (let i = 0; i < 8; i++) sats.push({ train: true, ph: .08 - i * .018, speed: 1 / 34, az0: 2.4, tilt: .25, trail: [] });
+  sats.push({ ph: .55, speed: 1 / 27, az0: .4, tilt: -.6, trail: [] }, { ph: .2, speed: 1 / 41, az0: 4.4, tilt: .7, trail: [] });
+  const packets = [];
 
-  // клітинка карти → напрям у небі. frame 1 = північ угорі.
   function cellAt(az, el) {
     if (!map || !map.rows) return -1;
-    const minEl = (map.minEl || 25) * Math.PI / 180;
-    if (el < minEl) return -2;
+    const minEl = (map.minEl || 25) * Math.PI / 180; if (el < minEl) return -2;
     const r = (Math.PI / 2 - el) / (Math.PI / 2 - minEl);
     const x = Math.round(map.cols / 2 + Math.sin(az) * r * map.cols / 2), y = Math.round(map.rows / 2 - Math.cos(az) * r * map.rows / 2);
     if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) return -1;
@@ -433,81 +440,142 @@ const SKY = (() => {
         const v = map.snr[y * C + x];
         if (v < 0) none++; else if (v < .5) bad++; else clear++;
         if (x % step || y % step) continue;
-        const p = { az: Math.atan2(dx, -dy), el: (90 - r * (90 - minEl)) * Math.PI / 180, r, dx, dy, v, bad: v >= 0 && v < .5 };
-        (v < 0 ? ghost : pts).push(p);
+        (v < 0 ? ghost : pts).push({ az: Math.atan2(dx, -dy), el: (90 - r * (90 - minEl)) * Math.PI / 180, v, bad: v >= 0 && v < .5 });
       }
-      const all = clear + bad + none || 1;
-      stats = { clear: clear / all, bad: bad / all, none: none / all };
+      const all = clear + bad + none || 1; stats = { clear: clear / all, bad: bad / all, none: none / all };
     } else {
-      for (let el = 22; el < 89; el += 5) { const n = Math.round(48 * Math.cos(el * Math.PI / 180)); for (let i = 0; i < n; i++) ghost.push({ az: i / n * Math.PI * 2, el: el * Math.PI / 180, r: (90 - el) / 68 }); }
+      for (let el = 27; el < 89; el += 5) { const n = Math.round(48 * Math.cos(el * Math.PI / 180)); for (let i = 0; i < n; i++) ghost.push({ az: i / n * TAU, el: el * Math.PI / 180 }); }
     }
-    reveal = 0; revealT = performance.now();
   }
   function resize() {
-    dpr = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight;
-    if (!W || !H) return false;
+    dpr = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; if (!W || !H) return false;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); flat = null; }
     return true;
   }
   const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
   const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+  const compass = az => ['Пн', 'Пн-Сх', 'Сх', 'Пд-Сх', 'Пд', 'Пд-Зх', 'Зх', 'Пн-Зх'][Math.round(((az % TAU) + TAU) % TAU / (TAU / 8)) % 8];
+
+  function drawStars(t, shift) {
+    const c = ctx;
+    stars.forEach(s => {
+      const x = ((s.az + shift) % TAU + TAU) % TAU / TAU * W, y = s.y * H * .62;
+      const a = (.25 + .35 * Math.sin(t * s.sp + s.tw) ** 2) * (1 - s.y * .7);
+      c.fillStyle = `rgba(220,230,255,${a})`; c.fillRect(x, y, s.s, s.s);
+    });
+  }
+  function satPos(s, t) {
+    const ph = ((t * s.speed + s.ph) % 1 + 1) % 1, u = ph * Math.PI;
+    return { el: Math.sin(u) * (1.22 - Math.abs(s.tilt) * .4), az: s.az0 + (ph - .5) * 2.3 + s.tilt * .3 };
+  }
+
+  // ---------- живий канал: частинки даних (кількість і швидкість — від справжньої швидкості) ----------
+  function drawLink(t, from, to, blocked) {
+    const c = ctx, dx = to.sx - from.sx, dy = to.sy - from.sy, len = Math.hypot(dx, dy) || 1;
+    const col = blocked ? RED : BLUE;
+    const g = c.createLinearGradient(from.sx, from.sy, to.sx, to.sy);
+    g.addColorStop(0, rgba(col, .06)); g.addColorStop(.5, rgba(col, blocked ? .35 : .24)); g.addColorStop(1, rgba(col, .06));
+    c.strokeStyle = g; c.lineWidth = blocked ? 1.2 : 3; c.beginPath(); c.moveTo(from.sx, from.sy); c.lineTo(to.sx, to.sy); c.stroke();
+    if (blocked) {
+      c.setLineDash([2, 7]); c.lineDashOffset = -t * 40; c.strokeStyle = rgba(RED, .8); c.lineWidth = 1.4;
+      c.beginPath(); c.moveTo(from.sx, from.sy); c.lineTo(to.sx, to.sy); c.stroke(); c.setLineDash([]); packets.length = 0; return;
+    }
+    if (reduce) return;
+    const wantDown = Math.min(46, 3 + live.down * 1.1), wantUp = Math.min(22, 2 + live.up * 2.2);
+    let nd = 0; packets.forEach(p => { if (p.dir > 0) nd++; }); const nu = packets.length - nd;
+    if (nd < wantDown && Math.random() < .5) packets.push({ dir: 1, p: 0, v: .35 + Math.min(1.4, live.down / 40), j: (Math.random() - .5) * 3 });
+    if (nu < wantUp && Math.random() < .25) packets.push({ dir: -1, p: 0, v: .3 + Math.min(1, live.up / 10), j: (Math.random() - .5) * 3 });
+    c.globalCompositeOperation = 'lighter';
+    for (let i = packets.length - 1; i >= 0; i--) {
+      const k = packets[i]; k.p += k.v / 60; if (k.p >= 1) { packets.splice(i, 1); continue; }
+      const f = k.dir > 0 ? k.p : 1 - k.p;   // завантаження: від супутника до тарілки
+      const x = from.sx + dx * f - k.j * dy / len, y = from.sy + dy * f + k.j * dx / len;
+      const cc = k.dir > 0 ? BLUE : GREEN, a = Math.sin(k.p * Math.PI);
+      c.fillStyle = rgba(cc, .18 * a); c.beginPath(); c.arc(x, y, 4.5, 0, TAU); c.fill();
+      c.fillStyle = rgba(cc, .95 * a); c.beginPath(); c.arc(x, y, 1.6, 0, TAU); c.fill();
+    }
+    c.globalCompositeOperation = 'source-over';
+  }
+  function drawSats(t, P, dish, minEl) {
+    if (!(map && map.rows)) return;
+    const c = ctx; let best = null;
+    sats.forEach(s => {
+      const { az, el } = satPos(s, t);
+      if (el < minEl * .55) { s.trail = []; return; }
+      const p = P(az, el, 1.06); s.trail.push(p); if (s.trail.length > (s.train ? 10 : 24)) s.trail.shift();
+      for (let i = 1; i < s.trail.length; i++) { c.strokeStyle = `rgba(242,244,245,${.22 * i / s.trail.length})`; c.lineWidth = 1.2; c.beginPath(); c.moveTo(s.trail[i - 1].sx, s.trail[i - 1].sy); c.lineTo(s.trail[i].sx, s.trail[i].sy); c.stroke(); }
+      const v = cellAt(((az % TAU) + TAU) % TAU, el), blocked = v >= 0 && v < .5;
+      c.globalAlpha = p.d < -0.1 ? .45 : 1;
+      c.fillStyle = blocked ? '#ff9a9a' : '#f2f4f5';
+      c.fillRect(p.sx - 5, p.sy - .8, 10, 1.6); c.fillRect(p.sx - 1.4, p.sy - 2.2, 2.8, 4.4);
+      c.globalAlpha = 1;
+      if (el >= minEl && p.d > -0.1 && (!best || el > best.el)) best = { el, p, blocked };
+    });
+    if (live.online && !live.stowed && best) drawLink(t, best.p, dish, best.blocked || live.obstructed);
+  }
+  function pingPulse(t, ring) {
+    if (reduce || !live.online) return;
+    const period = Math.max(.9, Math.min(3, (live.ping || 40) / 22));
+    for (let k = 0; k < 3; k++) { const ph = (t / period + k / 3) % 1; ring(ph, (1 - ph) * .35); }
+  }
 
   // ---------- купол ----------
   const DF = new Path2D('M-52 -30 Q-58 -29 -57 -23 L-49 26 Q-48 32 -42 31 L50 14 Q56 13 55 7 L47 -42 Q46 -48 40 -47 Z');
   const DE = new Path2D('M-49 26 Q-48 32 -42 31 L50 14 Q56 13 55 7 L56 12 Q57 18 51 19 L-41 36 Q-47 37 -48 31 Z');
   function drawDome(t) {
-    const c = ctx, tilt = 0.4, ct = Math.cos(tilt), st = Math.sin(tilt), R = Math.min(W * (W < 600 ? 0.44 : 0.36), (H - 50) / (ct + st)), cx = W / 2, cy = (H - R * (ct + st)) / 2 + R * ct + 4;
+    const c = ctx, tilt = 0.4, ct = Math.cos(tilt), st = Math.sin(tilt);
+    const R = Math.min(W * (W < 600 ? 0.44 : 0.36), (H - 50) / (ct + st)), cx = W / 2, cy = (H - R * (ct + st)) / 2 + R * ct + 4;
     const mE = (map && map.minEl || 25) * Math.PI / 180;
-    // для краси купол «стоїть» на землі: найнижча видима висота (≈25°) малюється на горизонті
-    const P = (az, el0, k = 1) => { const el = Math.max(0, (el0 - mE) / (Math.PI / 2 - mE)) * Math.PI / 2, ce = Math.cos(el), x = Math.sin(az + rot) * ce * k, z = Math.cos(az + rot) * ce * k, y = Math.sin(el) * k;
+    // для краси купол «стоїть» на землі: найнижча видима висота малюється на горизонті
+    const P = (az, el0, k = 1) => { const el = Math.max(0, (el0 - mE) / (Math.PI / 2 - mE)) * Math.PI / 2, ce = Math.cos(el),
+      x = Math.sin(az + rot) * ce * k, z = Math.cos(az + rot) * ce * k, y = Math.sin(el) * k;
       return { sx: cx + R * x, sy: cy - R * (y * ct - z * st), d: z * ct + y * st }; };
-    // підсвітка горизонту
-    const g = c.createRadialGradient(cx, cy, R * .1, cx, cy, R * 1.25);
-    g.addColorStop(0, rgba(BLUE, .16)); g.addColorStop(.6, rgba(BLUE, .05)); g.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = g; c.beginPath(); c.ellipse(cx, cy, R * 1.25, R * 1.25 * st + 30, 0, 0, Math.PI * 2); c.fill();
-    // «земля» під куполом
-    const e0 = P(0, (map && map.minEl || 25) * Math.PI / 180), e1 = P(Math.PI / 2, (map && map.minEl || 25) * Math.PI / 180);
-    const fr = Math.abs(e1.sx - cx), fh = Math.abs(e0.sy - cy) || 1;
-    const fg = c.createRadialGradient(cx, cy, 0, cx, cy, fr); fg.addColorStop(0, 'rgba(91,155,255,.10)'); fg.addColorStop(1, 'rgba(91,155,255,0)');
-    c.save(); c.translate(cx, cy); c.scale(1, fh / fr); c.fillStyle = fg; c.beginPath(); c.arc(0, 0, fr * 1.05, 0, Math.PI * 2); c.fill(); c.restore();
-    // горизонт і кільця висоти
-    c.lineWidth = 1;
-    const edge = (map && map.minEl || 25) * Math.PI / 180;
-    [[edge, .22], [edge + (Math.PI / 2 - edge) / 3, .07], [edge + (Math.PI / 2 - edge) * 2 / 3, .06]].forEach(([el, a]) => {
-      c.strokeStyle = `rgba(242,244,245,${a})`; c.beginPath();
-      for (let i = 0; i <= 96; i++) { const p = P(i / 96 * Math.PI * 2, el); i ? c.lineTo(p.sx, p.sy) : c.moveTo(p.sx, p.sy); } c.stroke(); });
-    // сторони світу
+    drawStars(t, -rot * .35);
+    const tone = !live.online ? RED : BLUE;
+    c.save(); c.translate(cx, cy); c.scale(1, st);
+    const fg = c.createRadialGradient(0, 0, 0, 0, 0, R * 1.15); fg.addColorStop(0, rgba(tone, .2)); fg.addColorStop(.7, rgba(tone, .05)); fg.addColorStop(1, rgba(tone, 0));
+    c.fillStyle = fg; c.beginPath(); c.arc(0, 0, R * 1.15, 0, TAU); c.fill(); c.restore();
+    pingPulse(t, (ph, a) => { c.strokeStyle = rgba(tone, a); c.lineWidth = 1.2; c.beginPath(); c.ellipse(cx, cy, R * ph * 1.05, R * st * ph * 1.05, 0, 0, TAU); c.stroke(); });
+    [[mE, .22], [mE + (Math.PI / 2 - mE) / 3, .06], [mE + (Math.PI / 2 - mE) * 2 / 3, .05]].forEach(([el, a]) => {
+      c.strokeStyle = `rgba(242,244,245,${a})`; c.lineWidth = 1; c.beginPath();
+      for (let i = 0; i <= 96; i++) { const p = P(i / 96 * TAU, el); i ? c.lineTo(p.sx, p.sy) : c.moveTo(p.sx, p.sy); } c.stroke(); });
     c.font = '600 12px Onest, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    [['Пн', 0], ['Сх', Math.PI / 2], ['Пд', Math.PI], ['Зх', Math.PI * 1.5]].forEach(([l, az]) => { const p = P(az, edge, 1.16);
-      c.fillStyle = `rgba(242,244,245,${.35 + .45 * (p.d + 1) / 2})`; c.fillText(l, p.sx, p.sy); });
-    // точки
+    [['Пн', 0], ['Сх', Math.PI / 2], ['Пд', Math.PI], ['Зх', Math.PI * 1.5]].forEach(([l, az]) => { const p = P(az, mE, 1.14);
+      c.fillStyle = `rgba(242,244,245,${.3 + .5 * (p.d + 1) / 2})`; c.fillText(l, p.sx, p.sy); });
     const rv = ease(reveal), all = [];
     ghost.forEach(p => all.push([P(p.az, p.el), p, true]));
     pts.forEach(p => all.push([P(p.az, p.el), p, false]));
     all.sort((a, b) => a[0].d - b[0].d);
-    const sweep = reduce ? -9 : (t * 0.55) % (Math.PI * 2);
-    const drawPts = front => all.forEach(([q, p, gh]) => {
-      if ((q.d > -0.05) !== front) return;
-      if (p.el / (Math.PI / 2) > rv * 1.05) return;
-      if (front && Math.abs(q.sx - cx) < 40 && q.sy > cy - 44 && q.sy < cy + 30) return;   // не малюємо поверх тарілки
-      const dp = (q.d + 1) / 2;
-      if (gh) { c.fillStyle = `rgba(242,244,245,${.05 + .08 * dp})`; c.fillRect(q.sx - .8, q.sy - .8, 1.6, 1.6); return; }
-      let da = Math.abs(((p.az - sweep) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI); const hl = Math.max(0, 1 - da / .5);
-      const a = (.28 + .6 * dp) * (p.bad ? 1 : .55 + .45 * p.v) + hl * .35, s = 1.3 + 2.1 * dp + hl * 1.2;
-      c.fillStyle = rgba(p.bad ? RED : BLUE, Math.min(1, a));
-      c.beginPath(); c.arc(q.sx, q.sy, s / 2 + (p.bad ? .5 : 0), 0, Math.PI * 2); c.fill();
-    });
+    proj = all;
+    const sweep = reduce ? -9 : (t * 0.5) % TAU;
+    const drawPts = front => {
+      c.globalCompositeOperation = 'lighter';
+      all.forEach(([q, p, gh]) => {
+        if ((q.d > -0.05) !== front) return;
+        if ((p.el - mE) / (Math.PI / 2 - mE) > rv * 1.05) return;
+        if (front && Math.abs(q.sx - cx) < 40 && q.sy > cy - 44 && q.sy < cy + 30) return;
+        const dp = (q.d + 1) / 2;
+        if (gh) { c.fillStyle = `rgba(242,244,245,${.04 + .06 * dp})`; c.fillRect(q.sx - .8, q.sy - .8, 1.6, 1.6); return; }
+        const da = Math.abs(((p.az - sweep) % TAU + TAU * 1.5) % TAU - Math.PI), hl = Math.max(0, 1 - da / .45);
+        const col = !live.online || p.bad ? RED : BLUE;
+        const a = (.22 + .55 * dp) * (p.bad ? 1 : .5 + .5 * p.v) + hl * .3, s = 1.1 + 1.9 * dp + hl;
+        if (p.bad) { c.fillStyle = rgba(RED, .07 * a); c.beginPath(); c.arc(q.sx, q.sy, s * 1.6, 0, TAU); c.fill(); }
+        c.fillStyle = rgba(col, Math.min(1, a)); c.beginPath(); c.arc(q.sx, q.sy, s / 2 + .2, 0, TAU); c.fill();
+      });
+      c.globalCompositeOperation = 'source-over';
+    };
     drawPts(false);
-    // тарілка в центрі
     c.save(); c.translate(cx, cy - 6); c.scale(.62, .62);
-    c.fillStyle = '#2b2f35'; c.beginPath(); c.ellipse(0, 54, 30, 6, 0, 0, Math.PI * 2); c.fill(); c.fillRect(-3, 18, 6, 36);
+    c.fillStyle = '#2b2f35'; c.beginPath(); c.ellipse(0, 54, 30, 6, 0, 0, TAU); c.fill(); c.fillRect(-3, 18, 6, 36);
+    if (live.stowed) { c.translate(0, 18); c.scale(1, .35); }
     const dg = c.createLinearGradient(-50, -45, 50, 30); dg.addColorStop(0, '#f6f8fa'); dg.addColorStop(1, '#b4bac2');
     c.fillStyle = '#5a6068'; c.fill(DE); c.fillStyle = dg; c.fill(DF); c.restore();
     drawPts(true);
-    drawSats(t, (az, el) => P(az, el, 1.06), cx, cy - 26);
+    drawSats(t, P, { sx: cx, sy: cy - 24 }, mE);
+    drawHover();
   }
 
-  // ---------- карта (вид згори) ----------
+  // ---------- карта згори ----------
   function bakeFlat(R) {
     const o = document.createElement('canvas'); o.width = Math.ceil(2 * R * dpr); o.height = o.width;
     const c = o.getContext('2d'); c.scale(dpr, dpr);
@@ -518,57 +586,57 @@ const SKY = (() => {
         if (Math.hypot(px - R, py - R) > R) continue;
         if (v < 0) { c.fillStyle = 'rgba(242,244,245,.06)'; c.fillRect(px - .6, py - .6, 1.2, 1.2); continue; }
         const bad = v < .5;
+        if (bad) { c.fillStyle = rgba(RED, .1); c.beginPath(); c.arc(px, py, cell * 1.2, 0, TAU); c.fill(); }
         c.fillStyle = bad ? rgba(RED, .95) : rgba(BLUE, .22 + .45 * v);
-        c.beginPath(); c.arc(px, py, Math.max(.7, cell * (bad ? .46 : .26)), 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(px, py, Math.max(.7, cell * (bad ? .46 : .26)), 0, TAU); c.fill();
       }
     }
     return o;
   }
   function drawFlat(t) {
-    const c = ctx, R = Math.min(W, H) / 2 - 30, cx = W / 2, cy = H / 2;
-    const g = c.createRadialGradient(cx, cy, 0, cx, cy, R * 1.1); g.addColorStop(0, rgba(BLUE, .1)); g.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R * 1.1, 0, Math.PI * 2); c.fill();
+    const c = ctx, R = Math.min(W, H) / 2 - 30, cx = W / 2, cy = H / 2, tone = !live.online ? RED : BLUE;
+    drawStars(t, 0);
+    const g = c.createRadialGradient(cx, cy, 0, cx, cy, R * 1.15); g.addColorStop(0, rgba(tone, .12)); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R * 1.15, 0, TAU); c.fill();
+    c.fillStyle = '#05070b'; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.fill();
     if (!flat) flat = bakeFlat(R);
     const rv = ease(reveal);
-    c.save(); c.beginPath(); c.arc(cx, cy, R * rv + 1, 0, Math.PI * 2); c.clip();
+    c.save(); c.beginPath(); c.arc(cx, cy, R * rv + 1, 0, TAU); c.clip();
     c.drawImage(flat, cx - R, cy - R, 2 * R, 2 * R);
-    // промінь, що обходить небо
-    if (!reduce) { const a = (t * 0.55) % (Math.PI * 2) - Math.PI / 2;
-      for (let i = 0; i < 30; i++) { c.fillStyle = rgba(BLUE, .16 * (1 - i / 30)); c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a - (i + 1) * .028, a - i * .028); c.closePath(); c.fill(); }
-      c.strokeStyle = rgba(BLUE, .55); c.lineWidth = 1.2; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.stroke(); }
+    pingPulse(t, (ph, a) => { c.strokeStyle = rgba(tone, a); c.lineWidth = 1.2; c.beginPath(); c.arc(cx, cy, R * ph, 0, TAU); c.stroke(); });
+    if (!reduce) { const a = (t * 0.5) % TAU - Math.PI / 2;
+      for (let i = 0; i < 30; i++) { c.fillStyle = rgba(tone, .15 * (1 - i / 30)); c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a - (i + 1) * .028, a - i * .028); c.closePath(); c.fill(); }
+      c.strokeStyle = rgba(tone, .6); c.lineWidth = 1.2; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.stroke(); }
     c.restore();
     c.strokeStyle = 'rgba(242,244,245,.14)'; c.lineWidth = 1;
-    [1, 2 / 3, 1 / 3].forEach(f => { c.beginPath(); c.arc(cx, cy, R * f, 0, Math.PI * 2); c.stroke(); });
+    [1, 2 / 3, 1 / 3].forEach(f => { c.beginPath(); c.arc(cx, cy, R * f, 0, TAU); c.stroke(); });
     c.beginPath(); c.moveTo(cx - R, cy); c.lineTo(cx + R, cy); c.moveTo(cx, cy - R); c.lineTo(cx, cy + R); c.stroke();
     c.font = '600 12px Onest, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(242,244,245,.6)';
     c.fillText('Пн', cx, cy - R - 14); c.fillText('Пд', cx, cy + R + 14); c.fillText('Сх', cx + R + 16, cy); c.fillText('Зх', cx - R - 16, cy);
+    const minEl = map && map.minEl || 25, mE = minEl * Math.PI / 180, minR = Math.PI / 2 - mE;
     c.font = '11px Onest, system-ui'; c.fillStyle = 'rgba(242,244,245,.32)';
-    const minEl = map && map.minEl || 25; c.fillText(Math.round(90 - (90 - minEl) / 3) + '°', cx + 4 + R / 3 * .7, cy - R / 3 * .7); c.fillText(Math.round(90 - (90 - minEl) * 2 / 3) + '°', cx + 4 + R * 2 / 3 * .7, cy - R * 2 / 3 * .7);
-    const minR = Math.PI / 2 - minEl * Math.PI / 180;
-    drawSats(t, (az, el) => { const r = Math.max(0, (Math.PI / 2 - el) / minR) * R; return { sx: cx + Math.sin(az) * r, sy: cy - Math.cos(az) * r, d: 1 }; }, cx, cy);
-    c.fillStyle = '#f2f4f5'; c.beginPath(); c.arc(cx, cy, 3, 0, Math.PI * 2); c.fill();
+    c.fillText(Math.round(90 - (90 - minEl) / 3) + '°', cx + 4 + R / 3 * .7, cy - R / 3 * .7); c.fillText(Math.round(90 - (90 - minEl) * 2 / 3) + '°', cx + 4 + R * 2 / 3 * .7, cy - R * 2 / 3 * .7);
+    const P = (az, el) => { const r = Math.max(0, (Math.PI / 2 - el) / minR) * R; return { sx: cx + Math.sin(az) * r, sy: cy - Math.cos(az) * r, d: 1 }; };
+    proj = pts.map(p => [P(p.az, p.el), p, false]);
+    drawSats(t, P, { sx: cx, sy: cy }, mE);
+    c.fillStyle = '#f2f4f5'; c.beginPath(); c.arc(cx, cy, 3.5, 0, TAU); c.fill();
+    drawHover();
   }
 
-  // ---------- супутники, що пролітають ----------
-  function drawSats(t, proj, ox, oy) {
-    if (reduce || !(map && map.rows)) return;
-    const c = ctx, minEl = (map.minEl || 25) * Math.PI / 180;
-    sats.forEach(s => {
-      const ph = ((t * s.speed + s.ph) % 1);
-      // дуга через небо: від горизонту до горизонту
-      const u = ph * Math.PI, el = Math.sin(u) * (1.2 - Math.abs(s.tilt) * .45), az = s.az0 + (ph - .5) * 2.2 + s.tilt * .3;
-      if (el < minEl * .6) { s.trail = []; return; }
-      const p = proj(az, el); s.trail.push(p); if (s.trail.length > 26) s.trail.shift();
-      c.lineWidth = 1.4;
-      for (let i = 1; i < s.trail.length; i++) { c.strokeStyle = `rgba(242,244,245,${.25 * i / s.trail.length})`; c.beginPath(); c.moveTo(s.trail[i - 1].sx, s.trail[i - 1].sy); c.lineTo(s.trail[i].sx, s.trail[i].sy); c.stroke(); }
-      const v = cellAt(((az % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2), el), blocked = v >= 0 && v < .5, usable = el >= minEl;
-      if (usable && p.d > -0.1) {
-        c.setLineDash([3, 6]); c.lineDashOffset = -t * 30; c.strokeStyle = blocked ? rgba(RED, .7) : rgba(BLUE, .55); c.lineWidth = 1.2;
-        c.beginPath(); c.moveTo(ox, oy); c.lineTo(p.sx, p.sy); c.stroke(); c.setLineDash([]);
-      }
-      c.fillStyle = blocked ? '#ff8a8a' : '#f2f4f5';
-      c.fillRect(p.sx - 6, p.sy - 1, 12, 2); c.fillRect(p.sx - 1.6, p.sy - 2.6, 3.2, 5.2);
-    });
+  // ---------- підказка при наведенні мишею ----------
+  function drawHover() {
+    if (!hoverXY || !proj || drag) return;
+    let best = null, bd = 14 * 14;
+    for (const [q, p, gh] of proj) { if (gh || q.d < -0.05) continue; const d = (q.sx - hoverXY.x) ** 2 + (q.sy - hoverXY.y) ** 2; if (d < bd) { bd = d; best = [q, p]; } }
+    if (!best) return;
+    const [q, p] = best, c = ctx;
+    c.strokeStyle = p.bad ? rgba(RED, .9) : rgba(BLUE, .9); c.lineWidth = 1.5; c.beginPath(); c.arc(q.sx, q.sy, 6, 0, TAU); c.stroke();
+    const txt = `${compass(p.az)}, ${Math.round(p.el * 180 / Math.PI)}° над горизонтом — ${p.bad ? 'перешкода' : 'чисто'}`;
+    c.font = '500 12px Onest, system-ui'; const w = c.measureText(txt).width + 18;
+    let x = q.sx + 12, y = q.sy - 30; if (x + w > W - 6) x = q.sx - 12 - w; if (y < 6) y = q.sy + 12;
+    c.fillStyle = 'rgba(16,18,21,.94)'; c.strokeStyle = '#2e333a'; c.lineWidth = 1;
+    c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, 24, 8); else c.rect(x, y, w, 24); c.fill(); c.stroke();
+    c.fillStyle = p.bad ? '#ff8a8a' : '#f2f4f5'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(txt, x + 9, y + 12);
   }
 
   function frame(now) {
@@ -576,8 +644,8 @@ const SKY = (() => {
     if (!cv || !cv.offsetParent || document.hidden) return;
     if (!resize()) return;
     const t = (now - t0) / 1000;
-    reveal = Math.min(1, (now - revealT) / 1300);
-    if (!drag && !reduce && now - lastTouch > 2500) rot += 0.0016;
+    reveal = Math.min(1, (now - revealT) / 1500);
+    if (!drag && !reduce && now - lastTouch > 2500) rot += 0.0014;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     mode === 'dome' ? drawDome(t) : drawFlat(t);
     if (!(map && map.rows)) { ctx.fillStyle = 'rgba(242,244,245,.55)'; ctx.font = '14px Onest, system-ui'; ctx.textAlign = 'center'; ctx.fillText('Завантажую карту з тарілки…', W / 2, 26); }
@@ -585,15 +653,18 @@ const SKY = (() => {
   function attach(canvas) {
     cv = canvas; ctx = cv.getContext('2d'); build();
     cv.style.touchAction = 'pan-y'; cv.style.cursor = 'grab';
+    const xy = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     cv.addEventListener('pointerdown', e => { if (mode !== 'dome') return; drag = { x: e.clientX, r: rot }; cv.style.cursor = 'grabbing'; try { cv.setPointerCapture(e.pointerId); } catch (_) { } });
-    cv.addEventListener('pointermove', e => { if (drag) { rot = drag.r + (e.clientX - drag.x) / 160; lastTouch = performance.now(); } });
+    cv.addEventListener('pointermove', e => { if (drag) { rot = drag.r + (e.clientX - drag.x) / 160; lastTouch = performance.now(); } else if (e.pointerType === 'mouse') hoverXY = xy(e); });
+    cv.addEventListener('pointerleave', () => { hoverXY = null; });
     const up = () => { drag = null; cv.style.cursor = 'grab'; lastTouch = performance.now(); };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     requestAnimationFrame(frame);
   }
   return {
     attach,
-    setMap(m) { const fresh = !map || !m || m.rows !== map.rows; map = m && m.rows ? m : map; if (fresh) build(); else { build(); reveal = 1; revealT = performance.now() - 2000; } },
+    setMap(m) { if (!m || !m.rows) return; const first = !map; map = m; build(); if (first) { reveal = 0; revealT = performance.now(); } },
+    setLive(s) { if (!s) return; live.down = +s.down || 0; live.up = +s.up || 0; live.ping = +s.ping || 40; live.online = s.dishOk !== false; live.obstructed = !!s.obstructedNow; live.stowed = !!s.stowed; },
     setMode(m) { mode = m; reveal = 0; revealT = performance.now(); },
     replay() { reveal = 0; revealT = performance.now(); },
     get stats() { return stats; }
