@@ -34,6 +34,8 @@ import java.util.Map;
 import java.util.Set;
 
 public class MainActivity extends Activity {
+    /** «Класична» збірка — вигляд як раніше; «Дизайн» — новий вигляд. Логіка однакова. */
+    static final boolean DESIGN = BuildConfig.DESIGN;
     // ---------- дані ----------
     static final class Status {
         boolean ok; String err = ""; String state = "—"; int color = Color.GRAY;
@@ -87,13 +89,15 @@ public class MainActivity extends Activity {
         l.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1)); return l;
     }
     private GradientDrawable card(int color) {
-        GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(px(16));
-        if (darkMode) g.setStroke(px(1), Color.rgb(40,43,50));
+        GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(px(DESIGN ? 16 : 12));
+        if (DESIGN && darkMode) g.setStroke(px(1), Color.rgb(40,43,50));
         return g;
     }
     /** Кнопка-«пігулка» як у застосунку Starlink */
     private Button pill(String text, boolean primary, View.OnClickListener l) {
-        Button b = new Button(this); b.setText(text); b.setAllCaps(false); b.setTextSize(14);
+        Button b = new Button(this); b.setText(text); b.setAllCaps(false);
+        if (!DESIGN) { b.setOnClickListener(l); return b; }
+        b.setTextSize(14);
         GradientDrawable g = new GradientDrawable(); g.setCornerRadius(px(22));
         if (primary) { g.setColor(darkMode ? Color.rgb(240,242,245) : Color.rgb(20,22,26)); b.setTextColor(darkMode ? Color.rgb(10,10,12) : Color.WHITE); }
         else { g.setColor(cCard); g.setStroke(px(1), darkMode ? Color.rgb(52,56,64) : Color.rgb(210,214,220)); b.setTextColor(cText); }
@@ -103,14 +107,15 @@ public class MainActivity extends Activity {
         b.setLayoutParams(lp); b.setOnClickListener(l);
         return b;
     }
-    private TextView label(String t) { TextView v = tv(11, cGrey, true); v.setText(t.toUpperCase(Locale.getDefault())); v.setLetterSpacing(0.08f); return v; }
+    private TextView label(String t) { if (!DESIGN) { TextView c = tv(13, cGrey, false); c.setText(t); return c; } TextView v = tv(11, cGrey, true); v.setText(t.toUpperCase(Locale.getDefault())); v.setLetterSpacing(0.08f); return v; }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         dp = getResources().getDisplayMetrics().density;
         prefs = getSharedPreferences("devices", MODE_PRIVATE);
-        darkMode = prefs.getBoolean("dark", true); GraphView.dark = darkMode;
-        if (darkMode) { cBg = Color.rgb(8,9,11); cCard = Color.rgb(22,24,28); cText = Color.rgb(240,242,245); cGrey = Color.rgb(138,143,152); cBad = Color.rgb(70,22,26); cBadText = Color.rgb(255,150,150); }
+        darkMode = prefs.getBoolean("dark", DESIGN); GraphView.dark = darkMode;
+        if (darkMode && DESIGN) { cBg = Color.rgb(8,9,11); cCard = Color.rgb(22,24,28); cText = Color.rgb(240,242,245); cGrey = Color.rgb(138,143,152); cBad = Color.rgb(70,22,26); cBadText = Color.rgb(255,150,150); }
+        else if (darkMode) { cBg = Color.rgb(24,26,31); cCard = Color.rgb(34,37,44); cText = Color.rgb(230,232,236); cGrey = Color.rgb(150,156,166); cBad = Color.rgb(90,30,34); cBadText = Color.rgb(255,170,170); }
         else { cBg = Color.rgb(244,245,248); cCard = Color.WHITE; cText = Color.rgb(25,28,35); cGrey = Color.rgb(110,115,125); cBad = Color.rgb(255,228,228); cBadText = Color.rgb(150,0,0); }
         if (darkMode) getWindow().setStatusBarColor(cBg);
         int grey = cGrey, dark = cText;
@@ -121,13 +126,13 @@ public class MainActivity extends Activity {
 
         // картка стану
         LinearLayout c1 = new LinearLayout(this); c1.setOrientation(LinearLayout.VERTICAL); c1.setBackground(card(cCard)); c1.setPadding(px(14), px(12), px(14), px(12));
-        tState = tv(28, grey, false); tState.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); c1.addView(tState);
+        tState = DESIGN ? tv(28, grey, false) : tv(26, grey, true); if (DESIGN) tState.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); c1.addView(tState);
         LinearLayout r1 = new LinearLayout(this);
-        tPing = tv(24, dark, false); tDrop = tv(24, dark, false);
+        tPing = tv(DESIGN ? 24 : 20, dark, !DESIGN); tDrop = tv(DESIGN ? 24 : 20, dark, !DESIGN);
         TextView lp = label("Пінг"); TextView ld = label("Втрати пакетів");
         r1.addView(col(lp, tPing)); r1.addView(col(ld, tDrop)); c1.addView(r1);
         LinearLayout r2 = new LinearLayout(this);
-        tDown = tv(24, dark, false); tUp = tv(24, dark, false);
+        tDown = tv(DESIGN ? 24 : 20, dark, !DESIGN); tUp = tv(DESIGN ? 24 : 20, dark, !DESIGN);
         TextView l1 = label("▼ Завантаження"); l1.setTextColor(Color.rgb(61,139,253)); TextView l2 = label("▲ Віддача"); l2.setTextColor(Color.rgb(52,199,120));
         r2.addView(col(l1, tDown)); r2.addView(col(l2, tUp)); c1.addView(r2);
         tObstr = tv(14, dark, false); tUptime = tv(14, dark, false); tSignal = tv(14, dark, false);
@@ -457,6 +462,29 @@ public class MainActivity extends Activity {
         }).show();
     }
 
+    // ---------- рядок пристрою ----------
+    private static final class Row { LinearLayout root; TextView name, speed, info, traffic; GraphView mini; int state = -1; }
+    private final Map<String, Row> rows = new HashMap<>();
+    private List<String> rowOrder = new ArrayList<>();
+    private static void setIfChanged(TextView v, String t) { if (!t.contentEquals(v.getText())) v.setText(t); }
+    private Row newRow() {
+        Row r = new Row();
+        r.root = new LinearLayout(this); r.root.setOrientation(LinearLayout.VERTICAL);
+        r.root.setPadding(px(12), px(8), px(12), px(8));
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); rl.topMargin = px(8);
+        r.root.setLayoutParams(rl);
+        LinearLayout top = new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
+        r.name = tv(16, cText, true); r.name.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        r.speed = tv(14, cText, false);
+        top.addView(r.name); top.addView(r.speed); r.root.addView(top);
+        r.info = tv(13, cGrey, false); r.root.addView(r.info);
+        r.traffic = tv(13, cGrey, false); r.root.addView(r.traffic);
+        r.mini = new GraphView(this, true);
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(34)); ml.topMargin = px(4);
+        r.mini.setLayoutParams(ml); r.root.addView(r.mini);
+        return r;
+    }
+
     // ---------- відмальовування ----------
     private static String num(float v, String fmt) { return Float.isNaN(v) ? "—" : String.format(Locale.US, fmt, v); }
     private static String dur(long s) { return s >= 86400 ? (s / 86400) + " д " + (s % 86400) / 3600 + " год" : s >= 3600 ? (s / 3600) + " год " + (s % 3600) / 60 + " хв" : (s / 60) + " хв"; }
@@ -517,37 +545,39 @@ public class MainActivity extends Activity {
         }
 
         int unknown = 0; double totalToday = 0;
-        list.removeAllViews();
         List<String> newcomers = new ArrayList<>();
+        // Рядки не перестворюються щоразу (від цього все «стрибало») — оновлюємо наявні
+        Set<String> present = new HashSet<>();
+        List<String> order = new ArrayList<>();
         for (Dev d : ds) {
             boolean t = trusted(d);
             if (!t) { unknown++; if (!alerted.contains(d.key)) { alerted.add(d.key); newcomers.add(shown(d)); } }
-            LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.VERTICAL);
-            row.setBackground(card(t ? cCard : cBad));
-            if (d.key.equals(selectedKey)) { GradientDrawable g = card(t ? cCard : cBad); g.setStroke(px(2), Color.rgb(30,110,220)); row.setBackground(g); }
-            row.setPadding(px(12), px(8), px(12), px(8));
-            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); rl.topMargin = px(8);
-            row.setLayoutParams(rl);
-            LinearLayout top = new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
-            TextView nm = tv(16, t ? dark : cBadText, true); nm.setText((t ? "✔ " : "⚠ ") + shown(d));
-            nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-            TextView sp = tv(14, dark, false); sp.setText("▼" + (d.down < 0 ? "—" : String.format(Locale.US, "%.2f", d.down)) + "  ▲" + (d.up < 0 ? "—" : String.format(Locale.US, "%.2f", d.up)));
-            top.addView(nm); top.addView(sp); row.addView(top);
-            TextView info = tv(13, grey, false);
-            info.setText(d.ip + "  •  " + d.iface + (d.signal != 0 ? ", " + d.signal + " дБм" : "") + "  •  " + d.mac);
-            row.addView(info);
+            Row r = rows.get(d.key);
+            if (r == null) { r = newRow(); rows.put(d.key, r); }
+            final Dev dd = d;
+            r.root.setOnClickListener(v -> { selectedKey = dd.key; render(); });
+            r.root.setOnLongClickListener(v -> { deviceMenu(dd); return true; });
+            boolean sel = d.key.equals(selectedKey);
+            int state = (t ? 1 : 0) | (sel ? 2 : 0);
+            if (r.state != state) {
+                GradientDrawable g = card(t ? cCard : cBad); if (sel) g.setStroke(px(2), Color.rgb(61,139,253));
+                r.root.setBackground(g); r.state = state;
+            }
+            setIfChanged(r.name, (t ? "✔ " : "⚠ ") + shown(d)); r.name.setTextColor(t ? dark : cBadText);
+            setIfChanged(r.speed, "▼" + (d.down < 0 ? "—" : String.format(Locale.US, "%.2f", d.down)) + "  ▲" + (d.up < 0 ? "—" : String.format(Locale.US, "%.2f", d.up)));
+            setIfChanged(r.info, d.ip + "  •  " + d.iface + (d.signal != 0 ? ", " + d.signal + " дБм" : "") + "  •  " + d.mac);
             double[] tr; synchronized (lock) { tr = traf(d.key).clone(); }
             totalToday += tr[1] + tr[2];
-            TextView tinfo = tv(13, grey, false); tinfo.setText("Сьогодні: " + gb(tr[1] + tr[2]) + "  •  За місяць: " + gb(tr[4] + tr[5]) + "  (▼" + gb(tr[4]) + " ▲" + gb(tr[5]) + ")");
-            row.addView(tinfo);
-            GraphView mini = new GraphView(this, true);
+            setIfChanged(r.traffic, "Сьогодні: " + gb(tr[1] + tr[2]) + "  •  За місяць: " + gb(tr[4] + tr[5]) + "  (▼" + gb(tr[4]) + " ▲" + gb(tr[5]) + ")");
             List<float[]> h; synchronized (lock) { List<float[]> x = devHist.get(d.key); h = x == null ? new ArrayList<>() : new ArrayList<>(x); }
-            mini.set(h, 120, "");
-            LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(34)); ml.topMargin = px(4);
-            mini.setLayoutParams(ml); row.addView(mini);
-            row.setOnClickListener(v -> { selectedKey = d.key; render(); });
-            row.setOnLongClickListener(v -> { deviceMenu(d); return true; });
-            list.addView(row);
+            r.mini.set(h, 120, "");
+            present.add(d.key); order.add(d.key);
+        }
+        rows.keySet().retainAll(present);
+        if (!order.equals(rowOrder)) {
+            list.removeAllViews();
+            for (String k : order) list.addView(rows.get(k).root);
+            rowOrder = order;
         }
         tUnknown.setText(ds.isEmpty() ? "Пристрої" : unknown > 0 ? "⚠ Невідомих пристроїв: " + unknown + " з " + ds.size() : "✔ Усі " + ds.size() + " пристроїв — ваші");
         tUnknown.setTextColor(unknown > 0 ? red : dark);

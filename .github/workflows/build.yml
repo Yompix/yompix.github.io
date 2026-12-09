@@ -25,10 +25,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk StarlinkMonitor.apk
+          cp app/build/outputs/apk/classic/debug/app-classic-debug.apk StarlinkMonitor.apk
+          cp app/build/outputs/apk/design/debug/app-design-debug.apk StarlinkMonitor-Design.apk
           cp windows/StarlinkMonitor.exe StarlinkMonitor.exe
+          cp windows/StarlinkMonitor-Design.exe StarlinkMonitor-Design.exe
           gh release delete starlink-monitor --yes --cleanup-tag || true
-          gh release create starlink-monitor StarlinkMonitor.apk StarlinkMonitor.exe --target "$GITHUB_SHA" --title "Starlink Monitor (Android + Windows)" --notes "Збірка ${GITHUB_SHA::7}. Android: StarlinkMonitor.apk, Windows: StarlinkMonitor.exe"
+          gh release create starlink-monitor StarlinkMonitor.apk StarlinkMonitor-Design.apk StarlinkMonitor.exe StarlinkMonitor-Design.exe --target "$GITHUB_SHA" --title "Starlink Monitor (Android + Windows)" --notes "Збірка ${GITHUB_SHA::7}. Класична версія: StarlinkMonitor.apk / .exe. Новий дизайн: StarlinkMonitor-Design.apk / .exe"
       - name: Save log on failure
         if: failure()
         run: |

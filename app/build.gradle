@@ -6,8 +6,8 @@ android {
         applicationId 'com.yompix.starlinkmonitor'
         minSdk 24
         targetSdk 34
-        versionCode 12
-        versionName "1.2 (як Windows v12)"
+        versionCode 13
+        versionName "1.3"
     }
     // Постійний ключ підпису: кожна нова збірка встановлюється ПОВЕРХ старої, дані (імена, трафік) зберігаються
     signingConfigs {
@@ -21,6 +21,22 @@ android {
     buildTypes {
         debug { signingConfig signingConfigs.fixed }
         release { minifyEnabled false; signingConfig signingConfigs.fixed }
+    }
+    buildFeatures { buildConfig true }
+    flavorDimensions 'look'
+    productFlavors {
+        classic {
+            dimension 'look'
+            buildConfigField 'boolean', 'DESIGN', 'false'
+            manifestPlaceholders = [appLabel: 'Starlink Monitor']
+        }
+        design {
+            dimension 'look'
+            applicationIdSuffix '.design'
+            versionNameSuffix ' дизайн'
+            buildConfigField 'boolean', 'DESIGN', 'true'
+            manifestPlaceholders = [appLabel: 'Starlink Monitor Дизайн']
+        }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
