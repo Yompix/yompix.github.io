@@ -107,8 +107,15 @@ section h2 span{color:var(--muted);font-weight:400;font-size:13px}
 .sortbar button.on{background:var(--raise);color:var(--text);border-color:var(--dim)}
 
 /* sky tab */
-.sky{padding:20px}
-.sky canvas{width:100%;aspect-ratio:1;display:block}
+.sky{padding:14px 0 18px;overflow:hidden;background:radial-gradient(120% 80% at 50% 100%,#0c1424 0%,var(--surface) 65%)}
+.sky canvas{width:100%;height:min(300px,72vw);display:block}
+.sky .seg{margin:0 16px 4px}
+.sky .note,.sky .bars{padding:0 18px}
+.bars{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.bar label{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin-bottom:5px}
+.bar label b{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+.bar div{height:6px;border-radius:3px;background:var(--raise);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;transition:width .8s ease-out}
 .sky .note{color:var(--muted);font-size:13px;margin-top:14px}
 .keys{display:flex;gap:16px;margin-top:10px;font-size:13px;color:var(--muted)}
 .keys i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
@@ -213,9 +220,10 @@ nav .badge{position:absolute;top:-2px;right:10px;min-width:16px;height:16px;bord
   <main class="tabs-view" id="v-sky">
     <section style="margin-top:14px">
       <h2>Що бачить тарілка <span id="skyObs"></span></h2>
-      <div class="panel sky"><canvas id="sky"></canvas>
-        <div class="keys"><span><i style="background:#3d8bfd"></i>Чисте небо</span><span><i style="background:#ff5c5c"></i>Перешкода</span><span><i style="background:#23272c"></i>Ще не бачила</span></div>
-        <p class="note">Тарілка заповнює карту поступово, за кілька годин роботи. Червоні ділянки — те, що закриває небо: дерева, стіни, дах.</p>
+      <div class="panel sky"><div class="seg" id="skySeg"><button class="on" data-m="dome">Купол</button><button data-m="flat">Карта згори</button></div>
+        <canvas id="sky"></canvas>
+        <div class="bars" id="skyBars"></div>
+        <p class="note">Кожна точка — ділянка неба. Синя: сигнал проходить. Червона: щось закриває — дерева, стіни, дах. Тарілка заповнює карту сама, за кілька годин роботи. Купол можна крутити пальцем.</p>
       </div>
     </section>
   </main>
@@ -396,30 +404,210 @@ function drawChart() {
   c.fillText(devMode ? '10 хв тому' : SM.range === 2 ? '2 хв тому' : '10 хв тому', 0, H - 2); c.fillText('зараз', W - 30, H - 2);
 }
 
-function drawSky(m) {
-  const cv = $('sky'), dpr = window.devicePixelRatio || 1, W = cv.clientWidth; if (W < 60) return;
-  cv.width = W * dpr; cv.height = W * dpr; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  c.clearRect(0, 0, W, W);
-  const R = W / 2 - 18, cx = W / 2, cy = W / 2;
-  c.save(); c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.clip();
-  c.fillStyle = '#16191d'; c.fillRect(0, 0, W, W);
-  if (m && m.rows) {
-    const cw = 2 * R / m.cols, ch = 2 * R / m.rows;
-    for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) {
-      const v = m.snr[y * m.cols + x]; if (v < 0) continue;
-      c.fillStyle = v < .5 ? `rgba(255,92,92,${.55 + .45 * (1 - v * 2)})` : `rgba(61,139,253,${.25 + .6 * (v - .5) * 2})`;
-      c.fillRect(cx - R + x * cw, cy - R + y * ch, cw + .6, ch + .6);
-    }
+// ================= Небо над тарілкою: купол і карта (спільне для ПК і телефона) =================
+const SKY = (() => {
+  const BLUE = [91, 155, 255], RED = [255, 92, 92];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cv = null, ctx = null, map = null, mode = 'dome', pts = [], ghost = [], grid = null, stats = null;
+  let rot = 0.6, drag = null, lastTouch = 0, t0 = performance.now(), reveal = 0, revealT = performance.now(), W = 0, H = 0, dpr = 1;
+  let flat = null;   // готова картинка карти (вид згори), щоб не малювати тисячі точок щокадру
+  const sats = [0, 1, 2].map(i => ({ ph: Math.random(), speed: 1 / (26 + i * 9), tilt: -0.9 + i * 0.85, az0: i * 2.1 + 0.4, trail: [] }));
+
+  // клітинка карти → напрям у небі. frame 1 = північ угорі.
+  function cellAt(az, el) {
+    if (!map || !map.rows) return -1;
+    const minEl = (map.minEl || 25) * Math.PI / 180;
+    if (el < minEl) return -2;
+    const r = (Math.PI / 2 - el) / (Math.PI / 2 - minEl);
+    const x = Math.round(map.cols / 2 + Math.sin(az) * r * map.cols / 2), y = Math.round(map.rows / 2 - Math.cos(az) * r * map.rows / 2);
+    if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) return -1;
+    return map.snr[y * map.cols + x];
   }
-  c.restore();
-  c.strokeStyle = 'rgba(242,244,245,.16)'; c.lineWidth = 1;
-  [1, 2 / 3, 1 / 3].forEach(f => { c.beginPath(); c.arc(cx, cy, R * f, 0, Math.PI * 2); c.stroke(); });
-  c.beginPath(); c.moveTo(cx - R, cy); c.lineTo(cx + R, cy); c.moveTo(cx, cy - R); c.lineTo(cx, cy + R); c.stroke();
-  c.fillStyle = '#868c95'; c.font = '13px Onest'; c.textAlign = 'center';
-  if (!m || m.frame === 1) { c.fillText('Пн', cx, 13); c.fillText('Пд', cx, W - 3); c.textAlign = 'left'; c.fillText('Сх', cx + R + 3, cy + 4); c.textAlign = 'right'; c.fillText('Зх', cx - R - 3, cy + 4); }
-  c.textAlign = 'left';
-  $('skyObs').textContent = SM.s ? 'перешкоди ' + fmt(SM.s.obstr * 100) + ' %' : '';
+  function build() {
+    pts = []; ghost = []; stats = null; flat = null;
+    if (map && map.rows) {
+      const C = map.cols, R = map.rows, minEl = map.minEl || 25, step = Math.max(1, Math.round(C / 62));
+      let clear = 0, bad = 0, none = 0;
+      for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) {
+        const dx = (x - C / 2) / (C / 2), dy = (y - R / 2) / (R / 2), r = Math.hypot(dx, dy); if (r > 1) continue;
+        const v = map.snr[y * C + x];
+        if (v < 0) none++; else if (v < .5) bad++; else clear++;
+        if (x % step || y % step) continue;
+        const p = { az: Math.atan2(dx, -dy), el: (90 - r * (90 - minEl)) * Math.PI / 180, r, dx, dy, v, bad: v >= 0 && v < .5 };
+        (v < 0 ? ghost : pts).push(p);
+      }
+      const all = clear + bad + none || 1;
+      stats = { clear: clear / all, bad: bad / all, none: none / all };
+    } else {
+      for (let el = 22; el < 89; el += 5) { const n = Math.round(48 * Math.cos(el * Math.PI / 180)); for (let i = 0; i < n; i++) ghost.push({ az: i / n * Math.PI * 2, el: el * Math.PI / 180, r: (90 - el) / 68 }); }
+    }
+    reveal = 0; revealT = performance.now();
+  }
+  function resize() {
+    dpr = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight;
+    if (!W || !H) return false;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); flat = null; }
+    return true;
+  }
+  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+
+  // ---------- купол ----------
+  const DF = new Path2D('M-52 -30 Q-58 -29 -57 -23 L-49 26 Q-48 32 -42 31 L50 14 Q56 13 55 7 L47 -42 Q46 -48 40 -47 Z');
+  const DE = new Path2D('M-49 26 Q-48 32 -42 31 L50 14 Q56 13 55 7 L56 12 Q57 18 51 19 L-41 36 Q-47 37 -48 31 Z');
+  function drawDome(t) {
+    const c = ctx, tilt = 0.4, ct = Math.cos(tilt), st = Math.sin(tilt), R = Math.min(W * (W < 600 ? 0.44 : 0.36), (H - 50) / (ct + st)), cx = W / 2, cy = (H - R * (ct + st)) / 2 + R * ct + 4;
+    const mE = (map && map.minEl || 25) * Math.PI / 180;
+    // для краси купол «стоїть» на землі: найнижча видима висота (≈25°) малюється на горизонті
+    const P = (az, el0, k = 1) => { const el = Math.max(0, (el0 - mE) / (Math.PI / 2 - mE)) * Math.PI / 2, ce = Math.cos(el), x = Math.sin(az + rot) * ce * k, z = Math.cos(az + rot) * ce * k, y = Math.sin(el) * k;
+      return { sx: cx + R * x, sy: cy - R * (y * ct - z * st), d: z * ct + y * st }; };
+    // підсвітка горизонту
+    const g = c.createRadialGradient(cx, cy, R * .1, cx, cy, R * 1.25);
+    g.addColorStop(0, rgba(BLUE, .16)); g.addColorStop(.6, rgba(BLUE, .05)); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.beginPath(); c.ellipse(cx, cy, R * 1.25, R * 1.25 * st + 30, 0, 0, Math.PI * 2); c.fill();
+    // «земля» під куполом
+    const e0 = P(0, (map && map.minEl || 25) * Math.PI / 180), e1 = P(Math.PI / 2, (map && map.minEl || 25) * Math.PI / 180);
+    const fr = Math.abs(e1.sx - cx), fh = Math.abs(e0.sy - cy) || 1;
+    const fg = c.createRadialGradient(cx, cy, 0, cx, cy, fr); fg.addColorStop(0, 'rgba(91,155,255,.10)'); fg.addColorStop(1, 'rgba(91,155,255,0)');
+    c.save(); c.translate(cx, cy); c.scale(1, fh / fr); c.fillStyle = fg; c.beginPath(); c.arc(0, 0, fr * 1.05, 0, Math.PI * 2); c.fill(); c.restore();
+    // горизонт і кільця висоти
+    c.lineWidth = 1;
+    const edge = (map && map.minEl || 25) * Math.PI / 180;
+    [[edge, .22], [edge + (Math.PI / 2 - edge) / 3, .07], [edge + (Math.PI / 2 - edge) * 2 / 3, .06]].forEach(([el, a]) => {
+      c.strokeStyle = `rgba(242,244,245,${a})`; c.beginPath();
+      for (let i = 0; i <= 96; i++) { const p = P(i / 96 * Math.PI * 2, el); i ? c.lineTo(p.sx, p.sy) : c.moveTo(p.sx, p.sy); } c.stroke(); });
+    // сторони світу
+    c.font = '600 12px Onest, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    [['Пн', 0], ['Сх', Math.PI / 2], ['Пд', Math.PI], ['Зх', Math.PI * 1.5]].forEach(([l, az]) => { const p = P(az, edge, 1.16);
+      c.fillStyle = `rgba(242,244,245,${.35 + .45 * (p.d + 1) / 2})`; c.fillText(l, p.sx, p.sy); });
+    // точки
+    const rv = ease(reveal), all = [];
+    ghost.forEach(p => all.push([P(p.az, p.el), p, true]));
+    pts.forEach(p => all.push([P(p.az, p.el), p, false]));
+    all.sort((a, b) => a[0].d - b[0].d);
+    const sweep = reduce ? -9 : (t * 0.55) % (Math.PI * 2);
+    const drawPts = front => all.forEach(([q, p, gh]) => {
+      if ((q.d > -0.05) !== front) return;
+      if (p.el / (Math.PI / 2) > rv * 1.05) return;
+      if (front && Math.abs(q.sx - cx) < 40 && q.sy > cy - 44 && q.sy < cy + 30) return;   // не малюємо поверх тарілки
+      const dp = (q.d + 1) / 2;
+      if (gh) { c.fillStyle = `rgba(242,244,245,${.05 + .08 * dp})`; c.fillRect(q.sx - .8, q.sy - .8, 1.6, 1.6); return; }
+      let da = Math.abs(((p.az - sweep) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI); const hl = Math.max(0, 1 - da / .5);
+      const a = (.28 + .6 * dp) * (p.bad ? 1 : .55 + .45 * p.v) + hl * .35, s = 1.3 + 2.1 * dp + hl * 1.2;
+      c.fillStyle = rgba(p.bad ? RED : BLUE, Math.min(1, a));
+      c.beginPath(); c.arc(q.sx, q.sy, s / 2 + (p.bad ? .5 : 0), 0, Math.PI * 2); c.fill();
+    });
+    drawPts(false);
+    // тарілка в центрі
+    c.save(); c.translate(cx, cy - 6); c.scale(.62, .62);
+    c.fillStyle = '#2b2f35'; c.beginPath(); c.ellipse(0, 54, 30, 6, 0, 0, Math.PI * 2); c.fill(); c.fillRect(-3, 18, 6, 36);
+    const dg = c.createLinearGradient(-50, -45, 50, 30); dg.addColorStop(0, '#f6f8fa'); dg.addColorStop(1, '#b4bac2');
+    c.fillStyle = '#5a6068'; c.fill(DE); c.fillStyle = dg; c.fill(DF); c.restore();
+    drawPts(true);
+    drawSats(t, (az, el) => P(az, el, 1.06), cx, cy - 26);
+  }
+
+  // ---------- карта (вид згори) ----------
+  function bakeFlat(R) {
+    const o = document.createElement('canvas'); o.width = Math.ceil(2 * R * dpr); o.height = o.width;
+    const c = o.getContext('2d'); c.scale(dpr, dpr);
+    if (map && map.rows) {
+      const cell = 2 * R / map.cols;
+      for (let y = 0; y < map.rows; y++) for (let x = 0; x < map.cols; x++) {
+        const v = map.snr[y * map.cols + x], px = (x + .5) * cell, py = (y + .5) * cell;
+        if (Math.hypot(px - R, py - R) > R) continue;
+        if (v < 0) { c.fillStyle = 'rgba(242,244,245,.06)'; c.fillRect(px - .6, py - .6, 1.2, 1.2); continue; }
+        const bad = v < .5;
+        c.fillStyle = bad ? rgba(RED, .95) : rgba(BLUE, .22 + .45 * v);
+        c.beginPath(); c.arc(px, py, Math.max(.7, cell * (bad ? .46 : .26)), 0, Math.PI * 2); c.fill();
+      }
+    }
+    return o;
+  }
+  function drawFlat(t) {
+    const c = ctx, R = Math.min(W, H) / 2 - 30, cx = W / 2, cy = H / 2;
+    const g = c.createRadialGradient(cx, cy, 0, cx, cy, R * 1.1); g.addColorStop(0, rgba(BLUE, .1)); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R * 1.1, 0, Math.PI * 2); c.fill();
+    if (!flat) flat = bakeFlat(R);
+    const rv = ease(reveal);
+    c.save(); c.beginPath(); c.arc(cx, cy, R * rv + 1, 0, Math.PI * 2); c.clip();
+    c.drawImage(flat, cx - R, cy - R, 2 * R, 2 * R);
+    // промінь, що обходить небо
+    if (!reduce) { const a = (t * 0.55) % (Math.PI * 2) - Math.PI / 2;
+      for (let i = 0; i < 30; i++) { c.fillStyle = rgba(BLUE, .16 * (1 - i / 30)); c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a - (i + 1) * .028, a - i * .028); c.closePath(); c.fill(); }
+      c.strokeStyle = rgba(BLUE, .55); c.lineWidth = 1.2; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.stroke(); }
+    c.restore();
+    c.strokeStyle = 'rgba(242,244,245,.14)'; c.lineWidth = 1;
+    [1, 2 / 3, 1 / 3].forEach(f => { c.beginPath(); c.arc(cx, cy, R * f, 0, Math.PI * 2); c.stroke(); });
+    c.beginPath(); c.moveTo(cx - R, cy); c.lineTo(cx + R, cy); c.moveTo(cx, cy - R); c.lineTo(cx, cy + R); c.stroke();
+    c.font = '600 12px Onest, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(242,244,245,.6)';
+    c.fillText('Пн', cx, cy - R - 14); c.fillText('Пд', cx, cy + R + 14); c.fillText('Сх', cx + R + 16, cy); c.fillText('Зх', cx - R - 16, cy);
+    c.font = '11px Onest, system-ui'; c.fillStyle = 'rgba(242,244,245,.32)';
+    const minEl = map && map.minEl || 25; c.fillText(Math.round(90 - (90 - minEl) / 3) + '°', cx + 4 + R / 3 * .7, cy - R / 3 * .7); c.fillText(Math.round(90 - (90 - minEl) * 2 / 3) + '°', cx + 4 + R * 2 / 3 * .7, cy - R * 2 / 3 * .7);
+    const minR = Math.PI / 2 - minEl * Math.PI / 180;
+    drawSats(t, (az, el) => { const r = Math.max(0, (Math.PI / 2 - el) / minR) * R; return { sx: cx + Math.sin(az) * r, sy: cy - Math.cos(az) * r, d: 1 }; }, cx, cy);
+    c.fillStyle = '#f2f4f5'; c.beginPath(); c.arc(cx, cy, 3, 0, Math.PI * 2); c.fill();
+  }
+
+  // ---------- супутники, що пролітають ----------
+  function drawSats(t, proj, ox, oy) {
+    if (reduce || !(map && map.rows)) return;
+    const c = ctx, minEl = (map.minEl || 25) * Math.PI / 180;
+    sats.forEach(s => {
+      const ph = ((t * s.speed + s.ph) % 1);
+      // дуга через небо: від горизонту до горизонту
+      const u = ph * Math.PI, el = Math.sin(u) * (1.2 - Math.abs(s.tilt) * .45), az = s.az0 + (ph - .5) * 2.2 + s.tilt * .3;
+      if (el < minEl * .6) { s.trail = []; return; }
+      const p = proj(az, el); s.trail.push(p); if (s.trail.length > 26) s.trail.shift();
+      c.lineWidth = 1.4;
+      for (let i = 1; i < s.trail.length; i++) { c.strokeStyle = `rgba(242,244,245,${.25 * i / s.trail.length})`; c.beginPath(); c.moveTo(s.trail[i - 1].sx, s.trail[i - 1].sy); c.lineTo(s.trail[i].sx, s.trail[i].sy); c.stroke(); }
+      const v = cellAt(((az % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2), el), blocked = v >= 0 && v < .5, usable = el >= minEl;
+      if (usable && p.d > -0.1) {
+        c.setLineDash([3, 6]); c.lineDashOffset = -t * 30; c.strokeStyle = blocked ? rgba(RED, .7) : rgba(BLUE, .55); c.lineWidth = 1.2;
+        c.beginPath(); c.moveTo(ox, oy); c.lineTo(p.sx, p.sy); c.stroke(); c.setLineDash([]);
+      }
+      c.fillStyle = blocked ? '#ff8a8a' : '#f2f4f5';
+      c.fillRect(p.sx - 6, p.sy - 1, 12, 2); c.fillRect(p.sx - 1.6, p.sy - 2.6, 3.2, 5.2);
+    });
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!cv || !cv.offsetParent || document.hidden) return;
+    if (!resize()) return;
+    const t = (now - t0) / 1000;
+    reveal = Math.min(1, (now - revealT) / 1300);
+    if (!drag && !reduce && now - lastTouch > 2500) rot += 0.0016;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    mode === 'dome' ? drawDome(t) : drawFlat(t);
+    if (!(map && map.rows)) { ctx.fillStyle = 'rgba(242,244,245,.55)'; ctx.font = '14px Onest, system-ui'; ctx.textAlign = 'center'; ctx.fillText('Завантажую карту з тарілки…', W / 2, 26); }
+  }
+  function attach(canvas) {
+    cv = canvas; ctx = cv.getContext('2d'); build();
+    cv.style.touchAction = 'pan-y'; cv.style.cursor = 'grab';
+    cv.addEventListener('pointerdown', e => { if (mode !== 'dome') return; drag = { x: e.clientX, r: rot }; cv.style.cursor = 'grabbing'; try { cv.setPointerCapture(e.pointerId); } catch (_) { } });
+    cv.addEventListener('pointermove', e => { if (drag) { rot = drag.r + (e.clientX - drag.x) / 160; lastTouch = performance.now(); } });
+    const up = () => { drag = null; cv.style.cursor = 'grab'; lastTouch = performance.now(); };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    requestAnimationFrame(frame);
+  }
+  return {
+    attach,
+    setMap(m) { const fresh = !map || !m || m.rows !== map.rows; map = m && m.rows ? m : map; if (fresh) build(); else { build(); reveal = 1; revealT = performance.now() - 2000; } },
+    setMode(m) { mode = m; reveal = 0; revealT = performance.now(); },
+    replay() { reveal = 0; revealT = performance.now(); },
+    get stats() { return stats; }
+  };
+})();
+
+SKY.attach($('sky'));
+function drawSky(m) {
+  if (m) SKY.setMap(m);
+  const st = SKY.stats;
+  const bar = (l, v, col) => `<div class="bar"><label>${l}<b>${v == null ? '—' : Math.round(v * 100) + ' %'}</b></label><div><i style="width:${v == null ? 0 : Math.max(1, v * 100)}%;background:${col}"></i></div></div>`;
+  $('skyBars').innerHTML = bar('Чисте небо', st && st.clear, 'var(--down)') + bar('Перешкоди', st && st.bad, 'var(--bad)') + bar('Ще не бачила', st && st.none, 'var(--line)');
 }
+document.querySelectorAll('#skySeg button').forEach(b => b.onclick = () => { SKY.setMode(b.dataset.m); document.querySelectorAll('#skySeg button').forEach(x => x.classList.toggle('on', x === b)); });
 
 
 // ================= Герой: тарілка під куполом неба =================
@@ -533,7 +721,7 @@ function go(tab) {
   document.querySelectorAll('.tabs-view').forEach(v => v.classList.toggle('on', v.id === 'v-' + tab));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   window.scrollTo(0, 0);
-  if (tab === 'sky') { drawSky(SM.map || null); native('requestSky'); }
+  if (tab === 'sky') { SKY.replay(); drawSky(SM.map || null); native('requestSky'); }
   if (tab === 'home') drawChart();
   if (tab === 'events') { renderEvents(); native('requestEvents'); }
 }
