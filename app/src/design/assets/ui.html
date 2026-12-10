@@ -357,7 +357,7 @@ function kindOf(d) {
   return 'other';
 }
 
-SM.update = function (s) { if (typeof SKY !== 'undefined') SKY.setLive(arguments[0]);
+SM.update = function (s) { if (typeof SKY !== 'undefined') { SKY.setLive(arguments[0]); HSKY.setLive(arguments[0]); }
   SM.s = s;
   if (s.dishOk) { SM.hist.push([s.down, s.up]); if (SM.hist.length > 600) SM.hist.shift(); }
   (s.devices || []).forEach(d => { if (d.down != null && d.down >= 0) { const h = SM.devHist[d.key] || (SM.devHist[d.key] = []); h.push([d.down, d.up]); if (h.length > 300) h.shift(); } });
@@ -464,7 +464,8 @@ function drawChart() {
 // Реалістично: справжні Сонце й Місяць (з фазою) для України, колір неба за часом доби, зорі, що обертаються з небом,
 // земля за порою року, перешкоди як силуети дерев/будівель, супутники на справжніх орбітах Starlink (53°/70°/97.6°),
 // перемикання між супутниками кожні 15 с, як у справжньої тарілки, і детальна 3D-тарілка, освітлена Сонцем.
-const SKY = (() => {
+function makeSky(opt) {
+  opt = opt || {}; const HERO = !!opt.hero;
   const BLUE = [91, 155, 255], RED = [255, 92, 92], GREEN = [79, 209, 165];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const TAU = Math.PI * 2, D2R = Math.PI / 180;
@@ -858,7 +859,8 @@ const SKY = (() => {
   // ---------- купол ----------
   function drawDome(t, A) {
     const c = ctx, tilt = 0.4, ct = Math.cos(tilt), st = Math.sin(tilt), small = W < 600;
-    const R = Math.min(W * (small ? 0.44 : 0.36), (H - (small ? 70 : 90)) / (ct + st)), cx = W / 2, cy = (H - (small ? 34 : 44) - R * (ct + st)) / 2 + R * ct + 6;
+    let R = Math.min(W * (small ? 0.44 : 0.36), (H - (small ? 70 : 90)) / (ct + st)), cx = W / 2, cy = (H - (small ? 34 : 44) - R * (ct + st)) / 2 + R * ct + 6;
+    if (HERO) { R = Math.min(W * (opt.rw || .4), (H - 34) / (ct + st)) * (.88 + .12 * ease(reveal)); cx = W * (opt.cx || .5); cy = H - 10 - R * st; }
     const mE = (map && map.minEl || 25) * D2R;
     const P = (az, el0, k = 1) => { const el = Math.max(0, (el0 - mE) / (Math.PI / 2 - mE)) * Math.PI / 2, ce = Math.cos(el),
       x = Math.sin(az + rot) * ce * k, z = Math.cos(az + rot) * ce * k, y = Math.sin(el) * k;
@@ -936,6 +938,7 @@ const SKY = (() => {
     drawSats(c, t, P, mE, dishPt);
     drawSunMoon(c, A, P, mE, true, small ? .85 : 1);
     c.font = '600 12px Onest, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    if (HERO) return;
     [['Пн', 0], ['Сх', Math.PI / 2], ['Пд', Math.PI], ['Зх', Math.PI * 1.5]].forEach(([l, az]) => { const p = P(az, mE, 1.13);
       c.fillStyle = `rgba(242,244,245,${.3 + .5 * (p.d + 1) / 2})`; c.fillText(l, p.sx, p.sy); });
     drawHud(A, mE);
@@ -1042,16 +1045,17 @@ const SKY = (() => {
     if (!resize()) return;
     const t1 = performance.now(), t = (now - t0) / 1000, A = astro();
     reveal = Math.min(1, (now - revealT) / 1500);
-    if (!drag && !reduce && now - lastTouch > 2500) rot += 0.0012;
+    if (!drag && !reduce && now - lastTouch > 2500) rot += HERO ? 0.0014 : 0.0012;
     const mE = (map && map.minEl || 25) * D2R;
     updateSats((now - t0) / 1000 * SPEED, mE);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     mode === 'dome' ? drawDome(t, A) : drawFlat(t, A);
-    if (!(map && map.rows)) { ctx.fillStyle = 'rgba(242,244,245,.55)'; ctx.font = '14px Onest, system-ui'; ctx.textAlign = 'center'; ctx.fillText('Завантажую карту з тарілки…', W / 2, 26); }
+    if (!HERO && !(map && map.rows)) { ctx.fillStyle = 'rgba(242,244,245,.55)'; ctx.font = '14px Onest, system-ui'; ctx.textAlign = 'center'; ctx.fillText('Завантажую карту з тарілки…', W / 2, 26); }
     slowAvg = slowAvg * .95 + (performance.now() - t1) * .05;
   }
   function attach(canvas) {
     cv = canvas; ctx = cv.getContext('2d'); build();
+    if (HERO) { requestAnimationFrame(frame); return; }
     cv.style.touchAction = 'pan-y'; cv.style.cursor = 'grab';
     const xy = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     cv.addEventListener('pointerdown', e => { if (mode !== 'dome') return; drag = { x: e.clientX, r: rot }; cv.style.cursor = 'grabbing'; try { cv.setPointerCapture(e.pointerId); } catch (_) { } });
@@ -1070,7 +1074,8 @@ const SKY = (() => {
     replay() { reveal = 0; revealT = performance.now(); },
     get stats() { return stats; }
   };
-})();
+}
+const SKY = makeSky();
 
 SKY.attach($('sky'));
 function drawSky(m) {
@@ -1099,56 +1104,7 @@ function genericDome() {
   for (let el = 20; el < 88; el += 6) { const n = Math.round(40 * Math.cos(el * Math.PI / 180)); for (let i = 0; i < n; i++) pts.push({ az: i / n * Math.PI * 2, el: el * Math.PI / 180, bad: false, ghost: true }); }
   return pts;
 }
-const DISH_FACE = new Path2D('M-52 -30 Q-58 -29 -57 -23 L-49 26 Q-48 32 -42 31 L50 14 Q56 13 55 7 L47 -42 Q46 -48 40 -47 Z');
-const DISH_EDGE = new Path2D('M-49 26 Q-48 32 -42 31 L50 14 Q56 13 55 7 L56 12 Q57 18 51 19 L-41 36 Q-47 37 -48 31 Z');
-function drawHero(now) {
-  const cv = $('heroCv'); if (!cv || !cv.isConnected || $('v-home').classList.contains('on') === false) { requestAnimationFrame(drawHero); return; }
-  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
-  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-  const s = SM.s || {}, online = s.dishOk !== false;
-  const t = (now - HERO.t0) / 1000, intro = Math.min(1, t / 1.6), ease = 1 - Math.pow(1 - intro, 3);
-  const cx = W / 2, cy = H - 58, R = Math.min(W * 0.42, 175) * (0.85 + 0.15 * ease), tilt = 0.36;
-  const rot = HERO.reduce ? 0 : t * 0.08;
-  const pts = HERO.pts || genericDome();
-  // точки купола: спершу задні, потім передні
-  const proj = pts.map(p => {
-    const a = p.az + rot, ce = Math.cos(p.el);
-    const x = Math.sin(a) * ce, z = Math.cos(a) * ce, yv = Math.sin(p.el);
-    return { sx: cx + R * x, sy: cy - R * (yv * 0.92) + R * tilt * z * 0.55, z, p };
-  }).sort((a, b) => a.z - b.z);
-  const reveal = ease;
-  const drawPts = front => proj.forEach(q => {
-    if ((q.z > 0) !== front) return;
-    if (front && Math.abs(q.sx - cx) < 64 && q.sy > cy - 62) return;   // не малюємо точки поверх тарілки
-    if (q.p.el / (Math.PI / 2) > reveal + 0.05) return;
-    const depth = (q.z + 1) / 2, a = (q.p.ghost ? 0.18 : 0.35) + 0.55 * depth, sz = 1.1 + 1.6 * depth;
-    c.fillStyle = !online ? `rgba(255,92,92,${a * 0.6})` : q.p.bad ? `rgba(255,92,92,${Math.min(1, a + 0.2)})` : `rgba(91,155,255,${a})`;
-    c.fillRect(q.sx - sz / 2, q.sy - sz / 2, sz, sz);
-  });
-  drawPts(false);
-  // тарілка
-  c.save(); c.translate(cx, cy - 8 + (1 - ease) * 20); c.globalAlpha = ease;
-  c.fillStyle = '#2b2f35'; c.beginPath(); c.ellipse(0, 52, 34, 6, 0, 0, Math.PI * 2); c.fill();
-  c.fillRect(-3, 18, 6, 34);
-  const g = c.createLinearGradient(-50, -45, 50, 30); g.addColorStop(0, '#f6f8fa'); g.addColorStop(1, '#b9bfc6');
-  c.fillStyle = '#5a6068'; c.fill(DISH_EDGE); c.fillStyle = g; c.fill(DISH_FACE);
-  c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1; c.beginPath(); c.moveTo(-40, -24); c.lineTo(36, -38); c.stroke();
-  c.restore();
-  drawPts(true);
-  // супутник і промінь
-  if (online && !HERO.reduce) {
-    const ph = (t % 14) / 14, ang = Math.PI * (1.15 - 0.3 * 0) + 0, sx = cx - R * 1.1 + ph * R * 2.2, sy = cy - R * 1.02 - Math.sin(ph * Math.PI) * 14;
-    const vis = Math.sin(ph * Math.PI);
-    c.globalAlpha = vis * ease;
-    c.strokeStyle = 'rgba(91,155,255,.5)'; c.setLineDash([3, 6]); c.lineDashOffset = -t * 30; c.lineWidth = 1.2;
-    c.beginPath(); c.moveTo(cx, cy - 30); c.lineTo(sx, sy); c.stroke(); c.setLineDash([]);
-    c.fillStyle = '#f2f4f5'; c.fillRect(sx - 6, sy - 1, 12, 2); c.fillRect(sx - 1.5, sy - 2.5, 3, 5);
-    c.globalAlpha = 1;
-  }
-  requestAnimationFrame(drawHero);
-}
-requestAnimationFrame(drawHero);
+const HSKY = makeSky({ hero: true, cx: .5, rw: .42 }); HSKY.attach($('heroCv'));
 
 // ================= Аркуш з діями =================
 function sheet(html) { $('sheetBody').innerHTML = html; $('sheet').classList.add('on'); $('sheetBg').classList.add('on'); }
@@ -1383,7 +1339,7 @@ function renderEvents() {
 }
 SM.events = list => { SM.evs = list || []; if ($('v-events').classList.contains('on')) renderEvents(); };
 document.querySelectorAll('#evChips button').forEach(b => b.onclick = () => { SM.evF = +b.dataset.f; document.querySelectorAll('#evChips button').forEach(x => x.classList.toggle('on', x === b)); renderEvents(); });
-SM.sky = m => { SM.map = m; HERO.pts = domeFromMap(m); drawSky(m); };
+SM.sky = m => { SM.map = m; HSKY.setMap(m); drawSky(m); };
 window.addEventListener('resize', () => drawChart());
 
 setTimeout(() => native('requestSky'), 400);
