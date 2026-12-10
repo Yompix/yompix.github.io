@@ -78,6 +78,18 @@ final class Proto {
     // Випромінювання: dish_inhibit_rf = 2026 { inhibit_rf(1) }. Лише з подвійним підтвердженням.
     static final int REQ_INHIBIT_RF = 2026;
     static byte[] inhibitRf(boolean on) { return cmd(REQ_INHIBIT_RF, on ? new byte[]{ 0x08, 0x01 } : new byte[0]); }
+    // Налаштування тарілки: dish_set_config = 2010 { dish_config(1) = { поле, apply_поле = true } }
+    static final int REQ_SET_CONFIG = 2010;
+    private static byte[] setCfg(int field, long value) {
+        ByteArrayOutputStream c = new ByteArrayOutputStream();
+        if (value != 0) { putVar(c, ((long) field << 3)); putVar(c, value); }
+        putVar(c, ((long) (field * 1000 + 1) << 3)); putVar(c, 1);
+        byte[] cb = c.toByteArray(); ByteArrayOutputStream in = new ByteArrayOutputStream();
+        putVar(in, (1 << 3) | 2); putVar(in, cb.length); in.write(cb, 0, cb.length);
+        return cmd(REQ_SET_CONFIG, in.toByteArray());
+    }
+    static byte[] setUpdateHour(int h) { return setCfg(9, h); }          // swupdate_reboot_hour = 9, apply = 9001
+    static byte[] setDeferral(boolean on) { return setCfg(7, on ? 1 : 0); }  // swupdate_three_day_deferral_enabled = 7, apply = 7001
     static byte[] inhibitGps(boolean inhibit) {
         ByteArrayOutputStream r = new ByteArrayOutputStream();
         putVar(r, (1 << 3)); putVar(r, 1);

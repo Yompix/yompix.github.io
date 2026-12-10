@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
     static final class Status {
         boolean ok; String err = ""; String state = "—"; int color = Color.GRAY;
         float ping = Float.NaN, drop = 0, down = 0, up = 0, obstr = 0; boolean obstructedNow;
-        long uptime; int snrOk = -1; boolean gpsKnown, gpsInhibit, gpsValid, stowed; int gpsSats; String alerts = ""; String diag = "{}";
+        long uptime; int snrOk = -1; boolean gpsKnown, gpsInhibit, gpsValid, stowed; int gpsSats; String alerts = ""; String diag = "{}"; String sw = ""; int swState; boolean swReady; int rebootHour = -1, deferral = -1;
     }
     static final class Dev {
         String key, oldKey, mac, ip, name, iface = "—"; int signal; boolean hasBytes; long rx, tx; long clientId; boolean blocked;
@@ -132,6 +132,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("devices", MODE_PRIVATE);
         DESIGN = BuildConfig.DESIGN && !prefs.getBoolean("forceClassic", false) && webOk(this);
         startPhoneServer();
+        if (android.os.Build.VERSION.SDK_INT >= 33) try { PermApi33.ask(this); } catch (Throwable ignored) { }
         { String d = prefs.getString("dishIp", ""), r = prefs.getString("routerIp", ""); Net.DISH = d.isEmpty() ? "192.168.100.1" : d; Net.ROUTER = r; }
         loadEvents();
         darkMode = prefs.getBoolean("dark", DESIGN); GraphView.dark = darkMode;
@@ -181,9 +182,10 @@ public class MainActivity extends Activity {
         Button bSync = pill("Синхронізація з ПК", false, v -> pairDialog());
         Button bEv = pill("Події", false, v -> showEventsDialog());
         Button bDiag = pill("Діагностика", false, v -> showDiagDialog());
+        Button bUpd = pill("Оновлення", false, v -> showUpdateDialog());
         Button bTheme = pill(darkMode ? "Світла тема" : "Темна тема", false, v -> { prefs.edit().putBoolean("dark", !darkMode).apply(); recreate(); });
         HorizontalScrollView bs = new HorizontalScrollView(this); bs.setHorizontalScrollBarEnabled(false);
-        br.addView(bEv); br.addView(bDiag); br.addView(bMap); br.addView(bSync);
+        br.addView(bEv); br.addView(bDiag); br.addView(bUpd); br.addView(bMap); br.addView(bSync);
         if (BuildConfig.DESIGN && webOk(this)) br.addView(pill("Новий дизайн", false, v -> { prefs.edit().putBoolean("forceClassic", false).commit(); recreate(); })); br.addView(bTheme); bs.addView(br); c1.addView(bs);
         root.addView(c1);
 
@@ -260,6 +262,7 @@ public class MainActivity extends Activity {
 
     private long wifiCheck = 0;
     private void pollStatus() {
+        maybeCheckUpdate();
         if (android.os.SystemClock.elapsedRealtime() - wifiCheck > 5000) { wifiCheck = android.os.SystemClock.elapsedRealtime(); gateway(); }
         Status s = new Status();
         try {
@@ -294,6 +297,9 @@ public class MainActivity extends Activity {
                 infoAl = ib.toString();
             }
             s.diag = diagJson(st, s, infoAl, heating);
+            Proto di0 = st.msg(1); if (di0 != null) s.sw = di0.s(3);
+            s.swState = (int) st.u(1021); s.swReady = st.u(1030) != 0;
+            Proto cf0 = st.msg(2000); if (cf0 != null) { s.rebootHour = (int) cf0.u(9); s.deferral = cf0.u(7) != 0 ? 1 : 0; }
         } catch (Exception e) { s.ok = false; s.err = String.valueOf(e.getMessage()); }
         dishEvents(s);
         autoGps(s);
@@ -390,6 +396,67 @@ public class MainActivity extends Activity {
             o.put("events", new org.json.JSONArray(eventsJson()));
             return o.toString(2);
         } catch (Exception e) { return "{}"; }
+    }
+    // ---------- сповіщення ----------
+    private void notifyUser(String title, String text) {
+        try {
+            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            android.app.Notification.Builder b;
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                nm.createNotificationChannel(new android.app.NotificationChannel("updates", "Оновлення і події", android.app.NotificationManager.IMPORTANCE_DEFAULT));
+                b = NotifApi26.builder(this);
+            } else b = new android.app.Notification.Builder(this);
+            android.content.Intent open = new android.content.Intent(this, MainActivity.class);
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(this, 0, open, android.os.Build.VERSION.SDK_INT >= 23 ? 0x04000000 /* FLAG_IMMUTABLE */ : 0);
+            b.setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle(title).setContentText(text).setContentIntent(pi).setAutoCancel(true);
+            nm.notify((int) (System.currentTimeMillis() & 0xffff), b.getNotification());
+        } catch (Exception ignored) { }
+    }
+    @android.annotation.TargetApi(33) private static final class PermApi33 { static void ask(android.app.Activity a) { if (a.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0) a.requestPermissions(new String[]{ "android.permission.POST_NOTIFICATIONS" }, 7); } }
+    @android.annotation.TargetApi(26) private static final class NotifApi26 { static android.app.Notification.Builder builder(android.content.Context c) { return new android.app.Notification.Builder(c, "updates"); } }
+    // ---------- оновлення програми: version.json на GitHub ----------
+    private volatile String newVer = "", newNotes = "", updStatus = "";
+    private static int verCmp(String a, String b) {
+        String[] x = a.split("\\D+"), y = b.split("\\D+");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) { int p = i < x.length && !x[i].isEmpty() ? Integer.parseInt(x[i]) : 0, q = i < y.length && !y[i].isEmpty() ? Integer.parseInt(y[i]) : 0; if (p != q) return p < q ? -1 : 1; }
+        return 0;
+    }
+    private void checkAppUpdate(boolean notify) {
+        int[] ms = { 0 };
+        String j = httpGet("https://raw.githubusercontent.com/Yompix/yompix.github.io/starlink-monitor/version.json?t=" + System.currentTimeMillis(), ms);
+        if (j == null) { updStatus = "Не вдалося перевірити оновлення (немає інтернету?)"; return; }
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(j); String v = o.optString("version"), n = o.optString("notes");
+            String mine = BuildConfig.VERSION_NAME.replace(" дизайн", "");
+            boolean newer = !v.isEmpty() && verCmp(v, mine) > 0;
+            newVer = newer ? v : ""; newNotes = newer ? n : ""; updStatus = newer ? "Доступна нова версія " + v : "У вас найновіша версія";
+            if (newer && notify && !v.equals(prefs.getString("notifiedVer", ""))) {
+                prefs.edit().putString("notifiedVer", v).apply();
+                addEvent(EV_DISH, "Доступне оновлення програми: " + v + (n.isEmpty() ? "" : " — " + n));
+                notifyUser("Оновлення Starlink Monitor " + v, n.isEmpty() ? "Відкрийте програму → Налаштування → «Оновити»." : n);
+            }
+        } catch (Exception ignored) { }
+    }
+    private volatile long lastUpdCheck = 0;
+    private void maybeCheckUpdate() {
+        if (!prefs.getBoolean("checkUpd", true)) return;
+        long now = System.currentTimeMillis();
+        if (now - lastUpdCheck < 6L * 3600 * 1000 && lastUpdCheck != 0) return;
+        lastUpdCheck = now;
+        new Thread(() -> { checkAppUpdate(true); ui.post(DESIGN ? this::pushWeb : this::render); }).start();
+    }
+    private void openAppUpdate() {
+        String url = "https://github.com/Yompix/yompix.github.io/releases/download/starlink-monitor/" + (BuildConfig.DESIGN ? "StarlinkMonitor-Design.apk" : "StarlinkMonitor.apk");
+        try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))); } catch (Exception ignored) { }
+    }
+    private void dishSet(byte[] req, String okMsg, String event) {
+        new Thread(() -> {
+            boolean ok = false; String err = "";
+            try { ok = Proto.parse(Net.grpcWeb(Net.DISH, 9201, req)).has(2010); if (!ok) err = "тарілка не прийняла"; } catch (Exception e) { err = String.valueOf(e.getMessage()); }
+            if (ok) addEvent(EV_DISH, event);
+            final String m = ok ? okMsg : "Не вийшло: " + err;
+            ui.post(() -> Toast.makeText(MainActivity.this, m, Toast.LENGTH_LONG).show());
+        }).start();
     }
     private void shareReport() {
         String t = exportJson();
@@ -549,6 +616,7 @@ public class MainActivity extends Activity {
     // стан для відстеження змін
     private boolean evInit, pOk, pObs, pStow; private String pState = "", pAlerts = ""; private int pInh = -1, pValid = -1;
     private long offSince, obsSince, lossSince; private int routerUp = -1;
+    private String pSw = ""; private int pSwState = -1; private boolean pReady;
     private final Map<String, String> lastName = new HashMap<>(); private final Set<String> present = new HashSet<>(); private final Map<String, Integer> miss = new HashMap<>(); private boolean devInit;
     private static Set<String> splitAlerts(String a) { Set<String> r = new HashSet<>(); for (String x : a.split(", ")) if (!x.isEmpty()) r.add(x); return r; }
     private void dishEvents(Status s) {
@@ -579,6 +647,10 @@ public class MainActivity extends Activity {
             if (pInh != -1 && inh != pInh) addEvent(EV_DISH, s.gpsInhibit ? "GPS вимкнено — тарілка його ігнорує" : "GPS знову увімкнено");
             else if (!s.gpsInhibit && pValid != -1 && val != pValid) addEvent(s.gpsValid ? EV_DISH : EV_ALERT, s.gpsValid ? "GPS знову визначає положення" : "GPS втратив фіксацію (можливо, глушіння)");
             if (s.stowed != pStow) addEvent(EV_DISH, s.stowed ? "Тарілку складено" : "Тарілку розкладено");
+            if (!pSw.isEmpty() && !s.sw.isEmpty() && !s.sw.equals(pSw)) { addEvent(EV_DISH, "Прошивку тарілки оновлено: " + pSw + " → " + s.sw); notifyUser("Тарілку оновлено", "Нова прошивка: " + s.sw); }
+            if (pSwState != -1 && s.swState != pSwState) { if (s.swState == 2) addEvent(EV_DISH, "Тарілка завантажує оновлення прошивки"); if (s.swState == 8) addEvent(EV_ALERT, "Помилка оновлення прошивки тарілки"); }
+            if (s.swReady && !pReady) { addEvent(EV_DISH, "Оновлення прошивки готове до встановлення"); notifyUser("Оновлення для тарілки", "Нова прошивка завантажена. Встановиться у вибраний час."); }
+            if (!s.sw.isEmpty()) pSw = s.sw; pSwState = s.swState; pReady = s.swReady;
             pState = s.state; pAlerts = s.alerts; pObs = s.obstructedNow; pInh = inh; pValid = val; pStow = s.stowed;
         }
         pOk = s.ok;
@@ -614,6 +686,26 @@ public class MainActivity extends Activity {
             }
         }
         return a.toString();
+    }
+    private void showUpdateDialog() {
+        Status s; synchronized (lock) { s = status; }
+        final int tz = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 3600000;
+        String[] st = { "невідомо", "актуальна", "завантажує оновлення", "перевіряє", "записує", "перевіряє після запису", "потрібен перезапуск", "вимкнено", "помилка" };
+        String fw = s == null || !s.ok ? "тарілка не відповідає" : s.sw + "\n" + (s.swReady ? "оновлення готове — встановиться у вибраний час" : (s.swState >= 0 && s.swState < st.length ? st[s.swState] : "—"));
+        String hour = s != null && s.rebootHour >= 0 ? String.format(Locale.US, "%02d:00", ((s.rebootHour + tz) % 24 + 24) % 24) : "—";
+        String msg = "Програма: версія " + BuildConfig.VERSION_NAME.replace(" дизайн", "") + "\n" + (newVer.isEmpty() ? (updStatus.isEmpty() ? "перевірка раз на 6 годин" : updStatus) : "Доступна нова версія " + newVer + (newNotes.isEmpty() ? "" : " — " + newNotes))
+            + "\n\nПрошивка тарілки: " + fw + "\n\nЧас встановлення оновлень тарілки: " + hour + (s != null && s.deferral == 1 ? "\nОновлення відкладаються на 3 дні" : "");
+        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("Оновлення").setMessage(msg).setNegativeButton("Закрити", null);
+        if (!newVer.isEmpty()) b.setPositiveButton("Оновити до " + newVer, (d, w) -> openAppUpdate());
+        else b.setPositiveButton("Перевірити", (d, w) -> new Thread(() -> { checkAppUpdate(false); ui.post(() -> Toast.makeText(this, newVer.isEmpty() ? updStatus : "Доступна нова версія " + newVer, Toast.LENGTH_LONG).show()); }).start());
+        b.setNeutralButton("Час оновлень", (d, w) -> {
+            final String[] hours = new String[24]; for (int i = 0; i < 24; i++) hours[i] = String.format(Locale.US, "%02d:00", i);
+            new AlertDialog.Builder(this).setTitle("Коли тарілці ставити оновлення").setItems(hours, (d2, which) -> {
+                int utc = ((which - tz) % 24 + 24) % 24;
+                dishSet(Proto.setUpdateHour(utc), "Час оновлень змінено на " + hours[which], "Змінено час встановлення оновлень тарілки (" + hours[which] + ")");
+            }).show();
+        });
+        b.show();
     }
     private void showDiagDialog() {
         final TextView t = new TextView(this); t.setTextSize(14); t.setTextColor(cText); t.setPadding(px(18), px(10), px(18), px(10));
@@ -940,6 +1032,8 @@ public class MainActivity extends Activity {
             o.put("ping", Float.isNaN(s.ping) ? 0 : s.ping); o.put("drop", s.drop); o.put("snrOk", s.snrOk == 1);
             o.put("obstr", s.obstr); o.put("obstructedNow", s.obstructedNow);
             o.put("gpsInhibit", s.gpsInhibit); o.put("gpsValid", s.gpsValid); o.put("gpsSats", s.gpsSats); o.put("stowed", s.stowed); o.put("autoGps", autoOn());
+            o.put("sw", s.sw); o.put("swState", s.swState); o.put("swReady", s.swReady); o.put("rebootHour", s.rebootHour); o.put("deferral", s.deferral);
+            o.put("ver", BuildConfig.VERSION_NAME.replace(" дизайн", "")); o.put("newVer", newVer); o.put("updNotes", newNotes); o.put("checkUpd", prefs.getBoolean("checkUpd", true)); o.put("updStatus", updStatus);
             o.put("alerts", s.alerts); o.put("syncStatus", ss);
             org.json.JSONArray arr = new org.json.JSONArray(); double todayAll = 0; Set<String> seen = new HashSet<>();
             for (Dev d : ds) {
@@ -998,6 +1092,11 @@ public class MainActivity extends Activity {
                 final String m = res; ui.post(() -> Toast.makeText(MainActivity.this, m, Toast.LENGTH_LONG).show());
             }).start();
         }
+        @android.webkit.JavascriptInterface public void setUpdateHour(String h, String label) { int x = ((Integer.parseInt(h) % 24) + 24) % 24; dishSet(Proto.setUpdateHour(x), "Час оновлень змінено на " + label, "Змінено час встановлення оновлень тарілки (" + label + ")"); }
+        @android.webkit.JavascriptInterface public void setDeferral(String on) { boolean v = "true".equals(on); dishSet(Proto.setDeferral(v), v ? "Оновлення відкладатимуться на 3 дні" : "Відкладання вимкнено", v ? "Оновлення тарілки відкладаються на 3 дні" : "Оновлення тарілки — без відкладання"); }
+        @android.webkit.JavascriptInterface public void checkUpdate() { new Thread(() -> { checkAppUpdate(false); ui.post(MainActivity.this::pushWeb); }).start(); }
+        @android.webkit.JavascriptInterface public void installUpdate() { ui.post(MainActivity.this::openAppUpdate); }
+        @android.webkit.JavascriptInterface public void setCheckUpd(String on) { prefs.edit().putBoolean("checkUpd", "true".equals(on)).apply(); ui.post(MainActivity.this::pushWeb); }
         @android.webkit.JavascriptInterface public void requestDiag() { final String d; synchronized (lock) { d = status != null ? status.diag : "{}"; } ui.post(() -> js("SM.diag&&SM.diag(" + d + ")")); }
         @android.webkit.JavascriptInterface public void netCheck() { new Thread(() -> { final String r = MainActivity.this.netCheck(); ui.post(() -> js("SM.net&&SM.net(" + r + ")")); }).start(); }
         @android.webkit.JavascriptInterface public void shareReport() { ui.post(MainActivity.this::shareReport); }

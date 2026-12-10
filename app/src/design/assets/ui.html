@@ -267,6 +267,16 @@ nav .badge{position:absolute;top:-2px;right:10px;min-width:16px;height:16px;bord
       </div>
     </section>
     <section>
+      <h2>Оновлення</h2>
+      <div class="panel">
+        <div class="row"><div class="t"><b>Програма</b><span class="sub" id="updStatus">—</span></div><button class="pill ghost" id="updBtn">Перевірити</button></div>
+        <div class="row" role="button" tabindex="0" id="updAutoRow"><div class="t"><b>Перевіряти автоматично</b><span class="sub">сповіщення, коли вийде нова версія</span></div><div class="switch" id="updAutoSw"></div></div>
+        <div class="row"><div class="t"><b>Прошивка тарілки</b><span class="sub" id="swStatus">—</span></div></div>
+        <div class="row"><div class="t"><b>Час оновлень тарілки</b><span class="sub">коли ставити прошивку</span></div><select class="ipin" id="updHour" style="width:110px"></select></div>
+        <div class="row" role="button" tabindex="0" id="deferRow"><div class="t"><b>Відкладати на 3 дні</b><span class="sub">нові прошивки — не одразу</span></div><div class="switch" id="deferSw"></div></div>
+      </div>
+    </section>
+    <section>
       <h2>Діагностика</h2>
       <div class="panel"><dl class="dlist" id="diagList"><dt>Завантажую…</dt><dd></dd></dl></div>
     </section>
@@ -358,6 +368,7 @@ function render() {
   $('chipText').textContent = s.dishOk ? 'Онлайн' : 'Немає зв’язку';
   $('state').textContent = !s.dishOk ? 'Тарілка не відповідає' : s.stowed ? 'Тарілка складена' : s.state;
   $('autoGpsSw').classList.toggle('on', !!s.autoGps);
+  renderUpd(s);
   $('autoGpsSub').textContent = s.autoGps ? 'увімкнено — стежить за GPS' : 'вимикає GPS після перезапуску';
   $('stowSub').textContent = s.stowed ? 'складена — інтернету немає' : 'тарілка в робочому положенні';
   $('stowBtn').textContent = s.stowed ? 'Розкласти' : 'Скласти';
@@ -816,6 +827,20 @@ function twice(title, text, btn, run) {
   $('tw1').onclick = () => { sheet(`<h3>Точно?</h3><p class="sub">Це друге підтвердження. Після натискання команду буде надіслано.</p><div class="acts"><button class="pill red" id="tw2">Так, ${btn.toLowerCase()}</button><button class="pill ghost" onclick="closeSheet()">Скасувати</button></div>`);
     $('tw2').onclick = () => { closeSheet(); run(); }; };
 }
+// ================= Оновлення (телефон) =================
+const SWST = ['невідомо', 'актуальна', 'завантажує…', 'перевіряє…', 'записує…', 'перевіряє…', 'потрібен перезапуск', 'вимкнено', 'помилка'];
+(function () { const tz = -new Date().getTimezoneOffset() / 60; let h = '';
+  for (let l = 0; l < 24; l++) h += `<option value="${((l - tz) % 24 + 24) % 24}">${String(l).padStart(2, '0')}:00</option>`; $('updHour').innerHTML = h; })();
+let hourBusy = false;
+function renderUpd(s) {
+  if (s.ver === undefined) return;
+  $('updStatus').textContent = s.newVer ? `є нова версія ${s.newVer}` + (s.updNotes ? ' — ' + s.updNotes : '') : `версія ${s.ver}` + (s.updStatus ? ' · ' + s.updStatus.toLowerCase() : '');
+  $('updBtn').textContent = s.newVer ? 'Оновити' : 'Перевірити'; $('updBtn').className = s.newVer ? 'pill' : 'pill ghost';
+  $('updAutoSw').classList.toggle('on', !!s.checkUpd);
+  $('swStatus').textContent = s.dishOk ? (s.sw || '—') + ' · ' + (s.swReady ? 'оновлення готове' : SWST[s.swState] || '—') : 'тарілка не відповідає';
+  if (!hourBusy && s.rebootHour >= 0 && document.activeElement !== $('updHour')) $('updHour').value = String(s.rebootHour);
+  if (s.deferral >= 0) $('deferSw').classList.toggle('on', s.deferral === 1);
+}
 function closeSheet() { $('sheet').classList.remove('on'); $('sheetBg').classList.remove('on'); }
 $('sheetBg').onclick = closeSheet;
 
@@ -839,6 +864,13 @@ $('autoGpsRow').onclick = () => { const on = !!(SM.s && SM.s.autoGps);
   sheet(`<h3>Увімкнути авто-GPS?</h3><p class="sub">Програма сама вимикатиме GPS на тарілці щоразу, коли тарілка його ввімкне — наприклад, після перезапуску. Працює, поки програма відкрита. Кожен раз записується в «Події».</p>
   <div class="acts"><button class="pill" id="agYes">Увімкнути</button><button class="pill ghost" onclick="closeSheet()">Скасувати</button></div>`);
   $('agYes').onclick = () => { native('setAutoGps', true); closeSheet(); }; };
+$('updBtn').onclick = () => { if (SM.s && SM.s.newVer) native('installUpdate'); else { $('updStatus').textContent = 'перевіряю…'; native('checkUpdate'); } };
+$('updAutoRow').onclick = () => native('setCheckUpd', !(SM.s && SM.s.checkUpd));
+$('updHour').onchange = () => { const h = $('updHour').value, l = $('updHour').selectedOptions[0].textContent;
+  sheet(`<h3>Ставити оновлення о ${l}?</h3><p class="sub">Тарілка встановлюватиме нові прошивки близько ${l}. Інтернет зникне на кілька хвилин.</p><div class="acts"><button class="pill" id="hY">Змінити</button><button class="pill ghost" id="hN">Скасувати</button></div>`);
+  $('hY').onclick = () => { closeSheet(); hourBusy = true; native('setUpdateHour', h, l); setTimeout(() => hourBusy = false, 4000); };
+  $('hN').onclick = () => { closeSheet(); if (SM.s && SM.s.rebootHour >= 0) $('updHour').value = String(SM.s.rebootHour); }; };
+$('deferRow').onclick = () => native('setDeferral', !$('deferSw').classList.contains('on'));
 $('netBtn').onclick = () => { $('netBtn').disabled = true; $('netList').innerHTML = '<p class="note" style="padding:14px 16px">Перевіряю… до 15 секунд.</p>'; native('netCheck'); };
 $('repBtn').onclick = () => native('shareReport');
 $('rbDish').onclick = () => twice('Перезавантажити тарілку?', 'Інтернет пропаде на 2–5 хвилин у всіх пристроях.', 'Перезавантажити', () => native('reboot', 'dish'));
