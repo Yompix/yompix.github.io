@@ -149,7 +149,6 @@ public class MainActivity extends Activity {
             LinearLayout u = new LinearLayout(this); u.setOrientation(LinearLayout.HORIZONTAL); u.setGravity(android.view.Gravity.CENTER_VERTICAL); u.setPadding(px(4), 0, 0, px(10));
             android.widget.ImageView iv = new android.widget.ImageView(this); iv.setImageResource(R.drawable.chevron); iv.setAdjustViewBounds(true);
             u.addView(iv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(40)));
-            TextView ut = tv(14, darkMode ? 0xFFB8BDC4 : 0xFF555A60, true); ut.setText("11 окрема бригада «Херсон»"); ut.setPadding(px(10), 0, 0, 0); u.addView(ut);
             root.addView(u);
         }
 
