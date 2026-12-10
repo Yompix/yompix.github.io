@@ -267,12 +267,10 @@ nav .badge{position:absolute;top:-2px;right:10px;min-width:16px;height:16px;bord
       </div>
     </section>
     <section>
-      <h2>Оновлення</h2>
+      <h2>Оновлення тарілки</h2>
       <div class="panel">
-        <div class="row"><div class="t"><b>Програма</b><span class="sub" id="updStatus">—</span></div><button class="pill ghost" id="updBtn">Перевірити</button></div>
-        <div class="row" role="button" tabindex="0" id="updAutoRow"><div class="t"><b>Перевіряти автоматично</b><span class="sub">сповіщення, коли вийде нова версія</span></div><div class="switch" id="updAutoSw"></div></div>
         <div class="row"><div class="t"><b>Прошивка тарілки</b><span class="sub" id="swStatus">—</span></div></div>
-        <div class="row"><div class="t"><b>Час оновлень тарілки</b><span class="sub">коли ставити прошивку</span></div><select class="ipin" id="updHour" style="width:110px"></select></div>
+        <div class="row"><div class="t"><b>Час оновлень тарілки</b><span class="sub" id="hourNote">коли ставити прошивку</span></div><select class="ipin" id="updHour" style="width:110px"></select></div>
         <div class="row" role="button" tabindex="0" id="deferRow"><div class="t"><b>Відкладати на 3 дні</b><span class="sub">нові прошивки — не одразу</span></div><div class="switch" id="deferSw"></div></div>
       </div>
     </section>
@@ -833,13 +831,12 @@ const SWST = ['невідомо', 'актуальна', 'завантажує…
   for (let l = 0; l < 24; l++) h += `<option value="${((l - tz) % 24 + 24) % 24}">${String(l).padStart(2, '0')}:00</option>`; $('updHour').innerHTML = h; })();
 let hourBusy = false;
 function renderUpd(s) {
-  if (s.ver === undefined) return;
-  $('updStatus').textContent = s.newVer ? `є нова версія ${s.newVer}` + (s.updNotes ? ' — ' + s.updNotes : '') : `версія ${s.ver}` + (s.updStatus ? ' · ' + s.updStatus.toLowerCase() : '');
-  $('updBtn').textContent = s.newVer ? 'Оновити' : 'Перевірити'; $('updBtn').className = s.newVer ? 'pill' : 'pill ghost';
-  $('updAutoSw').classList.toggle('on', !!s.checkUpd);
+  if (s.swState === undefined) return;
   $('swStatus').textContent = s.dishOk ? (s.sw || '—') + ' · ' + (s.swReady ? 'оновлення готове' : SWST[s.swState] || '—') : 'тарілка не відповідає';
   if (!hourBusy && s.rebootHour >= 0 && document.activeElement !== $('updHour')) $('updHour').value = String(s.rebootHour);
   if (s.deferral >= 0) $('deferSw').classList.toggle('on', s.deferral === 1);
+  const lk = !!s.cfgLocked; $('updHour').disabled = lk; $('deferRow').style.opacity = lk ? .45 : 1; $('deferRow').style.pointerEvents = lk ? 'none' : '';
+  $('hourNote').textContent = lk ? 'змінюється лише в застосунку Starlink' : 'коли ставити прошивку';
 }
 function closeSheet() { $('sheet').classList.remove('on'); $('sheetBg').classList.remove('on'); }
 $('sheetBg').onclick = closeSheet;
@@ -864,8 +861,6 @@ $('autoGpsRow').onclick = () => { const on = !!(SM.s && SM.s.autoGps);
   sheet(`<h3>Увімкнути авто-GPS?</h3><p class="sub">Програма сама вимикатиме GPS на тарілці щоразу, коли тарілка його ввімкне — наприклад, після перезапуску. Працює, поки програма відкрита. Кожен раз записується в «Події».</p>
   <div class="acts"><button class="pill" id="agYes">Увімкнути</button><button class="pill ghost" onclick="closeSheet()">Скасувати</button></div>`);
   $('agYes').onclick = () => { native('setAutoGps', true); closeSheet(); }; };
-$('updBtn').onclick = () => { if (SM.s && SM.s.newVer) native('installUpdate'); else { $('updStatus').textContent = 'перевіряю…'; native('checkUpdate'); } };
-$('updAutoRow').onclick = () => native('setCheckUpd', !(SM.s && SM.s.checkUpd));
 $('updHour').onchange = () => { const h = $('updHour').value, l = $('updHour').selectedOptions[0].textContent;
   sheet(`<h3>Ставити оновлення о ${l}?</h3><p class="sub">Тарілка встановлюватиме нові прошивки близько ${l}. Інтернет зникне на кілька хвилин.</p><div class="acts"><button class="pill" id="hY">Змінити</button><button class="pill ghost" id="hN">Скасувати</button></div>`);
   $('hY').onclick = () => { closeSheet(); hourBusy = true; native('setUpdateHour', h, l); setTimeout(() => hourBusy = false, 4000); };

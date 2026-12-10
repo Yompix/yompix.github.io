@@ -262,7 +262,6 @@ public class MainActivity extends Activity {
 
     private long wifiCheck = 0;
     private void pollStatus() {
-        maybeCheckUpdate();
         if (android.os.SystemClock.elapsedRealtime() - wifiCheck > 5000) { wifiCheck = android.os.SystemClock.elapsedRealtime(); gateway(); }
         Status s = new Status();
         try {
@@ -452,9 +451,17 @@ public class MainActivity extends Activity {
     private void dishSet(byte[] req, String okMsg, String event) {
         new Thread(() -> {
             boolean ok = false; String err = "";
-            try { ok = Proto.parse(Net.grpcWeb(Net.DISH, 9201, req)).has(2010); if (!ok) err = "тарілка не прийняла"; } catch (Exception e) { err = String.valueOf(e.getMessage()); }
+            try {
+                Proto r = Proto.parse(Net.grpcWeb(Net.DISH, 9201, req)); ok = r.has(2010);
+                if (!ok) {   // причина: Response.status(2) { code(1), message(2) }
+                    Proto stt = r.msg(2); long code = stt != null ? stt.u(1) : -1; String m = stt != null ? stt.s(2) : "";
+                    if (code == 7 || code == 16) { err = "тарілка дозволяє це лише через застосунок Starlink (потрібен вхід в акаунт)"; prefs.edit().putBoolean("cfgLocked", true).apply(); }
+                    else if (code == 12) err = "ця тарілка не підтримує таку зміну";
+                    else err = code < 0 ? "тарілка відповіла без підтвердження" : "код " + code + (m.isEmpty() ? "" : ": " + m);
+                }
+            } catch (Exception e) { err = String.valueOf(e.getMessage()); }
             if (ok) addEvent(EV_DISH, event);
-            final String m = ok ? okMsg : "Не вийшло: " + err;
+            final String m = ok ? okMsg : "Не змінено: " + err;
             ui.post(() -> Toast.makeText(MainActivity.this, m, Toast.LENGTH_LONG).show());
         }).start();
     }
@@ -693,12 +700,10 @@ public class MainActivity extends Activity {
         String[] st = { "невідомо", "актуальна", "завантажує оновлення", "перевіряє", "записує", "перевіряє після запису", "потрібен перезапуск", "вимкнено", "помилка" };
         String fw = s == null || !s.ok ? "тарілка не відповідає" : s.sw + "\n" + (s.swReady ? "оновлення готове — встановиться у вибраний час" : (s.swState >= 0 && s.swState < st.length ? st[s.swState] : "—"));
         String hour = s != null && s.rebootHour >= 0 ? String.format(Locale.US, "%02d:00", ((s.rebootHour + tz) % 24 + 24) % 24) : "—";
-        String msg = "Програма: версія " + BuildConfig.VERSION_NAME.replace(" дизайн", "") + "\n" + (newVer.isEmpty() ? (updStatus.isEmpty() ? "перевірка раз на 6 годин" : updStatus) : "Доступна нова версія " + newVer + (newNotes.isEmpty() ? "" : " — " + newNotes))
-            + "\n\nПрошивка тарілки: " + fw + "\n\nЧас встановлення оновлень тарілки: " + hour + (s != null && s.deferral == 1 ? "\nОновлення відкладаються на 3 дні" : "");
-        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("Оновлення").setMessage(msg).setNegativeButton("Закрити", null);
-        if (!newVer.isEmpty()) b.setPositiveButton("Оновити до " + newVer, (d, w) -> openAppUpdate());
-        else b.setPositiveButton("Перевірити", (d, w) -> new Thread(() -> { checkAppUpdate(false); ui.post(() -> Toast.makeText(this, newVer.isEmpty() ? updStatus : "Доступна нова версія " + newVer, Toast.LENGTH_LONG).show()); }).start());
-        b.setNeutralButton("Час оновлень", (d, w) -> {
+        String msg = "Прошивка тарілки: " + fw + "\n\nЧас встановлення оновлень тарілки: " + hour + (s != null && s.deferral == 1 ? "\nОновлення відкладаються на 3 дні" : "");
+        if (prefs.getBoolean("cfgLocked", false)) msg += "\n\nВаша тарілка дозволяє змінювати час оновлень лише через застосунок Starlink.";
+        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("Оновлення тарілки").setMessage(msg).setNegativeButton("Закрити", null);
+        if (!prefs.getBoolean("cfgLocked", false)) b.setNeutralButton("Час оновлень", (d, w) -> {
             final String[] hours = new String[24]; for (int i = 0; i < 24; i++) hours[i] = String.format(Locale.US, "%02d:00", i);
             new AlertDialog.Builder(this).setTitle("Коли тарілці ставити оновлення").setItems(hours, (d2, which) -> {
                 int utc = ((which - tz) % 24 + 24) % 24;
@@ -1033,7 +1038,7 @@ public class MainActivity extends Activity {
             o.put("obstr", s.obstr); o.put("obstructedNow", s.obstructedNow);
             o.put("gpsInhibit", s.gpsInhibit); o.put("gpsValid", s.gpsValid); o.put("gpsSats", s.gpsSats); o.put("stowed", s.stowed); o.put("autoGps", autoOn());
             o.put("sw", s.sw); o.put("swState", s.swState); o.put("swReady", s.swReady); o.put("rebootHour", s.rebootHour); o.put("deferral", s.deferral);
-            o.put("ver", BuildConfig.VERSION_NAME.replace(" дизайн", "")); o.put("newVer", newVer); o.put("updNotes", newNotes); o.put("checkUpd", prefs.getBoolean("checkUpd", true)); o.put("updStatus", updStatus);
+            o.put("ver", BuildConfig.VERSION_NAME.replace(" дизайн", "")); o.put("newVer", newVer); o.put("updNotes", newNotes); o.put("checkUpd", false); o.put("cfgLocked", prefs.getBoolean("cfgLocked", false)); o.put("updStatus", updStatus);
             o.put("alerts", s.alerts); o.put("syncStatus", ss);
             org.json.JSONArray arr = new org.json.JSONArray(); double todayAll = 0; Set<String> seen = new HashSet<>();
             for (Dev d : ds) {
