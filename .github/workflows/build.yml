@@ -1,0 +1,40 @@
+name: Files — build APK
+on:
+  push:
+    branches: [ file-manager ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleDebug lintDebug 2>&1 | tee build.log
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Files.apk
+          gh release delete file-manager --yes --cleanup-tag || true
+          gh release create file-manager Files.apk --target "$GITHUB_SHA" --title "Файли — файловий менеджер для Android" --notes "Збірка ${GITHUB_SHA::7}. Android 4.1 і новіші."
+      - name: Save log on failure
+        if: failure()
+        run: |
+          git config user.name ci; git config user.email ci@example.com
+          git checkout --orphan ci-log
+          git rm -rf --cached . > /dev/null
+          tail -c 60000 build.log > ci-build.log || echo "no log" > ci-build.log
+          git add ci-build.log
+          git commit -m "CI log $GITHUB_SHA"
+          git push -f origin ci-log:file-manager-ci-log
