@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
     static final class Status {
         boolean ok; String err = ""; String state = "—"; int color = Color.GRAY;
         float ping = Float.NaN, drop = 0, down = 0, up = 0, obstr = 0; boolean obstructedNow;
-        long uptime; int snrOk = -1; boolean gpsKnown, gpsInhibit, gpsValid, stowed; int gpsSats; String alerts = "";
+        long uptime; int snrOk = -1; boolean gpsKnown, gpsInhibit, gpsValid, stowed; int gpsSats; String alerts = ""; String diag = "{}";
     }
     static final class Dev {
         String key, oldKey, mac, ip, name, iface = "—"; int signal; boolean hasBytes; long rx, tx; long clientId; boolean blocked;
@@ -132,6 +132,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("devices", MODE_PRIVATE);
         DESIGN = BuildConfig.DESIGN && !prefs.getBoolean("forceClassic", false) && webOk(this);
         startPhoneServer();
+        { String d = prefs.getString("dishIp", ""), r = prefs.getString("routerIp", ""); Net.DISH = d.isEmpty() ? "192.168.100.1" : d; Net.ROUTER = r; }
         loadEvents();
         darkMode = prefs.getBoolean("dark", DESIGN); GraphView.dark = darkMode;
         if (darkMode && DESIGN) { cBg = Color.rgb(8,9,11); cCard = Color.rgb(22,24,28); cText = Color.rgb(240,242,245); cGrey = Color.rgb(138,143,152); cBad = Color.rgb(70,22,26); cBadText = Color.rgb(255,150,150); }
@@ -180,9 +181,10 @@ public class MainActivity extends Activity {
         Button bMap = pill("Карта перешкод", false, v -> showObstructionMap());
         Button bSync = pill("Синхронізація з ПК", false, v -> pairDialog());
         Button bEv = pill("Події", false, v -> showEventsDialog());
+        Button bDiag = pill("Діагностика", false, v -> showDiagDialog());
         Button bTheme = pill(darkMode ? "Світла тема" : "Темна тема", false, v -> { prefs.edit().putBoolean("dark", !darkMode).apply(); recreate(); });
         HorizontalScrollView bs = new HorizontalScrollView(this); bs.setHorizontalScrollBarEnabled(false);
-        br.addView(bEv); br.addView(bMap); br.addView(bSync);
+        br.addView(bEv); br.addView(bDiag); br.addView(bMap); br.addView(bSync);
         if (BuildConfig.DESIGN && webOk(this)) br.addView(pill("Новий дизайн", false, v -> { prefs.edit().putBoolean("forceClassic", false).commit(); recreate(); })); br.addView(bTheme); bs.addView(br); c1.addView(bs);
         root.addView(c1);
 
@@ -279,12 +281,20 @@ public class MainActivity extends Activity {
             if (gs != null) { s.gpsValid = gs.u(1) != 0; s.gpsSats = (int) gs.u(2); s.gpsInhibit = gs.u(4) != 0; }
             s.snrOk = st.u(1018) != 0 ? 1 : 0;
             Proto al = st.msg(1005);
+            String infoAl = ""; boolean heating = false;
             if (al != null) {
-                String[] n = { "", "мотори заклинило", "вимкнення через перегрів", "тротлінг через нагрів", "незвичне місце", "щогла не вертикальна", "повільний Ethernet" };
+                int[] af = { 1, 2, 3, 4, 5, 6, 18, 10, 16, 17, 20, 21, 22, 23, 7 };
+                String[] an = { "мотори заклинило", "вимкнення через перегрів", "тротлінг через нагрів", "незвичне місце", "щогла не вертикальна", "повільний Ethernet", "Ethernet лише 100 Мбіт/с",
+                    "перегрів блока живлення", "слабкий струм моторів", "сигнал слабший за очікуваний", "вода в тарілці", "вода в роутері", "повільний порт роутера", "немає Ethernet-з'єднання", "роумінг" };
                 StringBuilder sb = new StringBuilder();
-                for (int f = 1; f <= 6; f++) if (al.u(f) != 0) { if (sb.length() > 0) sb.append(", "); sb.append(n[f]); }
+                for (int i = 0; i < af.length; i++) if (al.u(af[i]) != 0) { if (sb.length() > 0) sb.append(", "); sb.append(an[i]); }
                 s.alerts = sb.toString();
+                int[] inf = { 9, 11, 8, 19 }; String[] inn = { "працює підігрів (тане сніг)", "режим енергозбереження", "чекає встановлення оновлення", "карту перешкод скинуто" };
+                StringBuilder ib = new StringBuilder();
+                for (int i = 0; i < inf.length; i++) if (al.u(inf[i]) != 0) { if (ib.length() > 0) ib.append(", "); ib.append(inn[i]); if (inf[i] == 9) heating = true; }
+                infoAl = ib.toString();
             }
+            s.diag = diagJson(st, s, infoAl, heating);
         } catch (Exception e) { s.ok = false; s.err = String.valueOf(e.getMessage()); }
         dishEvents(s);
         autoGps(s);
@@ -311,6 +321,95 @@ public class MainActivity extends Activity {
             if (ok) { autoFails = 0; autoNext = android.os.SystemClock.elapsedRealtime() + 20000; addEvent(EV_DISH, "GPS автоматично вимкнено — тарілка знову його увімкнула (перезапуск або оновлення)"); }
             else { autoFails++; autoNext = android.os.SystemClock.elapsedRealtime() + (autoFails < 3 ? 30000 : 300000); if (autoFails == 1) addEvent(EV_ALERT, "Не вдалося автоматично вимкнути GPS — спробую ще"); }
             autoBusy = false;
+        }).start();
+    }
+    private static String en(long v, String... l) { return v >= 0 && v < l.length ? l[(int) v] : "код " + v; }
+    private static String lim(long v) { if (v <= 1) return "немає"; if (v == 2) return "обмеження тарифу"; if (v == 3) return "ваш ліміт"; if (v == 5) return "перевищено ліміт даних"; if (v == 6) return "низька швидкість за тарифом"; return "код " + v; }
+    /** Технічні дані тарілки для «Діагностики» і звіту */
+    private static String diagJson(Proto st, Status s, String infoAl, boolean heating) {
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            Proto di = st.msg(1);
+            String id = di != null ? di.s(1) : "";
+            o.put("hw", di != null ? di.s(2) : ""); o.put("sw", di != null ? di.s(3) : "");
+            o.put("id", id.length() > 8 ? id.substring(0, 4) + "…" + id.substring(id.length() - 4) : id);
+            o.put("country", di != null ? di.s(4) : ""); o.put("bootcount", di != null ? di.u(8) : 0);
+            o.put("uptime", s.uptime); o.put("eth", st.u(1016));
+            o.put("mobility", en(st.u(1017), "стаціонарна", "переносна", "мобільна (в русі)"));
+            o.put("service", en(st.u(1020), "невідомо", "домашній", "бізнес", "бізнес+", "авіація"));
+            o.put("update", en(st.u(1021), "невідомо", "актуальна", "завантажує", "перевіряє", "записує", "перевіряє після запису", "потрібен перезапуск", "вимкнено", "помилка"));
+            o.put("rebootReason", en(st.u(1032), "—", "вручну", "втрата зв'язку", "оновлення (одразу)", "оновлення (за розкладом)", "із застосунку", "EMC", "скидання до заводських", "тест", "перегрів / живлення", "збій процесу", "радіочастина не готова", "втрата зв'язку (відкладено)", "оновлення", "збій", "збій", "збій", "збій ядра"));
+            o.put("dlLimit", lim(st.u(1044))); o.put("ulLimit", lim(st.u(1045)));
+            long dis = st.u(1024);
+            o.put("disabled", dis <= 1 ? "ні" : en(dis, "—", "ні", "немає активного акаунта", "задалеко від адреси", "в океані", "код 5", "країна заблокована", "перевищено дані", "сота вимкнена", "код 9", "роумінг обмежено", "невідоме місце", "акаунт вимкнено", "застаріла версія", "рухається надто швидко", "обмеження над авіацією", "зона заблокована"));
+            o.put("snrLow", st.u(1022) != 0 ? "так — сигнал постійно слабкий" : "ні");
+            o.put("heating", heating ? "працює" : "не працює");
+            Proto cf = st.msg(2000);
+            if (cf != null) { o.put("snowMelt", en(cf.u(1), "авто", "завжди увімкнений", "вимкнений")); o.put("powerSave", cf.u(6) != 0 ? "увімкнено" : "вимкнено"); o.put("rebootHour", cf.u(9) + ":00 (UTC)"); }
+            o.put("alerts", s.alerts.isEmpty() ? "немає" : s.alerts); o.put("info", infoAl.isEmpty() ? "—" : infoAl);
+        } catch (Exception ignored) { }
+        return o.toString();
+    }
+    // ---------- перевірка інтернету ----------
+    private static String httpGet(String url, int[] ms) {
+        long t0 = System.currentTimeMillis();
+        try {
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(4000); c.setReadTimeout(5000);
+            if (c.getResponseCode() != 200) return null;
+            java.io.InputStream in = c.getInputStream(); java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[4096]; int n;
+            while ((n = in.read(buf)) > 0 && b.size() < 65536) b.write(buf, 0, n);
+            return new String(b.toByteArray(), Proto.UTF8);
+        } catch (Exception e) { return null; } finally { ms[0] = (int) (System.currentTimeMillis() - t0); }
+    }
+    private String netCheck() {
+        org.json.JSONObject o = new org.json.JSONObject(); int[] ms = { 0 };
+        try {
+            boolean inet = false;
+            try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new URL("http://connectivitycheck.gstatic.com/generate_204").openConnection(); c.setConnectTimeout(4000); c.setReadTimeout(4000); long t0 = System.currentTimeMillis(); inet = c.getResponseCode() == 204; ms[0] = (int) (System.currentTimeMillis() - t0); } catch (Exception ignored) { }
+            o.put("internet", inet); o.put("internetMs", ms[0]);
+            long t0 = System.currentTimeMillis(); boolean dns; try { java.net.InetAddress.getByName("starlink.com"); dns = true; } catch (Exception e) { dns = false; }
+            o.put("dns", dns); o.put("dnsMs", System.currentTimeMillis() - t0);
+            String v6 = httpGet("https://api6.ipify.org/", ms); o.put("ipv6", v6 != null); o.put("ipv6Addr", v6 != null ? v6.trim() : "");
+            String info = httpGet("https://ipinfo.io/json", ms);
+            if (info != null) {
+                org.json.JSONObject j = new org.json.JSONObject(info); String org = j.optString("org");
+                o.put("ip", j.optString("ip")); o.put("org", org); o.put("where", j.optString("city") + (j.optString("country").isEmpty() ? "" : ", " + j.optString("country")));
+                o.put("viaStarlink", org.contains("14593") || org.contains("SpaceX") || org.contains("Space Exploration"));
+            } else o.put("viaStarlink", org.json.JSONObject.NULL);
+        } catch (Exception ignored) { }
+        return o.toString();
+    }
+    private String exportJson() {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("app", "Starlink Monitor " + BuildConfig.VERSION_NAME);
+            o.put("time", new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new java.util.Date()));
+            Status s; synchronized (lock) { s = status; }
+            o.put("diag", new org.json.JSONObject(s != null ? s.diag : "{}"));
+            if (s != null) { o.put("state", s.state); o.put("down", s.down); o.put("up", s.up); o.put("ping", s.ping); o.put("obstructionPct", s.obstr * 100); o.put("gpsInhibit", s.gpsInhibit); }
+            o.put("events", new org.json.JSONArray(eventsJson()));
+            return o.toString(2);
+        } catch (Exception e) { return "{}"; }
+    }
+    private void shareReport() {
+        String t = exportJson();
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
+        i.setType("text/plain"); i.putExtra(android.content.Intent.EXTRA_SUBJECT, "Звіт Starlink"); i.putExtra(android.content.Intent.EXTRA_TEXT, t);
+        startActivity(android.content.Intent.createChooser(i, "Надіслати звіт"));
+    }
+    private void dishCmd(String what, boolean flag) {
+        new Thread(() -> {
+            boolean ok = false; String err = "";
+            try {
+                if ("reboot-dish".equals(what)) { Proto r = Proto.parse(Net.grpcWeb(Net.DISH, 9201, Proto.reboot())); ok = true; }
+                else if ("reboot-router".equals(what)) { String gw = Net.ROUTER.isEmpty() ? gateway() : Net.ROUTER; Net.grpcH2c(gw, 9000, Proto.reboot()); ok = true; }
+                else if ("rf".equals(what)) { Proto r = Proto.parse(Net.grpcWeb(Net.DISH, 9201, Proto.inhibitRf(flag))); ok = r.has(2026); if (!ok) err = "тарілка не підтримує"; }
+            } catch (Exception e) { err = String.valueOf(e.getMessage()); }
+            String label = "reboot-dish".equals(what) ? "перезавантажити тарілку" : "reboot-router".equals(what) ? "перезавантажити роутер" : flag ? "вимкнути випромінювання" : "увімкнути випромінювання";
+            addEvent(EV_DISH, ok ? "Команда: " + label : "Не вдалося " + label + (err.isEmpty() ? "" : " (" + err + ")"));
+            final String msg = ok ? ("rf".equals(what) ? (flag ? "Випромінювання вимкнено." : "Випромінювання увімкнено.") : "Команду надіслано. Зв'язок повернеться за кілька хвилин.") : "Не вийшло" + (err.isEmpty() ? "" : ": " + err) + ". Можна зробити це в застосунку Starlink.";
+            ui.post(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show());
         }).start();
     }
     private static float nz(float v) { return Float.isNaN(v) ? 0 : v; }
@@ -353,7 +452,7 @@ public class MainActivity extends Activity {
     private void pollRouter() {
         List<Dev> list = new ArrayList<>(); String src;
         byte[] msg = null; String why = "";
-        try { msg = Net.grpcH2c(gateway(), 9000, Proto.request(Proto.REQ_WIFI_GET_CLIENTS)); src = "роутер Starlink"; }
+        try { msg = Net.grpcH2c(Net.ROUTER.isEmpty() ? gateway() : Net.ROUTER, 9000, Proto.request(Proto.REQ_WIFI_GET_CLIENTS)); src = "роутер Starlink"; }
         catch (Exception e) { why = "роутер: " + e.getMessage(); src = null; }
         if (msg == null) {
             try { msg = Net.grpcWeb(Net.DISH, 9201, Proto.request(Proto.REQ_WIFI_GET_CLIENTS)); src = "тарілку"; }
@@ -516,6 +615,29 @@ public class MainActivity extends Activity {
             }
         }
         return a.toString();
+    }
+    private void showDiagDialog() {
+        final TextView t = new TextView(this); t.setTextSize(14); t.setTextColor(cText); t.setPadding(px(18), px(10), px(18), px(10));
+        StringBuilder sb = new StringBuilder();
+        try {
+            String d; synchronized (lock) { d = status != null ? status.diag : "{}"; }
+            org.json.JSONObject o = new org.json.JSONObject(d);
+            String[][] L = { {"hw","Модель"},{"sw","Прошивка"},{"id","Номер"},{"country","Країна"},{"bootcount","Вмикалась разів"},{"rebootReason","Останній перезапуск"},{"update","Оновлення"},{"eth","Кабель, Мбіт/с"},{"service","Тариф"},{"dlLimit","Обмеження ↓"},{"ulLimit","Обмеження ↑"},{"disabled","Обслуговування вимкнено"},{"snrLow","Слабкий сигнал"},{"heating","Підігрів"},{"snowMelt","Танення снігу"},{"alerts","Попередження"},{"info","Стан"} };
+            for (String[] k : L) if (o.has(k[0])) sb.append(k[1]).append(": ").append(o.optString(k[0])).append("\n");
+        } catch (Exception ignored) { }
+        t.setText(sb.length() == 0 ? "Тарілка не відповідає" : sb.toString());
+        ScrollView sv = new ScrollView(this); sv.addView(t);
+        new AlertDialog.Builder(this).setTitle("Діагностика").setView(sv)
+            .setPositiveButton("Перевірити інтернет", (d, w) -> new Thread(() -> {
+                String r = netCheck(); String msg;
+                try { org.json.JSONObject n = new org.json.JSONObject(r);
+                    msg = "Інтернет: " + (n.optBoolean("internet") ? "є" : "немає") + "\nDNS: " + (n.optBoolean("dns") ? "працює" : "не працює") + "\nIPv6: " + (n.optBoolean("ipv6") ? "є" : "немає")
+                        + "\nЧерез Starlink: " + (n.isNull("viaStarlink") ? "невідомо" : n.optBoolean("viaStarlink") ? "так" : "ні") + (n.optString("ip").isEmpty() ? "" : "\nАдреса: " + n.optString("ip"));
+                } catch (Exception e) { msg = "Не вдалося перевірити"; }
+                final String m = msg; ui.post(() -> new AlertDialog.Builder(this).setTitle("Перевірка інтернету").setMessage(m).setPositiveButton("OK", null).show());
+            }).start())
+            .setNeutralButton("Надіслати звіт", (d, w) -> shareReport())
+            .setNegativeButton("Закрити", null).show();
     }
     private void showEventsDialog() {
         java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("dd.MM HH:mm", Locale.US);
@@ -876,6 +998,19 @@ public class MainActivity extends Activity {
                 } catch (Exception e) { res = un ? "Не вдалося: " + e.getMessage() : "Команду надіслано. Тарілка складається."; }
                 final String m = res; ui.post(() -> Toast.makeText(MainActivity.this, m, Toast.LENGTH_LONG).show());
             }).start();
+        }
+        @android.webkit.JavascriptInterface public void requestDiag() { final String d; synchronized (lock) { d = status != null ? status.diag : "{}"; } ui.post(() -> js("SM.diag&&SM.diag(" + d + ")")); }
+        @android.webkit.JavascriptInterface public void netCheck() { new Thread(() -> { final String r = MainActivity.this.netCheck(); ui.post(() -> js("SM.net&&SM.net(" + r + ")")); }).start(); }
+        @android.webkit.JavascriptInterface public void shareReport() { ui.post(MainActivity.this::shareReport); }
+        @android.webkit.JavascriptInterface public void reboot(String what) { dishCmd("router".equals(what) ? "reboot-router" : "reboot-dish", false); }
+        @android.webkit.JavascriptInterface public void inhibitRf(String on) { dishCmd("rf", "true".equals(on)); }
+        @android.webkit.JavascriptInterface public void requestIps() { final String d = Net.DISH, r = Net.ROUTER; ui.post(() -> js("SM.ips&&SM.ips(" + org.json.JSONObject.quote(d) + "," + org.json.JSONObject.quote(r) + ")")); }
+        @android.webkit.JavascriptInterface public void setIps(String d, String r) {
+            d = d == null ? "" : d.trim(); r = r == null ? "" : r.trim();
+            java.util.regex.Pattern ip = java.util.regex.Pattern.compile("^((25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1?\\d?\\d)$");
+            final boolean ok = (d.isEmpty() || ip.matcher(d).matches()) && (r.isEmpty() || ip.matcher(r).matches());
+            if (ok) { prefs.edit().putString("dishIp", d).putString("routerIp", r).apply(); Net.DISH = d.isEmpty() ? "192.168.100.1" : d; Net.ROUTER = r; }
+            ui.post(() -> Toast.makeText(MainActivity.this, ok ? "Адреси збережено" : "Неправильна адреса. Приклад: 192.168.1.1", Toast.LENGTH_LONG).show());
         }
         @android.webkit.JavascriptInterface public void requestEvents() { eventsDirty = true; ui.post(MainActivity.this::pushWeb); }
         @android.webkit.JavascriptInterface public void requestSky() {

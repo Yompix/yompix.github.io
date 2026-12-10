@@ -29,6 +29,15 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--down);outline-of
 .brand .chev{height:22px;width:auto;margin-right:10px;vertical-align:-4px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
 .unitcard{display:flex;align-items:center;gap:16px;padding:16px}
 .unitcard img{width:60px;height:auto;filter:drop-shadow(0 3px 8px rgba(0,0,0,.6))}
+.dlist{display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:9px;padding:14px 16px;font-size:14px}
+.dlist dt{color:var(--muted)} .dlist dd{text-align:right;word-break:break-word}
+.chk{display:flex;gap:10px;align-items:center;padding:10px 16px;font-size:14px}
+.chk+.chk{border-top:1px solid var(--line)}
+.chk i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;flex:none;background:var(--raise);color:var(--muted)}
+.chk i.ok{background:rgba(79,209,165,.15);color:var(--up)} .chk i.no{background:rgba(255,92,92,.15);color:#ff5c5c}
+.chk span{color:var(--muted);font-size:12px;margin-left:auto;text-align:right;max-width:55%;word-break:break-all}
+.ipin{background:var(--raise);border:1px solid var(--line);border-radius:10px;color:var(--text);font:inherit;padding:9px 12px;width:140px}
+.pill.red{color:#ff5c5c;border:1px solid rgba(255,92,92,.45);background:transparent}
 .tabs-view{display:none}.tabs-view.on{display:block}
 .evchips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}.evchips::-webkit-scrollbar{display:none}
 .evchips button{flex:none;padding:7px 13px;border-radius:99px;border:1px solid var(--line);color:var(--muted);font-size:13px}
@@ -258,8 +267,33 @@ nav .badge{position:absolute;top:-2px;right:10px;min-width:16px;height:16px;bord
       </div>
     </section>
     <section>
+      <h2>Діагностика</h2>
+      <div class="panel"><dl class="dlist" id="diagList"><dt>Завантажую…</dt><dd></dd></dl></div>
+    </section>
+    <section>
+      <h2>Перевірка інтернету</h2>
+      <div class="panel"><div id="netList"><p class="note" style="padding:14px 16px">Перевірить, чи є інтернет, чи працюють DNS та IPv6 і чи йде трафік саме через Starlink.</p></div>
+        <div class="acts" style="padding:4px 16px 16px"><button class="pill" id="netBtn">Перевірити</button><button class="pill ghost" id="repBtn">Надіслати звіт</button></div></div>
+    </section>
+    <section>
+      <h2>Керування тарілкою</h2>
+      <div class="panel">
+        <div class="row"><div class="t"><b>Перезавантажити тарілку</b><span class="sub">інтернет пропаде на 2–5 хв</span></div><button class="pill red" id="rbDish">Так</button></div>
+        <div class="row"><div class="t"><b>Перезавантажити роутер</b><span class="sub">Wi-Fi пропаде ~2 хв</span></div><button class="pill red" id="rbRouter">Так</button></div>
+        <div class="row"><div class="t"><b>Випромінювання</b><span class="sub">Inhibit RF</span></div><button class="pill red" id="rfOff">Вимк.</button><button class="pill ghost" id="rfOn" style="margin-left:6px">Увімк.</button></div>
+      </div>
+    </section>
+    <section>
+      <h2>Адреси в мережі</h2>
+      <div class="panel">
+        <div class="row"><div class="t"><b>Тарілка</b><span class="sub">зазвичай 192.168.100.1</span></div><input class="ipin" id="ipDish" placeholder="192.168.100.1" inputmode="decimal"></div>
+        <div class="row"><div class="t"><b>Роутер</b><span class="sub">порожньо — знайде сам</span></div><input class="ipin" id="ipRouter" placeholder="авто" inputmode="decimal"></div>
+        <div class="acts" style="padding:4px 16px 16px"><button class="pill" id="ipSave">Зберегти адреси</button></div>
+      </div>
+    </section>
+    <section>
       <h2>Про програму</h2>
-      <div class="panel"><div class="row"><div class="t"><b>Starlink Monitor</b><span class="sub" style="white-space:normal">Лише читає дані тарілки й роутера. Змінює тільки GPS і складання тарілки — і лише після вашого підтвердження.</span></div></div></div>
+      <div class="panel"><div class="row"><div class="t"><b>Starlink Monitor</b><span class="sub" style="white-space:normal">Читає дані тарілки й роутера. Будь-яку зміну (GPS, складання, перезапуск, випромінювання) робить лише після вашого підтвердження.</span></div></div></div>
     </section>
   </main>
 
@@ -757,6 +791,31 @@ requestAnimationFrame(drawHero);
 
 // ================= Аркуш з діями =================
 function sheet(html) { $('sheetBody').innerHTML = html; $('sheet').classList.add('on'); $('sheetBg').classList.add('on'); }
+// ================= Діагностика (телефон) =================
+const DIAG = [['hw', 'Модель'], ['sw', 'Прошивка'], ['id', 'Номер тарілки'], ['country', 'Країна'], ['uptime', 'Без перезапуску'], ['bootcount', 'Вмикалась разів'],
+  ['rebootReason', 'Останній перезапуск'], ['update', 'Оновлення'], ['eth', 'Кабель'], ['service', 'Тариф'], ['dlLimit', 'Обмеження ↓'], ['ulLimit', 'Обмеження ↑'],
+  ['disabled', 'Обслуговування вимкнено'], ['snrLow', 'Слабкий сигнал'], ['heating', 'Підігрів'], ['snowMelt', 'Танення снігу'], ['powerSave', 'Енергозбереження'], ['alerts', 'Попередження'], ['info', 'Стан']];
+SM.diag = d => {
+  if (!d || !d.hw) { $('diagList').innerHTML = '<dt>Тарілка не відповідає</dt><dd></dd>'; return; }
+  const dur2 = s => s >= 86400 ? `${Math.floor(s / 86400)} д ${Math.floor(s % 86400 / 3600)} год` : `${Math.floor(s / 3600)} год ${Math.floor(s % 3600 / 60)} хв`;
+  $('diagList').innerHTML = DIAG.filter(([k]) => d[k] !== undefined && d[k] !== '').map(([k, l]) => { let v = d[k];
+    if (k === 'uptime') v = dur2(+v); if (k === 'eth') v = +v ? v + ' Мбіт/с' : '—';
+    const w = (k === 'alerts' && v !== 'немає') || (k === 'snrLow' && v !== 'ні') || (/Limit$/.test(k) && v !== 'немає') || (k === 'disabled' && v !== 'ні');
+    return `<dt>${l}</dt><dd style="${w ? 'color:#ffb547' : ''}">${esc(String(v))}</dd>`; }).join('');
+};
+SM.net = n => {
+  const row = (ok, t, v) => `<div class="chk"><i class="${ok === null ? '' : ok ? 'ok' : 'no'}">${ok === null ? '?' : ok ? '✓' : '✕'}</i><b style="font-weight:500">${t}</b><span>${esc(v || '')}</span></div>`;
+  $('netList').innerHTML = row(n.internet, 'Інтернет', n.internet ? n.internetMs + ' мс' : 'немає') + row(n.dns, 'DNS', n.dns ? n.dnsMs + ' мс' : 'не працює')
+    + row(n.ipv6, 'IPv6', n.ipv6 ? n.ipv6Addr : 'немає (це нормально)') + row(n.viaStarlink === undefined ? null : n.viaStarlink, 'Через Starlink', n.org ? n.org.replace(/^AS\d+\s*/, '') : 'не вдалося дізнатися')
+    + (n.ip ? row(null, 'Ваша адреса', n.ip) : '');
+  $('netBtn').disabled = false;
+};
+SM.ips = (d, r) => { $('ipDish').value = d === '192.168.100.1' ? '' : d; $('ipRouter').value = r || ''; };
+function twice(title, text, btn, run) {
+  sheet(`<h3>${title}</h3><p class="sub">${text}</p><div class="acts"><button class="pill red" id="tw1">${btn}</button><button class="pill ghost" onclick="closeSheet()">Скасувати</button></div>`);
+  $('tw1').onclick = () => { sheet(`<h3>Точно?</h3><p class="sub">Це друге підтвердження. Після натискання команду буде надіслано.</p><div class="acts"><button class="pill red" id="tw2">Так, ${btn.toLowerCase()}</button><button class="pill ghost" onclick="closeSheet()">Скасувати</button></div>`);
+    $('tw2').onclick = () => { closeSheet(); run(); }; };
+}
 function closeSheet() { $('sheet').classList.remove('on'); $('sheetBg').classList.remove('on'); }
 $('sheetBg').onclick = closeSheet;
 
@@ -780,6 +839,13 @@ $('autoGpsRow').onclick = () => { const on = !!(SM.s && SM.s.autoGps);
   sheet(`<h3>Увімкнути авто-GPS?</h3><p class="sub">Програма сама вимикатиме GPS на тарілці щоразу, коли тарілка його ввімкне — наприклад, після перезапуску. Працює, поки програма відкрита. Кожен раз записується в «Події».</p>
   <div class="acts"><button class="pill" id="agYes">Увімкнути</button><button class="pill ghost" onclick="closeSheet()">Скасувати</button></div>`);
   $('agYes').onclick = () => { native('setAutoGps', true); closeSheet(); }; };
+$('netBtn').onclick = () => { $('netBtn').disabled = true; $('netList').innerHTML = '<p class="note" style="padding:14px 16px">Перевіряю… до 15 секунд.</p>'; native('netCheck'); };
+$('repBtn').onclick = () => native('shareReport');
+$('rbDish').onclick = () => twice('Перезавантажити тарілку?', 'Інтернет пропаде на 2–5 хвилин у всіх пристроях.', 'Перезавантажити', () => native('reboot', 'dish'));
+$('rbRouter').onclick = () => twice('Перезавантажити роутер?', 'Wi-Fi пропаде приблизно на 2 хвилини. Роутер може не дозволити це без входу в акаунт — тоді програма скаже.', 'Перезавантажити', () => native('reboot', 'router'));
+$('rfOff').onclick = () => twice('Вимкнути випромінювання?', 'Тарілка перестане передавати сигнал. Інтернету не буде, доки не натиснете «Увімк.».', 'Вимкнути', () => native('inhibitRf', true));
+$('rfOn').onclick = () => { sheet(`<h3>Увімкнути випромінювання?</h3><p class="sub">Інтернет повернеться за хвилину-дві.</p><div class="acts"><button class="pill" id="rfY">Увімкнути</button><button class="pill ghost" onclick="closeSheet()">Скасувати</button></div>`); $('rfY').onclick = () => { closeSheet(); native('inhibitRf', false); }; };
+$('ipSave').onclick = () => native('setIps', $('ipDish').value.trim(), $('ipRouter').value.trim());
 $('stowBtn').onclick = () => { const st = SM.s && SM.s.stowed;
   sheet(`<h3>${st ? 'Розкласти тарілку?' : 'Скласти тарілку?'}</h3><p class="sub">${st ? 'Тарілка підніметься, знайде супутники, і за хвилину-дві інтернет повернеться.' : 'Тарілка опуститься горизонтально (перед бурею, снігом або перевезенням). Інтернет пропаде, доки ви її не розкладете.'}</p>
   <div class="acts"><button class="pill" id="stowYes">${st ? 'Розкласти' : 'Скласти'}</button><button class="pill ghost" onclick="closeSheet()">Скасувати</button></div>`);
@@ -801,6 +867,7 @@ function go(tab) {
   if (tab === 'sky') { SKY.replay(); drawSky(SM.map || null); native('requestSky'); }
   if (tab === 'home') drawChart();
   if (tab === 'events') { renderEvents(); native('requestEvents'); }
+  if (tab === 'settings') { native('requestDiag'); native('requestIps'); }
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => go(b.dataset.tab));
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));

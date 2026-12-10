@@ -12,7 +12,9 @@ import java.net.URL;
 
 /** Транспорт: gRPC-web (тарілка, порт 9201) і gRPC по HTTP/2 без TLS (роутер, порт 9000). */
 final class Net {
-    static final String DISH = "192.168.100.1";
+    // адреса тарілки; можна змінити в налаштуваннях (свій роутер / Bypass)
+    static volatile String DISH = "192.168.100.1";
+    static volatile String ROUTER = "";   // порожньо = шлюз Wi-Fi
     /** Мережа Wi-Fi: усі запити до тарілки/роутера/ПК йдуть саме через неї, навіть коли ввімкнено мобільний інтернет. */
     /** Тип android.net.Network є лише з Android 5.0, тому зберігаємо як Object і чіпаємо тільки там, де він існує. */
     static volatile Object wifi;

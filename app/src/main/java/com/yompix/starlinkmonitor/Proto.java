@@ -65,6 +65,19 @@ final class Proto {
         putVar(r, ((long) field << 3) | 2); putVar(r, 0);
         return frame(r.toByteArray());
     }
+    // Загальний запит Request { id=1, <field> = <inner> }
+    static byte[] cmd(int field, byte[] inner) {
+        ByteArrayOutputStream r = new ByteArrayOutputStream();
+        putVar(r, (1 << 3)); putVar(r, 1);
+        putVar(r, ((long) field << 3) | 2); putVar(r, inner.length); r.write(inner, 0, inner.length);
+        return frame(r.toByteArray());
+    }
+    // Перезавантаження: reboot = 1001 {}. Лише кнопкою з подвійним підтвердженням.
+    static final int REQ_REBOOT = 1001;
+    static byte[] reboot() { return cmd(REQ_REBOOT, new byte[0]); }
+    // Випромінювання: dish_inhibit_rf = 2026 { inhibit_rf(1) }. Лише з подвійним підтвердженням.
+    static final int REQ_INHIBIT_RF = 2026;
+    static byte[] inhibitRf(boolean on) { return cmd(REQ_INHIBIT_RF, on ? new byte[]{ 0x08, 0x01 } : new byte[0]); }
     static byte[] inhibitGps(boolean inhibit) {
         ByteArrayOutputStream r = new ByteArrayOutputStream();
         putVar(r, (1 << 3)); putVar(r, 1);
