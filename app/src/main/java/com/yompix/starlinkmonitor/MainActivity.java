@@ -183,9 +183,10 @@ public class MainActivity extends Activity {
         Button bEv = pill("Події", false, v -> showEventsDialog());
         Button bDiag = pill("Діагностика", false, v -> showDiagDialog());
         Button bUpd = pill("Оновлення", false, v -> showUpdateDialog());
+        Button bSpeed = pill("Тест швидкості", false, v -> showSpeedDialog());
         Button bTheme = pill(darkMode ? "Світла тема" : "Темна тема", false, v -> { prefs.edit().putBoolean("dark", !darkMode).apply(); recreate(); });
         HorizontalScrollView bs = new HorizontalScrollView(this); bs.setHorizontalScrollBarEnabled(false);
-        br.addView(bEv); br.addView(bDiag); br.addView(bUpd); br.addView(bMap); br.addView(bSync);
+        br.addView(bSpeed); br.addView(bEv); br.addView(bDiag); br.addView(bUpd); br.addView(bMap); br.addView(bSync);
         if (BuildConfig.DESIGN && webOk(this)) br.addView(pill("Новий дизайн", false, v -> { prefs.edit().putBoolean("forceClassic", false).commit(); recreate(); })); br.addView(bTheme); bs.addView(br); c1.addView(bs);
         root.addView(c1);
 
@@ -464,6 +465,90 @@ public class MainActivity extends Activity {
             final String m = ok ? okMsg : "Не змінено: " + err;
             ui.post(() -> Toast.makeText(MainActivity.this, m, Toast.LENGTH_LONG).show());
         }).start();
+    }
+    // ---------- тест швидкості (speed.cloudflare.com) ----------
+    private final Object spLock = new Object();
+    private volatile boolean spRun, spStop;
+    private final java.util.concurrent.atomic.AtomicLong spBytes = new java.util.concurrent.atomic.AtomicLong();
+    private String spPhase = "idle", spErr = ""; private double spPing, spJit, spDown, spUp, spLive, spProg;
+    private String speedJson() {
+        synchronized (spLock) {
+            try { org.json.JSONObject o = new org.json.JSONObject(); o.put("phase", spPhase); o.put("ping", spPing); o.put("jitter", spJit); o.put("down", spDown); o.put("up", spUp); o.put("live", spLive); o.put("progress", spProg); o.put("err", spErr); return o.toString(); }
+            catch (Exception e) { return "{}"; }
+        }
+    }
+    private TextView spText;   // простий вигляд: текст у діалозі
+    private void spPush() { final String j = speedJson(); ui.post(() -> { if (DESIGN) js("SM.speed&&SM.speed(" + j + ")"); else if (spText != null) spText.setText(spClassicText()); }); }
+    private String spClassicText() {
+        synchronized (spLock) {
+            String ph = "ping".equals(spPhase) ? "Вимірюю затримку…" : "down".equals(spPhase) ? String.format(Locale.US, "Завантаження: %.1f Мбіт/с", spLive) : "up".equals(spPhase) ? String.format(Locale.US, "Віддача: %.1f Мбіт/с", spLive) : "done".equals(spPhase) ? "Готово" : "error".equals(spPhase) ? "Помилка: " + spErr : "Натисніть «Почати»";
+            return ph + "\n\nЗатримка: " + (spPing > 0 ? Math.round(spPing) + " мс" : "—") + "\nЗавантаження: " + (spDown > 0 ? String.format(Locale.US, "%.1f Мбіт/с", spDown) : "—") + "\nВіддача: " + (spUp > 0 ? String.format(Locale.US, "%.1f Мбіт/с", spUp) : "—")
+                + "\n\nТест триває ~25 с і використовує 100–500 МБ трафіку.";
+        }
+    }
+    private void showSpeedDialog() {
+        spText = new TextView(this); spText.setTextSize(17); spText.setTextColor(cText); spText.setPadding(px(20), px(14), px(20), px(10)); spText.setText(spClassicText());
+        AlertDialog d = new AlertDialog.Builder(this).setTitle("Тест швидкості").setView(spText)
+            .setPositiveButton("Почати", null).setNegativeButton("Закрити", (x, w) -> { spStop = true; spText = null; }).create();
+        d.setOnShowListener(x -> d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> { if (!spRun) { spRun = true; spStop = false; new Thread(this::speedTest, "speedtest").start(); } }));
+        d.show();
+    }
+    private static java.net.HttpURLConnection spConn(String path, String method) throws Exception {
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://speed.cloudflare.com" + path).openConnection();
+        c.setConnectTimeout(5000); c.setReadTimeout(10000); c.setRequestMethod(method); c.setUseCaches(false); return c;
+    }
+    private double spPhaseRun(final boolean upload, int threads, int durMs, double p0, double p1) {
+        spBytes.set(0); final boolean[] done = { false }; List<Thread> th = new ArrayList<>();
+        for (int k = 0; k < threads; k++) { Thread t = new Thread(() -> {
+            byte[] buf = new byte[1 << 16];
+            while (!done[0] && !spStop) {
+                try {
+                    if (upload) {
+                        java.net.HttpURLConnection c = spConn("/__up", "POST"); int total = 8 << 20; c.setDoOutput(true); c.setFixedLengthStreamingMode(total);
+                        java.io.OutputStream o = c.getOutputStream(); int sent = 0;
+                        while (sent < total && !done[0] && !spStop) { int n = Math.min(buf.length, total - sent); o.write(buf, 0, n); sent += n; spBytes.addAndGet(n); }
+                        if (sent >= total) { o.close(); c.getResponseCode(); } c.disconnect();
+                    } else {
+                        java.net.HttpURLConnection c = spConn("/__down?bytes=25000000", "GET"); java.io.InputStream in = c.getInputStream(); int n;
+                        while (!done[0] && !spStop && (n = in.read(buf)) > 0) spBytes.addAndGet(n);
+                        in.close(); c.disconnect();
+                    }
+                } catch (Exception e) { try { Thread.sleep(200); } catch (InterruptedException ignored) { } }
+            } }); th.add(t); t.start(); }
+        long t0 = android.os.SystemClock.elapsedRealtime(), warmT = 0, warmB = 0; java.util.ArrayDeque<long[]> win = new java.util.ArrayDeque<>();
+        while (!spStop) {
+            try { Thread.sleep(150); } catch (InterruptedException ignored) { }
+            long t = android.os.SystemClock.elapsedRealtime() - t0, b = spBytes.get();
+            win.add(new long[]{ t, b }); while (win.size() > 1 && t - win.peekFirst()[0] > 1000) win.pollFirst();
+            double live = win.size() > 1 ? (b - win.peekFirst()[1]) * 8.0 / 1e6 / ((t - win.peekFirst()[0]) / 1000.0) : 0;
+            if (warmT == 0 && t >= 1500) { warmT = t; warmB = b; }
+            synchronized (spLock) { spLive = live; spProg = p0 + (p1 - p0) * Math.min(1.0, t / (double) durMs); }
+            spPush();
+            if (t >= durMs) break;
+        }
+        done[0] = true;
+        long tEnd = android.os.SystemClock.elapsedRealtime() - t0, bEnd = spBytes.get();
+        for (Thread t : th) try { t.join(3000); } catch (InterruptedException ignored) { }
+        if (warmT == 0 || tEnd <= warmT) return 0;
+        return (bEnd - warmB) * 8.0 / 1e6 / ((tEnd - warmT) / 1000.0);
+    }
+    private void speedTest() {
+        synchronized (spLock) { spPhase = "ping"; spErr = ""; spPing = spJit = spDown = spUp = spLive = spProg = 0; }
+        spPush();
+        List<Double> pings = new ArrayList<>();
+        for (int k = 0; k < 13 && !spStop; k++) {
+            try { long t0 = System.nanoTime(); java.net.HttpURLConnection c = spConn("/__down?bytes=0", "GET"); c.getResponseCode(); c.getInputStream().close(); double ms = (System.nanoTime() - t0) / 1e6; if (k > 0) pings.add(ms);
+                synchronized (spLock) { spLive = ms; spProg = 0.08 * k / 13; } spPush(); } catch (Exception ignored) { }
+        }
+        if (pings.isEmpty()) { synchronized (spLock) { spPhase = spStop ? "idle" : "error"; spErr = "немає з'єднання з сервером тесту"; } spPush(); spRun = false; return; }
+        java.util.Collections.sort(pings); double med = pings.get(pings.size() / 2), jit = 0; for (int k = 1; k < pings.size(); k++) jit += Math.abs(pings.get(k) - pings.get(k - 1)); jit /= Math.max(1, pings.size() - 1);
+        synchronized (spLock) { spPing = med; spJit = jit; spPhase = "down"; spLive = 0; } spPush();
+        double d = spPhaseRun(false, 4, 10000, 0.08, 0.54);
+        synchronized (spLock) { spDown = d; spPhase = spStop ? "idle" : "up"; spLive = 0; } spPush();
+        if (!spStop) { double u = spPhaseRun(true, 3, 9000, 0.54, 1.0); synchronized (spLock) { spUp = u; } }
+        synchronized (spLock) { spPhase = spStop ? "idle" : "done"; spLive = 0; spProg = spStop ? 0 : 1; }
+        if (!spStop) addEvent(EV_CONN, String.format(Locale.US, "Тест швидкості: ↓ %.1f  ↑ %.1f Мбіт/с, затримка %.0f мс", spDown, spUp, spPing));
+        spPush(); spRun = false;
     }
     private void shareReport() {
         String t = exportJson();
@@ -1102,6 +1187,14 @@ public class MainActivity extends Activity {
         @android.webkit.JavascriptInterface public void checkUpdate() { new Thread(() -> { checkAppUpdate(false); ui.post(MainActivity.this::pushWeb); }).start(); }
         @android.webkit.JavascriptInterface public void installUpdate() { ui.post(MainActivity.this::openAppUpdate); }
         @android.webkit.JavascriptInterface public void setCheckUpd(String on) { prefs.edit().putBoolean("checkUpd", "true".equals(on)).apply(); ui.post(MainActivity.this::pushWeb); }
+        @android.webkit.JavascriptInterface public void speedStart() { if (spRun) return; spRun = true; spStop = false; new Thread(MainActivity.this::speedTest, "speedtest").start(); }
+        @android.webkit.JavascriptInterface public void speedStop() { spStop = true; }
+        @android.webkit.JavascriptInterface public void checkDishUpdate() { new Thread(() -> {
+            String r = "{\"ok\":false}";
+            try { Proto st = Proto.parse(Net.grpcWeb(Net.DISH, 9201, Proto.request(Proto.REQ_GET_STATUS))).msg(2004);
+                if (st != null) { Proto di = st.msg(1); org.json.JSONObject o = new org.json.JSONObject(); o.put("ok", true); o.put("sw", di != null ? di.s(3) : ""); o.put("swState", st.u(1021)); o.put("swReady", st.u(1030) != 0); r = o.toString(); }
+            } catch (Exception ignored) { }
+            final String j = r; ui.post(() -> js("SM.swcheck&&SM.swcheck(" + j + ")")); }).start(); }
         @android.webkit.JavascriptInterface public void requestDiag() { final String d; synchronized (lock) { d = status != null ? status.diag : "{}"; } ui.post(() -> js("SM.diag&&SM.diag(" + d + ")")); }
         @android.webkit.JavascriptInterface public void netCheck() { new Thread(() -> { final String r = MainActivity.this.netCheck(); ui.post(() -> js("SM.net&&SM.net(" + r + ")")); }).start(); }
         @android.webkit.JavascriptInterface public void shareReport() { ui.post(MainActivity.this::shareReport); }

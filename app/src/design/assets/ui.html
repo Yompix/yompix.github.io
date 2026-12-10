@@ -190,6 +190,7 @@ nav .badge{position:absolute;top:-2px;right:10px;min-width:16px;height:16px;bord
       <div class="u"><label>Віддача</label><b id="vUp">—</b></div>
       <div><label>Затримка</label><b id="vPing">—</b></div>
     </div>
+    <div style="padding:0 16px 6px"><button class="pill" id="goSpeed" style="width:100%;padding:12px">Тест швидкості</button></div>
 
     <section>
       <h2>Пропускна здатність <span id="chartWho">уся мережа</span></h2>
@@ -240,6 +241,14 @@ nav .badge{position:absolute;top:-2px;right:10px;min-width:16px;height:16px;bord
     </section>
   </main>
 
+  <!-- ===== Тест швидкості ===== -->
+  <main class="tabs-view" id="v-speed">
+    <section style="margin-top:6px">
+      <button class="pill ghost" id="spBack" style="margin-bottom:10px">‹ Назад</button>
+      <div class="panel" style="padding:18px 12px 20px;background:radial-gradient(120% 80% at 50% 0%,#0c1424 0%,var(--surface) 60%)"><div id="speedRoot"></div></div>
+    </section>
+  </main>
+
   <!-- ===== Події ===== -->
   <main class="tabs-view" id="v-events">
     <section style="margin-top:14px">
@@ -269,7 +278,7 @@ nav .badge{position:absolute;top:-2px;right:10px;min-width:16px;height:16px;bord
     <section>
       <h2>Оновлення тарілки</h2>
       <div class="panel">
-        <div class="row"><div class="t"><b>Прошивка тарілки</b><span class="sub" id="swStatus">—</span></div></div>
+        <div class="row"><div class="t"><b>Прошивка тарілки</b><span class="sub" id="swStatus">—</span></div><button class="pill ghost" id="swCheck">Перевірити</button></div>
         <div class="row"><div class="t"><b>Час оновлень тарілки</b><span class="sub" id="hourNote">коли ставити прошивку</span></div><select class="ipin" id="updHour" style="width:110px"></select></div>
         <div class="row" role="button" tabindex="0" id="deferRow"><div class="t"><b>Відкладати на 3 дні</b><span class="sub">нові прошивки — не одразу</span></div><div class="switch" id="deferSw"></div></div>
       </div>
@@ -865,6 +874,9 @@ $('updHour').onchange = () => { const h = $('updHour').value, l = $('updHour').s
   sheet(`<h3>Ставити оновлення о ${l}?</h3><p class="sub">Тарілка встановлюватиме нові прошивки близько ${l}. Інтернет зникне на кілька хвилин.</p><div class="acts"><button class="pill" id="hY">Змінити</button><button class="pill ghost" id="hN">Скасувати</button></div>`);
   $('hY').onclick = () => { closeSheet(); hourBusy = true; native('setUpdateHour', h, l); setTimeout(() => hourBusy = false, 4000); };
   $('hN').onclick = () => { closeSheet(); if (SM.s && SM.s.rebootHour >= 0) $('updHour').value = String(SM.s.rebootHour); }; };
+$('swCheck').onclick = () => { $('swStatus').textContent = 'питаю тарілку…'; native('checkDishUpdate'); };
+SM.swcheck = r => { if (!r.ok) { $('swStatus').textContent = 'тарілка не відповідає'; return; }
+  $('swStatus').textContent = (r.sw || '—') + ' · ' + (r.swReady ? 'є оновлення — встановиться у вибраний час' : [2, 3, 4].includes(r.swState) ? 'завантажує оновлення' : r.swState === 8 ? 'помилка оновлення' : 'оновлень немає, актуальна'); };
 $('deferRow').onclick = () => native('setDeferral', !$('deferSw').classList.contains('on'));
 $('netBtn').onclick = () => { $('netBtn').disabled = true; $('netList').innerHTML = '<p class="note" style="padding:14px 16px">Перевіряю… до 15 секунд.</p>'; native('netCheck'); };
 $('repBtn').onclick = () => native('shareReport');
@@ -885,6 +897,128 @@ $('pairRow').onclick = () => { if (PC) { sheet(`<h3>Синхронізація �
   <input id="code" inputmode="numeric" maxlength="6" placeholder="6 цифр" value="${esc(native('getPairCode') || '')}"><div class="acts"><button class="pill" id="codeOk">Зберегти</button></div>`);
   $('codeOk').onclick = () => { native('setPairCode', $('code').value.trim()); closeSheet(); }; };
 $('themeRow').onclick = () => { $('themeSw').classList.toggle('on'); native('setClassic', $('themeSw').classList.contains('on')); };
+
+// ================= Тест швидкості =================
+// ================= Тест швидкості: анімована шкала (спільне для ПК і телефона) =================
+const SPEED = (() => {
+  const TAU = Math.PI * 2, A0 = Math.PI * 0.75, SPAN = Math.PI * 1.5;   // дуга 270°
+  const TICKS = [0, 5, 10, 25, 50, 100, 250, 500];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let root, cv, ctx, st = { phase: 'idle', live: 0, ping: 0, down: 0, up: 0, progress: 0 }, shown = 0, actions = {}, parts = [], t0 = performance.now(), lastPhase = 'idle';
+  const frac = v => { // нелінійна шкала: маленькі швидкості теж добре видно
+    if (v <= 0) return 0; for (let i = 1; i < TICKS.length; i++) if (v <= TICKS[i]) return (i - 1 + (v - TICKS[i - 1]) / (TICKS[i] - TICKS[i - 1])) / (TICKS.length - 1); return 1; };
+  const col = () => st.phase === 'up' ? [79, 209, 165] : [91, 155, 255];
+  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const fmt = v => v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+
+  function mount(el, act) {
+    root = el; actions = act;
+    if (!document.getElementById('spdCss')) { const st2 = document.createElement('style'); st2.id = 'spdCss'; st2.textContent = `.spd{display:flex;flex-direction:column;align-items:center;gap:18px}
+.spd-stage{position:relative;width:min(520px,100%);aspect-ratio:1/0.86}
+.spd-cv{position:absolute;inset:0;width:100%;height:100%}
+.spd-center{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:41%;aspect-ratio:1;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.06),rgba(255,255,255,0) 70%);border:1px solid rgba(242,244,245,.10);color:#f2f4f5;font:inherit;cursor:pointer;transition:border-color .2s}
+.spd-center:hover{border-color:rgba(242,244,245,.28)}
+.spd-phase{font-size:13px;color:#868c95}
+.spd-num{font-size:clamp(34px,7vw,58px);font-weight:300;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.spd-unit{font-size:12px;color:#868c95}
+.spd-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(560px,100%)}
+.spd-tile{background:rgba(255,255,255,.03);border:1px solid rgba(242,244,245,.08);border-radius:14px;padding:12px 14px;transition:border-color .3s,background .3s}
+.spd-tile.on{border-color:rgba(91,155,255,.55);background:rgba(91,155,255,.07)}
+.spd-tile.on[data-k=up]{border-color:rgba(79,209,165,.55);background:rgba(79,209,165,.07)}
+.spd-tile label{display:flex;align-items:center;gap:6px;color:#868c95;font-size:12px}
+.spd-tile label i{width:8px;height:8px;border-radius:50%}
+.spd-tile b{display:block;font-weight:300;font-size:26px;margin-top:4px;font-variant-numeric:tabular-nums}
+.spd-tile small{color:#868c95;font-size:11px}
+.spd-note{color:#868c95;font-size:13px;line-height:1.55;max-width:56ch;text-align:center}`; document.head.appendChild(st2); }
+    root.innerHTML = `<div class="spd"><div class="spd-stage"><canvas class="spd-cv"></canvas>
+        <button class="spd-center" id="spdGo" aria-label="Почати тест швидкості"><span class="spd-phase" id="spdPhase">Тест швидкості</span><span class="spd-num" id="spdNum">Почати</span><span class="spd-unit" id="spdUnit">натисніть</span></button></div>
+      <div class="spd-tiles"><div class="spd-tile" data-k="ping"><label>Затримка</label><b id="spdPing">—</b><small>мс</small></div>
+        <div class="spd-tile" data-k="down"><label><i style="background:#5b9bff"></i>Завантаження</label><b id="spdDown">—</b><small>Мбіт/с</small></div>
+        <div class="spd-tile" data-k="up"><label><i style="background:#4fd1a5"></i>Віддача</label><b id="spdUp">—</b><small>Мбіт/с</small></div></div>
+      <p class="spd-note" id="spdNote">Вимірює швидкість від цього пристрою до інтернету через Starlink. Тест триває ~25 секунд і використовує 100–500 МБ трафіку. Поки йде тест, у інших пристроях інтернет може гальмувати.</p></div>`;
+    cv = root.querySelector('.spd-cv'); ctx = cv.getContext('2d');
+    root.querySelector('#spdGo').onclick = () => { if (st.phase === 'ping' || st.phase === 'down' || st.phase === 'up') actions.stop(); else { shown = 0; actions.start(); } };
+    requestAnimationFrame(frame);
+  }
+  function update(s) {
+    if (!s) return; st = s;
+    const run = s.phase === 'ping' || s.phase === 'down' || s.phase === 'up';
+    const P = { idle: 'Тест швидкості', ping: 'Затримка', down: 'Завантаження', up: 'Віддача', done: 'Готово', error: 'Помилка' };
+    root.querySelector('#spdPhase').textContent = P[s.phase] || '';
+    const num = root.querySelector('#spdNum'), unit = root.querySelector('#spdUnit');
+    if (s.phase === 'idle') { num.textContent = 'Почати'; unit.textContent = 'натисніть'; }
+    else if (s.phase === 'error') { num.textContent = '—'; unit.textContent = s.err || 'не вдалося'; }
+    else if (s.phase === 'done') { num.textContent = fmt(s.down); unit.textContent = 'Мбіт/с · ще раз'; }
+    else if (s.phase === 'ping') { num.textContent = s.live ? Math.round(s.live) : '…'; unit.textContent = 'мс · зупинити'; }
+    root.querySelector('#spdPing').textContent = s.ping ? Math.round(s.ping) + (s.jitter ? ` ±${Math.round(s.jitter)}` : '') : '—';
+    root.querySelector('#spdDown').textContent = s.down ? fmt(s.down) : (s.phase === 'down' ? fmt(s.live) : '—');
+    root.querySelector('#spdUp').textContent = s.up ? fmt(s.up) : (s.phase === 'up' ? fmt(s.live) : '—');
+    root.querySelectorAll('.spd-tile').forEach(t => t.classList.toggle('on', t.dataset.k === s.phase));
+    root.classList.toggle('running', run);
+    if (s.phase !== lastPhase) { if (s.phase === 'up' || s.phase === 'down') shown = 0; lastPhase = s.phase; }
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!cv || !cv.offsetParent || document.hidden) return;
+    const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const c = ctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const t = (now - t0) / 1000, cx = W / 2, cy = H * 0.54, R = Math.min(W, H * 1.15) * 0.37, C = col();
+    const run = st.phase === 'down' || st.phase === 'up';
+    const target = run ? st.live : st.phase === 'done' ? st.down : 0;
+    shown += (target - shown) * (reduce ? 1 : 0.08);
+    if (run) root.querySelector('#spdNum').textContent = fmt(Math.max(0, shown)), root.querySelector('#spdUnit').textContent = 'Мбіт/с · зупинити';
+    const f = frac(shown);
+    // світіння під шкалою
+    const g = c.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 1.25); g.addColorStop(0, rgba(C, run ? 0.16 : 0.08)); g.addColorStop(1, rgba(C, 0));
+    c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R * 1.25, 0, TAU); c.fill();
+    // поділки-крапки
+    const N = 72;
+    for (let i = 0; i <= N; i++) {
+      const a = A0 + SPAN * i / N, on = i / N <= f, big = i % 6 === 0;
+      const r1 = R * (big ? 1.06 : 1.08), r2 = R * 1.12;
+      c.strokeStyle = on ? rgba(C, .95) : 'rgba(242,244,245,.13)'; c.lineWidth = big ? 2.2 : 1.4; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); c.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); c.stroke();
+    }
+    // підписи шкали
+    c.font = '500 11px Onest, system-ui'; c.fillStyle = 'rgba(242,244,245,.42)'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    TICKS.forEach((v, i) => { const a = A0 + SPAN * i / (TICKS.length - 1); c.fillText(v, cx + Math.cos(a) * R * 1.24, cy + Math.sin(a) * R * 1.24); });
+    // доріжка і значення
+    c.lineCap = 'round'; c.lineWidth = Math.max(10, R * 0.075);
+    c.strokeStyle = 'rgba(242,244,245,.07)'; c.beginPath(); c.arc(cx, cy, R * 0.92, A0, A0 + SPAN); c.stroke();
+    if (f > 0.002) {
+      const gr = c.createConicGradient ? c.createConicGradient(A0 - 0.2, cx, cy) : null;
+      if (gr) { gr.addColorStop(0, rgba(C, .25)); gr.addColorStop(Math.min(1, f * 0.75), rgba(C, 1)); gr.addColorStop(1, rgba(C, 1)); c.strokeStyle = gr; } else c.strokeStyle = rgba(C, 1);
+      c.shadowColor = rgba(C, .7); c.shadowBlur = 22; c.beginPath(); c.arc(cx, cy, R * 0.92, A0, A0 + SPAN * f); c.stroke(); c.shadowBlur = 0;
+      const ea = A0 + SPAN * f; c.fillStyle = '#fff'; c.beginPath(); c.arc(cx + Math.cos(ea) * R * 0.92, cy + Math.sin(ea) * R * 0.92, c.lineWidth * 0.32, 0, TAU); c.fill();
+    }
+    // прогрес усього тесту — тонке кільце всередині
+    if (st.phase !== 'idle') { c.lineWidth = 2; c.strokeStyle = 'rgba(242,244,245,.10)'; c.beginPath(); c.arc(cx, cy, R * 0.78, 0, TAU); c.stroke();
+      c.strokeStyle = rgba(C, .6); c.beginPath(); c.arc(cx, cy, R * 0.78, -Math.PI / 2, -Math.PI / 2 + TAU * (st.progress || 0)); c.stroke(); }
+    // частинки: при завантаженні летять до центру, при віддачі — від центру
+    if (run && !reduce) {
+      const want = Math.min(70, 8 + shown * 0.6);
+      while (parts.length < want) parts.push({ a: Math.random() * TAU, p: Math.random(), v: 0.004 + Math.random() * 0.01 });
+      if (parts.length > want) parts.length = Math.floor(want);
+      c.globalCompositeOperation = 'lighter';
+      parts.forEach(q => { q.p += q.v * (1 + shown / 80); if (q.p > 1) { q.p = 0; q.a = Math.random() * TAU; }
+        const k = st.phase === 'down' ? 1 - q.p : q.p, r = R * (0.25 + 0.5 * k), al = Math.sin(q.p * Math.PI) * 0.8;
+        c.fillStyle = rgba(C, al); c.beginPath(); c.arc(cx + Math.cos(q.a) * r, cy + Math.sin(q.a) * r, 1.6, 0, TAU); c.fill(); });
+      c.globalCompositeOperation = 'source-over';
+    } else parts.length = 0;
+    // очікування — повільна «дихальна» хвиля
+    if ((st.phase === 'idle' || st.phase === 'done') && !reduce) {
+      const ph = (t % 2.6) / 2.6; c.strokeStyle = rgba(C, (1 - ph) * 0.35); c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, R * (0.5 + ph * 0.3), 0, TAU); c.stroke();
+    }
+    if (st.phase === 'ping' && !reduce) { for (let k = 0; k < 3; k++) { const ph = ((t * 1.4 + k / 3) % 1); c.strokeStyle = rgba(C, (1 - ph) * 0.5); c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, R * (0.3 + ph * 0.6), 0, TAU); c.stroke(); } }
+  }
+  return { mount, update };
+})();
+
+SPEED.mount($('speedRoot'), { start: () => native('speedStart'), stop: () => native('speedStop') });
+SM.speed = s => SPEED.update(s);
+$('goSpeed').onclick = () => go('speed');
+$('spBack').onclick = () => go('home');
 
 // ================= Навігація =================
 function go(tab) {
