@@ -630,6 +630,7 @@ public class MainActivity extends Activity {
         for (Proto.F f : wc.all(1)) {
             Proto c = Proto.parse(f.b); Dev d = new Dev();
             d.name = c.s(1); d.mac = normMac(c.bytes(2)); d.ip = c.s(3);
+            if (d.ip.isEmpty()) continue;   // запис без IP (порт / застарілий) — як на ПК, не показуємо, щоб списки збігались
             Proto.F sf = c.get(4);
             if (sf != null) d.signal = sf.wt == 5 ? Math.round(nz(c.fl(4))) : (int) sf.v;
             d.clientId = c.u(43); d.blocked = c.u(42) != 0;
