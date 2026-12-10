@@ -354,7 +354,7 @@ public class MainActivity extends Activity {
     private static String httpGet(String url, int[] ms) {
         long t0 = System.currentTimeMillis();
         try {
-            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new URL(url).openConnection();
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
             c.setConnectTimeout(4000); c.setReadTimeout(5000);
             if (c.getResponseCode() != 200) return null;
             java.io.InputStream in = c.getInputStream(); java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[4096]; int n;
@@ -366,7 +366,7 @@ public class MainActivity extends Activity {
         org.json.JSONObject o = new org.json.JSONObject(); int[] ms = { 0 };
         try {
             boolean inet = false;
-            try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new URL("http://connectivitycheck.gstatic.com/generate_204").openConnection(); c.setConnectTimeout(4000); c.setReadTimeout(4000); long t0 = System.currentTimeMillis(); inet = c.getResponseCode() == 204; ms[0] = (int) (System.currentTimeMillis() - t0); } catch (Exception ignored) { }
+            try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://connectivitycheck.gstatic.com/generate_204").openConnection(); c.setConnectTimeout(4000); c.setReadTimeout(4000); long t0 = System.currentTimeMillis(); inet = c.getResponseCode() == 204; ms[0] = (int) (System.currentTimeMillis() - t0); } catch (Exception ignored) { }
             o.put("internet", inet); o.put("internetMs", ms[0]);
             long t0 = System.currentTimeMillis(); boolean dns; try { java.net.InetAddress.getByName("starlink.com"); dns = true; } catch (Exception e) { dns = false; }
             o.put("dns", dns); o.put("dnsMs", System.currentTimeMillis() - t0);
