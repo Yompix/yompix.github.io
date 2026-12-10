@@ -312,7 +312,7 @@ public class MainActivity extends Activity {
     private volatile boolean autoBusy; private volatile long autoNext; private int autoFails;
     private boolean autoOn() { return prefs.getBoolean("autoGps", false); }
     private void setAutoGps(boolean on) {
-        prefs.edit().putBoolean("autoGps", on).apply(); autoNext = 0; autoFails = 0;
+        prefs.edit().putBoolean("autoGps", on).apply(); autoNext = 0; autoFails = 0; setLocal("autoGps");
         addEvent(EV_DISH, on ? "Увімкнено авто-GPS: програма сама вимикатиме GPS, якщо тарілка його ввімкне" : "Авто-GPS вимкнено");
         ui.post(DESIGN ? this::pushWeb : this::render);
     }
@@ -784,18 +784,9 @@ public class MainActivity extends Activity {
         Status s; synchronized (lock) { s = status; }
         final int tz = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 3600000;
         String[] st = { "невідомо", "актуальна", "завантажує оновлення", "перевіряє", "записує", "перевіряє після запису", "потрібен перезапуск", "вимкнено", "помилка" };
-        String fw = s == null || !s.ok ? "тарілка не відповідає" : s.sw + "\n" + (s.swReady ? "оновлення готове — встановиться у вибраний час" : (s.swState >= 0 && s.swState < st.length ? st[s.swState] : "—"));
-        String hour = s != null && s.rebootHour >= 0 ? String.format(Locale.US, "%02d:00", ((s.rebootHour + tz) % 24 + 24) % 24) : "—";
-        String msg = "Прошивка тарілки: " + fw + "\n\nЧас встановлення оновлень тарілки: " + hour + (s != null && s.deferral == 1 ? "\nОновлення відкладаються на 3 дні" : "");
-        if (prefs.getBoolean("cfgLocked", false)) msg += "\n\nВаша тарілка дозволяє змінювати час оновлень лише через застосунок Starlink.";
+        String fw = s == null || !s.ok ? "тарілка не відповідає" : s.sw + "\n" + (s.swReady ? "оновлення готове — тарілка встановить сама" : (s.swState >= 0 && s.swState < st.length ? st[s.swState] : "—"));
+        String msg = "Прошивка тарілки: " + fw;
         AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("Оновлення тарілки").setMessage(msg).setNegativeButton("Закрити", null);
-        if (!prefs.getBoolean("cfgLocked", false)) b.setNeutralButton("Час оновлень", (d, w) -> {
-            final String[] hours = new String[24]; for (int i = 0; i < 24; i++) hours[i] = String.format(Locale.US, "%02d:00", i);
-            new AlertDialog.Builder(this).setTitle("Коли тарілці ставити оновлення").setItems(hours, (d2, which) -> {
-                int utc = ((which - tz) % 24 + 24) % 24;
-                dishSet(Proto.setUpdateHour(utc), "Час оновлень змінено на " + hours[which], "Змінено час встановлення оновлень тарілки (" + hours[which] + ")");
-            }).show();
-        });
         b.show();
     }
     private void showDiagDialog() {
@@ -918,6 +909,28 @@ public class MainActivity extends Activity {
         if (found[0] != null) prefs.edit().putString("pcIp", found[0]).apply();
         return found[0];
     }
+    private String setVal(String k) {
+        if (k.equals("autoGps")) return autoOn() ? "1" : "0";
+        if (k.equals("dishIp")) return prefs.getString("dishIp", "");
+        return prefs.getString("routerIp", "");
+    }
+    private void applySet(String k, String v) {
+        v = v == null ? "" : v.trim();
+        if (k.equals("autoGps")) { prefs.edit().putBoolean("autoGps", v.equals("1")).apply(); autoNext = 0; autoFails = 0; }
+        else if (k.equals("dishIp")) { prefs.edit().putString("dishIp", v).apply(); Net.DISH = v.isEmpty() ? "192.168.100.1" : v; }
+        else if (k.equals("routerIp")) { prefs.edit().putString("routerIp", v).apply(); Net.ROUTER = v; }
+    }
+    private void setLocal(String k) { prefs.edit().putLong("sts:" + k, System.currentTimeMillis()).apply(); lastSync = 0; }
+    private boolean mergeEvent(long t, int type, String text) {
+        if (text.startsWith("Програму запущено")) return false;
+        synchronized (events) {
+            for (Ev e : events) if (e.text.equals(text) && Math.abs(e.t - t) <= 120) return false;
+            int i = events.size(); while (i > 0 && events.get(i - 1).t > t) i--;
+            events.add(i, new Ev(t, type, text));
+            if (events.size() > 1200) events.subList(0, 200).clear();
+        }
+        return true;
+    }
     private String sharedLines() {
         StringBuilder sb = new StringBuilder();
         for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
@@ -925,6 +938,16 @@ public class MainActivity extends Activity {
             String k = e.getKey().substring(3);
             String n = prefs.getString("n:" + k, "").replace('\t', ' ').replace('\n', ' ');
             sb.append(k).append('\t').append(n).append('\t').append(prefs.getBoolean("t:" + k, false) ? "1" : "0").append('\t').append(prefs.getLong("ts:" + k, 0)).append('\n');
+        }
+        // події: E\tчас\tтип\tтекст (останні 200)
+        synchronized (events) {
+            for (int i = Math.max(0, events.size() - 200); i < events.size(); i++) { Ev e = events.get(i); if (e.text.startsWith("Програму запущено")) continue;
+                sb.append("E\t").append(e.t).append('\t').append(e.type).append('\t').append(e.text.replace('\t', ' ').replace('\n', ' ')).append('\n'); }
+        }
+        // спільні налаштування: S\tключ\tзначення\tчас
+        for (String k : new String[]{ "autoGps", "dishIp", "routerIp" }) {
+            long ts = prefs.getLong("sts:" + k, 0); if (ts == 0) continue;
+            sb.append("S\t").append(k).append('\t').append(setVal(k)).append('\t').append(ts).append('\n');
         }
         // трафік: T\tключ\tдень\t↓\t↑\tмісяць\t↓\t↑
         synchronized (lock) {
@@ -941,7 +964,19 @@ public class MainActivity extends Activity {
     }
     private synchronized int mergeLines(String resp) {
         SharedPreferences.Editor ed = prefs.edit(); int changed = 0;
+        boolean evAdded = false;
         for (String line : resp.split("\n")) {
+            if (line.startsWith("E\t")) {   // подія з ПК: додаємо, якщо такої ж (±2 хв) ще немає
+                String[] q = line.split("\t", 4); if (q.length < 4) continue;
+                try { if (mergeEvent(Long.parseLong(q[1].trim()), Integer.parseInt(q[2].trim()), q[3].trim())) { evAdded = true; changed++; } } catch (Exception ignored) { }
+                continue;
+            }
+            if (line.startsWith("S\t")) {   // налаштування з ПК — новіше перемагає
+                String[] q = line.split("\t", 4); if (q.length < 4) continue;
+                String k = q[1]; if (!k.equals("autoGps") && !k.equals("dishIp") && !k.equals("routerIp")) continue;
+                try { long ts = Long.parseLong(q[3].trim()); if (ts > prefs.getLong("sts:" + k, 0)) { applySet(k, q[2]); prefs.edit().putLong("sts:" + k, ts).apply(); changed++; } } catch (Exception ignored) { }
+                continue;
+            }
             if (line.startsWith("T\t")) {   // трафік з ПК: обидва рахують ті самі лічильники роутера — беремо більше, не додаємо
                 String[] q = line.trim().split("\t"); if (q.length < 8) continue;
                 try {
@@ -961,6 +996,7 @@ public class MainActivity extends Activity {
             if (ts > prefs.getLong("ts:" + p[0], 0)) { ed.putString("n:" + p[0], p[1]).putBoolean("t:" + p[0], p[2].equals("1")).putLong("ts:" + p[0], ts); changed++; }
         }
         ed.commit();
+        if (evAdded) synchronized (events) { rewriteEvents(); eventsDirty = true; }
         if (changed > 0) { eventsDirty = true; ui.post(DESIGN ? this::pushWeb : this::render); }
         return changed;
     }
@@ -1206,7 +1242,7 @@ public class MainActivity extends Activity {
             d = d == null ? "" : d.trim(); r = r == null ? "" : r.trim();
             java.util.regex.Pattern ip = java.util.regex.Pattern.compile("^((25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1?\\d?\\d)$");
             final boolean ok = (d.isEmpty() || ip.matcher(d).matches()) && (r.isEmpty() || ip.matcher(r).matches());
-            if (ok) { prefs.edit().putString("dishIp", d).putString("routerIp", r).apply(); Net.DISH = d.isEmpty() ? "192.168.100.1" : d; Net.ROUTER = r; }
+            if (ok) { prefs.edit().putString("dishIp", d).putString("routerIp", r).apply(); Net.DISH = d.isEmpty() ? "192.168.100.1" : d; Net.ROUTER = r; setLocal("dishIp"); setLocal("routerIp"); }
             ui.post(() -> Toast.makeText(MainActivity.this, ok ? "Адреси збережено" : "Неправильна адреса. Приклад: 192.168.1.1", Toast.LENGTH_LONG).show());
         }
         @android.webkit.JavascriptInterface public void requestEvents() { eventsDirty = true; ui.post(MainActivity.this::pushWeb); }
