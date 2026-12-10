@@ -236,7 +236,7 @@ nav .badge{position:absolute;top:-2px;right:10px;min-width:16px;height:16px;bord
       <div class="panel sky"><div class="seg" id="skySeg"><button class="on" data-m="dome">Купол</button><button data-m="flat">Карта згори</button></div>
         <canvas id="sky"></canvas>
         <div class="bars" id="skyBars"></div>
-        <p class="note">Кожна точка — ділянка неба. Синя: сигнал проходить. Червона: щось закриває — дерева, стіни, дах. Промінь від супутника — ваш зв'язок зараз: сині частинки — завантаження, зелені — віддача. Купол можна крутити пальцем.</p>
+        <p class="note">Кожна точка — ділянка неба. Синя: сигнал проходить. Червона: щось закриває — дерева, стіни, дах. Промінь від супутника — ваш зв'язок зараз: сині частинки — завантаження, зелені — віддача. Сонце й Місяць — справжнє положення над Україною. Супутники рухаються справжніми орбітами (вчетверо швидше), тарілка перемикається між ними кожні 15 с. Темні силуети — перешкоди. Купол можна крутити пальцем.</p>
       </div>
     </section>
   </main>
@@ -461,77 +461,324 @@ function drawChart() {
 }
 
 // ================= Небо над тарілкою (спільне для ПК і телефона) =================
-// Купол і карта згори; живий канал зі супутником (частинки = справжня швидкість), «поїзд» супутників,
-// пульс пінгу, зоряне небо, підсвітка перешкод.
+// Реалістично: справжні Сонце й Місяць (з фазою) для України, колір неба за часом доби, зорі, що обертаються з небом,
+// земля за порою року, перешкоди як силуети дерев/будівель, супутники на справжніх орбітах Starlink (53°/70°/97.6°),
+// перемикання між супутниками кожні 15 с, як у справжньої тарілки, і детальна 3D-тарілка, освітлена Сонцем.
 const SKY = (() => {
   const BLUE = [91, 155, 255], RED = [255, 92, 92], GREEN = [79, 209, 165];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const TAU = Math.PI * 2;
-  let cv = null, ctx = null, map = null, mode = 'dome', pts = [], ghost = [], stats = null, flat = null;
+  const TAU = Math.PI * 2, D2R = Math.PI / 180;
+  let LAT = 48.5 * D2R, LON = 32.0 * D2R;   // центр України; точніші координати можна передати через setLocation
+  let cv = null, ctx = null, map = null, mode = 'dome', pts = [], ghost = [], stats = null, flat = null, heat = null, obst = null;
   let rot = 0.6, drag = null, lastTouch = 0, t0 = performance.now(), reveal = 0, revealT = performance.now(), W = 0, H = 0, dpr = 1;
-  let hoverXY = null, proj = null;
+  let hoverXY = null, proj = null, objs = [];
   const live = { down: 0, up: 0, ping: 40, online: true, obstructed: false, stowed: false };
-  const stars = Array.from({ length: 220 }, () => ({ az: Math.random() * TAU, y: Math.random(), s: Math.random() < .08 ? 1.6 : .9, tw: Math.random() * TAU, sp: .5 + Math.random() * 1.5 }));
-  // «поїзд» із 8 супутників + два поодинокі
-  const sats = [];
-  for (let i = 0; i < 8; i++) sats.push({ train: true, ph: .08 - i * .018, speed: 1 / 34, az0: 2.4, tilt: .25, trail: [] });
-  sats.push({ ph: .55, speed: 1 / 27, az0: .4, tilt: -.6, trail: [] }, { ph: .2, speed: 1 / 41, az0: 4.4, tilt: .7, trail: [] });
-  const packets = [];
+  const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+  const mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const ease = x => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+  const compass = az => ['Пн', 'Пн-Сх', 'Сх', 'Пд-Сх', 'Пд', 'Пд-Зх', 'Зх', 'Пн-Зх'][Math.round(((az % TAU) + TAU) % TAU / (TAU / 8)) % 8];
+  let seed = 11; const srnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
+  // ---------- астрономія: Сонце, Місяць, зоряний час ----------
+  function eq2hor(ra, dec, lst) {
+    const H = lst - ra, sl = Math.sin(LAT), cl = Math.cos(LAT);
+    const el = Math.asin(sl * Math.sin(dec) + cl * Math.cos(dec) * Math.cos(H));
+    const az = Math.atan2(-Math.cos(dec) * Math.sin(H), Math.sin(dec) * cl - Math.cos(dec) * Math.cos(H) * sl);
+    return { az: (az + TAU) % TAU, el };
+  }
+  function gmstAt(ms) { const d = ms / 86400000 + 2440587.5 - 2451545.0; return ((280.46061837 + 360.98564736629 * d) % 360 + 360) % 360 * D2R; }
+  let AS = null, asT = 0;
+  function astro() {
+    const ms = Date.now(); if (AS && ms - asT < 1000) return AS; asT = ms;
+    const d = ms / 86400000 + 2440587.5 - 2451545.0, lst = gmstAt(ms) + LON, eps = (23.439 - 4e-7 * d) * D2R;
+    const Ls = (280.46 + 0.9856474 * d) * D2R, g = (357.528 + 0.9856003 * d) * D2R;
+    const lamS = Ls + (1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * D2R;
+    const sun = eq2hor(Math.atan2(Math.cos(eps) * Math.sin(lamS), Math.cos(lamS)), Math.asin(Math.sin(eps) * Math.sin(lamS)), lst);
+    const Lm = (218.316 + 13.176396 * d) * D2R, Mm = (134.963 + 13.064993 * d) * D2R, Fm = (93.272 + 13.229350 * d) * D2R;
+    const lamM = Lm + 6.289 * D2R * Math.sin(Mm), bet = 5.128 * D2R * Math.sin(Fm);
+    const moon = eq2hor(Math.atan2(Math.sin(lamM) * Math.cos(eps) - Math.tan(bet) * Math.sin(eps), Math.cos(lamM)),
+      Math.asin(Math.sin(bet) * Math.cos(eps) + Math.cos(bet) * Math.sin(eps) * Math.sin(lamM)), lst);
+    const e = ((lamM - lamS) % TAU + TAU) % TAU; moon.k = (1 - Math.cos(e) * Math.cos(bet)) / 2; moon.waxing = e < Math.PI;
+    const sd = sun.el / D2R;
+    // колір неба за висотою Сонця
+    const K = [[-18, [3, 6, 15], [7, 10, 24], [0, 0, 0], 0], [-10, [7, 12, 32], [22, 24, 52], [120, 70, 100], .22], [-4, [16, 28, 64], [82, 62, 96], [255, 125, 70], .5],
+      [2, [26, 52, 108], [205, 122, 78], [255, 165, 90], .6], [10, [36, 84, 156], [126, 166, 210], [255, 236, 196], .35], [40, [32, 92, 178], [138, 184, 226], [255, 252, 236], .28]];
+    let i = 0; while (i < K.length - 2 && sd > K[i + 1][0]) i++;
+    const f = clamp((sd - K[i][0]) / (K[i + 1][0] - K[i][0]), 0, 1);
+    AS = { sun, moon, lst, top: mix(K[i][1], K[i + 1][1], f), hor: mix(K[i][2], K[i + 1][2], f), glow: mix(K[i][3], K[i + 1][3], f), ga: K[i][4] + (K[i + 1][4] - K[i][4]) * f,
+      night: clamp((-sd - 3) / 10, 0, 1), day: clamp((sd + 2) / 10, 0, 1), season: [0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 0][new Date(ms).getMonth()] };
+    return AS;
+  }
+  // зорі на небесній сфері — обертаються разом із небом
+  const cat = Array.from({ length: 340 }, () => { const m = Math.pow(srnd(), 4); return { ra: srnd() * TAU, dec: Math.asin(srnd() * 2 - 1), b: .18 + m * .9, s: m > .55 ? 1.7 : 1, tw: srnd() * TAU }; });
+  const bgStars = Array.from({ length: 200 }, () => ({ az: Math.random() * TAU, y: Math.random(), s: Math.random() < .08 ? 1.5 : .9, tw: Math.random() * TAU, sp: .5 + Math.random() * 1.5 }));
+
+  // ---------- сузір'я Starlink: справжні орбітальні оболонки ----------
+  const RE = 6371, MU = 398600.4418, WE = 7.2921159e-5, SPEED = 4;   // рух пришвидшено вчетверо, щоб було видно проліт
+  const SAT = [];
+  [[550, 53, 72, 22, 17], [570, 70, 36, 20, 11], [560, 97.6, 12, 18, 5], [540, 53.2, 72, 22, 9]].forEach(([h, inc, P, S, F], sh) => {
+    const r = RE + h, n = Math.sqrt(MU / (r * r * r)), ci = Math.cos(inc * D2R), si = Math.sin(inc * D2R);
+    for (let p = 0; p < P; p++) { const O = p / P * TAU + sh * .37, cO = Math.cos(O), sO = Math.sin(O);
+      for (let s = 0; s < S; s++) SAT.push({ r, n, ci, si, cO, sO, u0: s / S * TAU + p * F * TAU / (P * S) + sh, h, inc, gl: Math.random() * TAU, two: srnd() < .45 }); }
+  });
+  const theta0 = gmstAt(Date.now());
+  function satTopo(s, t) {
+    const u = s.u0 + s.n * t, cu = Math.cos(u), su = Math.sin(u);
+    const X = s.r * (s.cO * cu - s.sO * su * s.ci), Y = s.r * (s.sO * cu + s.cO * su * s.ci), Z = s.r * su * s.si;
+    const L = theta0 + LON + WE * t, cl = Math.cos(L), sl = Math.sin(L), cp = Math.cos(LAT), sp = Math.sin(LAT);
+    const dx = X - RE * cp * cl, dy = Y - RE * cp * sl, dz = Z - RE * sp;
+    const up = cp * cl * dx + cp * sl * dy + sp * dz; if (up <= 0) return null;
+    const e = -sl * dx + cl * dy, nn = -sp * cl * dx - sp * sl * dy + cp * dz, rng = Math.hypot(dx, dy, dz);
+    return { az: (Math.atan2(e, nn) + TAU) % TAU, el: Math.asin(up / rng), rng };
+  }
+  let vis = [], active = null, slot = -1, flashT = -1e9;
+  function updateSats(tS, mE) {
+    vis = [];
+    for (let i = 0; i < SAT.length; i++) { const q = satTopo(SAT[i], tS); if (q && q.el > mE - 4 * D2R) { q.s = SAT[i]; vis.push(q); } }
+    const ok = v => v.el >= mE && !blockedAt(v.az, v.el);
+    const sl = Math.floor((Date.now() / 1000 - 12) / 15);   // справжня тарілка перемикається на :12 :27 :42 :57 кожної хвилини
+    const cur = active && vis.find(v => v.s === active);
+    if (sl !== slot || !cur || cur.el < mE) {
+      slot = sl; let best = null;
+      vis.forEach(v => { if (ok(v) && (!best || v.el > best.el)) best = v; });
+      if (!best) vis.forEach(v => { if (v.el >= mE && (!best || v.el > best.el)) best = v; });
+      const nb = best ? best.s : null; if (nb !== active) { active = nb; if (nb) flashT = performance.now(); }
+    }
+  }
+  const handoffIn = () => 15 - (((Date.now() / 1000 - 12) % 15) + 15) % 15;
+
+  // ---------- карта перешкод ----------
   function cellAt(az, el) {
     if (!map || !map.rows) return -1;
-    const minEl = (map.minEl || 25) * Math.PI / 180; if (el < minEl) return -2;
+    const minEl = (map.minEl || 25) * D2R; if (el < minEl) return -2;
     const r = (Math.PI / 2 - el) / (Math.PI / 2 - minEl);
     const x = Math.round(map.cols / 2 + Math.sin(az) * r * map.cols / 2), y = Math.round(map.rows / 2 - Math.cos(az) * r * map.rows / 2);
     if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) return -1;
     return map.snr[y * map.cols + x];
   }
+  function blockedAt(az, el) { const v = cellAt(az, el); return v >= 0 && v < .5; }
+  const NB = 120;   // сектори по 3° для силуетів перешкод
   function build() {
-    pts = []; ghost = []; stats = null; flat = null;
+    pts = []; ghost = []; stats = null; flat = null; heat = null; obst = null;
     if (map && map.rows) {
       const C = map.cols, R = map.rows, minEl = map.minEl || 25, step = Math.max(1, Math.round(C / 62));
-      let clear = 0, bad = 0, none = 0;
+      let clear = 0, bad = 0, none = 0; const BN = 14, bb = new Uint16Array(NB * BN), ss = new Uint16Array(NB * BN);
       for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) {
         const dx = (x - C / 2) / (C / 2), dy = (y - R / 2) / (R / 2), r = Math.hypot(dx, dy); if (r > 1) continue;
-        const v = map.snr[y * C + x];
-        if (v < 0) none++; else if (v < .5) bad++; else clear++;
+        const v = map.snr[y * C + x], az = (Math.atan2(dx, -dy) + TAU) % TAU, el = (90 - r * (90 - minEl)) * D2R;
+        if (v < 0) none++; else { const b = Math.floor(az / TAU * NB) % NB, k = Math.min(BN - 1, Math.floor(r < 1 ? (1 - r) * BN : 0)), ix = b * BN + k; ss[ix]++; if (v < .5) { bad++; bb[ix]++; } else clear++; }
         if (x % step || y % step) continue;
-        (v < 0 ? ghost : pts).push({ az: Math.atan2(dx, -dy), el: (90 - r * (90 - minEl)) * Math.PI / 180, v, bad: v >= 0 && v < .5 });
+        (v < 0 ? ghost : pts).push({ az, el, v, bad: v >= 0 && v < .5 });
       }
       const all = clear + bad + none || 1; stats = { clear: clear / all, bad: bad / all, none: none / all };
+      obst = [];
+      for (let b = 0; b < NB; b++) { let h = -1, miss = 0;
+        for (let k = 0; k < BN; k++) { const n = ss[b * BN + k]; if (!n) { if (++miss > 1) break; continue; } if (bb[b * BN + k] / n >= .5) { h = k; miss = 0; } else break; }
+        if (h >= 0) obst.push({ b, top: (minEl + (h + 1) / BN * (90 - minEl)) * D2R, j: srnd() }); }
+      obst = makeRuns(obst);
+      // м'який «тепловий» шар для карти згори
+      heat = document.createElement('canvas'); heat.width = C; heat.height = R; const hc = heat.getContext('2d'), id = hc.createImageData(C, R);
+      for (let i = 0; i < C * R; i++) { const v = map.snr[i], o = i * 4;
+        if (v < 0) continue; if (v < .5) { id.data[o] = 255; id.data[o + 1] = 80; id.data[o + 2] = 80; id.data[o + 3] = 200; }
+        else { id.data[o] = 91; id.data[o + 1] = 155; id.data[o + 2] = 255; id.data[o + 3] = 22 + 40 * v; } }
+      hc.putImageData(id, 0, 0);
     } else {
-      for (let el = 27; el < 89; el += 5) { const n = Math.round(48 * Math.cos(el * Math.PI / 180)); for (let i = 0; i < n; i++) ghost.push({ az: i / n * TAU, el: el * Math.PI / 180 }); }
+      for (let el = 27; el < 89; el += 5) { const n = Math.round(48 * Math.cos(el * D2R)); for (let i = 0; i < n; i++) ghost.push({ az: i / n * TAU, el: el * D2R }); }
     }
   }
-  function resize() {
-    dpr = devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; if (!W || !H) return false;
-    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); flat = null; }
-    return true;
+  // суцільні ділянки перешкод → безперервні силуети з «кронами»
+  function makeRuns(list) {
+    const tb = new Float32Array(NB); list.forEach(o => tb[o.b] = o.top);
+    const runs = []; let start = -1;
+    for (let i = 0; i <= NB; i++) { const on = i < NB && tb[i] > 0;
+      if (on && start < 0) start = i; if (!on && start >= 0) { runs.push({ b0: start, b1: i }); start = -1; } }
+    if (runs.length > 1 && runs[0].b0 === 0 && runs[runs.length - 1].b1 === NB) { const l = runs.pop(); runs[0].b0 = l.b0 - NB; }
+    runs.forEach(r => { r.tops = []; for (let b = r.b0; b < r.b1; b++) r.tops.push(tb[(b + NB) % NB]); });
+    return runs;
   }
-  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-  const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
-  const compass = az => ['Пн', 'Пн-Сх', 'Сх', 'Пд-Сх', 'Пд', 'Пд-Зх', 'Зх', 'Пн-Зх'][Math.round(((az % TAU) + TAU) % TAU / (TAU / 8)) % 8];
-
-  function drawStars(t, shift) {
-    const c = ctx;
-    stars.forEach(s => {
-      const x = ((s.az + shift) % TAU + TAU) % TAU / TAU * W, y = s.y * H * .62;
-      const a = (.25 + .35 * Math.sin(t * s.sp + s.tw) ** 2) * (1 - s.y * .7);
-      c.fillStyle = `rgba(220,230,255,${a})`; c.fillRect(x, y, s.s, s.s);
+  function obstPolys(Pf, bottomEl, split) {
+    const out = [];
+    obst.forEach(r => {
+      const a0 = r.b0 / NB * TAU, a1 = r.b1 / NB * TAU, n = Math.max(3, Math.round((a1 - a0) / D2R)), cols = [];
+      for (let i = 0; i <= n; i++) {
+        const az = a0 + (a1 - a0) * i / n, f = (az / TAU * NB) - r.b0 - .5, k = clamp(Math.floor(f), 0, r.tops.length - 1), k2 = clamp(k + 1, 0, r.tops.length - 1), w = clamp(f - k, 0, 1);
+        let base = r.tops[k] * (1 - w) + r.tops[k2] * w;
+        const edge = Math.min(i, n - i) / 2; if (edge < 1) base = bottomEl + (base - bottomEl) * (.55 + .45 * edge);   // краї групи нижчі
+        const crown = 3.2 * D2R * (.6 * Math.abs(Math.sin(az * 29 + 1.3)) + .4 * Math.abs(Math.sin(az * 71 + .4)));
+        const el = Math.min(Math.PI / 2 - .04, base - 1.5 * D2R + crown);
+        cols.push({ az, el, front: split ? Pf(az, bottomEl).d > -0.02 : true });
+      }
+      let g = [cols[0]];
+      for (let i = 1; i < cols.length; i++) { g.push(cols[i]); if (cols[i].front !== cols[i - 1].front || i === cols.length - 1) { out.push({ cols: g, front: cols[i - 1].front }); g = [cols[i]]; } }
+    });
+    return out;
+  }
+  function fillObst(c, Pf, polys, bottomEl, front, col, alpha, snow) {
+    polys.forEach(pg => { if (pg.front !== front) return;
+      const top = pg.cols.map(q => Pf(q.az, q.el)), bot = pg.cols.map(q => Pf(q.az, bottomEl));
+      c.fillStyle = rgba(col, alpha); c.beginPath(); top.forEach((p, i) => i ? c.lineTo(p.sx, p.sy) : c.moveTo(p.sx, p.sy)); for (let i = bot.length - 1; i >= 0; i--) c.lineTo(bot[i].sx, bot[i].sy); c.closePath(); c.fill();
+      c.lineWidth = 1; c.strokeStyle = rgba(RED, front ? .55 : .32); c.beginPath(); top.forEach((p, i) => i ? c.lineTo(p.sx, p.sy) : c.moveTo(p.sx, p.sy)); c.stroke();
+      if (snow) { c.strokeStyle = `rgba(235,240,250,${front ? .45 : .28})`; c.lineWidth = 1.6; c.beginPath(); top.forEach((p, i) => i ? c.lineTo(p.sx, p.sy + 1.2) : c.moveTo(p.sx, p.sy + 1.2)); c.stroke(); }
     });
   }
-  function satPos(s, t) {
-    const ph = ((t * s.speed + s.ph) % 1 + 1) % 1, u = ph * Math.PI;
-    return { el: Math.sin(u) * (1.22 - Math.abs(s.tilt) * .4), az: s.az0 + (ph - .5) * 2.3 + s.tilt * .3 };
+  function resize() {
+    dpr = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; if (!W || !H) return false;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); flat = null; groundC = null; }
+    return true;
+  }
+
+  // ---------- земля за порою року ----------
+  let groundC = null, groundKey = '';
+  function bakeGround(R, season) {
+    const S = Math.ceil(R * 2.5), o = document.createElement('canvas'); o.width = o.height = Math.ceil(S * dpr);
+    const c = o.getContext('2d'); c.scale(dpr, dpr); const m = S / 2;
+    const base = [[150, 162, 178], [44, 70, 38], [40, 66, 34], [74, 60, 36]][season];   // зима, весна, літо, осінь
+    const spk = [[[210, 220, 235], [120, 135, 155]], [[70, 110, 56], [230, 220, 120], [240, 170, 200]], [[62, 98, 48], [30, 48, 26]], [[150, 90, 40], [190, 130, 50], [60, 48, 30]]][season];
+    const g = c.createRadialGradient(m, m, 0, m, m, m); g.addColorStop(0, rgba(base, 1)); g.addColorStop(1, rgba(mix(base, [0, 0, 0], .35), 1));
+    c.fillStyle = g; c.beginPath(); c.arc(m, m, m, 0, TAU); c.fill();
+    let sd = 99; const r2 = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < S * S / 9; i++) { const a = r2() * TAU, rr = Math.sqrt(r2()) * m, x = m + Math.cos(a) * rr, y = m + Math.sin(a) * rr, col = spk[Math.floor(r2() * spk.length)];
+      c.fillStyle = rgba(col, .25 + r2() * .45); const z = season === 1 && col === spk[1] ? 1.3 : .6 + r2() * 1.2; c.fillRect(x, y, z, season === 2 ? z * 2.2 : z); }
+    // плавний край, щоб земля зливалась з фоном
+    c.globalCompositeOperation = 'destination-in';
+    const f = c.createRadialGradient(m, m, m * .62, m, m, m); f.addColorStop(0, 'rgba(0,0,0,1)'); f.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = f; c.fillRect(0, 0, S, S);
+    return o;
+  }
+
+  // ---------- 3D-тарілка Starlink ----------
+  const DA = .23, DB = .148, DT = .028, DRAD = .04;   // половини ширини/висоти панелі (пропорції 594×383 мм), товщина, радіус кутів
+  const OUT = (() => { const p = []; [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]].forEach(([sx, sy, q]) => {
+    for (let k = 0; k <= 5; k++) { const a = q * Math.PI / 2 + k / 5 * Math.PI / 2; p.push([sx * (DA - DRAD) + Math.cos(a) * DRAD, sy * (DB - DRAD) + Math.sin(a) * DRAD]); } }); return p; })();
+  let dTilt = 64 * D2R, dH = .27;   // нахил нормалі (на північ) і висота центру; плавно змінюються при складанні
+  function dishFrame() {
+    const th = dTilt;   // тарілка дивиться на північ
+    const n = [0, Math.cos(th), Math.sin(th)], u = [1, 0, 0], v = [0, -Math.sin(th), Math.cos(th)], C = [0, -.02, dH];
+    return { n, u, v, C };
+  }
+  const add3 = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+  const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  function lightDir(A) {
+    if (A.sun.el > 0) { const ce = Math.cos(A.sun.el); return [Math.sin(A.sun.az) * ce, Math.cos(A.sun.az) * ce, Math.sin(A.sun.el)]; }
+    if (A.moon.el > 0) { const ce = Math.cos(A.moon.el); return [Math.sin(A.moon.az) * ce, Math.cos(A.moon.az) * ce, Math.sin(A.moon.el)]; }
+    return [-.35, -.3, .89];
+  }
+  function drawDish3D(c, PW, V, A, sc) {
+    const F = dishFrame(), L = lightDir(A), lumK = .45 + .55 * Math.max(A.day, A.moon.el > 0 ? .35 * A.moon.k : 0);
+    const front = F.n, frontVis = dot3(front, V) > 0;
+    const shade = (nrm, base, amb) => { const k = (amb + (1 - amb) * Math.max(0, dot3(nrm, L))) * (.55 + .45 * lumK); return rgba(base.map(x => x * k), 1); };
+    const fp = OUT.map(([a, b]) => add3(add3(F.C, F.u, a), F.v, b)), bp = fp.map(p => add3(p, F.n, -DT));
+    const fs = fp.map(PW), bs = bp.map(PW);
+    const poly = (arr) => { c.beginPath(); arr.forEach((p, i) => i ? c.lineTo(p.sx, p.sy) : c.moveTo(p.sx, p.sy)); c.closePath(); };
+    // тінь на землі від Сонця
+    if (A.sun.el > 3 * D2R) {
+      const sh = fp.map(p => { const k = p[2] / L[2]; return PW([p[0] - L[0] * k, p[1] - L[1] * k, 0]); });
+      c.fillStyle = `rgba(0,0,0,${(.38 * A.day).toFixed(2)})`; poly(sh); c.fill();
+      const mt = add3(F.C, F.n, -DT - .015), k2 = mt[2] / L[2], ms = PW([mt[0] - L[0] * k2, mt[1] - L[1] * k2, 0]), m0 = PW([0, 0, 0]);
+      c.strokeStyle = c.fillStyle; c.lineWidth = Math.max(1.5, sc * .022); c.beginPath(); c.moveTo(m0.sx, m0.sy); c.lineTo(ms.sx, ms.sy); c.stroke();
+    }
+    // опора: хрестовина з ніжками, контактна тінь
+    const g0 = PW([0, 0, 0]);
+    c.fillStyle = 'rgba(0,0,0,.45)'; c.beginPath(); c.ellipse(g0.sx, g0.sy, sc * .1, sc * .1 * V.st, 0, 0, TAU); c.fill();
+    c.lineCap = 'round';
+    [45, 135, 225, 315].forEach(dg => { const a = dg * D2R + .2, e = PW([Math.sin(a) * .085, Math.cos(a) * .085, 0]), m = PW([Math.sin(a) * .02, Math.cos(a) * .02, .012]);
+      c.strokeStyle = '#1c1f24'; c.lineWidth = Math.max(2, sc * .016); c.beginPath(); c.moveTo(m.sx, m.sy); c.lineTo(e.sx, e.sy); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1; c.beginPath(); c.moveTo(m.sx, m.sy - 1); c.lineTo(e.sx, e.sy - 1); c.stroke(); });
+    // кабель
+    const k0 = PW([.008, -.01, .01]), k1 = PW([.07, -.12, 0]), k2 = PW([.2, -.16, 0]), k3 = PW([.34, -.3, 0]);
+    c.strokeStyle = '#0b0c0e'; c.lineWidth = Math.max(1.2, sc * .009); c.beginPath(); c.moveTo(k0.sx, k0.sy); c.bezierCurveTo(k1.sx, k1.sy, k2.sx, k2.sy, k3.sx, k3.sy); c.stroke();
+    const mast = () => {   // щогла: циліндр із затіненням
+      const top = add3(F.C, F.n, -DT - .012), a = PW([0, 0, .006]), b = PW(top), dx = b.sx - a.sx, dy = b.sy - a.sy, l = Math.hypot(dx, dy) || 1, w = Math.max(3, sc * .028);
+      const nx = -dy / l * w / 2, ny = dx / l * w / 2, gr = c.createLinearGradient(a.sx - nx, a.sy - ny, a.sx + nx, a.sy + ny);
+      const lit = .6 + .4 * Math.max(0, L[0] * Math.cos(rot) + L[1] * Math.sin(rot));
+      gr.addColorStop(0, rgba([70, 75, 84].map(x => x * lit * (.55 + .45 * lumK)), 1)); gr.addColorStop(.45, rgba([200, 205, 212].map(x => x * lit * (.55 + .45 * lumK)), 1)); gr.addColorStop(1, rgba([45, 48, 54], 1));
+      c.fillStyle = gr; c.beginPath(); c.moveTo(a.sx - nx, a.sy - ny); c.lineTo(b.sx - nx, b.sy - ny); c.lineTo(b.sx + nx, b.sy + ny); c.lineTo(a.sx + nx, a.sy + ny); c.closePath(); c.fill();
+      // вузол мотора під панеллю
+      const mo = PW(add3(F.C, F.n, -DT - .03)); c.fillStyle = shade([0, 0, 1], [80, 86, 95], .5); c.beginPath(); c.ellipse(mo.sx, mo.sy, w * .95, w * .7, 0, 0, TAU); c.fill();
+    };
+    const slab = () => {
+      // задня сторона: темна, з ребрами і кронштейном
+      if (!frontVis) {
+        c.fillStyle = shade(F.n.map(x => -x), [68, 73, 80], .45); poly(bs); c.fill();
+        c.save(); poly(bs); c.clip(); c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 1;
+        for (let i = -4; i <= 4; i++) { const a = PW(add3(add3(F.C, F.v, i * .022), F.n, -DT)), p1 = PW(add3(add3(add3(F.C, F.v, i * .022), F.u, DA), F.n, -DT)), p2 = PW(add3(add3(add3(F.C, F.v, i * .022), F.u, -DA), F.n, -DT)); void a;
+          c.beginPath(); c.moveTo(p1.sx, p1.sy); c.lineTo(p2.sx, p2.sy); c.stroke(); }
+        const br = [[-.05, -.035], [.05, -.035], [.05, .035], [-.05, .035]].map(([x, y]) => PW(add3(add3(add3(F.C, F.u, x), F.v, y), F.n, -DT - .002)));
+        c.fillStyle = 'rgba(30,33,38,.9)'; poly(br); c.fill(); c.restore();
+      }
+      // торці
+      for (let i = 0; i < OUT.length; i++) {
+        const j = (i + 1) % OUT.length, ex = OUT[j][0] - OUT[i][0], ey = OUT[j][1] - OUT[i][1];
+        const m = add3(add3([0, 0, 0], F.u, ey), F.v, -ex), ml = Math.hypot(...m) || 1, mn = m.map(x => x / ml);
+        if (dot3(mn, V) <= 0) continue;
+        c.fillStyle = shade(mn, [186, 192, 200], .62); c.beginPath(); c.moveTo(fs[i].sx, fs[i].sy); c.lineTo(fs[j].sx, fs[j].sy); c.lineTo(bs[j].sx, bs[j].sy); c.lineTo(bs[i].sx, bs[i].sy); c.closePath(); c.fill();
+      }
+      // лицьова сторона: матово-біла, з фаскою і м'яким відблиском
+      if (frontVis) {
+        c.fillStyle = shade(F.n, [244, 246, 248], .8); poly(fs); c.fill();
+        const tl = PW(add3(add3(F.C, F.u, -DA), F.v, DB)), brp = PW(add3(add3(F.C, F.u, DA), F.v, -DB));
+        const sp = c.createLinearGradient(tl.sx, tl.sy, brp.sx, brp.sy); const sk = .1 + .22 * Math.max(0, dot3(F.n, L)) * (.4 + .6 * A.day);
+        sp.addColorStop(0, `rgba(255,255,255,${sk.toFixed(2)})`); sp.addColorStop(.45, 'rgba(255,255,255,0)'); sp.addColorStop(1, 'rgba(0,10,30,.12)');
+        c.fillStyle = sp; poly(fs); c.fill();
+        const inset = OUT.map(([a, b]) => PW(add3(add3(F.C, F.u, a * .93), F.v, b * .9)));
+        c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1; poly(inset); c.stroke();
+        c.strokeStyle = 'rgba(70,78,90,.5)'; c.lineWidth = 1; poly(fs); c.stroke();
+        // небесно-блакитний відсвіт неба на білій панелі
+        c.fillStyle = rgba(A.top, .08 + .1 * A.night); poly(fs); c.fill();
+      } else { c.strokeStyle = 'rgba(0,0,0,.4)'; poly(bs); c.stroke(); }
+    };
+    if (frontVis) { mast(); slab(); } else { slab(); mast(); }
+    return PW(add3(F.C, F.n, .002));
+  }
+
+  // ---------- супутник: корпус і сонячна панель ----------
+  function drawSatSprite(c, x, y, ang, sc, a, act, glint, two) {
+    c.save(); c.translate(x, y); c.rotate(ang); c.globalAlpha = a;
+    const L = 7.5 * sc, w = 2.4 * sc;
+    const wing = (dir) => { c.fillStyle = '#1b3768'; c.fillRect(dir > 0 ? 1.6 * sc : -1.6 * sc - L, -w / 2, L, w);
+      c.strokeStyle = 'rgba(150,190,255,.45)'; c.lineWidth = .5; for (let i = 1; i < 5; i++) { const xx = (dir > 0 ? 1.6 * sc : -1.6 * sc - L) + L * i / 5; c.beginPath(); c.moveTo(xx, -w / 2); c.lineTo(xx, w / 2); c.stroke(); }
+      c.strokeStyle = 'rgba(200,220,255,.6)'; c.strokeRect(dir > 0 ? 1.6 * sc : -1.6 * sc - L, -w / 2, L, w); };
+    wing(1); if (two) wing(-1);
+    c.fillStyle = act ? '#ffffff' : '#d9dde3'; c.fillRect(-1.6 * sc, -1.1 * sc, 3.2 * sc, 2.2 * sc);
+    c.restore();
+    if (glint > 0) { c.save(); c.globalCompositeOperation = 'lighter'; const r = 10 * sc * glint; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(255,255,255,${(.9 * glint * a).toFixed(2)})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.restore(); }
+  }
+  function drawSats(c, t, Pf, mE, dishPt) {
+    const tS = (performance.now() - t0) / 1000 * SPEED;
+    let actPt = null, actBlocked = false;
+    vis.forEach(q => {
+      if (q.el < mE - 3 * D2R) return;
+      const p = Pf(q.az, Math.max(q.el, mE)), act = q.s === active;
+      // слід орбіти (минуле) і короткий прогноз (майбутнє)
+      const tr = []; for (let k = 6; k >= 0; k--) { const o = satTopo(q.s, tS - k * 4); if (o) tr.push(Pf(o.az, Math.max(o.el, mE))); }
+      for (let i = 1; i < tr.length; i++) { c.strokeStyle = act ? `rgba(200,225,255,${(.1 + .45 * i / tr.length).toFixed(2)})` : `rgba(230,236,245,${((.03 + .1 * i / tr.length) * (p.d < -.05 ? .5 : 1)).toFixed(3)})`; c.lineWidth = act ? 1.6 : 1; c.beginPath(); c.moveTo(tr[i - 1].sx, tr[i - 1].sy); c.lineTo(tr[i].sx, tr[i].sy); c.stroke(); }
+      if (act || mode === 'flat') { const nx = satTopo(q.s, tS + 30); if (nx && nx.el > mE) { const fp2 = Pf(nx.az, nx.el); c.setLineDash([2, 4]); c.strokeStyle = act ? 'rgba(91,155,255,.5)' : 'rgba(230,236,245,.12)'; c.beginPath(); c.moveTo(p.sx, p.sy); c.lineTo(fp2.sx, fp2.sy); c.stroke(); c.setLineDash([]); } }
+      const prev = tr.length > 1 ? tr[tr.length - 2] : p, ang = Math.atan2(p.sy - prev.sy, p.sx - prev.sx) + Math.PI / 2;
+      const depth = mode === 'dome' ? (p.d + 1) / 2 : .8, sc = (.42 + .38 * depth) * (W < 600 ? .8 : 1) * (act ? 1.6 : 1);
+      const blocked = blockedAt(q.az, q.el), lowA = q.el < mE ? .35 : 1;
+      const gl = reduce ? 0 : Math.max(0, (Math.sin(t * .9 + q.s.gl) - .985) / .015);
+      drawSatSprite(c, p.sx, p.sy, ang, sc, (p.d < -.05 ? .45 : act ? 1 : .8) * lowA, act, gl, q.s.two);
+      if (blocked && q.el >= mE) { c.strokeStyle = rgba(RED, .6); c.lineWidth = 1; c.beginPath(); c.arc(p.sx, p.sy, 6 * sc, 0, TAU); c.stroke(); }
+      objs.push({ sx: p.sx, sy: p.sy, txt: `${act ? 'Ваш супутник зараз' : 'Супутник Starlink'} · ${Math.round(q.el / D2R)}° над горизонтом · ${Math.round(q.rng)} км${blocked ? ' · закритий перешкодою' : ''}`, red: blocked });
+      if (act) { actPt = p; actBlocked = blocked; }
+    });
+    if (actPt && live.online && !live.stowed) {
+      drawLink(t, actPt, dishPt, actBlocked || live.obstructed);
+      const fa = (performance.now() - flashT) / 700;   // спалах при перемиканні
+      if (fa < 1) { c.strokeStyle = `rgba(200,225,255,${(1 - fa).toFixed(2)})`; c.lineWidth = 2; c.beginPath(); c.arc(actPt.sx, actPt.sy, 6 + fa * 26, 0, TAU); c.stroke(); }
+    }
   }
 
   // ---------- живий канал: частинки даних (кількість і швидкість — від справжньої швидкості) ----------
+  const packets = [];
   function drawLink(t, from, to, blocked) {
-    const c = ctx, dx = to.sx - from.sx, dy = to.sy - from.sy, len = Math.hypot(dx, dy) || 1;
+    const c = ctx, dx = to.sx - from.sx, dy = to.sy - from.sy, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
     const col = blocked ? RED : BLUE;
-    const g = c.createLinearGradient(from.sx, from.sy, to.sx, to.sy);
-    g.addColorStop(0, rgba(col, .06)); g.addColorStop(.5, rgba(col, blocked ? .35 : .24)); g.addColorStop(1, rgba(col, .06));
-    c.strokeStyle = g; c.lineWidth = blocked ? 1.2 : 3; c.beginPath(); c.moveTo(from.sx, from.sy); c.lineTo(to.sx, to.sy); c.stroke();
+    // промінь фазованої решітки: вузький біля супутника, ширший біля тарілки
+    const wb = Math.max(4, Math.min(W, H) * .018), g = c.createLinearGradient(from.sx, from.sy, to.sx, to.sy);
+    g.addColorStop(0, rgba(col, .04)); g.addColorStop(.7, rgba(col, blocked ? .2 : .16)); g.addColorStop(1, rgba(col, blocked ? .3 : .26));
+    c.fillStyle = g; c.beginPath(); c.moveTo(from.sx + nx, from.sy + ny); c.lineTo(to.sx + nx * wb, to.sy + ny * wb); c.lineTo(to.sx - nx * wb, to.sy - ny * wb); c.lineTo(from.sx - nx, from.sy - ny); c.closePath(); c.fill();
     if (blocked) {
       c.setLineDash([2, 7]); c.lineDashOffset = -t * 40; c.strokeStyle = rgba(RED, .8); c.lineWidth = 1.4;
       c.beginPath(); c.moveTo(from.sx, from.sy); c.lineTo(to.sx, to.sy); c.stroke(); c.setLineDash([]); packets.length = 0; return;
@@ -539,100 +786,164 @@ const SKY = (() => {
     if (reduce) return;
     const wantDown = Math.min(46, 3 + live.down * 1.1), wantUp = Math.min(22, 2 + live.up * 2.2);
     let nd = 0; packets.forEach(p => { if (p.dir > 0) nd++; }); const nu = packets.length - nd;
-    if (nd < wantDown && Math.random() < .5) packets.push({ dir: 1, p: 0, v: .35 + Math.min(1.4, live.down / 40), j: (Math.random() - .5) * 3 });
-    if (nu < wantUp && Math.random() < .25) packets.push({ dir: -1, p: 0, v: .3 + Math.min(1, live.up / 10), j: (Math.random() - .5) * 3 });
+    if (nd < wantDown && Math.random() < .5) packets.push({ dir: 1, p: 0, v: .35 + Math.min(1.4, live.down / 40), j: (Math.random() - .5) * 2 });
+    if (nu < wantUp && Math.random() < .25) packets.push({ dir: -1, p: 0, v: .3 + Math.min(1, live.up / 10), j: (Math.random() - .5) * 2 });
     c.globalCompositeOperation = 'lighter';
     for (let i = packets.length - 1; i >= 0; i--) {
       const k = packets[i]; k.p += k.v / 60; if (k.p >= 1) { packets.splice(i, 1); continue; }
-      const f = k.dir > 0 ? k.p : 1 - k.p;   // завантаження: від супутника до тарілки
-      const x = from.sx + dx * f - k.j * dy / len, y = from.sy + dy * f + k.j * dx / len;
+      const f = k.dir > 0 ? k.p : 1 - k.p, spread = k.j * (1 + f * wb * .4);
+      const x = from.sx + dx * f + nx * spread, y = from.sy + dy * f + ny * spread;
       const cc = k.dir > 0 ? BLUE : GREEN, a = Math.sin(k.p * Math.PI);
       c.fillStyle = rgba(cc, .18 * a); c.beginPath(); c.arc(x, y, 4.5, 0, TAU); c.fill();
       c.fillStyle = rgba(cc, .95 * a); c.beginPath(); c.arc(x, y, 1.6, 0, TAU); c.fill();
     }
     c.globalCompositeOperation = 'source-over';
   }
-  function drawSats(t, P, dish, minEl) {
-    if (!(map && map.rows)) return;
-    const c = ctx; let best = null;
-    sats.forEach(s => {
-      const { az, el } = satPos(s, t);
-      if (el < minEl * .55) { s.trail = []; return; }
-      const p = P(az, el, 1.06); s.trail.push(p); if (s.trail.length > (s.train ? 10 : 24)) s.trail.shift();
-      for (let i = 1; i < s.trail.length; i++) { c.strokeStyle = `rgba(242,244,245,${.22 * i / s.trail.length})`; c.lineWidth = 1.2; c.beginPath(); c.moveTo(s.trail[i - 1].sx, s.trail[i - 1].sy); c.lineTo(s.trail[i].sx, s.trail[i].sy); c.stroke(); }
-      const v = cellAt(((az % TAU) + TAU) % TAU, el), blocked = v >= 0 && v < .5;
-      c.globalAlpha = p.d < -0.1 ? .45 : 1;
-      c.fillStyle = blocked ? '#ff9a9a' : '#f2f4f5';
-      c.fillRect(p.sx - 5, p.sy - .8, 10, 1.6); c.fillRect(p.sx - 1.4, p.sy - 2.2, 2.8, 4.4);
-      c.globalAlpha = 1;
-      if (el >= minEl && p.d > -0.1 && (!best || el > best.el)) best = { el, p, blocked };
-    });
-    if (live.online && !live.stowed && best) drawLink(t, best.p, dish, best.blocked || live.obstructed);
-  }
   function pingPulse(t, ring) {
     if (reduce || !live.online) return;
     const period = Math.max(.9, Math.min(3, (live.ping || 40) / 22));
-    for (let k = 0; k < 3; k++) { const ph = (t / period + k / 3) % 1; ring(ph, (1 - ph) * .35); }
+    for (let k = 0; k < 3; k++) { const ph = (t / period + k / 3) % 1; ring(ph, (1 - ph) * .3); }
+  }
+  function drawBgStars(t, shift, A) {
+    const c = ctx, k = .35 + .65 * A.night;
+    bgStars.forEach(s => {
+      const x = ((s.az + shift) % TAU + TAU) % TAU / TAU * W, y = s.y * H * .62;
+      const a = (.25 + .35 * Math.sin(t * s.sp + s.tw) ** 2) * (1 - s.y * .7) * k;
+      c.fillStyle = `rgba(220,230,255,${a.toFixed(3)})`; c.fillRect(x, y, s.s, s.s);
+    });
+  }
+  function drawSunMoon(c, A, Pf, mE, which, ds) {
+    const { sun, moon } = A, out = [];
+    if (sun.el > -1 * D2R) out.push(['sun', sun]); if (moon.el > -1 * D2R) out.push(['moon', moon]);
+    out.forEach(([k, o]) => {
+      const p = Pf(o.az, Math.max(o.el, mE)); if (which !== null && (p.d < -.05) !== which) return;
+      const a = p.d < -.05 ? .55 : 1, r = (k === 'sun' ? 6.5 : 5.5) * ds;
+      if (k === 'sun') {
+        c.save(); c.globalCompositeOperation = 'lighter';
+        const g = c.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, r * 7); g.addColorStop(0, `rgba(255,236,180,${.55 * a})`); g.addColorStop(.25, `rgba(255,200,120,${.18 * a})`); g.addColorStop(1, 'rgba(255,190,110,0)');
+        c.fillStyle = g; c.beginPath(); c.arc(p.sx, p.sy, r * 7, 0, TAU); c.fill(); c.restore();
+        c.fillStyle = `rgba(255,248,225,${a})`; c.beginPath(); c.arc(p.sx, p.sy, r, 0, TAU); c.fill();
+        objs.push({ sx: p.sx, sy: p.sy, txt: `Сонце · ${Math.round(o.el / D2R)}° над горизонтом, ${compass(o.az)}` });
+      } else {
+        c.save(); c.globalAlpha = a; c.globalCompositeOperation = 'lighter';
+        const g = c.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, r * 4); g.addColorStop(0, `rgba(220,225,240,${.25 * o.k})`); g.addColorStop(1, 'rgba(220,225,240,0)'); c.fillStyle = g; c.beginPath(); c.arc(p.sx, p.sy, r * 4, 0, TAU); c.fill();
+        c.globalCompositeOperation = 'source-over';
+        c.fillStyle = 'rgba(42,46,56,.95)'; c.beginPath(); c.arc(p.sx, p.sy, r, 0, TAU); c.fill();
+        c.translate(p.sx, p.sy); if (!o.waxing) c.scale(-1, 1);
+        const ex = r * Math.abs(1 - 2 * o.k); c.beginPath(); c.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, false);
+        if (o.k < .5) c.ellipse(0, 0, ex, r, 0, Math.PI / 2, -Math.PI / 2, true); else c.ellipse(0, 0, ex, r, 0, Math.PI / 2, Math.PI * 1.5, false);
+        c.fillStyle = '#ece8dc'; c.fill(); c.restore();
+        objs.push({ sx: p.sx, sy: p.sy, txt: `Місяць · освітлено ${Math.round(o.k * 100)}% · ${Math.round(o.el / D2R)}° над горизонтом` });
+      }
+    });
+  }
+  function treeColor(A) { const day = [[44, 58, 50], [24, 46, 26], [22, 42, 24], [58, 40, 22]][A.season]; return mix(day, [6, 8, 10], .55 + .4 * A.night * (1 - A.day)); }
+  function drawHud(A, mE) {
+    const c = ctx, small = W < 600, f = small ? 11 : 12; c.font = `500 ${f}px Onest, system-ui`; c.textBaseline = 'middle';
+    const n = vis.filter(v => v.el >= mE).length, hi = Math.ceil(handoffIn());
+    const y = H - (small ? 12 : 18), x = small ? 12 : 20;
+    c.textAlign = 'left'; c.fillStyle = 'rgba(242,244,245,.62)';
+    c.fillText(`Супутників над вами: ${n}`, x, y - f * 1.5);
+    // кільце відліку до перемикання
+    const pr = 1 - handoffIn() / 15; c.strokeStyle = 'rgba(242,244,245,.15)'; c.lineWidth = 2; c.beginPath(); c.arc(x + 5, y, 5, 0, TAU); c.stroke();
+    c.strokeStyle = rgba(BLUE, .9); c.beginPath(); c.arc(x + 5, y, 5, -Math.PI / 2, -Math.PI / 2 + pr * TAU); c.stroke();
+    c.fillText(`Перемикання супутника через ${hi} с`, x + 16, y);
+    c.textAlign = 'right';
+    const s = A.sun, m = A.moon;
+    const t1 = s.el > 0 ? `Сонце ${Math.round(s.el / D2R)}° · ${compass(s.az)}` : `Сонце під горизонтом`;
+    const t2 = m.el > 0 ? `Місяць ${Math.round(m.k * 100)}% · ${compass(m.az)}` : `Місяць ${Math.round(m.k * 100)}% · не зійшов`;
+    c.fillText(t1, W - x, y - f * 1.5); c.fillText(t2, W - x, y);
   }
 
   // ---------- купол ----------
-  const DF = new Path2D('M-52 -30 Q-58 -29 -57 -23 L-49 26 Q-48 32 -42 31 L50 14 Q56 13 55 7 L47 -42 Q46 -48 40 -47 Z');
-  const DE = new Path2D('M-49 26 Q-48 32 -42 31 L50 14 Q56 13 55 7 L56 12 Q57 18 51 19 L-41 36 Q-47 37 -48 31 Z');
-  function drawDome(t) {
-    const c = ctx, tilt = 0.4, ct = Math.cos(tilt), st = Math.sin(tilt);
-    const R = Math.min(W * (W < 600 ? 0.44 : 0.36), (H - 50) / (ct + st)), cx = W / 2, cy = (H - R * (ct + st)) / 2 + R * ct + 4;
-    const mE = (map && map.minEl || 25) * Math.PI / 180;
-    // для краси купол «стоїть» на землі: найнижча видима висота малюється на горизонті
+  function drawDome(t, A) {
+    const c = ctx, tilt = 0.4, ct = Math.cos(tilt), st = Math.sin(tilt), small = W < 600;
+    const R = Math.min(W * (small ? 0.44 : 0.36), (H - (small ? 70 : 90)) / (ct + st)), cx = W / 2, cy = (H - (small ? 34 : 44) - R * (ct + st)) / 2 + R * ct + 6;
+    const mE = (map && map.minEl || 25) * D2R;
     const P = (az, el0, k = 1) => { const el = Math.max(0, (el0 - mE) / (Math.PI / 2 - mE)) * Math.PI / 2, ce = Math.cos(el),
       x = Math.sin(az + rot) * ce * k, z = Math.cos(az + rot) * ce * k, y = Math.sin(el) * k;
       return { sx: cx + R * x, sy: cy - R * (y * ct - z * st), d: z * ct + y * st }; };
-    drawStars(t, -rot * .35);
+    const PW = p => { const x = p[0] * Math.cos(rot) + p[1] * Math.sin(rot), z = p[1] * Math.cos(rot) - p[0] * Math.sin(rot), y = p[2];
+      return { sx: cx + R * x, sy: cy - R * (y * ct - z * st), d: z * ct + y * st }; };
+    // напрям до глядача у координатах «схід-північ-верх»
+    const V = [-Math.sin(rot) * ct, Math.cos(rot) * ct, st]; V.st = st;
+    drawBgStars(t, -rot * .35, A);
     const tone = !live.online ? RED : BLUE;
-    c.save(); c.translate(cx, cy); c.scale(1, st);
-    const fg = c.createRadialGradient(0, 0, 0, 0, 0, R * 1.15); fg.addColorStop(0, rgba(tone, .2)); fg.addColorStop(.7, rgba(tone, .05)); fg.addColorStop(1, rgba(tone, 0));
-    c.fillStyle = fg; c.beginPath(); c.arc(0, 0, R * 1.15, 0, TAU); c.fill(); c.restore();
+    // земля
+    const key = A.season + '|' + Math.round(R);
+    if (!groundC || groundKey !== key) { groundC = bakeGround(R, A.season); groundKey = key; }
+    const gs = groundC.width / dpr;
+    c.save(); c.translate(cx, cy); c.scale(1, st); c.rotate(-rot);
+    c.globalAlpha = .35 + .65 * Math.max(A.day, .25); c.drawImage(groundC, -gs / 2, -gs / 2, gs, gs); c.globalAlpha = 1;
+    c.fillStyle = `rgba(4,6,14,${(.55 * A.night).toFixed(2)})`; c.beginPath(); c.arc(0, 0, gs / 2, 0, TAU); c.fill();
+    c.restore();
+    // скляний купол із кольором справжнього неба
+    c.save(); c.beginPath(); c.arc(cx, cy, R, Math.PI, TAU); c.ellipse(cx, cy, R, R * st, 0, 0, Math.PI); c.closePath(); c.clip();
+    const sg = c.createLinearGradient(0, cy - R, 0, cy + R * st);
+    sg.addColorStop(0, rgba(A.top, .62)); sg.addColorStop(R / (R + R * st) * .92, rgba(A.hor, .5)); sg.addColorStop(1, rgba(A.hor, .12));
+    c.fillStyle = sg; c.fillRect(cx - R, cy - R, 2 * R, R + R * st);
+    if (A.ga > .02 && A.sun.el > -14 * D2R) { const sp = P(A.sun.az, Math.max(A.sun.el, mE)); const gg = c.createRadialGradient(sp.sx, sp.sy, 0, sp.sx, sp.sy, R * 1.1);
+      gg.addColorStop(0, rgba(A.glow, A.ga)); gg.addColorStop(1, rgba(A.glow, 0)); c.fillStyle = gg; c.fillRect(cx - R, cy - R, 2 * R, R + R * st); }
+    const rim = c.createRadialGradient(cx, cy, R * .72, cx, cy, R); rim.addColorStop(0, 'rgba(180,210,255,0)'); rim.addColorStop(1, `rgba(180,210,255,${.16 + .1 * A.night})`);
+    c.fillStyle = rim; c.fillRect(cx - R, cy - R, 2 * R, R + R * st);
+    // зорі на куполі (вночі)
+    if (A.night > .02) cat.forEach(s => { const h = eq2hor(s.ra, s.dec, A.lst); if (h.el < mE) return; const p = P(h.az, h.el);
+      const a = A.night * s.b * (.6 + .4 * Math.sin(t * 1.3 + s.tw)) * (p.d < 0 ? .5 : 1); c.fillStyle = `rgba(235,240,255,${a.toFixed(3)})`; c.fillRect(p.sx, p.sy, s.s, s.s); });
+    c.restore();
+    c.strokeStyle = `rgba(200,220,255,${.18 + .1 * A.night})`; c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, R, Math.PI, TAU); c.stroke();
     pingPulse(t, (ph, a) => { c.strokeStyle = rgba(tone, a); c.lineWidth = 1.2; c.beginPath(); c.ellipse(cx, cy, R * ph * 1.05, R * st * ph * 1.05, 0, 0, TAU); c.stroke(); });
     [[mE, .22], [mE + (Math.PI / 2 - mE) / 3, .06], [mE + (Math.PI / 2 - mE) * 2 / 3, .05]].forEach(([el, a]) => {
       c.strokeStyle = `rgba(242,244,245,${a})`; c.lineWidth = 1; c.beginPath();
       for (let i = 0; i <= 96; i++) { const p = P(i / 96 * TAU, el); i ? c.lineTo(p.sx, p.sy) : c.moveTo(p.sx, p.sy); } c.stroke(); });
-    c.font = '600 12px Onest, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    [['Пн', 0], ['Сх', Math.PI / 2], ['Пд', Math.PI], ['Зх', Math.PI * 1.5]].forEach(([l, az]) => { const p = P(az, mE, 1.14);
-      c.fillStyle = `rgba(242,244,245,${.3 + .5 * (p.d + 1) / 2})`; c.fillText(l, p.sx, p.sy); });
+    objs = [];
+    drawSunMoon(c, A, P, mE, false, small ? .85 : 1);
+    // точки карти
     const rv = ease(reveal), all = [];
     ghost.forEach(p => all.push([P(p.az, p.el), p, true]));
     pts.forEach(p => all.push([P(p.az, p.el), p, false]));
     all.sort((a, b) => a[0].d - b[0].d);
     proj = all;
     const sweep = reduce ? -9 : (t * 0.5) % TAU;
+    const dishBox = { x0: cx - R * .3, x1: cx + R * .3, y0: cy - R * .44, y1: cy + R * .08 };
     const drawPts = front => {
       c.globalCompositeOperation = 'lighter';
       all.forEach(([q, p, gh]) => {
         if ((q.d > -0.05) !== front) return;
         if ((p.el - mE) / (Math.PI / 2 - mE) > rv * 1.05) return;
-        if (front && Math.abs(q.sx - cx) < 40 && q.sy > cy - 44 && q.sy < cy + 30) return;
+        if (front && q.sx > dishBox.x0 && q.sx < dishBox.x1 && q.sy > dishBox.y0 && q.sy < dishBox.y1) return;
         const dp = (q.d + 1) / 2;
-        if (gh) { c.fillStyle = `rgba(242,244,245,${.04 + .06 * dp})`; c.fillRect(q.sx - .8, q.sy - .8, 1.6, 1.6); return; }
+        if (gh) { c.fillStyle = `rgba(242,244,245,${.03 + .05 * dp})`; c.fillRect(q.sx - .7, q.sy - .7, 1.4, 1.4); return; }
         const da = Math.abs(((p.az - sweep) % TAU + TAU * 1.5) % TAU - Math.PI), hl = Math.max(0, 1 - da / .45);
         const col = !live.online || p.bad ? RED : BLUE;
-        const a = (.22 + .55 * dp) * (p.bad ? 1 : .5 + .5 * p.v) + hl * .3, s = 1.1 + 1.9 * dp + hl;
-        if (p.bad) { c.fillStyle = rgba(RED, .07 * a); c.beginPath(); c.arc(q.sx, q.sy, s * 1.6, 0, TAU); c.fill(); }
+        const a = (.14 + .4 * dp) * (p.bad ? 1.6 : .5 + .5 * p.v) + hl * .25, s = .9 + 1.6 * dp + hl * .8;
+        if (p.bad) { c.fillStyle = rgba(RED, .07 * a); c.beginPath(); c.arc(q.sx, q.sy, s * 1.7, 0, TAU); c.fill(); }
         c.fillStyle = rgba(col, Math.min(1, a)); c.beginPath(); c.arc(q.sx, q.sy, s / 2 + .2, 0, TAU); c.fill();
       });
       c.globalCompositeOperation = 'source-over';
     };
+    // силуети перешкод (дерева/будівлі) на краю неба
+    const tc = treeColor(A);
+    const op = obst ? obstPolys(P, mE, true) : [];
+    const drawObst = front => fillObst(c, P, op, mE, front, tc, front ? .62 : .72, A.season === 0);
+    drawObst(false);
     drawPts(false);
-    c.save(); c.translate(cx, cy - 6); c.scale(.62, .62);
-    c.fillStyle = '#2b2f35'; c.beginPath(); c.ellipse(0, 54, 30, 6, 0, 0, TAU); c.fill(); c.fillRect(-3, 18, 6, 36);
-    if (live.stowed) { c.translate(0, 18); c.scale(1, .35); }
-    const dg = c.createLinearGradient(-50, -45, 50, 30); dg.addColorStop(0, '#f6f8fa'); dg.addColorStop(1, '#b4bac2');
-    c.fillStyle = '#5a6068'; c.fill(DE); c.fillStyle = dg; c.fill(DF); c.restore();
+    // тарілка (плавно складається / розкладається)
+    const tT = live.stowed ? 90 * D2R : 64 * D2R, tH = live.stowed ? .15 : .27;
+    dTilt += (tT - dTilt) * .04; dH += (tH - dH) * .04;
+    drawObst(true);
     drawPts(true);
-    drawSats(t, P, { sx: cx, sy: cy - 24 }, mE);
+    const dishPt = drawDish3D(c, PW, V, A, R);
+    drawSats(c, t, P, mE, dishPt);
+    drawSunMoon(c, A, P, mE, true, small ? .85 : 1);
+    c.font = '600 12px Onest, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    [['Пн', 0], ['Сх', Math.PI / 2], ['Пд', Math.PI], ['Зх', Math.PI * 1.5]].forEach(([l, az]) => { const p = P(az, mE, 1.13);
+      c.fillStyle = `rgba(242,244,245,${.3 + .5 * (p.d + 1) / 2})`; c.fillText(l, p.sx, p.sy); });
+    drawHud(A, mE);
     drawHover();
   }
 
-  // ---------- карта згори ----------
-  function bakeFlat(R) {
+  // ---------- карта згори (як фото «риб'ячим оком» у небо) ----------
+  function bakeDots(R) {
     const o = document.createElement('canvas'); o.width = Math.ceil(2 * R * dpr); o.height = o.width;
     const c = o.getContext('2d'); c.scale(dpr, dpr);
     if (map && map.rows) {
@@ -640,71 +951,104 @@ const SKY = (() => {
       for (let y = 0; y < map.rows; y++) for (let x = 0; x < map.cols; x++) {
         const v = map.snr[y * map.cols + x], px = (x + .5) * cell, py = (y + .5) * cell;
         if (Math.hypot(px - R, py - R) > R) continue;
-        if (v < 0) { c.fillStyle = 'rgba(242,244,245,.06)'; c.fillRect(px - .6, py - .6, 1.2, 1.2); continue; }
+        if (v < 0) { c.fillStyle = 'rgba(242,244,245,.05)'; c.fillRect(px - .5, py - .5, 1, 1); continue; }
         const bad = v < .5;
-        if (bad) { c.fillStyle = rgba(RED, .1); c.beginPath(); c.arc(px, py, cell * 1.2, 0, TAU); c.fill(); }
-        c.fillStyle = bad ? rgba(RED, .95) : rgba(BLUE, .22 + .45 * v);
-        c.beginPath(); c.arc(px, py, Math.max(.7, cell * (bad ? .46 : .26)), 0, TAU); c.fill();
+        c.fillStyle = bad ? rgba(RED, .85) : rgba(BLUE, .12 + .3 * v);
+        c.beginPath(); c.arc(px, py, Math.max(.6, cell * (bad ? .36 : .2)), 0, TAU); c.fill();
       }
     }
     return o;
   }
-  function drawFlat(t) {
-    const c = ctx, R = Math.min(W, H) / 2 - 30, cx = W / 2, cy = H / 2, tone = !live.online ? RED : BLUE;
-    drawStars(t, 0);
-    const g = c.createRadialGradient(cx, cy, 0, cx, cy, R * 1.15); g.addColorStop(0, rgba(tone, .12)); g.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R * 1.15, 0, TAU); c.fill();
-    c.fillStyle = '#05070b'; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.fill();
-    if (!flat) flat = bakeFlat(R);
+  function drawFlat(t, A) {
+    const c = ctx, small = W < 600, R = Math.min(W, H - (small ? 56 : 70)) / 2 - (small ? 22 : 30), cx = W / 2, cy = (H - (small ? 40 : 50)) / 2 + 4, tone = !live.online ? RED : BLUE;
+    drawBgStars(t, 0, A);
+    const minEl = map && map.minEl || 25, mE = minEl * D2R, minR = Math.PI / 2 - mE;
+    const P = (az, el) => { const r = Math.max(0, (Math.PI / 2 - el) / minR) * R; return { sx: cx + Math.sin(az) * r, sy: cy - Math.cos(az) * r, d: 1 }; };
+    const g = c.createRadialGradient(cx, cy, 0, cx, cy, R * 1.18); g.addColorStop(0, rgba(tone, .1)); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R * 1.18, 0, TAU); c.fill();
     const rv = ease(reveal);
     c.save(); c.beginPath(); c.arc(cx, cy, R * rv + 1, 0, TAU); c.clip();
+    // небо: зеніт у центрі, горизонт по краю
+    const sg = c.createRadialGradient(cx, cy, 0, cx, cy, R); sg.addColorStop(0, rgba(A.top, .85)); sg.addColorStop(.75, rgba(mix(A.top, A.hor, .6), .85)); sg.addColorStop(1, rgba(A.hor, .85));
+    c.fillStyle = '#04060b'; c.fillRect(cx - R, cy - R, 2 * R, 2 * R); c.fillStyle = sg; c.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+    if (A.ga > .02 && A.sun.el > -14 * D2R) { const sp = P(A.sun.az, Math.max(A.sun.el, mE - 6 * D2R)), gg = c.createRadialGradient(sp.sx, sp.sy, 0, sp.sx, sp.sy, R * 1.2);
+      gg.addColorStop(0, rgba(A.glow, A.ga)); gg.addColorStop(1, rgba(A.glow, 0)); c.fillStyle = gg; c.fillRect(cx - R, cy - R, 2 * R, 2 * R); }
+    if (A.night > .02) cat.forEach(s => { const h = eq2hor(s.ra, s.dec, A.lst); if (h.el < mE) return; const p = P(h.az, h.el);
+      c.fillStyle = `rgba(235,240,255,${(A.night * s.b * (.6 + .4 * Math.sin(t * 1.3 + s.tw))).toFixed(3)})`; c.fillRect(p.sx, p.sy, s.s, s.s); });
+    // виміряні ділянки: м'яка пляма + точки
+    if (heat) { c.imageSmoothingEnabled = true; c.globalAlpha = .9; c.drawImage(heat, cx - R, cy - R, 2 * R, 2 * R); c.globalAlpha = 1; }
+    if (!flat) flat = bakeDots(R);
     c.drawImage(flat, cx - R, cy - R, 2 * R, 2 * R);
+    // силуети перешкод по краю, як дерева на фото знизу вгору
+    if (obst) fillObst(c, P, obstPolys(P, mE - 8 * D2R, false), mE - 8 * D2R, true, treeColor(A), .8, A.season === 0);
     pingPulse(t, (ph, a) => { c.strokeStyle = rgba(tone, a); c.lineWidth = 1.2; c.beginPath(); c.arc(cx, cy, R * ph, 0, TAU); c.stroke(); });
     if (!reduce) { const a = (t * 0.5) % TAU - Math.PI / 2;
-      for (let i = 0; i < 30; i++) { c.fillStyle = rgba(tone, .15 * (1 - i / 30)); c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a - (i + 1) * .028, a - i * .028); c.closePath(); c.fill(); }
-      c.strokeStyle = rgba(tone, .6); c.lineWidth = 1.2; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.stroke(); }
+      for (let i = 0; i < 24; i++) { c.fillStyle = rgba(tone, .1 * (1 - i / 24)); c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a - (i + 1) * .028, a - i * .028); c.closePath(); c.fill(); }
+      c.strokeStyle = rgba(tone, .45); c.lineWidth = 1; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.stroke(); }
     c.restore();
-    c.strokeStyle = 'rgba(242,244,245,.14)'; c.lineWidth = 1;
+    // шкала: кільця висоти, поділки азимута
+    c.strokeStyle = 'rgba(242,244,245,.13)'; c.lineWidth = 1;
     [1, 2 / 3, 1 / 3].forEach(f => { c.beginPath(); c.arc(cx, cy, R * f, 0, TAU); c.stroke(); });
     c.beginPath(); c.moveTo(cx - R, cy); c.lineTo(cx + R, cy); c.moveTo(cx, cy - R); c.lineTo(cx, cy + R); c.stroke();
-    c.font = '600 12px Onest, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(242,244,245,.6)';
-    c.fillText('Пн', cx, cy - R - 14); c.fillText('Пд', cx, cy + R + 14); c.fillText('Сх', cx + R + 16, cy); c.fillText('Зх', cx - R - 16, cy);
-    const minEl = map && map.minEl || 25, mE = minEl * Math.PI / 180, minR = Math.PI / 2 - mE;
-    c.font = '11px Onest, system-ui'; c.fillStyle = 'rgba(242,244,245,.32)';
+    for (let d = 0; d < 360; d += 5) { const a = d * D2R, l = d % 30 === 0 ? 8 : d % 10 === 0 ? 5 : 2.5;
+      c.strokeStyle = `rgba(242,244,245,${d % 30 === 0 ? .55 : .25})`; c.beginPath(); c.moveTo(cx + Math.sin(a) * (R + 1), cy - Math.cos(a) * (R + 1)); c.lineTo(cx + Math.sin(a) * (R + 1 + l), cy - Math.cos(a) * (R + 1 + l)); c.stroke(); }
+    c.strokeStyle = 'rgba(242,244,245,.35)'; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke();
+    c.font = '600 12px Onest, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(242,244,245,.75)';
+    const off = small ? 18 : 22; c.fillText('Пн', cx, cy - R - off); c.fillText('Пд', cx, cy + R + off); c.fillText('Сх', cx + R + off, cy); c.fillText('Зх', cx - R - off, cy);
+    c.font = '11px Onest, system-ui'; c.fillStyle = 'rgba(242,244,245,.38)';
     c.fillText(Math.round(90 - (90 - minEl) / 3) + '°', cx + 4 + R / 3 * .7, cy - R / 3 * .7); c.fillText(Math.round(90 - (90 - minEl) * 2 / 3) + '°', cx + 4 + R * 2 / 3 * .7, cy - R * 2 / 3 * .7);
-    const P = (az, el) => { const r = Math.max(0, (Math.PI / 2 - el) / minR) * R; return { sx: cx + Math.sin(az) * r, sy: cy - Math.cos(az) * r, d: 1 }; };
     proj = pts.map(p => [P(p.az, p.el), p, false]);
-    drawSats(t, P, { sx: cx, sy: cy }, mE);
-    c.fillStyle = '#f2f4f5'; c.beginPath(); c.arc(cx, cy, 3.5, 0, TAU); c.fill();
+    objs = [];
+    drawSunMoon(c, A, P, mE - 6 * D2R, null, small ? .85 : 1);
+    // тарілка згори: біла панель, нахилена на північ
+    const sc = R * .42, th = dTilt;
+    const tl = OUT.map(([a, b]) => ({ sx: cx + a * sc, sy: cy + .02 * sc + b * Math.sin(th) * sc }));
+    c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); tl.forEach((p, i) => i ? c.lineTo(p.sx + 2, p.sy + 3) : c.moveTo(p.sx + 2, p.sy + 3)); c.closePath(); c.fill();
+    const lk = .55 + .45 * Math.max(A.day, .3), dg = c.createLinearGradient(cx - DA * sc, cy - DB * sc, cx + DA * sc, cy + DB * sc);
+    dg.addColorStop(0, rgba([250, 251, 252].map(x => x * lk), 1)); dg.addColorStop(1, rgba([196, 202, 210].map(x => x * lk), 1));
+    c.fillStyle = dg; c.beginPath(); tl.forEach((p, i) => i ? c.lineTo(p.sx, p.sy) : c.moveTo(p.sx, p.sy)); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(60,66,76,.7)'; c.lineWidth = 1; c.stroke();
+    const dishPt = { sx: cx, sy: cy + .02 * sc };
+    drawSats(c, t, P, mE, dishPt);
+    drawHud(A, mE);
     drawHover();
   }
 
   // ---------- підказка при наведенні мишею ----------
   function drawHover() {
-    if (!hoverXY || !proj || drag) return;
-    let best = null, bd = 14 * 14;
-    for (const [q, p, gh] of proj) { if (gh || q.d < -0.05) continue; const d = (q.sx - hoverXY.x) ** 2 + (q.sy - hoverXY.y) ** 2; if (d < bd) { bd = d; best = [q, p]; } }
-    if (!best) return;
-    const [q, p] = best, c = ctx;
-    c.strokeStyle = p.bad ? rgba(RED, .9) : rgba(BLUE, .9); c.lineWidth = 1.5; c.beginPath(); c.arc(q.sx, q.sy, 6, 0, TAU); c.stroke();
-    const txt = `${compass(p.az)}, ${Math.round(p.el * 180 / Math.PI)}° над горизонтом — ${p.bad ? 'перешкода' : 'чисто'}`;
+    if (!hoverXY || drag) return;
+    let txt = null, q = null, red = false, bd = 12 * 12;
+    for (const o of objs) { const d = (o.sx - hoverXY.x) ** 2 + (o.sy - hoverXY.y) ** 2; if (d < bd) { bd = d; txt = o.txt; q = o; red = o.red; } }
+    if (!txt && proj) {
+      let best = null; bd = 14 * 14;
+      for (const [pq, p, gh] of proj) { if (gh || pq.d < -0.05) continue; const d = (pq.sx - hoverXY.x) ** 2 + (pq.sy - hoverXY.y) ** 2; if (d < bd) { bd = d; best = [pq, p]; } }
+      if (best) { q = best[0]; red = best[1].bad; txt = `${compass(best[1].az)}, ${Math.round(best[1].el / D2R)}° над горизонтом — ${best[1].bad ? 'перешкода' : 'чисто'}`; }
+    }
+    if (!txt) return;
+    const c = ctx;
+    c.strokeStyle = red ? rgba(RED, .9) : rgba(BLUE, .9); c.lineWidth = 1.5; c.beginPath(); c.arc(q.sx, q.sy, 7, 0, TAU); c.stroke();
     c.font = '500 12px Onest, system-ui'; const w = c.measureText(txt).width + 18;
-    let x = q.sx + 12, y = q.sy - 30; if (x + w > W - 6) x = q.sx - 12 - w; if (y < 6) y = q.sy + 12;
+    let x = q.sx + 12, y = q.sy - 30; if (x + w > W - 6) x = q.sx - 12 - w; if (x < 6) x = 6; if (y < 6) y = q.sy + 12;
     c.fillStyle = 'rgba(16,18,21,.94)'; c.strokeStyle = '#2e333a'; c.lineWidth = 1;
     c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, 24, 8); else c.rect(x, y, w, 24); c.fill(); c.stroke();
-    c.fillStyle = p.bad ? '#ff8a8a' : '#f2f4f5'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(txt, x + 9, y + 12);
+    c.fillStyle = red ? '#ff8a8a' : '#f2f4f5'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(txt, x + 9, y + 12);
   }
 
+  let slowAvg = 16, skip = false;
   function frame(now) {
     requestAnimationFrame(frame);
     if (!cv || !cv.offsetParent || document.hidden) return;
+    if (slowAvg > 26 && (skip = !skip)) return;   // слабкий телефон — малюємо через кадр
     if (!resize()) return;
-    const t = (now - t0) / 1000;
+    const t1 = performance.now(), t = (now - t0) / 1000, A = astro();
     reveal = Math.min(1, (now - revealT) / 1500);
-    if (!drag && !reduce && now - lastTouch > 2500) rot += 0.0014;
+    if (!drag && !reduce && now - lastTouch > 2500) rot += 0.0012;
+    const mE = (map && map.minEl || 25) * D2R;
+    updateSats((now - t0) / 1000 * SPEED, mE);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-    mode === 'dome' ? drawDome(t) : drawFlat(t);
+    mode === 'dome' ? drawDome(t, A) : drawFlat(t, A);
     if (!(map && map.rows)) { ctx.fillStyle = 'rgba(242,244,245,.55)'; ctx.font = '14px Onest, system-ui'; ctx.textAlign = 'center'; ctx.fillText('Завантажую карту з тарілки…', W / 2, 26); }
+    slowAvg = slowAvg * .95 + (performance.now() - t1) * .05;
   }
   function attach(canvas) {
     cv = canvas; ctx = cv.getContext('2d'); build();
@@ -722,6 +1066,7 @@ const SKY = (() => {
     setMap(m) { if (!m || !m.rows) return; const first = !map; map = m; build(); if (first) { reveal = 0; revealT = performance.now(); } },
     setLive(s) { if (!s) return; live.down = +s.down || 0; live.up = +s.up || 0; live.ping = +s.ping || 40; live.online = s.dishOk !== false; live.obstructed = !!s.obstructedNow; live.stowed = !!s.stowed; },
     setMode(m) { mode = m; reveal = 0; revealT = performance.now(); },
+    setLocation(lat, lon) { if (isFinite(lat) && isFinite(lon)) { LAT = lat * D2R; LON = lon * D2R; AS = null; } },
     replay() { reveal = 0; revealT = performance.now(); },
     get stats() { return stats; }
   };
