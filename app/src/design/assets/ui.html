@@ -236,7 +236,7 @@ nav .badge{position:absolute;top:-2px;right:10px;min-width:16px;height:16px;bord
       <div class="panel sky"><div class="seg" id="skySeg"><button class="on" data-m="dome">Купол</button><button data-m="flat">Карта згори</button></div>
         <canvas id="sky"></canvas>
         <div class="bars" id="skyBars"></div>
-        <p class="note">Кожна точка — ділянка неба. Синя: сигнал проходить. Червона: щось закриває — дерева, стіни, дах. Промінь від супутника — ваш зв'язок зараз: сині частинки — завантаження, зелені — віддача. Сонце й Місяць — справжнє положення над Україною. Супутники рухаються справжніми орбітами (вчетверо швидше), тарілка перемикається між ними кожні 15 с. Темні силуети — перешкоди. Купол можна крутити пальцем.</p>
+        <p class="note">Синє — чисте небо, червоне й темні силуети — перешкоди. Промінь — ваш зв'язок зараз. Сонце й Місяць — справжнє положення. Купол можна крутити пальцем.</p>
       </div>
     </section>
   </main>
@@ -748,13 +748,18 @@ function makeSky(opt) {
   function drawSats(c, t, Pf, mE, dishPt) {
     const tS = (performance.now() - t0) / 1000 * SPEED;
     let actPt = null, actBlocked = false;
+    const major = new Set(vis.filter(v => v.el >= mE).sort((a, b) => b.el - a.el).slice(0, 5).map(v => v.s));
     vis.forEach(q => {
       if (q.el < mE - 3 * D2R) return;
       const p = Pf(q.az, Math.max(q.el, mE)), act = q.s === active;
+      if (!act && !major.has(q.s)) {   // далекі супутники — просто м'які точки, без сліду
+        const a = (p.d < -.05 ? .25 : .5) * (q.el < mE ? .5 : 1); c.fillStyle = `rgba(225,232,245,${a})`; c.beginPath(); c.arc(p.sx, p.sy, 1.3, 0, TAU); c.fill();
+        objs.push({ sx: p.sx, sy: p.sy, txt: `Супутник Starlink · ${Math.round(q.el / D2R)}° над горизонтом · ${Math.round(q.rng)} км` }); return;
+      }
       // слід орбіти (минуле) і короткий прогноз (майбутнє)
       const tr = []; for (let k = 6; k >= 0; k--) { const o = satTopo(q.s, tS - k * 4); if (o) tr.push(Pf(o.az, Math.max(o.el, mE))); }
       for (let i = 1; i < tr.length; i++) { c.strokeStyle = act ? `rgba(200,225,255,${(.1 + .45 * i / tr.length).toFixed(2)})` : `rgba(230,236,245,${((.03 + .1 * i / tr.length) * (p.d < -.05 ? .5 : 1)).toFixed(3)})`; c.lineWidth = act ? 1.6 : 1; c.beginPath(); c.moveTo(tr[i - 1].sx, tr[i - 1].sy); c.lineTo(tr[i].sx, tr[i].sy); c.stroke(); }
-      if (act || mode === 'flat') { const nx = satTopo(q.s, tS + 30); if (nx && nx.el > mE) { const fp2 = Pf(nx.az, nx.el); c.setLineDash([2, 4]); c.strokeStyle = act ? 'rgba(91,155,255,.5)' : 'rgba(230,236,245,.12)'; c.beginPath(); c.moveTo(p.sx, p.sy); c.lineTo(fp2.sx, fp2.sy); c.stroke(); c.setLineDash([]); } }
+      if (act) { const nx = satTopo(q.s, tS + 30); if (nx && nx.el > mE) { const fp2 = Pf(nx.az, nx.el); c.setLineDash([2, 4]); c.strokeStyle = act ? 'rgba(91,155,255,.5)' : 'rgba(230,236,245,.12)'; c.beginPath(); c.moveTo(p.sx, p.sy); c.lineTo(fp2.sx, fp2.sy); c.stroke(); c.setLineDash([]); } }
       const prev = tr.length > 1 ? tr[tr.length - 2] : p, ang = Math.atan2(p.sy - prev.sy, p.sx - prev.sx) + Math.PI / 2;
       const depth = mode === 'dome' ? (p.d + 1) / 2 : .8, sc = (.42 + .38 * depth) * (W < 600 ? .8 : 1) * (act ? 1.6 : 1);
       const blocked = blockedAt(q.az, q.el), lowA = q.el < mE ? .35 : 1;
@@ -803,7 +808,7 @@ function makeSky(opt) {
   function pingPulse(t, ring) {
     if (reduce || !live.online) return;
     const period = Math.max(.9, Math.min(3, (live.ping || 40) / 22));
-    for (let k = 0; k < 3; k++) { const ph = (t / period + k / 3) % 1; ring(ph, (1 - ph) * .3); }
+    for (let k = 0; k < 3; k++) { const ph = ((t / period + k / 3) % 1 + 1) % 1; ring(ph, (1 - ph) * .3); }
   }
   function drawBgStars(t, shift, A) {
     const c = ctx, k = .35 + .65 * A.night;
@@ -905,7 +910,7 @@ function makeSky(opt) {
     pts.forEach(p => all.push([P(p.az, p.el), p, false]));
     all.sort((a, b) => a[0].d - b[0].d);
     proj = all;
-    const sweep = reduce ? -9 : (t * 0.5) % TAU;
+    const sweep = -9;
     const dishBox = { x0: cx - R * .3, x1: cx + R * .3, y0: cy - R * .44, y1: cy + R * .08 };
     const drawPts = front => {
       c.globalCompositeOperation = 'lighter';
@@ -980,12 +985,10 @@ function makeSky(opt) {
       c.fillStyle = `rgba(235,240,255,${(A.night * s.b * (.6 + .4 * Math.sin(t * 1.3 + s.tw))).toFixed(3)})`; c.fillRect(p.sx, p.sy, s.s, s.s); });
     // виміряні ділянки: м'яка пляма + точки
     if (heat) { c.imageSmoothingEnabled = true; c.globalAlpha = .9; c.drawImage(heat, cx - R, cy - R, 2 * R, 2 * R); c.globalAlpha = 1; }
-    if (!flat) flat = bakeDots(R);
-    c.drawImage(flat, cx - R, cy - R, 2 * R, 2 * R);
     // силуети перешкод по краю, як дерева на фото знизу вгору
     if (obst) fillObst(c, P, obstPolys(P, mE - 8 * D2R, false), mE - 8 * D2R, true, treeColor(A), .8, A.season === 0);
     pingPulse(t, (ph, a) => { c.strokeStyle = rgba(tone, a); c.lineWidth = 1.2; c.beginPath(); c.arc(cx, cy, R * ph, 0, TAU); c.stroke(); });
-    if (!reduce) { const a = (t * 0.5) % TAU - Math.PI / 2;
+    if (false) { const a = (t * 0.5) % TAU - Math.PI / 2;
       for (let i = 0; i < 24; i++) { c.fillStyle = rgba(tone, .1 * (1 - i / 24)); c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a - (i + 1) * .028, a - i * .028); c.closePath(); c.fill(); }
       c.strokeStyle = rgba(tone, .45); c.lineWidth = 1; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.stroke(); }
     c.restore();
@@ -993,7 +996,7 @@ function makeSky(opt) {
     c.strokeStyle = 'rgba(242,244,245,.13)'; c.lineWidth = 1;
     [1, 2 / 3, 1 / 3].forEach(f => { c.beginPath(); c.arc(cx, cy, R * f, 0, TAU); c.stroke(); });
     c.beginPath(); c.moveTo(cx - R, cy); c.lineTo(cx + R, cy); c.moveTo(cx, cy - R); c.lineTo(cx, cy + R); c.stroke();
-    for (let d = 0; d < 360; d += 5) { const a = d * D2R, l = d % 30 === 0 ? 8 : d % 10 === 0 ? 5 : 2.5;
+    for (let d = 0; d < 360; d += 10) { const a = d * D2R, l = d % 30 === 0 ? 7 : 3;
       c.strokeStyle = `rgba(242,244,245,${d % 30 === 0 ? .55 : .25})`; c.beginPath(); c.moveTo(cx + Math.sin(a) * (R + 1), cy - Math.cos(a) * (R + 1)); c.lineTo(cx + Math.sin(a) * (R + 1 + l), cy - Math.cos(a) * (R + 1 + l)); c.stroke(); }
     c.strokeStyle = 'rgba(242,244,245,.35)'; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke();
     c.font = '600 12px Onest, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(242,244,245,.75)';
@@ -1043,7 +1046,7 @@ function makeSky(opt) {
     if (!cv || !cv.offsetParent || document.hidden) return;
     if (slowAvg > 26 && (skip = !skip)) return;   // слабкий телефон — малюємо через кадр
     if (!resize()) return;
-    const t1 = performance.now(), t = (now - t0) / 1000, A = astro();
+    const t1 = performance.now(), t = Math.max(0, (now - t0) / 1000), A = astro();
     reveal = Math.min(1, (now - revealT) / 1500);
     if (!drag && !reduce && now - lastTouch > 2500) rot += HERO ? 0.0014 : 0.0012;
     const mE = (map && map.minEl || 25) * D2R;
