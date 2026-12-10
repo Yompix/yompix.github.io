@@ -1,0 +1,71 @@
+
+Welcome to Gradle 8.9!
+
+Here are the highlights of this release:
+ - Enhanced Error and Warning Messages
+ - IDE Integration Improvements
+ - Daemon JVM Information
+
+For more details see https://docs.gradle.org/8.9/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.9/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preClassicDebugBuild UP-TO-DATE
+> Task :app:mergeClassicDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateClassicDebugBuildConfig
+> Task :app:javaPreCompileClassicDebug
+> Task :app:checkClassicDebugAarMetadata
+> Task :app:generateClassicDebugResValues
+> Task :app:mapClassicDebugSourceSetPaths
+> Task :app:generateClassicDebugResources
+> Task :app:packageClassicDebugResources
+> Task :app:mergeClassicDebugResources
+> Task :app:createClassicDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksClassicDebug
+> Task :app:parseClassicDebugLocalResources
+> Task :app:processClassicDebugMainManifest
+> Task :app:processClassicDebugManifest
+> Task :app:mergeClassicDebugShaders
+> Task :app:compileClassicDebugShaders NO-SOURCE
+> Task :app:generateClassicDebugAssets UP-TO-DATE
+> Task :app:mergeClassicDebugAssets
+> Task :app:compressClassicDebugAssets
+> Task :app:processClassicDebugManifestForPackage
+> Task :app:processClassicDebugJavaRes NO-SOURCE
+> Task :app:checkClassicDebugDuplicateClasses
+> Task :app:mergeClassicDebugStartupProfile
+> Task :app:mergeClassicDebugJavaResource
+> Task :app:processClassicDebugResources
+> Task :app:desugarClassicDebugFileDependencies
+
+> Task :app:compileClassicDebugJavaWithJavac
+/home/runner/work/yompix.github.io/yompix.github.io/app/src/main/java/com/yompix/starlinkmonitor/MainActivity.java:357: error: cannot find symbol
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new URL(url).openConnection();
+                                                                            ^
+  symbol:   class URL
+  location: class MainActivity
+/home/runner/work/yompix.github.io/yompix.github.io/app/src/main/java/com/yompix/starlinkmonitor/MainActivity.java:369: error: cannot find symbol
+            try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new URL("http://connectivitycheck.gstatic.com/generate_204").openConnection(); c.setConnectTimeout(4000); c.setReadTimeout(4000); long t0 = System.currentTimeMillis(); inet = c.getResponseCode() == 204; ms[0] = (int) (System.currentTimeMillis() - t0); } catch (Exception ignored) { }
+                                                                                  ^
+  symbol:   class URL
+  location: class MainActivity
+Note: /home/runner/work/yompix.github.io/yompix.github.io/app/src/main/java/com/yompix/starlinkmonitor/MainActivity.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+2 errors
+
+> Task :app:compileClassicDebugJavaWithJavac FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796889696541.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileClassicDebugJavaWithJavac'.
+> Compilation failed; see the compiler error output for details.
+
+* Try:
+> Run with --info option to get more log output.
+> Run with --scan to get full insights.
+
+BUILD FAILED in 35s
+23 actionable tasks: 23 executed
