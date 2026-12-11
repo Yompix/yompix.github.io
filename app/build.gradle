@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.yompix.shield'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.yompix.shield'
+        minSdk 16          // Android 4.1 і новіші (зокрема 5.0)
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+    // Постійний ключ: нові версії ставляться поверх старих
+    signingConfigs {
+        fixed {
+            storeFile file('../keystore/shield.jks')
+            storePassword 'yompixshield'
+            keyAlias 'shield'
+            keyPassword 'yompixshield'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.fixed }
+        release { minifyEnabled false; signingConfig signingConfigs.fixed }
+    }
+    buildFeatures { buildConfig true }
+    // Збірка падає, якщо десь є виклик, якого немає на старих Android
+    lint { checkOnly 'NewApi', 'InlinedApi'; abortOnError true; checkReleaseBuilds false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
