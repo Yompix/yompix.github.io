@@ -1,0 +1,43 @@
+name: Starlink Display — build firmware
+on:
+  push:
+    branches: [ esp-display ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - name: Build
+        run: |
+          pip install -q platformio
+          set -o pipefail
+          pio run 2>&1 | tee build.log
+          B=.pio/build/cyd
+          BA=$(find ~/.platformio/packages/framework-arduinoespressif32 -name boot_app0.bin | head -1)
+          ET=$(find ~/.platformio/packages -name esptool.py | head -1)
+          python $ET --chip esp32 merge_bin -o StarlinkDisplay-full.bin --flash_mode dio --flash_freq 40m --flash_size 4MB \
+            0x1000 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 $BA 0x10000 $B/firmware.bin 2>&1 | tee -a build.log
+          cp $B/firmware.bin StarlinkDisplay.bin
+          ls -la *.bin
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete esp-display --yes --cleanup-tag || true
+          gh release create esp-display StarlinkDisplay-full.bin StarlinkDisplay.bin --target "$GITHUB_SHA" --title "Starlink Display — ESP32-2432S028" \
+            --notes "StarlinkDisplay-full.bin — перша прошивка через браузер (адреса 0x0). StarlinkDisplay.bin — оновлення по Wi-Fi через сторінку екрана."
+      - name: Save log on failure
+        if: failure()
+        run: |
+          git config user.name ci; git config user.email ci@example.com
+          git checkout --orphan ci-log
+          git rm -rf --cached . > /dev/null
+          tail -c 60000 build.log > ci-build.log || echo "no log" > ci-build.log
+          git add ci-build.log
+          git commit -m "CI log $GITHUB_SHA"
+          git push -f origin ci-log:esp-display-ci-log
