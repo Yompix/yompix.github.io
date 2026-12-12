@@ -1052,7 +1052,7 @@ const MG = {
    Записать — что видно на текущей камере; пульт — свет этажей, вход, лифт. Пропустил три странности — оно приходит к будке. */
 const SEC_MIN = 7;   // секунд на игровую минуту (час ≈ 7 минут)
 // темп смены: spm часа (story.js) × «быстрый темп» (настройка, открывается после любой концовки: S.shift.tempo.fast); окна странностей — в настоящих секундах: win × tempo.winSec
-let tempoK = 1; const tempoSet = () => { tempoK = LS.get('tempo', '') === 'fast' && (LS.get('endings', []) || []).length ? (S.shift.tempo || {}).fast || .6 : 1; return tempoK; };
+let tempoK = 1; const tempoSet = () => { const T = S.shift.tempo || {}; tempoK = LS.get('tempo', '') === 'fast' && (LS.get('endings', []) || []).length ? T.fast || .45 : T.base || 1; return tempoK; };
 const spmNow = () => (shf.seg.spm || SEC_MIN) * tempoK, winK = () => ((S.shift.tempo || {}).winSec || SEC_MIN) / spmNow();
 const CAMS = { '01': 'ВХОД', '02': 'ХОЛЛ', '03': 'ЛИФТЫ', '04': 'ЛЕСТНИЦА', '07': 'ЭТАЖ 7', '10': 'ЭТАЖ 10', 'm2': 'ПОДВАЛ', '13': '' };
 const camShort = c => tr(CAMS[c] || '???').replace(/^\s*\d+\.?\s*|\s*\d+\s*$/, '');   // на кнопке номер уже стоит крупно: «07 / ЭТАЖ», а не «07 / ЭТАЖ 7» (владелец, 11 ноя)
@@ -1863,7 +1863,7 @@ function settings(from = 'menu') {   // from: 'menu' — из главного �
   $('sVhs').onclick = () => { const v = (LS.get('vhs', vhsDef()) + 2) % 3; LS.set('vhs', v); if (window.World) World.vhs = VHS_LV[v]; re(); };
   $('sCalm').onclick = () => { LS.set('calm', !calm()); re(); };
   $('sHc').onclick = () => { LS.set('hc', !hc()); re(); };
-  if ($('sTempo')) $('sTempo').onclick = () => { LS.set('tempo', LS.get('tempo', '') === 'fast' ? '' : 'fast'); tempoSet(); re(); };   // «Темп смены» — после любой концовки: быстрый — часы смены × 0,6 (для повторных прохождений)
+  if ($('sTempo')) $('sTempo').onclick = () => { LS.set('tempo', LS.get('tempo', '') === 'fast' ? '' : 'fast'); tempoSet(); re(); };   // «Темп смены» — после любой концовки: быстрый — часы смены × 0,45 вместо обычных × 0,65 (для повторных прохождений)
   $('sAuto').onclick = () => { auto = !auto; LS.set('auto', auto); $('bAuto').classList.toggle('on', auto); re(); };
   if ($('sFull')) { $('sFull').onclick = () => { DESK.full(!DESK.isFull()); re(); }; $('sBg').onclick = () => { DESK.setBgSound(!DESK.bgSound()); re(); }; }   // ПК-версия: окно/весь экран; звук, когда окно в фоне (выкл — тишина и пауза)
 }
