@@ -95,6 +95,7 @@ function buildLobby() {
   o.l2 = new T.PointLight(0xffd9a0, .9, 9, 1.6); o.l2.position.set(-4.8, 3.7, 3.4); S.add(o.l2);   // ненадёжная лампа холла (мигающая панель o.flick)
   o.l4 = new T.PointLight(0xc8d4dc, 1.25, 7.5, 1.5); o.l4.position.set(0, 3.7, 3.4); S.add(o.l4);   // над входом изнутри: свет до стекла
   for (const l of [o.l1, o.l2, o.l3, o.l4]) l.userData.beamTop = 4.18;   // конус света — от самой панели на потолке
+  o.irL = new T.PointLight(0xffffff, 0, 16, 1.2); S.add(o.irL);   // ИК-подсветка камеры для «свет холла выключен» (12 дек)
   // колонны
   for (const [x, z] of [[-4.5, 1], [2.3, 2.6]]) { box(.7, 4.2, .7, mat(0xffffff, TX.wall), x, 2.1, z, S); box(.74, 1.1, .74, panelM, x, .55, z, S); }
   // турникеты перед лифтами: четыре стойки из нержавейки, между ними проходы со стеклянными створками и считыватели пропусков
@@ -1842,7 +1843,7 @@ function gKeys(t, offer, rel) {   // сменщик: связка в опуще�
   const atKeys = w > .5 && has && (u < 1.5 || (u % 6.5) > 5.7 || (rel != null && t > rel - .5));
   return { clips: [['Idle_Loop', t + 3.1, 1]], talk: 1, talkK: 1 - .4 * w, legs: 'feet', spine: { to: PH, k: .15 * w },
     arm: { r: { at: [PH[0] + tr, PH[1] + .095 + tr, PH[2] - .015], by: 'pinch', fdir: [.2, -.3, 1], pdir: [.55, -1, 0], w } },
-    fing: { r: [has ? 'pinch' : 'relax', has ? 1 : 1 - seg(t, rel, rel + .3)] }, hold: has ? { r: 'keys' } : null, look: atKeys ? [PH[0], PH[1] + .05, PH[2]] : PEYE_E };
+    fing: { r: ['pinch', has ? 1 : 1 - seg(t, rel, rel + .35)] }, hold: has ? { r: 'keys' } : null, look: atKeys ? [PH[0], PH[1] + .05, PH[2]] : PEYE_E };   // 12 дек: разжимает щепоть плавно (была подмена «щепоть → покой» в один кадр: точка щепоти прыгала, а с ней и кисть, 86 м/с²)
 }
 function eKeys(t, t0) {   // Итан берёт связку: ладонь под связку (t0 — начало), пальцы сжимаются, связка у него; рука к груди и вниз
   const r = t0 == null ? 0 : seg(t, t0, t0 + .7), back = t0 == null ? 0 : seg(t, t0 + 1.15, t0 + 1.95), got = t0 != null && t > t0 + .9;
@@ -1977,10 +1978,14 @@ function eBack(t) {
   const P = eRead(t, null, 1), back = seg(t, .15, 1.1) * (1 - .45 * seg(t, 3.9, 5.0)), rub = seg(t, .55, 1.25) * (1 - seg(t, 2.75, 3.4)), desk = [4.98, .835, -.42];
   P.clips = [['Sitting_Idle_Loop', t + 2, 1]];
   P.spine = { to: lin([5.33, .8, -.27], [5.2, 2.4, -1.25], back), k: lerp(.42, .13, back) };
-  P.arm.r = { by: rub > .5 ? 'pinch' : 'palm', w: 1, pole: [-.4, -1, -.1],
-    at: C => { const F = headPt(C, 0, -.045, .1); return lin(desk, F.p.toArray(), rub); },
+  // 12 дек: точка касания была ладонь → на полпути щепоть: кисть перескакивала на 9 см (запястье 73° за кадр). Теперь всё время щепоть,
+  // а на столе цель сдвинута на ту же величину (щепоть лежащей ладони — на 5,3 / −2,7 / 7,3 см от ладони): ладонь лежит там же, где и была
+  const deskP = [desk[0] + .053, desk[1] - .027, desk[2] + .073];
+  P.arm.r = { by: 'pinch', w: 1, pole: [-.4, -1, -.1],
+    at: C => { const F = headPt(C, 0, -.045, .1); return lin(deskP, F.p.toArray(), rub); },
     fdir: C => { const F = headPt(C, 0, 0, 0); return lin([.2, 0, 1], F.u.clone().multiplyScalar(.75).addScaledVector(F.f, -.65).toArray(), rub); },
-    pdir: C => { const F = headPt(C, 0, 0, 0); return lin([0, -1, 0], F.f.clone().multiplyScalar(-1).toArray(), rub); } };
+    // ладонь со стола к лицу — через «большой палец вверх» (ладонь внутрь): прямой переход вниз → к лицу шёл через ладонь вдоль пальцев — кисть проворачивало
+    pdir: C => { const F = headPt(C, 0, 0, 0); return rub < .5 ? lin([0, -1, 0], [1, -.15, 0], rub * 2) : lin([1, -.15, 0], F.f.clone().multiplyScalar(-1).toArray(), rub * 2 - 1); } };
   P.fing.r = rub > .3 ? ['pinch', rub] : ['flat', .95];
   P.look = rub > .2 ? [5.25, .86, -.5] : t < 1 ? [5.33, .81, -.27] : [4.55, 1.2, .1];
   P.br = [1 + 1.2 * seg(t, .3, .9) * (1 - seg(t, 1.4, 2.4)), .8];   // глубокий выдох
@@ -2032,8 +2037,15 @@ function carryObj(obj, rest, C, sd, by, inHand, k) {
 const restOf = obj => { obj.updateWorldMatrix(true, false); return { p: obj.getWorldPosition(new T.Vector3()), q: obj.getWorldQuaternion(new T.Quaternion()) }; };
 const basisQ = (x, y, z) => new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z));
 // ключевые точки руки: [секунда, точка, fdir, pdir] — между ними плавно (ease)
-function armKeys(t, K) { let i = 0; while (i < K.length - 1 && t >= K[i + 1][0]) i++; const a = K[i], b = K[Math.min(i + 1, K.length - 1)], k = b === a ? 0 : seg(t, a[0], b[0]);
-  return { at: lin(a[1], b[1], k), fdir: lin(a[2], b[2], k), pdir: lin(a[3], b[3], k) }; }
+// 12 дек: ключи рукой — сплайн Эрмита. Раньше каждый отрезок шёл ease-in-out, и рука замирала на КАЖДОМ ключе, даже пролётном (движение «рывками
+// от позы к позе»). Теперь скорость в ключе — по соседям; ноль — только где рука стоит (соседний ключ тот же) или разворачивается (касание, взяла, положила)
+function armKeys(t, K) { let i = 0; while (i < K.length - 1 && t >= K[i + 1][0]) i++; const a = K[i], b = K[Math.min(i + 1, K.length - 1)]; if (b === a) return { at: a[1], fdir: a[2], pdir: a[3] };
+  const T0 = a[0], T1 = b[0], dT = T1 - T0, u = clamp((t - T0) / dT, 0, 1), u2 = u * u, u3 = u2 * u, h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = 3 * u2 - 2 * u3, h11 = u3 - u2;
+  const tan = (j, c) => { if (j <= 0 || j >= K.length - 1) return null; const p = K[j - 1], q = K[j], r = K[j + 1], ti = q[0] - p[0], to = r[0] - q[0];
+    const vi = q[c].map((v, n) => (v - p[c][n]) / ti), vo = r[c].map((v, n) => (v - q[c][n]) / to); if (vi.reduce((s, v, n) => s + v * vo[n], 0) <= 1e-9) return null;
+    return vi.map((v, n) => (v * to + vo[n] * ti) / (ti + to)); };
+  const ch = c => { const ma = tan(i, c), mb = tan(i + 1, c); return a[c].map((v, n) => h00 * v + h01 * b[c][n] + dT * (h10 * (ma ? ma[n] : 0) + h11 * (mb ? mb[n] : 0))); };
+  return { at: ch(1), fdir: ch(2), pdir: ch(3) }; }
 // fb02: Итан у второго стула — правой достаёт из кармана куртки пачку соли, разглядывает, встряхивает (полупустая), кладёт обратно;
 // на «горсть» — сиденье крупно, его глазами
 const FBJ = [5.8, -.72], FBJ_R = 1.5;   // сбоку от сиденья (угол сиденья — в 14 см от колена), спиной к стене будки
@@ -2043,13 +2055,18 @@ function fbJacket(o, t) {
   const hand = R.p(-.07, 1.0, .4);   // пачку разглядывает пониже, над сиденьем: её видно в кадре у кармана
   const hn = wordT('fb02', /^(горсть|handful|жменя|handvoll|puñado|poignée|manciata|garść|punhado|avuç)$/i, 5.08);
   const shake = Math.sin(clamp((t - 2.75) / .5, 0, 1) * PI * 2) * .035;
+  // 12 дек: из кармана к глазам и обратно пальцы шли «вниз» → «вверх» напрямую (почти противоположные направления — кисть проворачивало на 110–140° за кадр);
+  // теперь — через пролётную позу: пальцы вперёд, ладонь вверх-наружу
+  const mid = lin([pocket[0], pocket[1] + .1, pocket[2]], hand, .5); mid[1] += .03;
   // левой рукой: камера справа от Итана, правая (ближняя) рука закрывала бы пачку
   const K = [[0, R.p(.2, .95, .12), R.v(0, -.3, 1), R.v(1, 0, 0)], [.35, R.p(.2, .95, .12), R.v(0, -.3, 1), R.v(1, 0, 0)],
     [.95, [pocket[0], pocket[1] + .04, pocket[2]], [0, -1, .1], R.v(1, 0, .3)], [1.45, [pocket[0], pocket[1] + .1, pocket[2]], [0, -.6, .3], R.v(1, 0, .3)],
-    [2.0, hand, R.v(-.3, .6, .2), R.v(.2, .2, -1)], [3.4, [hand[0], hand[1] + shake, hand[2]], R.v(-.3, .6, .2), R.v(.2, .2, -1)],
+    [1.72, mid, R.v(-.15, .2, 1), R.v(.6, .8, 0)],
+    [2.0, hand, R.v(-.3, .6, .2), R.v(.2, .2, -1)], [3.4, hand, R.v(-.3, .6, .2), R.v(.2, .2, -1)],
+    [3.7, mid, R.v(-.15, .2, 1), R.v(.6, .8, 0)],
     [4.0, [pocket[0], pocket[1] + .05, pocket[2]], [0, -1, .1], R.v(1, 0, .3)], [4.4, R.p(.15, 1.0, .25), R.v(0, -.5, 1), R.v(1, 0, 0)],
     [Math.max(4.9, hn), R.p(.2, .93, .1), R.v(0, -.4, 1), R.v(1, 0, 0)]];   // убрал пачку — рука вниз, взгляд на сиденье (дальше «горсть» — его глазами, fb_salt)
-  const A0 = armKeys(t, K), hold = t > 1.25 && t < 3.95;
+  const A0 = armKeys(t, K), hold = t > 1.25 && t < 3.95; A0.at[1] += shake * seg(t, 2.0, 3.4);   // встряхивает — поверх ключей (в ключе дёргало бы сплайн)
   const lean = .18 + .24 * (seg(t, .4, .95) * (1 - seg(t, 1.45, 2.0)) + seg(t, 3.5, 4.0) * (1 - seg(t, 4.0, 4.5)) + seg(t, hn - .2, hn + .5));
   return { clips: [['Idle_Loop', t + 1.3, 1]], legs: 'plant', pelvis: R.v(0, -.05 * lean, -.06 * lean), spine: { to: heap, k: lean },
     arm: { l: Object.assign({ by: 'palm', w: seg(t, .1, .5) * (1 - .6 * seg(t, 4.4, 5.0)), pole: [.4, -1, -.3] }, A0) },
@@ -2064,6 +2081,9 @@ SH.fb_jacket = { loc: 'lobby', pos: [5.82, 1.26, -.24], look: [6.3, .9, -.7], fo
 SH.fb_salt = { loc: 'lobby', pos: [5.72, 1.0, -.9], look: [6.27, .52, -.52], fov: 36, set: (o, t) => { fbJ(o, t); return []; }, post: o => o.fbPost && o.fbPost() };   // «горсть соли»: его глазами, присел к сиденью (сиденье наполовину под столом — сбоку его не снять)
 // fb04: сидит за столом — выдвинул ящик, достал телефон Фрэнка, глянул на экран (разряжен), положил на стол и подключил зарядку, задвинул ящик
 const FPH = [4.6, .8125, -.36];
+// 12 дек: «ладонь вниз, пальцы вперёд» → «пальцы вниз, ладонь к ящику» — поворот на 180°, и прямой переход проворачивал кисть за кадр (80–90°).
+// Промежуточная поза: пальцы вперёд-вниз, ладонь к себе внутрь (большой палец вверх) — кисть разворачивается через неё, как у живого
+const MIDF = [.15, -.6, .8], MIDP = [1, -.2, 0];
 function fbPhone(o, t) {
   const put = wordT('fb04', /^(поставил|put|поставив|steckte|puse|mis|misi|podłączyłem|coloquei|taktım)$/i, 3.73);
   const dz = -.44 - .22 * seg(t, .5, 1.0) * (1 - seg(t, put + 1.35, put + 1.9)); o.drawer.position.z = dz;
@@ -2072,7 +2092,9 @@ function fbPhone(o, t) {
   const K = [[0, [4.98, .835, -.42], [.2, 0, 1], [0, -1, 0]], [.45, hdl, [0, -.5, 1], [0, -.8, -.4]], [1.0, [hdl[0], hdl[1], hdl[2]], [0, -.5, 1], [0, -.8, -.4]],
     [1.5, inD, F0, [0, -1, 0]], [2.1, V, [0, .55, .85], [0, -.85, .5]], [put - .15, [V[0] + .02, V[1] - .02, V[2]], [0, .55, .85], [0, -.85, .5]],
     [put + .5, onD, F0, [0, -1, 0]], [put + .8, [onD[0], onD[1] + .04, onD[2] - .04], F0, [0, -1, 0]],
-    [put + 1.35, [4.78, .7, -.73], [.1, -1, .1], [0, 0, 1]], [put + 1.9, [4.78, .7, -.51], [.1, -1, .1], [0, 0, 1]], [put + 2.5, [4.98, .835, -.42], [.2, 0, 1], [0, -1, 0]]];
+    [put + 1.08, lin([onD[0], onD[1] + .04, onD[2] - .04], [4.78, .7, -.73], .55), MIDF, MIDP],
+    [put + 1.35, [4.78, .7, -.73], [.1, -1, .1], [0, 0, 1]], [put + 1.9, [4.78, .7, -.51], [.1, -1, .1], [0, 0, 1]],
+    [put + 2.2, lin([4.78, .7, -.51], [4.98, .835, -.42], .5), MIDF, MIDP], [put + 2.5, [4.98, .835, -.42], [.2, 0, 1], [0, -1, 0]]];
   const A0 = armKeys(t, K), carryK = seg(t, 1.45, 1.6) * (1 - seg(t, put + .45, put + .6)), P = eRead(t, null, 1);
   P.spine = { to: [4.8, .72, -.5], k: .2 + .2 * (seg(t, .2, .6) * (1 - seg(t, 1.6, 2.1)) + seg(t, put + 1.1, put + 1.4) * (1 - seg(t, put + 1.9, put + 2.4))) };
   P.arm.r = Object.assign({ by: 'pinch', w: 1, pole: [-.5, -1, -.2] }, A0);
@@ -2174,7 +2196,8 @@ function mopGusMocap(o, x, z, ry, t, k) {
       const on = q => { const s = (q[0] - head[0]) * up[0] + (q[1] - head[1]) * up[1] + (q[2] - head[2]) * up[2]; return [head[0] + up[0] * s, head[1] + up[1] * s, head[2] + up[2] * s]; };
       const pr = nrm(crs(up, crs(side, up))), pl = pr.map(v => -v);
       if (k > .001) W3.reachArm(C, 'l', { at: on([L.x, L.y, L.z]), by: 'palm', fdir: crs(up, pl), pdir: pl, pole: R.v(1, -.4, -.4), w: k });   // левая — на черенок, пока моет
-      W3.reachArm(C, 'r', { at: on(lin(SD.top, [Rh.x, Rh.y, Rh.z], k)), by: 'palm', fdir: k > .5 ? crs(pr, up) : R.v(.9, 0, .3), pdir: k > .5 ? pr : R.v(1, 0, -.2), pole: R.v(-1, -.6, -.3), w: 1 });
+      // 12 дек: кисть правой разворачивается к стоящей швабре плавно (было: переключение на k = 0,5 — запястье на 62° за кадр)
+      W3.reachArm(C, 'r', { at: on(lin(SD.top, [Rh.x, Rh.y, Rh.z], k)), by: 'palm', fdir: lin(R.v(.9, 0, .3), crs(pr, up), ease(clamp(k * 2 - .5, 0, 1))), pdir: lin(R.v(1, 0, -.2), pr, ease(clamp(k * 2 - .5, 0, 1))), pole: R.v(-1, -.6, -.3), w: 1 });
       W3.propAim('mop', o.S, head, up, ry + PI / 2 * w); } };
   return P;
 }
@@ -2227,8 +2250,12 @@ function gusListen(P, k, ry, at = G7) {
 // 20 ноя (тестер: «разворачивается спиной к камере и смотрит вдоль коридора, а не на дверь»): камера — сбоку, от правой стены: Гас в профиль, 707-я перед ним в кадре
 SH.f7_stop = { loc: 'corridor', pos: [1.1, 1.55, -11.45], look: [-1.0, 1.3, -10.75], fov: 50, face: { cleaner: 'alert' }, set: (o, t) => { setLamps(o, 7); o.cleanSet({ bucket: [.6, -10.9, .3], sign: CLEAN.sign, wet: [-.1, -10.6], door7: 0 });
   const doorP = [-1.3, 1.55, -11.8];
-  if (t < 1.0) { const P = mopGus(o, G7[0], G7[1], G7RY, t + 5, 1 - seg(t, 0, .9)); P.wear = { radio: RADIO_G }; P.look = t > .6 ? doorP : P.look; return [['cleaner', G7[0], 0, G7[1], G7RY, P, null]]; }
+  // 12 дек: Idle_Loop первым в списке — по нему ambClock ведёт фон, и стык на 1,0 с не сдвигает фазу
+  if (t < 1.0) { const P = mopGus(o, G7[0], G7[1], G7RY, t + 5, 1 - seg(t, 0, .9)); P.wear = { radio: RADIO_G }; P.clips = P.clips.slice().reverse(); P.look = t > .6 ? doorP : P.look; return [['cleaner', G7[0], 0, G7[1], G7RY, P, null]]; }
   const TS = turnSteps(G7[0], G7[1], G7RY, G7DOOR + 2 * PI * (G7DOOR < G7RY - PI ? 1 : 0), t, 1.3, 3.2), ry = TS.ry, P = gusStand(o, t, ry, doorP, null, seg(t, 1.0, 1.45));
+  // 12 дек: стыковка с мытьём на 1,0 с — Idle_Loop в той же фазе, что у mopGus(t + 5) (было t + 4: корпус дёргался на 44° за кадр); с мокапом швабры
+  // поза в конце мытья — прямая, без наклона, и «подтянуть швабру» не наклоняет его заново
+  P.clips = [['Idle_Loop', t + 7, 1]]; if (window.__W3chars.hasClip('Cmu_Mop_Loop')) { delete P.pelvis; delete P.spine; }
   const fw = seg(t, 1.15, 1.3) * (1 - seg(t, 3.2, 3.45)); if (fw > 0) { P.feet = TS.feet; P.feet.l.w = P.feet.r.w = fw; }
   gusListen(P, seg(t, 3.2, 4.0), ry);
   return [['cleaner', G7[0], 0, G7[1], ry, P, null]]; } };
@@ -2265,11 +2292,15 @@ function fogWrite(o, k) {   // туман на стекле; k — скольк�
     for (let i = 0; i < 2500; i++) { const x = R() * 512, y = R() * 256, d = Math.hypot((x - 256) / 256, (y - 128) / 128); if (d < 1) { f.fillStyle = `rgba(255,255,255,${.22 * R() * (1 - d)})`; f.fillRect(x, y, 2, 2); } } }
   if (Math.abs(d.k - k) > .002) { d.k = k; x.clearRect(0, 0, 512, 256); x.drawImage(fogBase, 0, 0);
     x.globalCompositeOperation = 'destination-out'; x.lineWidth = 10; x.lineJoin = 'round'; x.lineCap = 'round'; x.strokeStyle = x.fillStyle = '#000';
-    L.forEach((s, i) => { const f = clamp(k * 2 - i, 0, 1); if (f <= 0) return; const w = x.measureText(s).width; x.save(); x.beginPath(); x.rect(x0 - 10, ys[i] - 80, (w + 20) * f, 100); x.clip(); x.strokeText(s, x0, ys[i]); x.fillText(s, x0, ys[i]); x.restore(); });
+    L.forEach((s, i) => { const f = fogL(i, clamp(k * 2 - i, 0, 1)); if (f <= 0) return; const w = x.measureText(s).width; x.save(); x.beginPath(); x.rect(x0 - 10, ys[i] - 80, (w + 20) * f, 100); x.clip(); x.strokeText(s, x0, ys[i]); x.fillText(s, x0, ys[i]); x.restore(); });
     x.globalCompositeOperation = 'source-over'; d.tx.needsUpdate = true; }
-  const i = Math.min(1, Math.floor(k * 2)), f = clamp(k * 2 - i, 0, 1), w = x.measureText(L[i]).width, px = x0 + w * f, py = ys[i] - 26 + Math.sin(f * 46) * 16;
-  return [.62 - (px / 512 - .5) * .8, 1.42 + (.5 - py / 256) * .4, 5.976];
+  const at = (i, f) => { const px = x0 + x.measureText(L[i]).width * f, py = ys[i] - 26 + Math.sin(f * 46) * 16; return [.62 - (px / 512 - .5) * .8, 1.42 + (.5 - py / 256) * .4, 5.976]; };
+  const i = Math.min(1, Math.floor(k * 2)), f = clamp(k * 2 - i, 0, 1);
+  // 12 дек: перенос строки — палец отрывается от стекла (2,5 см) и по дуге идёт к началу второй строки (было: прыжок через всё стекло за кадр, 30 м/с)
+  if (i === 1 && f < FOG_RET) { const u = ease(f / FOG_RET), a = at(0, 1), b = at(1, 0); return [lerp(a[0], b[0], u), lerp(a[1], b[1], u) + .02 * Math.sin(PI * u), 5.976 - .025 * Math.sin(PI * u)]; }
+  return at(i, fogL(i, f));
 }
+const FOG_RET = .12, fogL = (i, f) => i ? clamp((f - FOG_RET) / (1 - FOG_RET), 0, 1) : f;   // доля второй строки уходит на перенос пальца
 const LZ = 6.3, LX = .62, EYE_IN = [.78, 1.66, 5.52];   // где стоит «Лили» снаружи; где глаза Итана у двери
 // поза у стекла: mode 'press' — ладони на стекле, всхлипывает; 'look' — оглянулась назад; 'slam' — бьёт ладонями; 'scratch' — ногти по стеклу сверху вниз; 'stand' — руки опущены
 function lilyGlass(t, mode, o2 = {}) {
@@ -2278,9 +2309,13 @@ function lilyGlass(t, mode, o2 = {}) {
   // 20 ноя (тестер: «скребёт 2 секунды, потом 4 секунды стоит с опущенными руками, пока звучит "Итан. Итан. Итан"»): скребёт снова и снова —
   // медленно вниз (2,7 с), отрывает ногти от стекла, поднимает руки (0,8 с) и опять вниз, пока идёт кадр
   const sp = mode === 'scratch' ? ((Math.max(0, t - .3)) % 3.5) : 0, sUp = seg(sp, 2.7, 3.5), sLift = mode === 'scratch' ? Math.sin(PI * sUp) : 0;
-  const away = mode === 'slam' ? .06 * (1 - hit) * seg(t, 0, .25) : .05 * sLift, k = mode === 'stand' || mode === 'look' ? 0 : 1;
+  // 12 дек: o2.rise — руки поднимаются к стеклу за столько секунд (gl_look: после «оглянулась» руки были у стекла в тот же кадр — 36 м/с)
+  const away = mode === 'slam' ? .06 * (1 - hit) * seg(t, 0, .25) : .05 * sLift, k = mode === 'stand' || mode === 'look' ? 0 : o2.rise ? seg(t, 0, o2.rise) : 1;
   const ly = mode === 'scratch' ? lerp(lerp(1.62, 1.08, seg(sp, 0, 2.7)), 1.62, ease(sUp)) : 1.38;
-  const hand = (lx, dy) => ({ at: R.p(lx, ly + dy, gz - away), by: mode === 'scratch' ? 'tip' : 'palm', fdir: [0, 1, -.15], pdir: [0, 0, -1], w: k });
+  // подъём (o2.rise): ладонь идёт естественным путём — от бедра пальцами вперёд, ладонью вниз, и только у стекла разворачивается к нему (иначе запястье проворачивалось на 60–170° за кадр)
+  const ru = o2.rise && mode !== 'stand' && mode !== 'look' ? clamp(t / o2.rise, 0, 1) : 1, rA = clamp(ru * 2, 0, 1), rB = clamp(ru * 2 - 1, 0, 1);
+  const hand = (lx, dy) => ({ at: R.p(lx, ly + dy, gz - away), by: mode === 'scratch' ? 'tip' : 'palm', w: k,
+    fdir: ru < 1 ? lin(lin(R.v(0, -1, .3), R.v(0, 0, 1), rA), [0, 1, -.15], rB) : [0, 1, -.15], pdir: ru < 1 ? lin(lin(R.v(lx > 0 ? -1 : 1, 0, 0), R.v(0, -1, 0), rA), [0, 0, -1], rB) : [0, 0, -1] });
   return { clips: [['Idle_Loop', t + 1.7, 1]], talk: 1, legs: 'feet', spine: { to: R.p(0, 1.3, 1.2), k: .22 * k + .05 },
     arm: { l: hand(.21, -.02), r: hand(-.2, .01) }, fing: { l: [mode === 'scratch' ? 'claw' : 'press', k], r: [mode === 'scratch' ? 'claw' : 'press', k] },   // ладони на стекле — пальцы прямые (у 'flat' кончики загибались в стекло)
     wig: [['spine_03', [1, 0, 0], sob * .1], ['neck_01', [1, 0, 0], sob * .09], ['clavicle_l', [0, 0, 1], sob * .06], ['clavicle_r', [0, 0, 1], -sob * .06]],   // всхлипы: плечи вздрагивают twist: mode === 'look' ? -.85 * seg(t, .1, .7) : 0,
@@ -2328,7 +2363,7 @@ const GP0 = { lean: .34, yaw: .8, roll: .2, nod: -.06 };
 SH.gl_press = Object.assign({}, SH.gl_face, { pos: [.68, 1.5, 5.45], look: [.62, 1.4, 6.5], face: { katya: 'cry' }, set: (o, t) => { breath(o, t); return [['katya', LX, 0, LZP, PI, lilyPress(t), null]]; } });
 SH.gl_none = Object.assign({}, SH.gl_face, { face: null, set: (o, t) => { breath(o, t); return []; } });   // протираешь стекло — за ним пустая улица под дождём (мини-игра «Кто там?»)
 SH.gl_slam = Object.assign({}, SH.gl_face, { face: { katya: 'fear' }, set: (o, t) => { breath(o, t); return [['katya', LX, 0, LZ, PI, lilyGlass(t, 'slam', { look: 'cam' }), 'cam']]; } });   // и тут же — удар ладонями в стекло
-SH.gl_look = { loc: 'lobby', pos: [1.5, 1.55, 4.7], look: [.62, 1.45, 6.4], fov: 40, face: { katya: 'fear' }, set: (o, t) => [['katya', LX, 0, LZ, PI, t < 1.5 ? lilyGlass(t, 'look') : lilyGlass(t - 1.5, 'slam'), null]] };
+SH.gl_look = { loc: 'lobby', pos: [1.5, 1.55, 4.7], look: [.62, 1.45, 6.4], fov: 40, face: { katya: 'fear' }, set: (o, t) => [['katya', LX, 0, LZ, PI, t < 1.5 ? lilyGlass(t, 'look') : lilyGlass(t - 1.5, 'slam', { rise: .24 }), null]] };
 SH.gl_write = { loc: 'lobby', pos: [.4, 1.74, 5.08], look: [.64, 1.4, 6.05], fov: 46, set: (o, t) => [['temych', .78, 0, 5.55, 0, ethanDoor(o, t, 'write', clamp((t - .6) / 4.2, 0, 1)), null], ['katya', LX, 0, LZ, PI, lilyGlass(t, 'press'), null]] };
 SH.gl_scratch = { loc: 'lobby', pos: [.66, 1.52, 5.3], look: [.62, 1.38, 6.5], fov: 40, set: (o, t) => [['katyaSmile', LX, 0, LZ, PI, lilyGlass(t, 'scratch', { look: 'cam' }), 'cam']] };
 // ---- ветка А (открыл): ключ в замке, кинулась на шею, пустой холл и мокрые следы к лифту ----
@@ -2343,7 +2378,7 @@ function ethanKey(o, t, lock, rot) {   // ключ в замке: подноси
   lockKeyAt(o, lock, ins, turn);
   const at = [lock[0], lock[1] - .012 * turn, lock[2] - .016 - .03 * (1 - ins)];   // щепоть — на головке ключа; связка (hold keys) висит под ней на кольце
   return { clips: [['Idle_Loop', t + 1.3, 1]], legs: 'feet', spine: { to: lock, k: .15 * k },
-    arm: { r: { at, by: 'pinch', fdir: [0, -.2, 1], pdir: [lerp(-1, -.15, turn), lerp(-.25, -1, turn), 0], w: 1 } }, fing: { r: ['pinch', 1] }, hold: { r: 'keys' }, look: lock };
+    arm: { r: { at, by: 'pinch', fdir: [0, -.2, 1], pdir: [lerp(1, .15, turn), lerp(-.25, -1, turn), 0], w: 1 } }, fing: { r: ['pinch', 1] }, hold: { r: 'keys' }, look: lock };   // 12 дек: ладонь к себе → вниз (поворот ключа — пронация); было «ладонью наружу», запястье на пределе — на повороте кисть переворачивалась на 104° за кадр
 }
 SH.a_key = { loc: 'lobby', pos: [-.66, 1.22, 5.5], look: [-.08, 1.05, 5.9], fov: 34, set: (o, t) => [['temych', .1, 0, 5.4, 0, ethanKey(o, t, o.doorLock, 1.0), null], ['katya', LX, 0, LZ, PI, lilyGlass(t, 'press'), null]] };
 // a02: ключ повернулся — она шагнула к скобе, рванула створку на себя и вошла; бросилась на шею. Итан отступил на шаг
@@ -3421,14 +3456,16 @@ function gApple(t, offer, rel) {   // Гас: яблоко на ладони →
   const R = locR(R2G[0], R2G[1], 0), lo = R.p(-.2, .95, .12);
   return { clips: [['Idle_Loop', t + 2, 1]], talk: 1, legs: 'feet', spine: { to: R2H, k: .12 * w },
     arm: { r: { at: lin(lo, [R2H[0], R2H[1] - .035, R2H[2]], up), by: 'palm', fdir: [0, .1, 1], pdir: [0, 1, 0], w: has ? 1 : w } },
-    fing: { r: [has ? 'cup' : 'relax', 1] }, hold: has ? { r: 'apple' } : null, look: w > .4 && has ? R2H : [R2E[0], 1.62, R2E[1]] };
+    fing: { r: ['cup', has ? 1 : 1 - seg(t, rel, rel + .4)] }, hold: has ? { r: 'apple' } : null, look: w > .4 && has ? R2H : [R2E[0], 1.62, R2E[1]] };   // отдал — ладонь раскрывается из горсти, а не «кулаком» покоя
 }
 function eApple(t, t0) {   // Итан: ладонью сверху на яблоко, пальцы обхватывают; к груди
   const r = seg(t, t0, t0 + .6), got = t > t0 + .6, back = seg(t, t0 + 1.0, t0 + 1.7), chest = R2C();   // к груди — в локоть, а не на вытянутой руке
-  const at = lin([R2H[0], R2H[1] + .036, R2H[2]], chest, back);
+  // 12 дек: ладонь заходит на яблоко чуть сверху (дугой, а не по прямой снизу), к груди — сперва вверх, потом на себя (y раньше, чем x/z)
+  const up = seg(t, t0 + .95, t0 + 1.55), A0 = [R2H[0], R2H[1] + .036 + .05 * Math.sin(PI * r) * (got ? 0 : 1), R2H[2]];
+  const at = [lerp(A0[0], chest[0], back), lerp(A0[1], chest[1], up), lerp(A0[2], chest[2], back)];
   return { clips: [['Idle_Loop', t + 1.3, 1]], talk: 1, legs: 'feet', spine: { to: R2H, k: .1 * r * (1 - back) },
     arm: { r: { at, by: 'palm', fdir: [0, -.2, -1], pdir: [0, -1, 0], w: got ? 1 : r } },   // до протягивания рука висит как в клипе, потом плавно к яблоку
-    fing: { r: [got ? 'cup' : 'open', got ? 1 : r] }, hold: got ? { r: 'apple' } : null, look: back < .5 ? R2H : [R2G[0], 1.6, R2G[1]] };
+    fing: { r: [got ? 'cup' : 'open', got ? .6 + .4 * seg(t, t0 + .6, t0 + .8) : r] }, hold: got ? { r: 'apple' } : null, look: back < .5 ? R2H : [R2G[0], 1.6, R2G[1]] };
 }
 // 19 ноя: камера едет за Итаном вправо-вперёд — раньше он подходил по линии камеры и к «Держи яблоко» целиком закрывал Гаса спиной
 SH.r2_meet = { loc: 'corridor', pos: [.85, 1.6, -5.3], look: [-.12, 1.25, -9.5], fov: 48, face: { cleaner: 'warm' }, set: (o, t, sh) => { setLamps(o, 7); o.cleanSet(CLEAN);
@@ -3437,7 +3474,7 @@ SH.r2_meet = { loc: 'corridor', pos: [.85, 1.6, -5.3], look: [-.12, 1.25, -9.5],
   return [E, ['cleaner', R2G[0], 0, R2G[1], lerp(.2, 0, 1 - k), Object.assign(mopGus(o, R2G[0], R2G[1], lerp(.2, 0, 1 - k), t, k), { look: [E[1], 1.62, E[3]] }), null]]; } };
 SH.r2_apple = { loc: 'corridor', pos: [1.15, 1.45, -9.1], look: [-.15, 1.3, -9.2], fov: 54, face: { cleaner: 'warm' }, set: (o, t) => { setLamps(o, 7); o.cleanSet(CLEAN);
   window.__W3chars.propAim('mop', o.S, MOPWALL, MOPWALL_D);   // швабра прислонена к стене
-  return [['cleaner', R2G[0], 0, R2G[1], 0, gApple(t, .1, 1.45), null], ['temych', R2E[0], 0, R2E[1], PI, eApple(t, .85), null]]; } };
+  return [['cleaner', R2G[0], 0, R2G[1], 0, gApple(t, .1, 1.7), null], ['temych', R2E[0], 0, R2E[1], PI, eApple(t, .85), null]]; } };   // 12 дек: Гас отпускает яблоко через .25 с после того, как Итан его обхватил (было в тот же кадр — яблоко на кадр пропадало)
 SH.r2_talk = { loc: 'corridor', pos: [.98, 1.62, -8.3], look: [-.17, 1.48, -9.45], fov: 40, face: { cleaner: 'warm' }, set: (o, t) => { setLamps(o, 7); o.cleanSet(CLEAN);
   window.__W3chars.propAim('mop', o.S, MOPWALL, MOPWALL_D);
   const R = locR(R2E[0], R2E[1], PI);
@@ -3480,7 +3517,9 @@ SH.bm_back = { loc: 'basement', pos: [0, 1.6, -12.4], look: [0, 1.1, -2], fov: 5
 // странности (s.*): cat, door01, streetOff, lily01 · wet, frank02, hallDark, palm · lift/liftOpen, lift13, clockSpin, palmMove ·
 // stDark, guard04 · gus, l7, door7, bucket7 · l10, door10, chair10 · mOff, sdoor · (11 ноя) handprint · selfStare · liftBoth · lily04 · mopAlone · frank10, gusTwin · crawl_m2. Помехи («он») рисует движок поверх кадра.
 const SHS = () => (curProps && curProps.sh) || {};
-function irOn(o, p, k = 1.5) { o.ir = 1; o.irL.position.set(p[0], p[1], p[2]); o.irL.intensity = k; }   // темно — камера переходит в ИК: подсветка у объектива, ч/б
+function irOn(o, p, k = 1.5) { o.ir = 1; o.irL.position.set(p[0], p[1], p[2]); o.irL.intensity = k; }
+// свет холла выключен с пульта (s.l1 === 0): потолок гаснет, остаётся лампа в будке и улица — камера в ИК (12 дек: кнопка «Свет» на CAM 02 раньше ничего не меняла в кадре)
+function hallLightsOff(o, cp) { o.ceilOn.color.setHex(0x1a1b19); o.l1.intensity = .06; o.l3.intensity = .05; o.l4.intensity = .05; o.amb.intensity = Math.min(o.amb.intensity, .1); o.hemi.intensity = Math.min(o.hemi.intensity, .04); o.flickOn = false; irOn(o, cp, 1.6); }   // темно — камера переходит в ИК: подсветка у объектива, ч/б
 function shClock(o, s, t) { if (s.clk == null) return; const v = s.clockSpin ? s.clk - t * 40 : s.clk; o.setClock(Math.floor(v / 60), ((v % 60) + 60) % 60); }   // часы холла идут по времени смены (или крутятся назад)
 const STILL = (clip = 'Idle_Loop', at = 1.2) => ({ clips: [[clip, at, 1]], legs: 'feet', still: 1 });   // стоит и не шевелится (странность на камере: не дышит, не моргает телом)
 SH.cam01 = { loc: 'lobby', pos: [-1.2, 3.3, 8.3], look: [2.6, .6, 8.4], fov: 74, cctv: 1, set: (o, t) => { const s = SHS(); o.rain.material.opacity = .18;
@@ -3494,6 +3533,7 @@ SH.cam02 = { loc: 'lobby', pos: [7.45, 3.85, 5.45], look: [-2.2, .9, -5], fov: 7
   if (s.palm) { o.palmShadow.position.x = -3.95 + .9 * s.palm; o.palmShadow.scale.setScalar(1 + .15 * s.palm); }
   o.wetSteps.visible = !!s.wet; if (s.wet) { o.wetM.opacity = .6; o.wetM.color.setHex(0xa8b8c4); }   // на камере мокрые следы блестят
   if (s.hallDark) { o.ceilOn.color.setHex(0x30322e); o.l1.intensity = .25; o.l3.intensity = .2; o.l4.intensity = .2; o.flickOn = false; }
+  if (s.l1 === 0) hallLightsOff(o, [7.3, 3.7, 5.3]);
   setLift(o, o.lifts[0], s.liftOpen ? 1 : 0, String(s.lift || '1')); o.cabLight.intensity = s.liftOpen ? 2.4 : 0; if (s.lift13) setLift(o, o.lifts[1], 0, '13'); if (s.liftBoth) setLift(o, o.lifts[1], 1, '1');   // лифты видно и отсюда — то же состояние, что на CAM 03
   shClock(o, s, t); if (s.palmMove) { o.palm.position.set(-.82, 0, -5.3); o.palmShadow.visible = false; }
   if (s.selfStare && !s.noEthan) return [['temych', 3.4, 0, 1.6, .55, STILL('Idle_Loop', 1.4), [7.45, 3.85, 5.45]]];   // «ты» не сидишь в будке, а стоишь в холле и смотришь в камеру
@@ -3508,9 +3548,10 @@ SH.cam03 = { loc: 'lobby', pos: [.2, 3.2, -1.6], look: [-1.5, 1.25, -6], fov: 58
   if (s.palmMove) { o.palm.position.set(-.82, 0, -5.3); o.palmShadow.visible = false; }
   o.wetSteps.visible = !!s.wet; if (s.wet) { o.wetM.opacity = .6; o.wetM.color.setHex(0xa8b8c4); }
   if (s.hallDark) { o.ceilOn.color.setHex(0x30322e); o.l1.intensity = .25; o.l3.intensity = .2; o.l4.intensity = .2; o.flickOn = false; }   // холл один — то же, что видно на CAM 02
+  if (s.l1 === 0) hallLightsOff(o, [.2, 3.05, -1.75]);
   return s.frank02 ? [['mihalych', -3.6, 0, -4.4, .84, STILL('Idle_Loop', 2.1), [7.45, 3.85, 5.45]]] : []; } };
 SH.cam04 = { loc: 'stairs', pos: [1.25, 7.3, -.3], look: [-.1, 4.5, -5.0], fov: 62, cctv: 1, set: (o, t) => { const s = SHS(); o.setFloor(1, 4); o.setFloor(0, 3); o.setFloor(2, 5);
-  if (s.stDark) { stDim(o, 0); irOn(o, [1.2, 7.1, -.5], 1.7); } else if (!s.st) o.bulbs.forEach(b => { b.li.intensity = b.base * .4; });
+  if (s.stDark || s.l4 === 0) { stDim(o, 0); irOn(o, [1.2, 7.1, -.5], 1.7); } else if (!s.st) o.bulbs.forEach(b => { b.li.intensity = b.base * .4; });   // l4 — свет лестницы с пульта
   if (s.lily04) return [['katya', .25, 4.5, -5.3, PI, STILL('Idle_Loop', 2.3), null]];   // на площадке, спиной к камере, лицом в стену
   return s.guard04 ? [['smenshik', -.3, 4.5, -5.5, PI, STILL('Idle_Loop', .7), null]] : []; } };
 // Гас на камере 07 говорит с Итаном по рации (доли от движка, radioTalk): m — ещё моет, b — швабра у бока, h — рация в руке, u — рация у рта.
@@ -3734,7 +3775,7 @@ SH.cam10 = { loc: 'corridor', pos: [1.0, 2.75, -.5], look: [-.2, .9, -12], fov: 
   if (s.gusTwin) return [['cleaner', .2, 0, -8.6, 0, STILL('Idle_Loop', .9), [1.0, 2.75, -.5]]];   // «Гас» стоит на десятом, пока настоящий моет седьмой
   return []; } };
 SH.cam_m2 = { loc: 'basement', pos: [.85, 2.32, -.4], look: [0, .8, -14], fov: 56, cctv: 1, set: (o, t) => { const s = SHS();
-  if (s.mOff) { bsDark(o, 0); irOn(o, [.85, 2.2, -.6], 1.5); }
+  if (s.mOff || s.lm2 === 0) { bsDark(o, 0); irOn(o, [.85, 2.2, -.6], 1.5); }   // lm2 — свет подвала с пульта
   if (s.crawl_m2 && !s.mOff) { const A3 = [['smenshik', .1, .1, -8.4, PI * .5, 'lay', null]];   /* y .1: лежал на 11 см в полу */ if (s.sdoor) { o.sdoor.rotation.y = 1.25; } return A3; }
   if (s.sdoor) { o.sdoor.rotation.y = 1.25; o.roomL.intensity = 4; o.roomL.distance = 8; o.roomL.position.set(0, 1.2, -13.6); o.glow.material.opacity = 1; o.glow.scale.set(2.2, 3, 1); }   // дверь серверной открыта, внутри — свечи
   return []; } };
@@ -4195,23 +4236,31 @@ SH.hush_hide = { loc: 'lobby', pos: [6.42, 2.32, .32], look: [5.65, .95, -.7], f
 // ---- постановка v3: передача ключей (сменщик протягивает связку через окно будки, Итан берёт её в ладонь) ----
 const ease = k => k * k * (3 - 2 * k), seg = (t, a, b) => ease(clamp((t - a) / (b - a), 0, 1));
 const KEYH = [5.1, 1.29, .3];   // где встречаются руки: над внутренним краем стойки, в окне между стёклами
+// 12 дек: рука сменщика идёт в окно и обратно над стойкой — сперва поднялась к груди над своим краем стойки (KEYG), потом вперёд в окно; назад — так же.
+// Раньше вес руки просто сходил на нет, кисть ныряла сквозь стойку, твёрдый мир выталкивал её на 18 см, а потом отпускал — рука перескакивала за кадр (до 15 м/с)
+// Сменщик стоит на 6 см ближе к окну (z .92, было .98): рука дотягивалась до связки только прямой, локоть «щёлкал» в конце движения
+const KEYG = [5.11, 1.37, .70];
 function guardGive(t, rel) {   // rel — с какой секунды отпускает связку и убирает руку (null — держит)
-  const up = seg(t, .1, .9), down = rel == null ? 0 : seg(t, rel, rel + .55), w = up * (1 - down);
-  const tr = Math.sin(t * 41) * .0018 + Math.sin(t * 23.7) * .0014;   // рука дрожит
-  return { clips: [['Idle_Loop', t + 3.1, 1]], legs: 'feet', spine: { to: KEYH, k: .3 * w },
-    arm: { r: { at: [KEYH[0] + .01 + tr, KEYH[1] + .1 + tr, KEYH[2] + .02], by: 'pinch', fdir: [0, -.35, -1], pdir: [1, -.4, 0], w } },
-    fing: { r: ['pinch', up * (rel == null || t < rel ? 1 : 1 - seg(t, rel, rel + .25))] }, hold: rel == null || t < rel ? { r: 'keys' } : null, look: [5.1, 1.62, -.5] };
+  const up = seg(t, .1, .55), fw = seg(t, .4, .95), bk = rel == null ? 0 : seg(t, rel + .05, rel + .45), down = rel == null ? 0 : seg(t, rel + .35, rel + .9), w = up * (1 - down), go = fw * (1 - bk);
+  const tr = (Math.sin(t * 41) * .0018 + Math.sin(t * 23.7) * .0014) * go;   // рука дрожит (протянутая)
+  const at = lin(KEYG, [KEYH[0] + .01 + tr, KEYH[1] + .1 + tr, KEYH[2] + .02], go);
+  return { clips: [['Idle_Loop', t + 3.1, 1]], legs: 'feet', spine: { to: KEYH, k: w * (.12 + .3 * go) },   // в окно — подаётся корпусом (рука и так почти прямая)
+    arm: { r: { at, by: 'pinch', fdir: [0, -.35, -1], pdir: [-.5, -1, 0], w } },   // ладонь вниз и к себе (была наружу — запястье на пределе, кисть переворачивалась на 107° за кадр)
+    fing: { r: ['pinch', up * (rel == null || t < rel ? 1 : 1 - seg(t, rel, rel + .3))] }, hold: rel == null || t < rel ? { r: 'keys' } : null, look: [5.1, 1.62, -.5] };
 }
+// 12 дек: связку держат оба ~0,2 с (сменщик разжимает пальцы, когда Итан уже сжал свои — раньше в один и тот же кадр, и связка на кадр пропадала);
+// отпустил — ладонь Итана чуть проседает под весом и возвращается; назад к себе рука идёт дугой: сперва на себя, потом вниз
 function ethanTake(t, t0) {   // t0 — когда начинает тянуться; ключи переходят в ладонь на t0 + .95
-  const r = seg(t, t0, t0 + .75), back = seg(t, t0 + 1.15, t0 + 1.9), got = t > t0 + .95;
-  const at = [lerp(KEYH[0], 5.0, back), lerp(KEYH[1] - .005, 1.08, back), lerp(KEYH[2], -.2, back)];
+  const r = seg(t, t0, t0 + .75), bz = seg(t, t0 + 1.3, t0 + 2.0), by = seg(t, t0 + 1.4, t0 + 2.15), back = bz, got = t > t0 + .95;
+  const sag = .012 * Math.sin(PI * clamp((t - t0 - 1.15) / .4, 0, 1));
+  const at = [lerp(KEYH[0], 5.0, bz), lerp(KEYH[1] - .005, 1.08, by) - sag, lerp(KEYH[2], -.2, bz)];
   return { clips: [['Idle_Loop', t + 1.3, 1]], legs: 'feet', spine: { to: KEYH, k: .4 * r * (1 - back) },
-    arm: { r: { at, by: 'palm', fdir: [lerp(0, .3, back), lerp(.15, -.2, back), lerp(1, .6, back)], pdir: [0, 1, 0], w: r * (1 - seg(t, t0 + 2.1, t0 + 2.7)) } },
+    arm: { r: { at, by: 'palm', fdir: [lerp(0, .3, back), lerp(.15, -.2, back), lerp(1, .6, back)], pdir: [0, 1, 0], w: r * (1 - seg(t, t0 + 2.2, t0 + 2.85)) } },
     fing: { r: [got ? 'grip' : 'open', got ? seg(t, t0 + .8, t0 + 1.0) : r] }, hold: got ? { r: ['keys', 'keys_palm'] } : null, look: got ? null : KEYH };
 }
-SH.tg_offer = { loc: 'lobby', pos: [7.25, 1.6, .15], look: [5.1, 1.3, .2], fov: 46, set: (o, t) => [['smenshik', 5.1, 0, .98, PI, guardGive(t, null), null], ['temych', 5.08, 0, -.48, 0, { clips: [['Idle_Loop', t + 1.3, 1]], legs: 'feet', look: KEYH }, null]] };
-SH.tg_take = { loc: 'lobby', pos: [7.25, 1.6, .15], look: [5.1, 1.3, .2], fov: 46, set: (o, t) => [['smenshik', 5.1, 0, .98, PI, guardGive(t + 2, 2 + 1.0), null], ['temych', 5.08, 0, -.48, 0, ethanTake(t, .05), null]] };
-SH.tg_close = { loc: 'lobby', pos: [5.75, 1.5, .02], look: [5.1, 1.32, .3], fov: 40, set: (o, t) => [['smenshik', 5.1, 0, .98, PI, guardGive(t + 2, 2 + 1.0), null], ['temych', 5.08, 0, -.48, 0, ethanTake(t, .05), null]] };
+SH.tg_offer = { loc: 'lobby', pos: [7.25, 1.6, .15], look: [5.1, 1.3, .2], fov: 46, set: (o, t) => [['smenshik', 5.1, 0, .92, PI, guardGive(t, null), null], ['temych', 5.08, 0, -.48, 0, { clips: [['Idle_Loop', t + 1.3, 1]], legs: 'feet', look: KEYH }, null]] };
+SH.tg_take = { loc: 'lobby', pos: [7.25, 1.6, .15], look: [5.1, 1.3, .2], fov: 46, set: (o, t) => [['smenshik', 5.1, 0, .92, PI, guardGive(t + 2, 2 + 1.2), null], ['temych', 5.08, 0, -.48, 0, ethanTake(t, .05), null]] };
+SH.tg_close = { loc: 'lobby', pos: [5.75, 1.5, .02], look: [5.1, 1.32, .3], fov: 40, set: (o, t) => [['smenshik', 5.1, 0, .92, PI, guardGive(t + 2, 2 + 1.2), null], ['temych', 5.08, 0, -.48, 0, ethanTake(t, .05), null]] };
 // старые имена кадров из первой версии → новые
 const ALIAS = { f01: 'hall_cam', f02: 'exterior', f03: 'guard', f04: 'desk_note', f05: 'note', f06: 'monitors', f07: 'corridor_cam', f08: 'elevator_open', f09: 'cam13_monster', f10: 'door_katya', f11: 'entrance_cam', f12: 'katya_face' };
 
@@ -4785,7 +4834,7 @@ function draw(g, W, H, id, o) {
 // остальное — warmMore() в фоне, пока игрок в меню и в прологе: без рисования, драйвер собирает шейдеры в своих потоках (KHR_parallel_shader_compile)
 const WARM = ['door_katya', 'exterior', 'pro_ext', 'pro_two', 'pro_offer', 'hall_cam', 'monitors', 'booth_call', 'katya_face', 'jr_desk', 'cam02', 'corridor_cam', 'server_mih',
   'cam13_mih_monster', 'ny_photo', 'srv_room', 'bm_view', 'bs_knock', 'bs_open', 'bs_frank', 'srv_in', 'srv_dark', 'srv_hold', 'srv_crawl', 'c13_gus', 'gl_face', 'h_crouch',
-  'f7_close', 'lunge_server', 'cam_m2'], WARM1 = 5;   // первые WARM1 — до меню: титул, улица и сменщик в прологе (будка и мониторы — первыми в фоне)
+  'f7_close', 'lunge_server', 'cam_m2', 'booth_radio'], WARM1 = 5;   // 12 дек: будка с рацией — 5 шейдеров собирались в момент склейки   // первые WARM1 — до меню: титул, улица и сменщик в прологе (будка и мониторы — первыми в фоне)
 let warmQ = null, warmBusy = null;
 const warmIds = () => warmQ || (warmQ = WARM.filter(id => SH[ALIAS[id] || id]));
 function warm(first, n) {   // n — сколько мест собрать сейчас (ТВ: по одному, между ними кадр загрузки)

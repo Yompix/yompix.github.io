@@ -106,7 +106,7 @@ function ldInfo() {
 let loadP = 0;
 // реплики (их ключи — в timing.json) в английской версии лежат в snd/en/
 const VOICE_RE = /^ch_(katya|whisper)$/;
-const SNDV = { w08: 6, drone: 6, mus_p2a: 5, sv08: 5, n26: 5, theme: 7, p07: 5, p09: 8, p11: 8, p12: 5, h08: 5, dg02: 5, dg04: 8, dg06: 5, dg08: 5, dg10: 5, dg12: 5, p14: 5, shift: 6, end_sister: 5, end_newentry: 5, end_inside: 5, end_dawn: 5, whispers: 5, tick: 5, tension: 5, ring_mob: 5, heart: 6, click: 5, cleaner_hum: 5, breath_close: 5 , r01: 6, h01: 6, h10: 6, n08: 6, fb00: 7, fb01: 7, n22: 7, s01: 7, ch_katya: 7, p01: 7, p02: 7, p03: 7, p04: 7, p05: 7, p06: 7, p08: 7, p10: 7, p13: 7, p15: 7, fb02: 7, fb03: 7, fb04: 7, fb05: 7, dg01: 7, dg03: 7, dg05: 7, dg07: 7};   // перезаписанные реплики и звуки (19 ноя: дневной охранник — запись владельца; музыка смены и концовок, whispers, tick, tension, ring_mob, heart — версии владельца; список присланного — tools/OWNER_SOUNDS.md) — своя версия файла (остальные из кэша не перекачиваются); theme: 5 — музыка меню владельца (2 ноя)
+const SNDV = { t04: 5, w08: 6, drone: 6, mus_p2a: 5, sv08: 5, n26: 5, theme: 7, p07: 5, p09: 8, p11: 8, p12: 5, h08: 5, dg02: 5, dg04: 8, dg06: 5, dg08: 5, dg10: 5, dg12: 5, p14: 5, shift: 6, end_sister: 5, end_newentry: 5, end_inside: 5, end_dawn: 5, whispers: 5, tick: 5, tension: 5, ring_mob: 5, heart: 6, click: 5, cleaner_hum: 5, breath_close: 5 , r01: 6, h01: 6, h10: 6, n08: 6, fb00: 7, fb01: 7, n22: 7, s01: 7, ch_katya: 7, p01: 7, p02: 7, p03: 7, p04: 7, p05: 7, p06: 7, p08: 7, p10: 7, p13: 7, p15: 7, fb02: 7, fb03: 7, fb04: 7, fb05: 7, dg01: 7, dg03: 7, dg05: 7, dg07: 7};   // перезаписанные реплики и звуки (19 ноя: дневной охранник — запись владельца; музыка смены и концовок, whispers, tick, tension, ring_mob, heart — версии владельца; список присланного — tools/OWNER_SOUNDS.md) — своя версия файла (остальные из кэша не перекачиваются); theme: 5 — музыка меню владельца (2 ноя)
 const sndUrl = k => (TIM[k] && TIM[k].vl ? 'snd/' + TIM[k].vl + '/' : VL !== 'ru' && (VOICE_RE.test(k) || TIM[k]) ? 'snd/' + VL + '/' : 'snd/') + k + '.mp3?v=' + (SNDV[k] || 4);   // vl — у реплики своя запись на языке игры (Лили по-украински, 7 ноя: snd/uk/)
 async function load(onp) {
   let done = 0; const total = SNDS.length + 2 + 7 * 4, tick = (n = 1) => onp(Math.min(1, (done += n) / total));   // модели тяжёлые: каждая считается за 4
@@ -130,9 +130,9 @@ async function load(onp) {
     LD.times.push(['мир готов', Math.round(performance.now() - LD.t0)]); worldTried = true; tick();
   });   // иероглифы (NSCJK) — до текстур с надписями
   // версии timing_<язык>.json — поднимать при каждой новой нарезке/сборке (кэш браузера)
-  const TIMV = { en: 13, uk: 11, es: 2, pt: 2, de: 2, fr: 3, it: 3, pl: 3, tr: 3, zh: 3, ja: 4, ko: 3 };
+  const TIMV = { en: 14, uk: 12, es: 3, pt: 3, de: 3, fr: 4, it: 4, pl: 4, tr: 4, zh: 4, ja: 5, ko: 4 };   // 12 дек: t04 «Нажми «Записать»»
   // сначала тайминги: по ним sndUrl решает, где лежит реплика (английские — в snd/en/); иначе пролог грузился русским
-  const tm = get(EN ? 'timing_' + LNG + '.json?v=' + (TIMV[LNG] || 1) : 'timing.json?v=20', 'json').then(j => { TIM = j || {}; tick(); }).catch(tick);
+  const tm = get(EN ? 'timing_' + LNG + '.json?v=' + (TIMV[LNG] || 1) : 'timing.json?v=21', 'json').then(j => { TIM = j || {}; tick(); }).catch(tick);
   const sn = SNDS.map(k => tm.then(() => get(sndUrl(k), 'arraybuffer')).then(b => { rawSnd[k] = b; LD.s++; tick(); }).catch(tick));
   const info = setInterval(ldInfo, 1000);
   await Promise.all([world, within(Promise.all([...sn, tm]), window.nsTV ? 60000 : 150000, 'звуки догрузятся в игре')]); clearInterval(info);   // звуки, не успевшие за минуту, докачает очередь в фоне
@@ -1062,6 +1062,9 @@ const toMin = s => { const [h, m] = s.split(':').map(Number); return (h < 12 ? h
 const minStr = v => { const h = Math.floor(v / 60) % 24, m = Math.floor(v) % 60; return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); };
 let shf = null, shk = null, shSpd = 1;   // смена сейчас; что переходит из часа в час (пульт, записи, кто где); shSpd — ускорение для проверок
 function shkNew() { return { door: 0, lift: 0, lights: {}, log: [], st: {}, c13: false, read: false }; }
+// свет этажей (12 дек, владелец: «проверить фактическую работу света»): холл (1), лестница (4) и подвал (−2) по умолчанию горят — нет записи = ВКЛ;
+// 7 и 10 по умолчанию выключены. Кнопка на камере теперь правда гасит/зажигает свет в кадре (раньше 1, 4 и −2 меняли только надпись)
+const LIGHT_ON0 = { 1: 1, 4: 1, '-2': 1 }, lightOn = k => !!(shk.lights[k] ?? LIGHT_ON0[k] ?? 0);
 function shiftGame(th) {
   const seg = S.shift.segs[th.shift]; if (!seg) return startScene(S.start);
   gen++; const my = gen; mode = 'shift'; document.body.classList.add('shifting'); stopAll(); music(seg.music || (BUF.shift || rawSnd.shift ? 'shift' : 'drone')); amb('static', false);
@@ -1160,8 +1163,8 @@ function nightLull(NP) {   // затишье: lullLen игровых минут 
   shf.lull = [a, b];
 }
 function shiftProps() {   // что сейчас видно на камерах: пульт + кто где + активные странности
-  const p = Object.assign({}, shk.st, { clk: shf.M, l7: shk.lights[7] ? 1 : 0, l10: shk.lights[10] ? 1 : 0 });
-  if (shk.st.blackout) Object.assign(p, { hallDark: 1, stDark: 1, mOff: 1, l7: 0, l10: 0 });   // свет гаснет этаж за этажом — камеры в ИК
+  const p = Object.assign({}, shk.st, { clk: shf.M, l7: shk.lights[7] ? 1 : 0, l10: shk.lights[10] ? 1 : 0, l1: lightOn(1) ? 1 : 0, l4: lightOn(4) ? 1 : 0, lm2: lightOn(-2) ? 1 : 0 });
+  if (shk.st.blackout) Object.assign(p, { hallDark: 1, stDark: 1, mOff: 1, l7: 0, l10: 0, l1: 0, l4: 0, lm2: 0 });   // свет гаснет этаж за этажом — камеры в ИК
   for (const a of shf.act) { Object.assign(p, a.def.props || {}); if (a.def.clock) p[a.def.clock] = now() - a.t0;   /* clock — секунды с начала события: по ним кадр ведёт действие (Гас идёт через холл, scenes.js gusArrive) */ if (a.def.stare) { const k = a.look || 0; p['stare' + a.def.cam] = k; if (a.def.at) { p['stareAt' + a.def.cam] = stareSpot(a.def, k); p['stareN' + a.def.cam] = stareN(k); p['stareP' + a.def.cam] = a.def.pose3; } } }   // stare07 — сколько секунд игрок уже смотрит на «помехи» (фигура проступает)
   const rt = radioTalk(); Object.assign(p, rt); shf.gusM = rt.gusR ? rt.gusR.m : 1; p.gz = shf.gz || 0;
   if (shf.id === 'S6' || shf.id === 'A1') p.noEthan = 1;   // Итан не за столом: в серверной с Фрэнком (S6) или прячется за стойкой (A1) — в будке на камерах его нет
@@ -1437,21 +1440,19 @@ function shiftCam(c) {
 }
 function shiftPop(html, noX) { const el = $('shPop'); if (!el) return; shf && (shf.pop = html ? 1 : null); if (!html) { el.classList.add('hide'); el.innerHTML = ''; return; }
   el.innerHTML = html + (noX ? '' : `<button class="sh-x" id="shX">${tr('Закрыть')}</button>`); el.classList.remove('hide'); if (!noX) $('shX').onclick = e => { e.stopPropagation(); shiftPop(null); }; }
-// «Записать»: пять понятных кнопок вместо восьми (владелец, 12 ноя: лишние путали). Виды странностей в данных прежние — кнопка покрывает группу видов.
-// «Всё спокойно» убрана: ни на что не влияла. Подписи собраны из уже переведённых слов (13 языков без новых строк)
-const LOG_BTN = [['Кто-то'], ['Свет'], ['Звук', 'Помехи'], ['Лифт', 'Дверь'], ['Другое']], logName = k => String(k).split('|').map(x => tr(x)).join(' · ');
+// «Записать» — одна кнопка (владелец, 12 дек: «сделать "Запись" одной кнопкой»): нажал — в журнал записано то, что сейчас не так на этой камере.
+// Выбирать вид (свет, лифт, кто-то…) больше не нужно; ложная запись (на камере ничего нет) — по-прежнему +1 к опасности.
+const logName = k => String(k).split('|').filter(Boolean).map(x => tr(x)).join(' · ');
 function shiftLog() {
-  const c = shf.cam;
-  shiftPop(`<h3>${tr('Записать в журнал')}</h3><p>${camLabel(c)} · ${minStr(shf.M)}</p><div class="sh-grid log">${LOG_BTN.map((g, i) => `<button data-i="${i}" data-k="${g.join(' ')}">${logName(g.join('|'))}</button>`).join('')}</div>`);
-  $('shPop').querySelectorAll('.sh-grid button').forEach(b => b.onclick = e => { e.stopPropagation(); const G = LOG_BTN[+b.dataset.i], k = G.join('|');
-    const hit = shf.act.find(a => (a.def.cam === c || (a.def.also || []).includes(c)) && (a.def.fix || 'log') === 'log' && (a.def.kinds || [a.def.kind]).some(x => G.includes(x))), my = shf.my;
-    shk.log.push({ m: minStr(shf.M), cam: c, k, ok: !!hit }); run.rec++; play('pen', { gain: .5, cut: 1.3 });
-    shiftPop(`<h3>${tr('Записываю…')}</h3><p>${camLabel(c)} · ${minStr(shf.M)} — ${logName(k)}</p>`, true);
-    setTimeout(() => { if (!shf || shf.my !== my || shf.ended) return; shiftPop(null);
-      if (hit && shf.act.includes(hit)) shiftResolve(hit, tr('Записано.'));
-      else if (!hit && !tut) { shf.pen = (shf.pen || 0) + 1; shiftToast(tr('Записано. Хотя, может, показалось.') + ' +1 · ' + shf.pen + '/9'); buzz(40); if (shf.pen >= 9) return shiftDie('over_come'); }
-      else shiftToast(tr('Записано. Хотя, может, показалось.'));
-      shiftCheck(); }, 1400); });
+  if (!shf || shf.ended || shf.logging) return; const c = shf.cam, my = shf.my;
+  const hit = shf.act.find(a => (a.def.cam === c || (a.def.also || []).includes(c)) && (a.def.fix || 'log') === 'log'), k = hit ? (hit.def.kinds || [hit.def.kind]).filter(Boolean)[0] || 'Другое' : 'Другое';
+  shk.log.push({ m: minStr(shf.M), cam: c, k, ok: !!hit }); run.rec++; play('pen', { gain: .5, cut: 1.3 }); shf.logging = 1;
+  shiftPop(`<h3>${tr('Записываю…')}</h3><p>${camLabel(c)} · ${minStr(shf.M)}${hit ? ' — ' + logName(k) : ''}</p>`, true);
+  setTimeout(() => { if (!shf || shf.my !== my) return; shf.logging = 0; if (shf.ended) return; shiftPop(null);
+    if (hit && shf.act.includes(hit)) shiftResolve(hit, tr('Записано.'));
+    else if (!hit && !tut) { shf.pen = (shf.pen || 0) + 1; shiftToast(tr('Записано. Хотя, может, показалось.') + ' +1 · ' + shf.pen + '/9'); buzz(40); if (shf.pen >= 9) return shiftDie('over_come'); }
+    else shiftToast(tr('Записано. Хотя, может, показалось.'));
+    shiftCheck(); }, 900);
 }
 /* Общего пульта больше нет (владелец, 4 дек): у каждой камеры своя кнопка.
    01 — вход (открыть/запереть), 03 — лифт (стоп/пуск), 02 — свет 1-го этажа, 04/07/10 — свет этажа, −2 — свет подвала. */
@@ -1459,9 +1460,9 @@ const CAM_CTL = { '01': 'door', '03': 'lift', '02': 1, '04': 4, '07': 7, '10': 1
 function shiftCtlDraw() {
   const el = $('shCtl'); if (!el || !shf) return; const k = CAM_CTL[shf.cam];
   if (k == null) { el.classList.add('hide'); return; } el.classList.remove('hide');
-  const on = k === 'door' ? shk.door : k === 'lift' ? shk.lift : shk.lights[k];
+  const on = k === 'door' ? shk.door : k === 'lift' ? shk.lift : lightOn(k);
   const txt = k === 'door' ? `${tr('Вход')}: <b>${tr(shk.door ? 'ЗАПЕРТ' : 'ОТКРЫТ')}</b>` : k === 'lift' ? `${tr('Лифт')}: <b>${tr(shk.lift ? 'СТОП' : 'РАБОТАЕТ')}</b>`
-    : `${tr('Свет')}: <b>${tr(shk.lights[k] ? 'ВКЛ' : 'ВЫКЛ')}</b>`;
+    : `${tr('Свет')}: <b>${tr(lightOn(k) ? 'ВКЛ' : 'ВЫКЛ')}</b>`;
   el.querySelector('span').innerHTML = txt; el.classList.toggle('on', !!on); el.dataset.k = k;
 }
 function shiftCtl() {
@@ -1470,7 +1471,7 @@ function shiftCtl() {
   if (k === 'door') { shk.door ^= 1; if (shk.door) play('bolt', { gain: .4, cut: .8 });
     const trap = !shk.door && shf.act.find(a => a.def.trap === 'door'); if (trap) return shiftDie(trap.def.die || 'over_door'); }   /* открыл ей */
   else if (k === 'lift') shk.lift ^= 1;
-  else shk.lights[k] = shk.lights[k] ? 0 : 1;
+  else { shk.lights[k] = lightOn(k) ? 0 : 1; play('click', { gain: .35, cut: .7, when: .05 }); }   // щелчок рубильника
   shiftCtlDraw(); shiftCheck();
 }
 function shiftBook() {
@@ -1526,7 +1527,7 @@ function shiftLure() {   // ответил на подделку: помехи �
 }
 // --- обучение: диспетчер охранного пульта «Щит» Вера по рации показывает, что где. Время смены стоит; можно пропустить; «?» — повторить ---
 let tut = null;
-const TUT_DO = { t02: 'Нажми камеру 03 — лифты', t03: 'Смотри на табло лифта: «13»', t04: 'Нажми «Записать» → «Лифт»', t06: 'MIC слева вверху: столбики прыгают — звук', t07: 'Кнопка у камеры: свет, вход, лифт', t08: 'Открой «Журнал»' };
+const TUT_DO = { t02: 'Нажми камеру 03 — лифты', t03: 'Смотри на табло лифта: «13»', t04: 'Нажми «Записать»', t06: 'MIC слева вверху: столбики прыгают — звук', t07: 'Кнопка у камеры: свет, вход, лифт', t08: 'Открой «Журнал»' };
 function tutWait(cond) { const me = tut; return new Promise(res => { let n = 0; const f = () => { if (tut !== me || !me || shf !== me.shf || shf.ended || mode !== 'shift') return res(false); if (cond()) return res(true); if (++n % 15 === 0) tutMark(me.target); requestAnimationFrame(f); }; f(); }); }
 function tutMark(target) {   // кольцо со стрелкой вокруг кнопки (селектор) или прямоугольника холста [x, y, w, h] в единицах надписей HUD
   const ring = $('tutRing'), box = mgEl.querySelector('.sh'); if (!ring || !box) return; if (tut) tut.target = target;
@@ -1573,7 +1574,7 @@ function tutEnd(done) {
   if (done && shf && mode === 'shift') shiftToast(tr('Смена началась. Удачи.'));
 }
 function shiftHelp() {   // шпаргалка: как играть; можно пройти обучение снова
-  shiftPop(`<h3>${tr('Как играть')}</h3><ul class="sh-page">${['Камеры — кнопки внизу. Переключай и запоминай, как там обычно.', 'Заметил, что не так, — «Записать» и выбери, что это: свет, дверь, лифт, помехи, кто-то, звук, другое.',
+  shiftPop(`<h3>${tr('Как играть')}</h3><ul class="sh-page">${['Камеры — кнопки внизу. Переключай и запоминай, как там обычно.', 'Заметил, что не так, — нажми «Записать».',
     'MIC слева вверху: прыгают столбики — на этой камере звук.', 'Кнопка у камеры: на 01 — вход, на 03 — лифт, на остальных — свет. Лишний свет — выключи. К 22:00 вход запри, лифт останови.',
     'Пропустил странность — +3, неверная запись — +1. Наберёшь 9 — оно придёт к кабинету.', 'Помехи на камере — не засматривайся: записал и переключил.', 'Не отзывайся, если зовут по имени. Не открывай дверь.'].map(x => `<li>${tr(x)}</li>`).join('')}</ul>
     <button class="sh-x" id="tutAgain">${tr('Пройти обучение снова')}</button>`);

@@ -755,7 +755,14 @@ function ik2(C, up, lo, end, tx, ty, tz, pole, k = 1) {
   loc(U, _S); loc(L, _E); loc(N, _H);
   const a = _S.distanceTo(_E), b = _E.distanceTo(_H);
   _D.set(tx, ty, tz).sub(_S); if (k < 1) _D.lerp(_H.clone().sub(_S), 1 - k);
-  const d = clamp(_D.length(), Math.abs(a - b) + 1e-3, a + b - 1e-3); _D.normalize();
+  // 12 дек: мягкий предел руки — у почти прямой руки локоть дотягивается плавно, а не «щёлкает» в прямую (кисть разгонялась и вставала как вкопанная:
+  // сменщик в окне будки, 90 м/с²). Последние 3 % длины цель «вязнет»; ноги не трогаем — стоящая нога должна доставать до пола
+  let dd = _D.length(); if (up.startsWith('upperarm')) { const Lm = a + b, ds = Lm * .97; if (dd > ds) dd = Lm - (Lm - ds) * Math.exp(-(dd - ds) / (Lm - ds)); }
+  const d = clamp(dd, Math.abs(a - b) + 1e-3, a + b - 1e-3); _D.normalize();
+  // 12 дек: с весом < 1 к цели тянулась только точка кисти, а локоть сразу вставал в плоскость pole — в первый же кадр «тянется» рука проворачивалась
+  // вокруг оси плечо–кисть (запястье 70–110° за кадр: протягивает, берёт, кладёт). Теперь и плоскость локтя переходит от своей к pole с тем же весом
+  if (k < 1 && !window.__NOPOLE) { const cd = _H.clone().sub(_S).normalize(), ce = _E.clone().sub(_S); ce.addScaledVector(cd, -ce.dot(cd));
+    if (ce.lengthSq() > 1e-8) { const pp = new T.Vector3(pole[0], pole[1], pole[2]).normalize().lerp(ce.normalize(), 1 - Math.max(0, k)); if (pp.lengthSq() > 1e-6) pole = [pp.x, pp.y, pp.z]; } }
   const along = (a * a + d * d - b * b) / (2 * d), h = Math.sqrt(Math.max(0, a * a - along * along));
   _P.set(pole[0], pole[1], pole[2]).addScaledVector(_D, -_P.set(pole[0], pole[1], pole[2]).dot(_D)).normalize();
   const ex = _S.x + _D.x * along + _P.x * h, ey = _S.y + _D.y * along + _P.y * h, ez = _S.z + _D.z * along + _P.z * h;
@@ -1010,7 +1017,7 @@ function reachArm(C, sd, a) {
   const at = typeof a.at === 'function' ? a.at(C) : a.at; if (typeof a.fdir === 'function' || typeof a.pdir === 'function') a = Object.assign({}, a, { fdir: typeof a.fdir === 'function' ? a.fdir(C) : a.fdir, pdir: typeof a.pdir === 'function' ? a.pdir(C) : a.pdir });   // направления кисти тоже могут идти от тела этого кадра (ладонь у уха поворачивается вместе с головой)   // функция — точка от тела этого кадра (ухо, рот, грудь): мокап сидит и стоит по-своему, рука идёт за ним
   const want = new T.Vector3(at[0], at[1], at[2]), wrist = want.clone();
   if (a.by && a.by !== 'wrist') { const p = handPt(C, sd, a.by), hw = C.bone['hand_' + sd].getWorldPosition(new T.Vector3()); wrist.add(hw.sub(p)); }
-  const arm = ['upperarm_', 'lowerarm_', 'hand_'].map(n => C.bone[n + sd]), q0 = k < 1 && a.by && a.by !== 'wrist' ? arm.map(b => b.quaternion.clone()) : null;   // рука только тянется (вес < 1): кончик пальца считаем от кисти в конечной позе, а не от позы клипа — иначе палец пролетал цель (сквозь стекло)
+  const arm = ['upperarm_', 'lowerarm_', 'hand_'].map(n => C.bone[n + sd]), q0 = a.by && a.by !== 'wrist' ? arm.map(b => b.quaternion.clone()) : null;   // рука только тянется (вес < 1): кончик пальца считаем от кисти в конечной позе, а не от позы клипа — иначе палец пролетал цель (сквозь стекло)
   for (let it = 0; it < 3; it++) {
     const lp = C.root.worldToLocal(wrist.clone());
     ik2(C, 'upperarm_' + sd, 'lowerarm_' + sd, 'hand_' + sd, lp.x, lp.y, lp.z, pole, q0 ? 1 : k);
@@ -1018,6 +1025,9 @@ function reachArm(C, sd, a) {
     if (!a.by || a.by === 'wrist' || (k < 1 && !q0)) break;
     wrist.add(want.clone().sub(handPt(C, sd, a.by)));
   }
+  // 12 дек: при весе 1 рука ставилась к точке после второй поправки и из уже повёрнутой кисти, а с весом < 1 — после третьей и из позы клипа:
+  // в кадр, когда вес становился 1 (или уходил с 1), кисть прыгала (сменщик в окне будки: 30° и 4 м/с; Фрэнк с сигаретой — запястье 43°).
+  // Теперь всегда одинаково: найденная точка → поза клипа → к ней с весом (при весе 1 — то же самое, без скачка)
   if (q0) { arm.forEach((b, i) => b.quaternion.copy(q0[i])); const lp = C.root.worldToLocal(wrist.clone());   // и уже к найденной точке — с весом
     ik2(C, 'upperarm_' + sd, 'lowerarm_' + sd, 'hand_' + sd, lp.x, lp.y, lp.z, pole, k); if (a.fdir) orientHand(C, sd, a.fdir, a.pdir, k); }
 }
@@ -1129,7 +1139,7 @@ function holdProp(C, sd, spec, dt) {
   const canon = new T.Matrix4().compose(new T.Vector3(...gP).multiplyScalar(C.ss), new T.Quaternion().setFromEuler(new T.Euler(...gR)), _hs);
   if (pr.C !== C || pr.sd !== sd || pr.g !== gname) {   // перешёл в другую руку (или перехватили): плавно от того места, где был
     pr.from = pr.was ? F.clone().invert().multiply(pr.obj.matrix) : canon.clone(); pr.C = C; pr.sd = sd; pr.g = gname; pr.k = pr.was ? 0 : 1; }
-  pr.k = Math.min(1, pr.k + (dt || 0) / .22);
+  pr.k = Math.min(1, pr.k + (dt || 0) / .34);   // 12 дек: .22 → .34 с — связка ключей разворачивалась в ладони до 33° за кадр (жалобы «кадры проваливаются, когда берёт»)
   const e = pr.k * pr.k * (3 - 2 * pr.k);
   pr.from.decompose(_pa, _qa3, _hv); canon.decompose(_pb, _qb3, _hv);
   _M3.compose(_pa.lerp(_pb, e), _qa3.slerp(_qb3, e), _hs);
@@ -1401,14 +1411,45 @@ function act3Body(C, P, tt, dt, dT = dt, cut = false) {
     for (const [bn, f] of [['spine_01', .25], ['spine_02', .35], ['spine_03', .4]]) { const b = C.bone[bn]; const wq = b.getWorldQuaternion(new T.Quaternion()).premultiply(new T.Quaternion().setFromAxisAngle(up, P.twist * f)); setWorldQ(b, wq); } }
   if (P.spine) leanTo(C, P.spine.to, P.spine.k ?? .4);
   if (P.gest) gestBeat(C, P, tt, dT);
+  // 12 дек: точка касания 'pinch'/'tip' считается по пальцам — на время IK ставим пальцы такими, какими их покажет fingSmooth в конце кадра
+  // (иначе смена позы пальцев переставляла цель руки за кадр: кисть прыгала на 2–4 см — fb_phone, 230 м/с²)
+  const fRaw = P.arm && !C.o.monster && !window.__NOFSM ? fingPeek(C, dt, cut) : null;
   if (P.arm) for (const sd of ['l', 'r']) if (P.arm[sd]) reachArm(C, sd, P.arm[sd]);
   if (P.heels != null) heelFloor(C, P.heels);   // heels — высота пола (корень сидящего бывает приподнят над полом)
   if (P.toes) footFloor(C);   // носки не под полом (падает: смесь клипов опускала стопы на 4–5 см под пол)
   if (P.after) P.after(C, tt);
+  if (fRaw) { fRaw.forEach((q, i) => C.fsmB[i].quaternion.copy(q)); for (const sd of ['l', 'r']) C.bone['hand_' + sd] && C.bone['hand_' + sd].updateWorldMatrix(false, true); }
   if (P.hold) for (const sd of ['l', 'r']) if (P.hold[sd]) holdProp(C, sd, P.hold[sd], dt);
-  if (!C.o.monster && !P.still && list.every(c => SOFTC.has(c[0]) || /^Rk_/.test(c[0]))) { const fr = ['l', 'r'].filter(sd => !(P.arm && P.arm[sd]) && !(P.hold && P.hold[sd]) && !(P.fing && P.fing[sd])); if (fr.length) wristCalm(C, fr); }
+  // 12 дек: спокойное запястье свободной руки включается и выключается за ~0,2 с, а не за кадр (кадр задал руке пальцы или касание — кисть щёлкала);
+  // держит предмет — сразу 0: предмет уже поставлен по кисти
+  { const ok = !C.o.monster && !P.still && list.every(c => SOFTC.has(c[0]) || /^Rk_/.test(c[0])), W = C.wcW || (C.wcW = {});
+    for (const sd of ['l', 'r']) { const want = ok && !(P.arm && P.arm[sd]) && !(P.hold && P.hold[sd]) && !(P.fing && P.fing[sd]) ? 1 : 0;
+      W[sd] = cut || W[sd] == null || (P.hold && P.hold[sd]) ? want : W[sd] + (want - W[sd]) * Math.min(1, (dt || 0) * 12);
+      if (W[sd] > .005) wristCalm(C, [sd], .7 * W[sd]); } }
   if (!C.o.monster) wristEase(C);
   if (P.wear) for (const name in P.wear) wearProp(C, name, P.wear[name]);
+  if (!C.o.monster && !window.__NOFSM) fingSmooth(C, dt, cut);
+}
+// 12 дек (игроки: «когда берёт предмет — кадры пропадают»): пальцы перескакивали из позы в позу за один кадр — раскрытая ладонь → хват (54° за кадр
+// в pro_take), щепоть → покой, хват по касанию включался сразу. Теперь каждая фаланга догоняет позу кадра двумя мягкими ступенями: трогается без
+// рывка, к 90 % — за ~0,15 с, как живая кисть. На склейке — сразу. Сравнить: window.__NOFSM = 1
+const FSM_T = .038;
+function fingSmooth(C, dt, cut) {
+  if (!C.fsmB) { C.fsmB = []; for (const sd of ['l', 'r']) for (const f of [...FING, 'thumb']) for (let j = 1; j <= 3; j++) { const b = C.bone[f + '_0' + j + '_' + sd]; if (b) C.fsmB.push(b); } }
+  const S = C.fsm || (C.fsm = new Map()), a = cut ? 1 : dt > 0 ? 1 - Math.exp(-dt / FSM_T) : 0;
+  for (const b of C.fsmB) { let s = S.get(b);
+    if (!s) { S.set(b, [b.quaternion.clone(), b.quaternion.clone()]); continue; }
+    if (a >= 1) { s[0].copy(b.quaternion); s[1].copy(b.quaternion); continue; }
+    if (a > 0) { s[0].slerp(b.quaternion, a); s[1].slerp(s[0], a); }
+    b.quaternion.copy(s[1]); }
+  for (const sd of ['l', 'r']) { const h = C.bone['hand_' + sd]; if (h) h.updateWorldMatrix(false, true); }
+}
+function fingPeek(C, dt, cut) {   // пальцы — как после fingSmooth (состояние фильтра не меняется); возвращает позу кадра, чтобы вернуть её после IK
+  if (cut || !C.fsmB || !C.fsm) return null;
+  const a = dt > 0 ? 1 - Math.exp(-dt / FSM_T) : 0, raw = C.fsmB.map(b => b.quaternion.clone()), q0 = new T.Quaternion();
+  for (const b of C.fsmB) { const s = C.fsm.get(b); if (!s) continue; q0.copy(s[0]).slerp(b.quaternion, a); b.quaternion.copy(s[1]).slerp(q0, a); }
+  for (const sd of ['l', 'r']) { const h = C.bone['hand_' + sd]; if (h) h.updateWorldMatrix(false, true); }
+  return raw;
 }
 // предмет на теле (рация на нагруднике, фонарь на поясе): [кость, смещение в осях кости, поворот]
 function wearProp(C, name, [bone, off, rot]) {
