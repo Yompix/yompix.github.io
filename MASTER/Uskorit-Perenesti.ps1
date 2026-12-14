@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer)
-$KitVersion = '2026-12-14.19'
+$KitVersion = '2026-12-14.20'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -134,8 +134,64 @@ $Host.UI.RawUI.WindowTitle = "Флешка мастера (версия $KitVers
 Set-Look
 $kitDir = 'C:\MasterKit'
 New-Item -ItemType Directory -Force -Path $kitDir | Out-Null
-Start-Transcript -Path "$kitDir\speedup-log.txt" -Append | Out-Null
+# Журнал этого запуска — только во временной папке, после отправки удаляется. На ПК клиента отчёты не храним.
+$script:trFile = Join-Path $env:TEMP ('mk-run-' + [guid]::NewGuid().ToString('N') + '.txt')
+try {
+    Remove-Item -LiteralPath "$kitDir\speedup-log.txt" -Force -ErrorAction SilentlyContinue
+    Get-ChildItem -LiteralPath $kitDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(Замер|Проверка_ПК|Железо|Апгрейд)_.*\.txt$' } | Remove-Item -Force -ErrorAction SilentlyContinue
+    Get-ChildItem -LiteralPath $env:TEMP -Filter 'mk-run-*.txt' -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -lt (Get-Date).AddMinutes(-5) } | Remove-Item -Force -ErrorAction SilentlyContinue
+} catch {}
+Start-Transcript -Path $script:trFile | Out-Null
+$script:runStart = (Get-Date).AddSeconds(-5)
 $undoFile = "$kitDir\undo.json"
+$script:Rep = New-Object System.Collections.Generic.List[string]
+function RepAdd([string]$title, $lines) { $script:Rep.Add(''); $script:Rep.Add("== $title ==") ; foreach ($l in @($lines)) { $script:Rep.Add("$l") } }
+function Clean([string]$t) {
+    foreach ($x in @($env:USERPROFILE, $env:USERNAME, $env:COMPUTERNAME, $env:USERDOMAIN)) { if ("$x".Length -ge 2) { $t = $t.Replace("$x", '<скрыто>') } }
+    $t = $t -replace '\b([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b', '<MAC>' -replace '\b\d{1,3}(\.\d{1,3}){3}\b', '<IP>' -replace '\b[A-Z0-9]{5}(-[A-Z0-9]{5}){4}\b', '<ключ>'
+    $t = $t -replace 'C:\\Users\\[^\\]+', 'C:\Users\<скрыто>'
+    return $t
+}
+function Send-Report {
+    # Отчёт уходит на бесплатный сервис заметок (paste.rs, запасной — dpaste.com), без регистрации.
+    # Его может открыть любой, у кого есть ссылка, поэтому внутри только железо, замеры и что сделано —
+    # без имени ПК, имён пользователей, серийников, адресов, ключа Windows и списков файлов.
+    try { Stop-Transcript | Out-Null } catch {}
+    Remove-Item -LiteralPath $script:trFile -Force -ErrorAction SilentlyContinue
+    $done = @()
+    try { foreach ($e in @(Load-Undo)) { if ($e.when -and ([datetime]$e.when) -ge $script:runStart) { $done += ($e | Select-Object * -ExcludeProperty items, oldRaw, names | ConvertTo-Json -Compress) } } } catch {}
+    if (-not $script:Rep.Count -and -not $done.Count) { return }
+    Write-Host ''
+    if (-not (Ask 'Отправить отчёт мастеру? (без личных файлов клиента)')) { return }
+    $txt = New-Object System.Collections.Generic.List[string]
+    $txt.Add("Флешка мастера $KitVersion, отчёт от $(Get-Date -Format 'dd.MM.yyyy HH:mm')")
+    foreach ($l in $script:Rep) { $txt.Add((Clean $l)) }
+    if ($done.Count) { $txt.Add(''); $txt.Add('== Что программа изменила за этот запуск =='); foreach ($d in $done) { $txt.Add((Clean $d)) } }
+    $bytes = [Text.Encoding]::UTF8.GetBytes(($txt -join "`n"))
+    $link = ''
+    try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
+    try {
+        $r = Invoke-WebRequest -UseBasicParsing -Method Post -Uri 'https://paste.rs/' -Body $bytes -ContentType 'text/plain; charset=utf-8' -TimeoutSec 25 -ErrorAction Stop
+        $u = "$($r.Content)".Trim(); if ($u -match '^https://paste\.rs/(\w+)') { $link = 'paste.rs/' + $Matches[1] }
+    } catch {}
+    if (-not $link) {
+        try {
+            $form = 'syntax=text&expiry_days=30&content=' + [uri]::EscapeDataString(($txt -join "`n"))
+            $r = Invoke-WebRequest -UseBasicParsing -Method Post -Uri 'https://dpaste.com/api/v2/' -Body ([Text.Encoding]::UTF8.GetBytes($form)) -ContentType 'application/x-www-form-urlencoded; charset=utf-8' -TimeoutSec 25 -ErrorAction Stop
+            $u = "$($r.Content)".Trim(); if ($u -match '^https://dpaste\.com/(\w+)') { $link = 'dpaste.com/' + $Matches[1] }
+        } catch {}
+    }
+    if ($link) {
+        Write-Host ''
+        Write-Host '    ' -NoNewline; Write-Host '  ОТЧЁТ ОТПРАВЛЕН  ' -BackgroundColor DarkGreen -ForegroundColor White -NoNewline; Write-Host '   код: ' -NoNewline; Write-Host " $link " -BackgroundColor DarkMagenta -ForegroundColor White
+        Info 'Напиши этот код в чат — я прочитаю отчёт.'
+    } else {
+        Bad 'Отправить не получилось (нет интернета?). Вот главное — сфотографируй экран:'
+        foreach ($l in ($txt | Where-Object { $_ -match '^==|\[(КРИТИЧНО|ВАЖНО)\]|Windows видит|Подходит только|состояние|Всего стоит|Плата|Модель' } | Select-Object -First 30)) { Write-Host "     $l" }
+    }
+    Write-Host ''; Read-Host '   Enter — закрыть' | Out-Null
+}
+function Finish-Run { try { Send-Report } catch {} }
 
 function Say([string]$t)  { Write-Host ''; Write-Host ('   ' + [char]0x25BA + ' ') -ForegroundColor Magenta -NoNewline; Write-Host $t -ForegroundColor Cyan }
 function Info([string]$t) { Write-Host ('     ' + [char]0x2022 + ' ') -ForegroundColor DarkGray -NoNewline; Write-Host $t }
@@ -812,9 +868,8 @@ function Show-Zamer {
     Write-Host ''
     if (-not $po.boot) { Info 'Время загрузки Windows ещё не записала — открой этот пункт через пару минут (меню → 6).' }
     Info 'Загрузка меряется от начала Windows до рабочего стола. Время самой платы (BIOS) сюда не входит.'
-    $rpt = Join-Path $kitDir ("Замер_{0}.txt" -f (Get-Date -Format 'yyyy-MM-dd_HH-mm'))
-    $out | Set-Content -Path $rpt -Encoding UTF8
-    Info "Сохранено для клиента: $rpt"
+    RepAdd 'Замер: было / стало' $out
+    Info 'Добавлено в отчёт мастеру (отправится при выходе).'
     Write-Host ''
     Pause-Key
 }
@@ -1009,9 +1064,7 @@ function Check-PC {
         Write-Host ("[{0}] {1}" -f $names[$r.L], $r.T) -ForegroundColor $colors[$r.L]
         $lines.Add(("[{0}] {1}" -f $names[$r.L], $r.T))
     }
-    $rpt = Join-Path $kitDir ("Проверка_ПК_{0}.txt" -f (Get-Date -Format 'yyyy-MM-dd_HH-mm'))
-    $lines | Set-Content -Path $rpt -Encoding UTF8
-    Info "Отчёт сохранён: $rpt"
+    RepAdd 'Проверка ПК' @($lines | Select-Object -Skip 1)
     Upgrade-PC -Short
 
     Write-Host ''; Write-Host '========== УСКОРЕНИЕ ==========' -ForegroundColor White
@@ -1022,7 +1075,7 @@ function Check-PC {
     Write-Host '   0 — выйти, ничего не меняя'
     Write-Host '   м — другое (диски, перенос, убрать рекламу, откат)' -ForegroundColor DarkGray
     $ans = (Read-Host 'Выбор').Trim()
-    if ($ans -eq '0') { Stop-Transcript | Out-Null; exit }
+    if ($ans -eq '0') { Finish-Run; exit }
     if ($ans -imatch '^(м|m|v)$') { return }
     $sel = @()
     if (-not $ans -or $ans -imatch '^(все|всі|all|д|да)$') { $sel = @($fixes | Where-Object { $_.Id -ne 'light' }) } else { foreach ($n in ($ans -split '[,\s]+' | Where-Object { $_ -match '^\d+$' })) { if ([int]$n -ge 1 -and [int]$n -le $fixes.Count) { $sel += $fixes[[int]$n - 1] } } }
@@ -1148,7 +1201,7 @@ function Check-PC {
         Write-Host ''
         $a = Read-Host '  Enter — перезагрузить в BIOS сейчас, 0 — потом'
         if ($a.Trim() -ne '0') {
-            Stop-Transcript | Out-Null
+            Finish-Run
             if ($uefi) { shutdown.exe /r /fw /t 3 2>$null; if ($LASTEXITCODE -ne 0) { shutdown.exe /r /t 3 } } else { shutdown.exe /r /t 3 }
             exit
         }
@@ -1156,7 +1209,7 @@ function Check-PC {
     Write-Host ''
     $a = Read-Host '  Enter — перезагрузить компьютер сейчас, м — другие функции, 0 — выйти'
     if ($a -match '^(м|m|v)$') { return }
-    Stop-Transcript | Out-Null
+    Finish-Run
     if ($a.Trim() -ne '0') { shutdown.exe /r /t 3 }
     exit
 }
@@ -1354,15 +1407,13 @@ function Hardware-Info {
     $errDev = @(Q Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 -and $_.ConfigManagerErrorCode -ne 22 })
     if ($errDev.Count) { Note ('Устройств без драйвера или с ошибкой: {0} ({1})' -f $errDev.Count, (($errDev | Select-Object -First 3 | ForEach-Object { "$($_.Name)".Trim() }) -join '; ')) 'Yellow' } else { Note 'Все устройства с драйверами, ошибок нет.' 'Green' }
 
-    $rpt = Join-Path $kitDir ("Железо_{0}.txt" -f (Get-Date -Format 'yyyy-MM-dd_HH-mm'))
-    try { @("Что внутри ПК $env:COMPUTERNAME, $(Get-Date -Format 'dd.MM.yyyy HH:mm')") + $out | Set-Content -Path $rpt -Encoding UTF8 } catch {}
+    RepAdd 'Что внутри ПК' $out
     Write-Host ''
-    Good "Отчёт сохранён: $rpt"
+    Good 'Добавлено в отчёт мастеру (отправится при выходе, на этом ПК ничего не сохраняется).'
     Write-Host '   ' -NoNewline; Write-Host ' Enter ' -BackgroundColor DarkBlue -ForegroundColor White -NoNewline; Write-Host '  в меню    ' -ForegroundColor DarkGray -NoNewline
-    Write-Host ' 1 ' -BackgroundColor DarkCyan -ForegroundColor White -NoNewline; Write-Host '  открыть отчёт    ' -ForegroundColor DarkGray -NoNewline
     Write-Host ' 2 ' -BackgroundColor DarkCyan -ForegroundColor White -NoNewline; Write-Host '  что докупить (апгрейд): ' -ForegroundColor DarkGray -NoNewline
     $a = "$(Read-Host)".Trim()
-    if ($a -eq '1') { Start-Process notepad.exe $rpt } elseif ($a -eq '2') { Upgrade-PC }
+    if ($a -eq '2') { Upgrade-PC }
 }
 function Upgrade-PC([switch]$Short) {
     if (-not $Short) { Banner 'Апгрейд' }
@@ -1510,9 +1561,8 @@ function Upgrade-PC([switch]$Short) {
         }
         if ($sum -gt 0) { $l = "   Всё вместе — от $sum грн (б/у, без того, где цена «смотри по ссылке»)."; Write-Host $l -ForegroundColor Green; $out.Add($l.Trim()) }
     }
-    $rpt = Join-Path $kitDir ("Апгрейд_{0}.txt" -f (Get-Date -Format 'yyyy-MM-dd_HH-mm'))
-    $out | Set-Content -Path $rpt -Encoding UTF8
-    Write-Host ''; Info "Сохранено для клиента (с ссылками на магазины): $rpt"
+    RepAdd 'Апгрейд' $out
+    Write-Host ''; Info 'Добавлено в отчёт мастеру (с ссылками на магазины).'
     if ($Short) { return }
     if ($links.Count) {
         $a = Read-Host '  Enter — открыть свежие цены в магазинах (Hotline и OLX), 0 — дальше'
@@ -1927,10 +1977,11 @@ function Self-Update {
     Start-Sleep -Seconds 2
     $arg = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""; if ($Check) { $arg += ' -Check' }
     try { Stop-Transcript | Out-Null } catch {}
+    Remove-Item -LiteralPath $script:trFile -Force -ErrorAction SilentlyContinue
     if (Test-Path "$env:SystemRoot\System32\conhost.exe") { Start-Process "$env:SystemRoot\System32\conhost.exe" -ArgumentList ("powershell.exe " + $arg) } else { Start-Process powershell.exe -ArgumentList $arg }
     exit
 }
-if ($Zamer) { Show-Zamer; Stop-Transcript | Out-Null; exit }
+if ($Zamer) { Show-Zamer; Finish-Run; exit }
 try { Self-Update } catch {}
 try { Tidy-Stick } catch { Bad 'Порядок на флешке навести не получилось, это не мешает работе.' }
 if ($Check) { Check-PC }
@@ -1957,6 +2008,6 @@ while ($true) {
         '5' { Undo-Menu }
         '6' { Show-Zamer }
         '7' { Hardware-Info }
-        '0' { Stop-Transcript | Out-Null; exit }
+        '0' { Finish-Run; exit }
     }
 }
