@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer)
-$KitVersion = '2026-12-14.18'
+$KitVersion = '2026-12-14.19'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -1178,6 +1178,192 @@ function Get-Prices {
     }
     return $null
 }
+# ========================= ЧТО ВНУТРИ ПК (вместо CPU-Z, AIDA и т.п.) =========================
+function Hardware-Info {
+    Banner 'Что внутри ПК'
+    Info 'Собираю данные из самой Windows, ничего не скачиваю и ничего не меняю...'
+    $out = New-Object System.Collections.Generic.List[string]
+    function Head([string]$t) { Section $t; $out.Add(''); $out.Add("== $t ==") }
+    function Row([string]$l, [string]$v, [string]$c = 'White') {
+        $dots = [math]::Max(2, 22 - $l.Length)
+        Write-Host ('     ' + $l + ' ') -ForegroundColor Gray -NoNewline; Write-Host ([string][char]0x00B7 * $dots) -ForegroundColor DarkGray -NoNewline; Write-Host (' ' + $v) -ForegroundColor $c
+        $out.Add(('{0}: {1}' -f $l, $v))
+    }
+    function Note([string]$t, [string]$c = 'Cyan') { Write-Host ('       ' + [char]0x25BA + ' ' + $t) -ForegroundColor $c; $out.Add('  > ' + $t) }
+    function Q($cls, $ns = 'root\cimv2') { try { @(Get-CimInstance -ClassName $cls -Namespace $ns -ErrorAction Stop) } catch { @() } }
+
+    $cs = Q Win32_ComputerSystem | Select-Object -First 1
+    $os = Q Win32_OperatingSystem | Select-Object -First 1
+    $cpu = Q Win32_Processor | Select-Object -First 1
+    $mb = Q Win32_BaseBoard | Select-Object -First 1
+    $bios = Q Win32_BIOS | Select-Object -First 1
+    $ch = @((Q Win32_SystemEnclosure | Select-Object -First 1).ChassisTypes)
+    $bat = Q Win32_Battery
+    $laptop = [bool](($ch | Where-Object { $_ -in 8, 9, 10, 11, 12, 14, 18, 21, 30, 31, 32 }) -or $bat.Count)
+
+    # ---- Windows ----
+    Head 'Windows'
+    $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
+    $ver = "$($cv.DisplayVersion)"; if (-not $ver) { $ver = "$($cv.ReleaseId)" }
+    $bits = "$($os.OSArchitecture)" -replace '64-разрядная|64-bit', '64 бит' -replace '32-разрядная|32-bit', '32 бит'
+    Row 'Система' ('{0} {1} (сборка {2}.{3}), {4}' -f ($os.Caption -replace 'Microsoft |Майкрософт ', ''), $ver, $cv.CurrentBuildNumber, $cv.UBR, $bits)
+    $lic = $null; try { $lic = Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL" -ErrorAction Stop | Select-Object -First 1 } catch {}
+    if ($lic) { if ($lic.LicenseStatus -eq 1) { Row 'Активация' 'активирована' 'Green' } else { Row 'Активация' 'НЕ активирована — нужен ключ клиента' 'Yellow' } } else { Row 'Активация' 'не определилась' 'DarkGray' }
+    if ($os.InstallDate) { Row 'Установлена' $os.InstallDate.ToString('dd.MM.yyyy') }
+    if ($os.LastBootUpTime) { $up = (Get-Date) - $os.LastBootUpTime; Row 'Работает без перезагрузки' ('{0} дн {1} ч' -f [int][math]::Floor($up.TotalDays), $up.Hours) $(if ($up.TotalDays -gt 7) { 'Yellow' } else { 'White' }) }
+    $fw = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control' -ErrorAction SilentlyContinue).PEFirmwareType
+    $sb = $null; try { $sb = Confirm-SecureBootUEFI -ErrorAction Stop } catch {}
+    $mode = 'не определился'; if ($fw -eq 2) { $mode = 'UEFI' + $(if ($sb) { ', Secure Boot включён' } elseif ($sb -eq $false) { ', Secure Boot выключен' } else { '' }) } elseif ($fw -eq 1) { $mode = 'Legacy BIOS (старый режим, MBR)' }
+    Row 'Режим загрузки' $mode
+
+    # ---- Плата ----
+    Head 'Материнская плата'
+    Row 'Компьютер' ('{0} {1} ({2})' -f "$($cs.Manufacturer)".Trim(), "$($cs.Model)".Trim(), $(if ($laptop) { 'ноутбук' } else { 'настольный' }))
+    Row 'Плата' ('{0} {1}' -f "$($mb.Manufacturer)".Trim(), "$($mb.Product)".Trim())
+    $bd = ''; if ($bios.ReleaseDate) { $bd = $bios.ReleaseDate.ToString('dd.MM.yyyy') }
+    Row 'BIOS' ('{0} от {1}' -f "$($bios.SMBIOSBIOSVersion)".Trim(), $bd)
+    $slotsSys = Q Win32_SystemSlot
+    $pcie = @($slotsSys | Where-Object { "$($_.SlotDesignation)" -match 'PCI|PCIE|PEG|x16|x1' })
+    if ($pcie.Count) {
+        foreach ($sl in $pcie) { $st = switch ([int]$sl.CurrentUsage) { 3 { 'свободен' } 4 { 'занят' } default { '?' } }; Row ('  ' + "$($sl.SlotDesignation)".Trim()) $st $(if ($st -eq 'свободен') { 'Green' } else { 'White' }) }
+    }
+
+    # ---- Процессор ----
+    Head 'Процессор'
+    Row 'Модель' "$($cpu.Name)".Trim()
+    Row 'Ядра / потоки' ('{0} / {1}, до {2} МГц' -f $cpu.NumberOfCores, $cpu.NumberOfLogicalProcessors, $cpu.MaxClockSpeed)
+    $sock = "$($cpu.SocketDesignation)".Trim()
+    if ($sock -notmatch 'AM\d|FM\d|LGA|BGA|PGA|TR\d|sTR|STRX') { if ($cpu.Name -match 'FX-|Phenom|Athlon II|Athlon\(tm\) II|Sempron') { $sock = 'AM3/AM3+ (по модели процессора)' } elseif ($cpu.Name -match 'Ryzen') { $sock = 'AM4/AM5 (по модели процессора)' } else { $sock = 'не определился' } }
+    Row 'Сокет' $sock
+    Row 'Загрузка сейчас' ("$($cpu.LoadPercentage) %")
+    if ($null -ne $cpu.VirtualizationFirmwareEnabled) { Row 'Виртуализация' $(if ($cpu.VirtualizationFirmwareEnabled) { 'включена' } else { 'выключена в BIOS' }) }
+    $tz = Q MSAcpi_ThermalZoneTemperature 'root\wmi'
+    if ($tz.Count) { $t = [math]::Round(($tz | Measure-Object CurrentTemperature -Maximum).Maximum / 10 - 273.15); if ($t -gt 0 -and $t -lt 120) { Row 'Температура (датчик платы)' "$t °C" $(if ($t -ge 80) { 'Red' } elseif ($t -ge 65) { 'Yellow' } else { 'Green' }) } }
+
+    # ---- Память ----
+    Head 'Оперативная память'
+    $sticks = Q Win32_PhysicalMemory
+    $arr = Q Win32_PhysicalMemoryArray | Where-Object { $_.Use -eq 3 } | Select-Object -First 1
+    $slots = 0; if ($arr) { $slots = [int]$arr.MemoryDevices }
+    $maxGB = 0; if ($arr -and $arr.MaxCapacityEx) { $maxGB = [math]::Round($arr.MaxCapacityEx / 1MB) } elseif ($arr -and $arr.MaxCapacity) { $maxGB = [math]::Round($arr.MaxCapacity / 1MB) }
+    $types = @{ 17 = 'SDRAM'; 18 = 'DDR'; 19 = 'RDRAM'; 20 = 'DDR'; 21 = 'DDR2'; 22 = 'DDR2'; 24 = 'DDR3'; 26 = 'DDR4'; 27 = 'LPDDR'; 28 = 'LPDDR2'; 29 = 'LPDDR3'; 30 = 'LPDDR4'; 34 = 'DDR5'; 35 = 'LPDDR5' }
+    $ff = @{ 8 = 'DIMM (для ПК)'; 12 = 'SO-DIMM (для ноутбука)' }
+    $inst = [math]::Round(($sticks | Measure-Object Capacity -Sum).Sum / 1GB, 1)
+    $seen = [math]::Round($cs.TotalPhysicalMemory / 1GB, 1)
+    $type = ''; $form = ''
+    foreach ($m in $sticks) { if (-not $type) { $type = $types[[int]$m.SMBIOSMemoryType] }; if (-not $type) { $type = $types[[int]$m.MemoryType] }; if (-not $form) { $form = $ff[[int]$m.FormFactor] } }
+    if (-not $type) {
+        $pn = ($sticks | ForEach-Object { "$($_.PartNumber) $($_.Speed)" }) -join ' '
+        if ($pn -match 'DDR5|PC5') { $type = 'DDR5' } elseif ($pn -match 'DDR4|PC4|2133|2400|2666|2933|3200') { $type = 'DDR4' } elseif ($pn -match 'DDR3|PC3|1066|1333|1600|1866') { $type = 'DDR3' } elseif ($pn -match 'DDR2|PC2|667|800') { $type = 'DDR2' } elseif ($cpu.Name -match 'FX-|Phenom II|Athlon II') { $type = 'DDR3' }
+        if ($type) { $type += ' (определил по планкам)' }
+    }
+    if (-not $type) { $type = 'не определился — смотри наклейку на планке' }
+    Row 'Всего стоит' ('{0} ГБ, тип {1}, {2}' -f $inst, $type, $form)
+    if ($inst -gt 0 -and $seen -lt $inst - 0.8) {
+        Row 'Windows видит' ("$seen ГБ") 'Red'
+        if ("$($os.OSArchitecture)" -match '32') { Note 'Windows 32-битная — она больше ~3.5 ГБ не видит. Нужна 64-битная Windows.' 'Yellow' }
+        else { Note 'Часть памяти не работает: выключи ПК, вынь планки, протри контакты ластиком, поменяй их местами по слотам. Если не помогло — одна планка или слот неисправны.' 'Yellow' }
+    } else { Row 'Windows видит' ("$seen ГБ") 'Green' }
+    $i = 0
+    foreach ($m in $sticks) {
+        $i++
+        $sp = $m.ConfiguredClockSpeed; if (-not $sp) { $sp = $m.Speed }
+        if ("$type" -like 'DDR3*' -and $sp -gt 0 -and $sp -lt 800) { $sp = $sp * 2 }
+        Row ('  планка ' + $i) ('{0} ГБ, {1} МГц, слот {2}, {3} {4}' -f [math]::Round($m.Capacity / 1GB, 1), $sp, "$($m.DeviceLocator)".Trim(), "$($m.Manufacturer)".Trim(), "$($m.PartNumber)".Trim())
+    }
+    if ($slots) {
+        $freeS = [math]::Max(0, $slots - $sticks.Count)
+        Row 'Слоты' ('всего {0}, свободно {1}' -f $slots, $freeS) $(if ($freeS) { 'Green' } else { 'White' })
+    }
+    if ($maxGB -gt 0) { Row 'Максимум для платы' "$maxGB ГБ (по данным BIOS)" }
+    $base = ("$type" -split ' ')[0]
+    if ($base -match '^DDR\d$') {
+        $all = @('DDR2', 'DDR3', 'DDR4', 'DDR5') | Where-Object { $_ -ne $base }
+        Note ('Подходит только {0} {1}. {2} сюда НЕ встанут — другой разъём.' -f $base, $(if ($form) { ($form -split ' ')[0] } else { '' }), ($all -join ', ')) 'Cyan'
+        if ($base -eq 'DDR3') { Note 'Для старых плат бери обычную DDR3 1.5 V, не DDR3L-только (1.35 V) — некоторые старые платы с ней не стартуют.' 'DarkGray' }
+    }
+
+    # ---- Видео и монитор ----
+    Head 'Видеокарта и монитор'
+    $vram = @{}
+    Get-ChildItem 'HKLM:\SYSTEM\ControlSet001\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}' -ErrorAction SilentlyContinue | ForEach-Object {
+        $pp = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+        if ($pp.DriverDesc -and $pp.'HardwareInformation.qwMemorySize') { $vram[$pp.DriverDesc] = [math]::Round([int64]$pp.'HardwareInformation.qwMemorySize' / 1GB, 1) }
+    }
+    foreach ($g in Q Win32_VideoController) {
+        $gb = $vram[$g.Name]; if (-not $gb -and $g.AdapterRAM) { $gb = [math]::Round($g.AdapterRAM / 1GB, 1) }
+        Row 'Видеокарта' ('{0}, {1} ГБ' -f "$($g.Name)".Trim(), $gb)
+        $dd = ''; if ($g.DriverDate) { $dd = $g.DriverDate.ToString('dd.MM.yyyy') }
+        $c = 'White'; if ($g.Name -match 'Basic Display|Стандартный|Базовый') { $c = 'Red' }
+        Row '  драйвер' ('{0} от {1}' -f $g.DriverVersion, $dd) $c
+        if ($c -eq 'Red') { Note 'Драйвер видеокарты не установлен — поставь его (флешка мастера → драйверы).' 'Yellow' }
+        if ($g.CurrentHorizontalResolution) { Row '  экран' ('{0} x {1}, {2} Гц' -f $g.CurrentHorizontalResolution, $g.CurrentVerticalResolution, $g.CurrentRefreshRate) }
+    }
+    foreach ($mon in Q WmiMonitorID 'root\wmi') {
+        $nm = (($mon.UserFriendlyName | Where-Object { $_ -gt 0 } | ForEach-Object { [char]$_ }) -join '').Trim()
+        $mk = (($mon.ManufacturerName | Where-Object { $_ -gt 0 } | ForEach-Object { [char]$_ }) -join '').Trim()
+        $yr = $mon.YearOfManufacture
+        if ($nm -or $mk) { Row 'Монитор' ('{0} {1}{2}' -f $mk, $nm, $(if ($yr) { ", $yr г." } else { '' })) }
+    }
+
+    # ---- Диски ----
+    Head 'Диски'
+    $sysNum = (Get-Partition -DriveLetter $env:SystemDrive[0] -ErrorAction SilentlyContinue).DiskNumber
+    $smart = @{}; foreach ($sp in Q MSStorageDriver_FailurePredictStatus 'root\wmi') { $smart["$($sp.InstanceName)".ToUpper()] = $sp.PredictFailure }
+    $anyBad = $false
+    foreach ($d in Get-PhysicalDisk -ErrorAction SilentlyContinue | Sort-Object DeviceId) {
+        $kind = "$($d.MediaType)"; if ($kind -eq 'SSD') { $kind = 'SSD' } elseif ($kind -eq 'HDD') { $kind = 'жёсткий диск (HDD)' } elseif ($d.BusType -eq 'USB') { $kind = 'флешка/USB' } else { $kind = 'тип не определился' }
+        $mark = ''; if ("$($d.DeviceId)" -eq "$sysNum") { $mark = '  ' + [char]0x25C4 + ' Windows' }
+        Row ('Диск ' + $d.DeviceId) ('{0}, {1:N0} ГБ, {2}, {3}{4}' -f "$($d.FriendlyName)".Trim(), ($d.Size / 1GB), $kind, $d.BusType, $mark)
+        $h = "$($d.HealthStatus)"; $hc = 'Green'; $ht = 'исправен'
+        if ($h -eq 'Warning') { $hc = 'Yellow'; $ht = 'есть предупреждения' } elseif ($h -eq 'Unhealthy') { $hc = 'Red'; $ht = 'ПЛОХОЙ — скорее сохрани данные'; $anyBad = $true } elseif (-not $h) { $hc = 'DarkGray'; $ht = 'не определилось' }
+        $rc = $null; try { $rc = $d | Get-StorageReliabilityCounter -ErrorAction Stop } catch {}
+        $extra = @()
+        if ($rc) {
+            if ($rc.Temperature) { $extra += "$($rc.Temperature) °C" }
+            if ($rc.PowerOnHours) { $extra += ('наработка {0:N0} ч' -f $rc.PowerOnHours) }
+            if ($null -ne $rc.Wear -and $kind -eq 'SSD') { $extra += "износ $($rc.Wear) %"; if ($rc.Wear -ge 80) { $hc = 'Yellow'; $ht = 'сильно изношен' } }
+            if ($rc.ReadErrorsUncorrected -gt 0) { $extra += "ошибок чтения $($rc.ReadErrorsUncorrected)"; $hc = 'Yellow' }
+        }
+        Row '  состояние' ($ht + $(if ($extra.Count) { ', ' + ($extra -join ', ') } else { '' })) $hc
+    }
+    if (@($smart.Values | Where-Object { $_ }).Count) { Note 'SMART предупреждает о скором отказе диска! Сначала сохрани данные клиента.' 'Red'; $anyBad = $true }
+    if (-not $anyBad) { Note 'Диски в порядке по данным самой Windows (SMART).' 'Green' }
+
+    # ---- Батарея ----
+    if ($bat.Count) {
+        Head 'Батарея'
+        $des = Q BatteryStaticData 'root\wmi' | Select-Object -First 1
+        $full = Q BatteryFullChargedCapacity 'root\wmi' | Select-Object -First 1
+        Row 'Заряд сейчас' ("$($bat[0].EstimatedChargeRemaining) %")
+        if ($des -and $full -and $des.DesignedCapacity -gt 0) {
+            $hp = [math]::Round($full.FullChargedCapacity * 100 / $des.DesignedCapacity)
+            if ($hp -gt 100) { $hp = 100 }
+            Row 'Здоровье батареи' ("$hp % от новой ({0:N0} из {1:N0} мВт·ч)" -f $full.FullChargedCapacity, $des.DesignedCapacity) $(if ($hp -lt 50) { 'Red' } elseif ($hp -lt 75) { 'Yellow' } else { 'Green' })
+            if ($hp -lt 50) { Note 'Батарея сильно изношена — менять.' 'Yellow' }
+        }
+    }
+
+    # ---- Сеть и звук ----
+    Head 'Сеть и звук'
+    foreach ($na in Get-NetAdapter -Physical -ErrorAction SilentlyContinue) {
+        $st = if ($na.Status -eq 'Up') { 'подключён, ' + $na.LinkSpeed } elseif ($na.Status -eq 'Disconnected') { 'не подключён' } else { "$($na.Status)" }
+        Row ("$($na.Name)") ('{0} — {1}' -f "$($na.InterfaceDescription)".Trim(), $st) $(if ($na.Status -eq 'Up') { 'Green' } else { 'White' })
+    }
+    foreach ($sd in Q Win32_SoundDevice) { Row 'Звук' "$($sd.Name)".Trim() $(if ($sd.Status -eq 'OK') { 'White' } else { 'Yellow' }) }
+    $errDev = @(Q Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 -and $_.ConfigManagerErrorCode -ne 22 })
+    if ($errDev.Count) { Note ('Устройств без драйвера или с ошибкой: {0} ({1})' -f $errDev.Count, (($errDev | Select-Object -First 3 | ForEach-Object { "$($_.Name)".Trim() }) -join '; ')) 'Yellow' } else { Note 'Все устройства с драйверами, ошибок нет.' 'Green' }
+
+    $rpt = Join-Path $kitDir ("Железо_{0}.txt" -f (Get-Date -Format 'yyyy-MM-dd_HH-mm'))
+    try { @("Что внутри ПК $env:COMPUTERNAME, $(Get-Date -Format 'dd.MM.yyyy HH:mm')") + $out | Set-Content -Path $rpt -Encoding UTF8 } catch {}
+    Write-Host ''
+    Good "Отчёт сохранён: $rpt"
+    Write-Host '   ' -NoNewline; Write-Host ' Enter ' -BackgroundColor DarkBlue -ForegroundColor White -NoNewline; Write-Host '  в меню    ' -ForegroundColor DarkGray -NoNewline
+    Write-Host ' 1 ' -BackgroundColor DarkCyan -ForegroundColor White -NoNewline; Write-Host '  открыть отчёт    ' -ForegroundColor DarkGray -NoNewline
+    Write-Host ' 2 ' -BackgroundColor DarkCyan -ForegroundColor White -NoNewline; Write-Host '  что докупить (апгрейд): ' -ForegroundColor DarkGray -NoNewline
+    $a = "$(Read-Host)".Trim()
+    if ($a -eq '1') { Start-Process notepad.exe $rpt } elseif ($a -eq '2') { Upgrade-PC }
+}
 function Upgrade-PC([switch]$Short) {
     if (-not $Short) { Banner 'Апгрейд' }
     Write-Host ''; Write-Host '========== АПГРЕЙД: ЧТО ЗА ПК И ЧТО ДОКУПИТЬ ==========' -ForegroundColor White
@@ -1226,6 +1412,8 @@ function Upgrade-PC([switch]$Short) {
     foreach ($m in $sticks) { Line ("   слот {0}: {1} ГБ {2} {3}" -f $m.DeviceLocator, [math]::Round($m.Capacity / 1GB), "$($m.Manufacturer)".Trim(), "$($m.PartNumber)".Trim()) }
     $maxTxt = "$maxGB ГБ"; if ($maxGB -le 0) { $maxTxt = 'неизвестен (смотри на сайте платы)' }
     if ($slots) { Line ("   слотов всего: {0}, свободно: {1}, максимум для платы: {2}" -f $slots, [math]::Max(0, $slots - $sticks.Count), $maxTxt) }
+    $tb = ("$type" -split ' ')[0]
+    if ($tb -match '^DDR\d$') { Line ("   Подходит только {0} {1}. Другие типы (DDR3/DDR4/DDR5) сюда не встанут — другой разъём." -f $tb, ("$form" -split ' ')[0]) 'Cyan' }
 
     # Видео
     $gpus = @(Get-CimInstance Win32_VideoController)
@@ -1751,6 +1939,7 @@ while ($true) {
     Section 'Главное'
     Item '1' 'ПРОВЕРИТЬ И УСКОРИТЬ ПК' 'Green' 'всё сам, ты только жмёшь Enter'
     Item '6' 'Замер: было / стало' 'White' 'насколько стал быстрее'
+    Item '7' 'Что внутри ПК' 'White' 'память, плата, диски, батарея — без CPU-Z'
     Section 'Ещё'
     Item '2' 'Апгрейд: что докупить' 'White' 'цены Hotline и OLX'
     Item '3' 'Диски' 'White' 'порядок, перенос, буквы, размер'
@@ -1767,6 +1956,7 @@ while ($true) {
         '4' { $lt = Join-Path $PSScriptRoot 'Light-Tweaks.ps1'; if (Test-Path $lt) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lt } else { Bad 'Нет файла Light-Tweaks.ps1 рядом с программой.'; Pause-Key } }
         '5' { Undo-Menu }
         '6' { Show-Zamer }
+        '7' { Hardware-Info }
         '0' { Stop-Transcript | Out-Null; exit }
     }
 }
