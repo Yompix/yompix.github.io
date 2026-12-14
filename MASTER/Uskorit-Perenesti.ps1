@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer)
-$KitVersion = '2026-12-14.20'
+$KitVersion = '2026-12-14.21'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -186,18 +186,26 @@ function Send-Report {
         Write-Host '    ' -NoNewline; Write-Host '  ОТЧЁТ ОТПРАВЛЕН  ' -BackgroundColor DarkGreen -ForegroundColor White -NoNewline; Write-Host '   код: ' -NoNewline; Write-Host " $link " -BackgroundColor DarkMagenta -ForegroundColor White
         Info 'Напиши этот код в чат — я прочитаю отчёт.'
     } else {
-        Bad 'Отправить не получилось (нет интернета?). Вот главное — сфотографируй экран:'
+        Bad 'Не отправилось. Сфотографируй экран:'
         foreach ($l in ($txt | Where-Object { $_ -match '^==|\[(КРИТИЧНО|ВАЖНО)\]|Windows видит|Подходит только|состояние|Всего стоит|Плата|Модель' } | Select-Object -First 30)) { Write-Host "     $l" }
     }
     Write-Host ''; Read-Host '   Enter — закрыть' | Out-Null
 }
 function Finish-Run { try { Send-Report } catch {} }
 
-function Say([string]$t)  { Write-Host ''; Write-Host ('   ' + [char]0x25BA + ' ') -ForegroundColor Magenta -NoNewline; Write-Host $t -ForegroundColor Cyan }
-function Info([string]$t) { Write-Host ('     ' + [char]0x2022 + ' ') -ForegroundColor DarkGray -NoNewline; Write-Host $t }
-function Good([string]$t) { Write-Host '    ' -NoNewline; Write-Host (' ' + [char]0x221A + ' ') -BackgroundColor DarkGreen -ForegroundColor White -NoNewline; Write-Host " $t" -ForegroundColor Green }
-function Bad([string]$t)  { Write-Host '    ' -NoNewline; Write-Host ' ! ' -BackgroundColor DarkYellow -ForegroundColor Black -NoNewline; Write-Host " $t" -ForegroundColor Yellow }
-function Ask([string]$q)  { Write-Host '    ' -NoNewline; Write-Host ' ? ' -BackgroundColor DarkMagenta -ForegroundColor White -NoNewline; Write-Host (' ' + $q.Trim() + ' ') -ForegroundColor White -NoNewline; Write-Host '[д/н]: ' -ForegroundColor Yellow -NoNewline; $a = Read-Host; return ("$a" -match '^(д|Д|l|L|y|Y)') }
+function Wrap([string]$t, [int]$ind) {
+    $w = 76; try { $w = [math]::Max(40, $Host.UI.RawUI.WindowSize.Width - 2) } catch {}
+    $max = [math]::Max(20, $w - $ind); $res = @(); $cur = ''
+    foreach ($word in ($t -split ' ')) {
+        if ($cur -and ($cur.Length + 1 + $word.Length) -gt $max) { $res += $cur; $cur = $word } elseif ($cur) { $cur += ' ' + $word } else { $cur = $word }
+    }
+    $res += $cur; return ,$res
+}
+function Say([string]$t)  { Write-Host ''; $ls = Wrap $t 5; Write-Host ('   ' + [char]0x25BA + ' ') -ForegroundColor Magenta -NoNewline; Write-Host $ls[0] -ForegroundColor Cyan; foreach ($x in ($ls | Select-Object -Skip 1)) { Write-Host ('     ' + $x) -ForegroundColor Cyan } }
+function Info([string]$t) { $lead = ($t -replace '^(\s*).*$', '$1'); $ls = Wrap $t.TrimStart() (7 + $lead.Length); Write-Host ('     ' + [char]0x2022 + ' ' + $lead) -ForegroundColor DarkGray -NoNewline; Write-Host $ls[0]; foreach ($x in ($ls | Select-Object -Skip 1)) { Write-Host ('       ' + $lead + $x) } }
+function Good([string]$t) { $ls = Wrap $t 8; Write-Host '    ' -NoNewline; Write-Host (' ' + [char]0x221A + ' ') -BackgroundColor DarkGreen -ForegroundColor White -NoNewline; Write-Host (' ' + $ls[0]) -ForegroundColor Green; foreach ($x in ($ls | Select-Object -Skip 1)) { Write-Host ('        ' + $x) -ForegroundColor Green } }
+function Bad([string]$t)  { $ls = Wrap $t 8; Write-Host '    ' -NoNewline; Write-Host ' ! ' -BackgroundColor DarkYellow -ForegroundColor Black -NoNewline; Write-Host (' ' + $ls[0]) -ForegroundColor Yellow; foreach ($x in ($ls | Select-Object -Skip 1)) { Write-Host ('        ' + $x) -ForegroundColor Yellow } }
+function Ask([string]$q)  { $ls = Wrap $q.Trim() 16; Write-Host '    ' -NoNewline; Write-Host ' ? ' -BackgroundColor DarkMagenta -ForegroundColor White -NoNewline; for ($k = 0; $k -lt $ls.Count - 1; $k++) { Write-Host (' ' + $ls[$k]) -ForegroundColor White; Write-Host '       ' -NoNewline }; Write-Host (' ' + $ls[-1] + ' ') -ForegroundColor White -NoNewline; Write-Host '[д/н]: ' -ForegroundColor Yellow -NoNewline; $a = Read-Host; return ("$a" -match '^(д|Д|l|L|y|Y)') }
 function Pause-Key        { Write-Host ''; Write-Host '   ' -NoNewline; Write-Host ' Enter ' -BackgroundColor DarkBlue -ForegroundColor White -NoNewline; Write-Host '  вернуться в меню' -ForegroundColor DarkGray -NoNewline; Read-Host | Out-Null }
 function SizeGB([string]$path) {
     $s = (Get-ChildItem -LiteralPath $path -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
@@ -230,7 +238,7 @@ function Make-RestorePoint {
     } else {
         Bad 'Точку восстановления создать НЕ получилось.'
         if ($err) { Info $err }
-        Info 'Без неё откатить через Windows будет нельзя (откат программы — пункт 5 меню — всё равно работает).'
+        Info 'Без неё откат Windows не сработает (меню 5 работает).'
         if (-not (Ask 'Всё равно продолжить?')) { return $false }
     }
     $script:restoreDone = $true
@@ -253,21 +261,21 @@ function Speed-Up {
     $sys = Get-Volume -DriveLetter $env:SystemDrive[0]
     $freeC = [math]::Round($sys.SizeRemaining / 1GB, 1)
     Info "Свободно на диске $($env:SystemDrive): $freeC ГБ"
-    if ($freeC -lt 15) { Bad 'На системном диске мало места — это сильно тормозит Windows. Помогут чистка и перенос (пункты 2-5 меню).' }
-    if ($ramGB -lt 8) { Bad 'Памяти меньше 8 ГБ — для Windows 10/11 это мало, лучшее ускорение тут — докупить память.' }
+    if ($freeC -lt 15) { Bad 'Мало места на C: — тормозит. Почисти или перенеси (меню 3).' }
+    if ($ramGB -lt 8) { Bad 'Памяти меньше 8 ГБ. Лучшее ускорение — докупить память.' }
     Info 'Что больше всего ест память сейчас:'
     Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 8 |
         ForEach-Object { Info ("  {0,-28} {1,6:N0} МБ" -f $_.ProcessName, ($_.WorkingSet64 / 1MB)) }
 
     Say '2/8 Автозагрузка (программы, которые стартуют вместе с Windows)'
     Info 'Откроется Диспетчер задач на вкладке «Автозагрузка».'
-    Info 'Отключай ненужное (Отключить), НЕ трогай драйверы звука/видео/тачпада и антивирус.'
+    Info 'Отключай ненужное. Драйверы и антивирус не трогай.'
     if (Ask 'Открыть автозагрузку?') { Start-Process taskmgr.exe -ArgumentList '/0 /startup'; Read-Host 'Когда закончишь, нажми Enter' | Out-Null }
 
     Say '3/8 Временные файлы'
     $temps = @($env:TEMP, "$env:SystemRoot\Temp")
     $sz = 0; foreach ($t in $temps) { $sz += SizeGB $t }
-    Info "Временных файлов: около $sz ГБ (удаляются только файлы старше 1 дня, занятые пропускаются)"
+    Info "Временных файлов: ~$sz ГБ (старше 1 дня)"
     if (Ask 'Удалить временные файлы?') {
         foreach ($t in $temps) {
             Get-ChildItem -LiteralPath $t -Recurse -Force -File -ErrorAction SilentlyContinue |
@@ -280,7 +288,7 @@ function Speed-Up {
         Dism.exe /Online /Cleanup-Image /StartComponentCleanup
         Good 'старые компоненты обновлений очищены'
     }
-    if (Ask 'Открыть стандартную «Очистку диска» Windows (там можно выбрать корзину, эскизы и т.п.)?') {
+    if (Ask 'Открыть «Очистку диска» Windows?') {
         Start-Process cleanmgr.exe -ArgumentList "/d $($env:SystemDrive[0])" -Wait
     }
 
@@ -295,15 +303,15 @@ function Speed-Up {
     $cur = (powercfg /getactivescheme) -join ' '
     Info "Сейчас: $cur"
     $battery = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue
-    if ($battery) { Info 'Это ноутбук: «Высокая производительность» быстрее, но батарея садится быстрее.' }
+    if ($battery) { Info 'Ноутбук: так быстрее, но батарея садится быстрее.' }
     if (Ask 'Включить схему «Высокая производительность»?') {
         if ($cur -match '([0-9a-fA-F-]{36})') { Add-Undo ([pscustomobject]@{ type = 'power'; old = $Matches[1]; when = (Get-Date).ToString('s') }) }
         powercfg /setactive SCHEME_MIN
-        if ($LASTEXITCODE -eq 0) { Good 'включена «Высокая производительность» (вернуть: главное меню → 5 «Вернуть как было»)' } else { Bad 'не получилось сменить схему' }
+        if ($LASTEXITCODE -eq 0) { Good 'включена «Высокая производительность»' } else { Bad 'не получилось сменить схему' }
     }
 
     Say '6/8 Оптимизация дисков (TRIM для SSD, дефрагментация для HDD)'
-    if (Ask 'Оптимизировать диски? Windows сама выберет правильный способ для SSD и HDD') {
+    if (Ask 'Оптимизировать диски?') {
         Get-Volume | Where-Object { $_.DriveLetter -and $_.DriveType -eq 'Fixed' } | ForEach-Object {
             Info "Диск $($_.DriveLetter):"
             Optimize-Volume -DriveLetter $_.DriveLetter -Verbose -ErrorAction SilentlyContinue
@@ -318,13 +326,13 @@ function Speed-Up {
             Update-MpSignature -ErrorAction SilentlyContinue
             Start-MpScan -ScanType QuickScan
             $th = @(Get-MpThreatDetection -ErrorAction SilentlyContinue)
-            if ($th.Count) { Bad "Найдено угроз: $($th.Count). Открой «Безопасность Windows» → Защита от вирусов → Журнал." } else { Good 'угроз не найдено' }
+            if ($th.Count) { Bad "Угроз найдено: $($th.Count). Смотри: Безопасность Windows → Журнал." } else { Good 'угроз не найдено' }
         }
-    } else { Bad 'Защитник Windows выключен (стоит другой антивирус). Проверь им, или Emsisoft Emergency Kit из MASTER\Tools.' }
+    } else { Bad 'Защитник выключен (другой антивирус). Проверь им или Emsisoft из Tools.' }
 
     Say '8/8 Визуальные эффекты (для слабых ПК)'
-    Info 'Откроется окно «Параметры быстродействия». Выбери «Обеспечить наилучшее быстродействие»,'
-    Info 'потом поставь галочку «Сглаживание неровностей экранных шрифтов», чтобы текст был красивым.'
+    Info 'Выбери «Наилучшее быстродействие»,'
+    Info 'и включи «Сглаживание шрифтов».'
     if (Ask 'Открыть?') { Start-Process SystemPropertiesPerformance.exe -Wait }
 
     Say 'Ускорение закончено. Лучше перезагрузить компьютер.'
@@ -340,32 +348,32 @@ function Move-Games {
         $vdf = Join-Path $steam 'steamapps\libraryfolders.vdf'
         if (Test-Path $vdf) { Select-String -Path $vdf -Pattern '"path"\s+"(.+)"' | ForEach-Object { Info ("  библиотека: " + ($_.Matches[0].Groups[1].Value -replace '\\\\', '\')) } }
         Info 'Steam: Настройки → Хранилище → «Добавить диск» (выбери новый диск) →'
-        Info '       отметь игры галочками → «Переместить». Steam сам перенесёт и проверит.'
+        Info '       отметь игры → «Переместить».'
     }
     if (Test-Path "$env:ProgramData\Epic\EpicGamesLauncher") {
         Good 'Epic Games найден'
         Info 'Epic: кнопки переноса нет. Способ без перекачки:'
-        Info '  1) закрой Epic; 2) перенеси папку игры на новый диск (вырезать/вставить);'
-        Info '  3) открой Epic, у игры «...» → «Удалить» (на старом месте файлов уже нет, удалять нечего);'
-        Info '  4) нажми «Установить» и выбери на новом диске ту папку, в которой лежит папка игры.'
-        Info '     Epic проверит файлы и докачает только то, чего не хватает.'
+        Info '  1) закрой Epic; 2) перенеси папку игры;'
+        Info '  3) в Epic у игры «...» → «Удалить» (файлов там уже нет);'
+        Info '  4) «Установить» → выбери папку, где лежит игра.'
+        Info '     Epic докачает только недостающее.'
     }
     if (Get-AppxPackage -Name 'Microsoft.GamingApp' -ErrorAction SilentlyContinue) {
         Good 'Приложение Xbox найдено'
-        Info 'Xbox / Game Pass: в приложении Xbox → игра → «…» → Управление → Файлы → «Переместить».'
+        Info 'Xbox: игра → «…» → Управление → Файлы → Переместить.'
     }
     if (Test-Path "${env:ProgramFiles(x86)}\GOG Galaxy") {
         Good 'GOG Galaxy найден'
-        Info 'GOG: перенеси папку игры, затем в Galaxy: игра → Управление установкой → Импортировать папку.'
+        Info 'GOG: перенеси папку, в Galaxy → Импортировать папку.'
     }
     foreach ($n in 'EA Desktop', 'Ubisoft Game Launcher', 'Battle.net') {
         $p1 = "$env:ProgramFiles\Electronic Arts\$n"; $p2 = "${env:ProgramFiles(x86)}\$n"; $p3 = "${env:ProgramFiles(x86)}\Ubisoft\$n"
-        if ((Test-Path $p1) -or (Test-Path $p2) -or (Test-Path $p3)) { Good "$n найден"; Info "${n}: обычно так же — перенеси папку игры и в лаунчере укажи новую папку («Найти игру» / «Найти установленную»)." }
+        if ((Test-Path $p1) -or (Test-Path $p2) -or (Test-Path $p3)) { Good "$n найден"; Info "${n}: перенеси папку и укажи её в лаунчере." }
     }
     Info ''
-    Info 'Чтобы новые игры и приложения Microsoft сразу ставились на другой диск — открою «Где сохраняется новое содержимое».'
+    Info 'Новые игры Microsoft — на другой диск: открою настройку.'
     if (Ask 'Открыть?') { Start-Process 'ms-settings:savelocations' }
-    Info 'Игра без лаунчера? Перенеси её пунктом 3 меню (вставь путь к папке игры).'
+    Info 'Игра без лаунчера? Перенеси пунктом 1.'
     Pause-Key
 }
 
@@ -416,12 +424,12 @@ function Move-OneFolder([string]$src, [string]$t) {
     Info "Копирую $src → $dst ..."
     New-Item -ItemType Directory -Force -Path $dst | Out-Null
     robocopy "$src" "$dst" /E /COPYALL /DCOPY:DAT /XJ /R:1 /W:1 /NFL /NDL /NP | Out-Null
-    if ($LASTEXITCODE -ge 8) { Bad "Ошибка копирования (код $LASTEXITCODE). Оригинал не тронут. Копию $dst можно удалить."; return }
+    if ($LASTEXITCODE -ge 8) { Bad "Ошибка копирования ($LASTEXITCODE). Оригинал цел."; return }
     $a = Get-ChildItem -LiteralPath $src -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum
     $b = Get-ChildItem -LiteralPath $dst -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum
-    if ($a.Count -ne $b.Count -or $a.Sum -ne $b.Sum) { Bad "Копия не совпала ($($a.Count) / $($b.Count) файлов). Оригинал не тронут."; return }
+    if ($a.Count -ne $b.Count -or $a.Sum -ne $b.Sum) { Bad "Копия не совпала. Оригинал цел."; return }
     try { Rename-Item -LiteralPath $src -NewName (Split-Path $bak -Leaf) -ErrorAction Stop }
-    catch { Bad "Оригинал занят, переименовать не вышло. Ничего не изменено, копия лежит в $dst."; return }
+    catch { Bad "Оригинал занят. Ничего не изменено."; return }
     cmd.exe /c mklink /J "$src" "$dst" | Out-Null
     if (-not (Test-Path -LiteralPath $src)) {
         Rename-Item -LiteralPath $bak -NewName (Split-Path $src -Leaf)
@@ -432,9 +440,9 @@ function Move-OneFolder([string]$src, [string]$t) {
 }
 function Move-Program {
     Say 'Перенос программ на другой диск — БЕЗ переустановки'
-    Write-Host '   Как это работает: папка программы копируется на новый диск, копия проверяется,' -ForegroundColor White
-    Write-Host '   а на старом месте остаётся «ссылка». Программа и ярлыки работают как раньше.' -ForegroundColor White
-    Write-Host '   Старая папка не удаляется, а становится резервной копией, пока ты не проверишь программу.' -ForegroundColor White
+    Write-Host '   Папка копируется и проверяется, на старом месте —' -ForegroundColor White
+    Write-Host '   «ссылка». Ярлыки работают как раньше.' -ForegroundColor White
+    Write-Host '   Старая папка остаётся копией, пока не проверишь.' -ForegroundColor White
     Info 'Ищу программы...'
     $script:svcPaths = @(Get-CimInstance Win32_Service -ErrorAction SilentlyContinue | ForEach-Object { $_.PathName })
     $ok = @(); $skip = @()
@@ -443,7 +451,7 @@ function Move-Program {
         Write-Host ''; Write-Host '   Эти НЕ переношу (чтобы ничего не сломать):' -ForegroundColor Yellow
         foreach ($x in $skip) { Info ("  - {0} — {1}" -f $x.P.Name, $x.Why) }
     }
-    Info 'Приложения из Microsoft Store переносятся кнопкой Windows: Параметры → Приложения → приложение → «Переместить».'
+    Info 'Приложения Store: Параметры → Приложения → Переместить.'
     if (-not $ok.Count) { Bad 'Программ, которые можно безопасно перенести, не нашлось.'; Pause-Key; return }
     Write-Host ''; Write-Host '   Можно перенести:' -ForegroundColor Green
     for ($i = 0; $i -lt $ok.Count; $i++) { Info ("{0,2}) {1}  —  {2}  ({3:N0} МБ)" -f ($i + 1), $ok[$i].Name, $ok[$i].Path, $ok[$i].MB) }
@@ -472,8 +480,8 @@ function Move-Program {
     if ((Make-RestorePoint) -eq $false) { return }
     foreach ($p in $sel) { Move-OneFolder $p.Path $t }
     Write-Host ''
-    Good 'Готово. Теперь запусти перенесённые программы и проверь, что работают.'
-    Info 'Всё работает → главное меню → 5 «Вернуть как было» → «удалить резервную копию» (только тогда освободится место на C:).'
+    Good 'Готово. Запусти программы и проверь.'
+    Info 'Всё работает? Меню 5 → удалить копию (освободит C:).'
     Info 'Что-то не так → главное меню → 5 «Вернуть как было».'
     Pause-Key
 }
@@ -481,8 +489,8 @@ function Move-Program {
 # ========================= 4. ПАПКИ ПОЛЬЗОВАТЕЛЯ =========================
 function Move-UserFolders {
     Say 'Перенос папок «Рабочий стол», «Документы», «Загрузки» и т.д.'
-    Info 'Делается стандартной кнопкой Windows — это самый правильный способ.'
-    Info 'Откроется окно свойств папки: вкладка «Расположение» → «Переместить» → выбери папку на новом диске'
+    Info 'Делается кнопкой самой Windows.'
+    Info 'Вкладка «Расположение» → «Переместить» → папка на новом диске'
     Info '(например D:\Документы) → ОК → «Да» на вопрос о переносе файлов.'
     Info 'Важно: выбирай НОВУЮ пустую папку, а не корень диска D:\ целиком.'
     $map = [ordered]@{ '1' = @('Рабочий стол', 'Desktop'); '2' = @('Документы', 'MyDocuments'); '3' = @('Загрузки', 'Downloads'); '4' = @('Изображения', 'MyPictures'); '5' = @('Видео', 'MyVideos'); '6' = @('Музыка', 'MyMusic') }
@@ -499,31 +507,31 @@ function Move-UserFolders {
 # ========================= 5. WINDOWS ЦЕЛИКОМ =========================
 function Move-Windows {
     Say 'Перенос самой Windows на другой диск (например, на новый SSD)'
-    Write-Host '   Windows нельзя переносить копированием файлов — только клонированием всего диска.' -ForegroundColor White
-    Write-Host '   Делается с флешки программой Rescuezilla. Сначала проверю, всё ли готово.' -ForegroundColor White
+    Write-Host '   Windows переносится только клоном всего диска.' -ForegroundColor White
+    Write-Host '   Это Rescuezilla с флешки. Сначала проверю готовность.' -ForegroundColor White
     $sysPart = Get-Partition -DriveLetter $env:SystemDrive[0]
     $sysDisk = Get-Disk -Number $sysPart.DiskNumber
     $used = 0
     foreach ($p in Get-Partition -DiskNumber $sysDisk.Number) { $v = Get-Volume -Partition $p -ErrorAction SilentlyContinue; if ($v) { $used += ($v.Size - $v.SizeRemaining) } else { $used += $p.Size } }
     Info ("Диск с Windows: №{0} {1}, {2:N0} ГБ, занято около {3:N0} ГБ" -f $sysDisk.Number, $sysDisk.FriendlyName, ($sysDisk.Size / 1GB), ($used / 1GB))
     foreach ($d in Get-Disk | Where-Object { $_.Number -ne $sysDisk.Number -and $_.BusType -ne 'USB' }) {
-        $ok = 'хватит'; if ($d.Size -lt $sysDisk.Size) { $ok = 'МЕНЬШЕ старого: нужно сначала уменьшить раздел C: или Rescuezilla сам подгонит, если занятое влезает' }
+        $ok = 'хватит'; if ($d.Size -lt $sysDisk.Size) { $ok = 'МЕНЬШЕ старого: Rescuezilla подгонит, если данные влезут' }
         Info ("Другой диск: №{0} {1}, {2:N0} ГБ — {3}" -f $d.Number, $d.FriendlyName, ($d.Size / 1GB), $ok)
     }
     $bl = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction SilentlyContinue
     if ($bl -and $bl.ProtectionStatus -eq 'On') {
-        Bad 'Диск C: зашифрован BitLocker. Перед клонированием защиту надо приостановить, иначе новый диск попросит ключ восстановления.'
-        if (Ask 'Приостановить BitLocker до двух перезагрузок? (потом он включится сам)') { Suspend-BitLocker -MountPoint $env:SystemDrive -RebootCount 2 | Out-Null; Good 'BitLocker приостановлен' }
+        Bad 'C: зашифрован BitLocker. Перед копией приостановлю защиту.'
+        if (Ask 'Приостановить BitLocker на 2 перезагрузки?') { Suspend-BitLocker -MountPoint $env:SystemDrive -RebootCount 2 | Out-Null; Good 'BitLocker приостановлен' }
     }
     Info ''
     Info 'Порядок:'
-    Info ' 1) Подключи новый диск (в ноутбук с одним слотом — через USB-переходник).'
-    Info ' 2) ВНИМАНИЕ: всё на новом диске будет стёрто. Сохрани с него нужное.'
+    Info ' 1) Подключи новый диск (или через USB-переходник).'
+    Info ' 2) ВНИМАНИЕ: новый диск будет стёрт!'
     Info ' 3) Загрузись с флешки мастера → Rescuezilla → «Clone».'
-    Info ' 4) Источник: старый диск с Windows. Назначение: новый диск. Смотри на размеры и названия!'
-    Info ' 5) После клонирования выключи ПК, поставь новый диск (или выбери его в BIOS первым).'
+    Info ' 4) Откуда: старый диск. Куда: новый. Сверь размеры!'
+    Info ' 5) Потом поставь новый диск первым в BIOS.'
     Info ' 6) Проверь, что Windows грузится с нового диска и всё на месте.'
-    Info ' 7) Только после этого старый диск можно очистить (Управление дисками).'
+    Info ' 7) Только потом очищай старый диск.'
     Pause-Key
 }
 
@@ -531,7 +539,7 @@ function Move-Windows {
 function Undo-Menu {
     Say 'Вернуть как было / удалить проверенные резервные копии'
     $list = @(Load-Undo)
-    if (-not $list.Count) { Info 'Изменений, которые можно откатить, нет. Остальное откатывается точкой восстановления (rstrui).'; if (Ask 'Открыть восстановление системы?') { Start-Process rstrui.exe }; Pause-Key; return }
+    if (-not $list.Count) { Info 'Откатывать нечего. Остальное — точка восстановления.'; if (Ask 'Открыть восстановление системы?') { Start-Process rstrui.exe }; Pause-Key; return }
     for ($i = 0; $i -lt $list.Count; $i++) {
         $e = $list[$i]
         if ($e.type -eq 'power') { Info ("{0}) Схема питания (было {1}), {2}" -f ($i + 1), $e.old, $e.when) }
@@ -578,7 +586,7 @@ function Undo-Menu {
     }
     if ($e.type -eq 'shellfolder') {
         Info "Папка «$($e.title)» сейчас: $($e.new). Было: $($e.oldPath)."
-        Info 'Файлы, которые появились на новом месте после переноса, останутся там.'
+        Info 'Новые файлы останутся на новом месте.'
         if (Ask 'Вернуть папку на старое место?') {
             $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders'
             foreach ($n in @($e.names)) { Set-ItemProperty $k -Name $n -Value $e.oldRaw -Type ExpandString }
@@ -589,7 +597,7 @@ function Undo-Menu {
         Pause-Key; return
     }
     if ($e.type -eq 'ahci') {
-        Bad 'Сначала в BIOS должен стоять SATA Mode = IDE, иначе Windows не запустится!'
+        Bad 'Сначала верни в BIOS IDE, иначе Windows не запустится!'
         if (Ask 'В BIOS сейчас IDE? Вернуть как было?') { Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\storahci' -Name Start -Value ([int]$e.old) -Type DWord; Good 'вернул'; $list = @($list | Where-Object { $_ -ne $e }); Save-Undo $list }
         Pause-Key; return
     }
@@ -628,10 +636,10 @@ function Undo-Menu {
     Info '2 — Всё работает: удалить резервную копию и освободить место'
     $c = Read-Host 'Выбор'
     if ($c -eq '1') {
-        if (-not (Test-Path -LiteralPath $e.bak)) { Bad 'Резервной копии уже нет — вернуть можно только скопировав папку обратно вручную.'; Pause-Key; return }
+        if (-not (Test-Path -LiteralPath $e.bak)) { Bad 'Копии уже нет — верни папку вручную.'; Pause-Key; return }
         cmd.exe /c rmdir "$($e.src)"
         Rename-Item -LiteralPath $e.bak -NewName (Split-Path $e.src -Leaf)
-        Good "вернул $($e.src). Копия на новом диске осталась: $($e.dst) — удали её сам, если не нужна."
+        Good "вернул $($e.src). Копия осталась: $($e.dst)"
         $list = @($list | Where-Object { $_.src -ne $e.src }); Save-Undo $list
     } elseif ($c -eq '2') {
         if (Ask "Точно удалить $($e.bak)? Программа работает с нового диска?") {
@@ -732,9 +740,9 @@ function Ensure-Recovery {
     reagentc.exe /enable 2>$null | Out-Null
     bcdedit /set '{current}' recoveryenabled Yes 2>$null | Out-Null
     $info = (reagentc.exe /info 2>$null) -join ' '
-    if ($info -match 'Enabled|Включено|Увімкнено') { Good 'страховка включена: если Windows не запустится 2 раза подряд, она сама откроет восстановление' ; return $true }
+    if ($info -match 'Enabled|Включено|Увімкнено') { Good 'страховка включена: при сбое Windows сама откроет восстановление' ; return $true }
     Bad 'Среду восстановления Windows включить не получилось.'
-    Info 'Если Windows вдруг не запустится: загрузись с этой флешки → установка Windows → «Восстановление системы» → «Восстановление системы» (точка от сегодня).'
+    Info 'Не запустится Windows: флешка → Восстановление системы → точка от сегодня.'
     return $false
 }
 # Автозапуск проверки после перезагрузки — без окна «Разрешить?»
@@ -781,7 +789,7 @@ function After-Check($do) {
     if (@("$($h2.badDev)" -split '; ' | Where-Object { $_ -and $oldBad -notcontains $_ }).Count) { $still += 'устройства' }
     if (-not $still.Count) { Good 'починил: всё снова работает'; return }
     Bad ("Само не починилось: {0}. Скорее всего виноват новый драйвер." -f ($still -join ', '))
-    Info 'Надёжно: откат к точке восстановления от сегодня (вернёт драйверы и настройки, файлы не трогает).'
+    Info 'Надёжно: точка восстановления от сегодня (файлы не трогает).'
     if (Ask '   Откатить к точке восстановления сейчас?') { Start-Process rstrui.exe }
 }
 
@@ -820,7 +828,7 @@ function Show-Zamer {
     Banner 'Замер: было / стало'
     $f = "$kitDir\zamer-do.json"
     if (-not (Test-Path $f)) {
-        Info 'Замера «было» ещё нет. Сделаю его сейчас — потом ускорь ПК, перезагрузи и открой этот пункт снова.'
+        Info 'Замера «было» нет. Делаю сейчас. Потом ускорь, перезагрузи, открой снова.'
         Measure-PC | ConvertTo-Json | Set-Content -Path $f -Encoding UTF8
         Good 'замер «было» сохранён'; Pause-Key; return
     }
@@ -866,8 +874,8 @@ function Show-Zamer {
         Write-Host $line -ForegroundColor $col; $out.Add($line)
     }
     Write-Host ''
-    if (-not $po.boot) { Info 'Время загрузки Windows ещё не записала — открой этот пункт через пару минут (меню → 6).' }
-    Info 'Загрузка меряется от начала Windows до рабочего стола. Время самой платы (BIOS) сюда не входит.'
+    if (-not $po.boot) { Info 'Время загрузки ещё не записано — открой через пару минут.' }
+    Info 'Загрузка — от Windows до рабочего стола, без BIOS.'
     RepAdd 'Замер: было / стало' $out
     Info 'Добавлено в отчёт мастеру (отправится при выходе).'
     Write-Host ''
@@ -897,16 +905,16 @@ function Check-PC {
     Info "Память: установлено $inst ГБ, Windows видит $ram ГБ"
     $bcd = (bcdedit /enum '{current}' 2>$null) -join "`n"
     $limit = $bcd -match '(?im)^\s*(truncatememory|removememory|numproc)\s'
-    if ($limit) { Rep 3 'Стоит лимит в настройках загрузки (msconfig → Загрузка → Дополнительные параметры: «Максимум памяти» или «Число процессоров»). Windows из-за этого видит не всю память или не все ядра.'; Fix 'ramlimit' 'Снять лимит памяти и процессоров (после перезагрузки)' $true }
+    if ($limit) { Rep 3 'В msconfig стоит лимит памяти/ядер — Windows видит не всё.'; Fix 'ramlimit' 'Снять лимит памяти и процессоров (после перезагрузки)' $true }
     if ($inst - $ram -gt 0.7) {
-        if ($os.OSArchitecture -match '32') { Rep 3 "Windows 32-битная, поэтому видит только $ram ГБ из $inst ГБ. Чтобы работала вся память, нужна 64-битная Windows (переустановка с флешки)." }
-        elseif (-not $limit) { Rep 2 "Windows видит $ram ГБ из $inst ГБ. Остальное забрала встроенная видеокарта или планка плохо стоит. Выключи ПК из розетки, вытащи планки, протри контакты ластиком, вставь обратно." }
+        if ($os.OSArchitecture -match '32') { Rep 3 "Windows 32-бит: видит $ram из $inst ГБ. Нужна 64-бит." }
+        elseif (-not $limit) { Rep 2 "Видно $ram из $inst ГБ. Вынь планки, протри ластиком, вставь." }
     }
-    Rep 1 'Если на самом деле стоит больше памяти, чем «установлено» выше, — ПК не видит какую-то планку: переставь её в другой слот и протри контакты ластиком.'
-    if ($ram -lt 6) { Rep 3 "Windows видит всего $ram ГБ памяти — для Windows 10/11 очень мало. Лучшее ускорение: докупить память (смотри «Апгрейд» ниже)." }
+    Rep 1 'Стоит больше, чем видно? Переставь планку, протри ластиком.'
+    if ($ram -lt 6) { Rep 3 "Всего $ram ГБ памяти — мало. Докупить (см. Апгрейд)." }
     elseif ($ram -lt 8) { Rep 2 "Памяти $ram ГБ — маловато. Совет: докупить до 16 ГБ." }
     else { Rep 0 "Память: $ram ГБ" }
-    if ($used -gt 85) { Rep 2 "Память сейчас занята на $used%. Что-то её ест (смотри список программ ниже)." }
+    if ($used -gt 85) { Rep 2 "Память занята на $used%." }
 
     # Диски
     $sysHDDc = $false
@@ -915,18 +923,18 @@ function Check-PC {
         $isSys = ("$($d.DeviceId)" -eq "$sysNum")
         $nm = "Диск «$($d.FriendlyName)» ($($d.MediaType), {0:N0} ГБ)" -f ($d.Size / 1GB)
         $rc = $d | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue
-        if ($d.HealthStatus -ne 'Healthy') { Rep 3 "$nm — здоровье: $($d.HealthStatus). Диск может скоро умереть! Срочно сохрани данные и замени диск." }
+        if ($d.HealthStatus -ne 'Healthy') { Rep 3 "$nm — диск умирает! Сохрани данные, замени." }
         elseif ($rc -and $rc.Wear -ge 80) { Rep 3 "$nm — изношен на $($rc.Wear)%. Пора менять." }
-        elseif ($rc -and $rc.ReadErrorsUncorrected -gt 0) { Rep 3 "$nm — есть ошибки чтения ($($rc.ReadErrorsUncorrected)). Сохрани данные, проверь диск (Victoria в Hiren's)." }
+        elseif ($rc -and $rc.ReadErrorsUncorrected -gt 0) { Rep 3 "$nm — ошибки чтения. Сохрани данные, проверь Victoria." }
         else { $w = ''; if ($rc -and $rc.Wear) { $w = ", износ $($rc.Wear)%" }; Rep 0 "$nm — исправен$w" }
         if ($rc -and $rc.Temperature -ge 60) { Rep 2 "$nm — горячий: $($rc.Temperature)°C." }
         if ($isSys -and $d.MediaType -eq 'HDD') { $sysHDDc = $true }
-        if ($isSys -and $d.MediaType -eq 'HDD') { Rep 3 'Windows стоит на обычном жёстком диске (HDD). Это главная причина тормозов. Лучшее ускорение: поставить SSD и перенести Windows (меню «Диски» → 4).'; Fix 'optimize' 'Дефрагментировать диски' $true }
+        if ($isSys -and $d.MediaType -eq 'HDD') { Rep 3 'Windows на HDD — главная причина тормозов. Нужен SSD.'; Fix 'optimize' 'Дефрагментировать диски' $true }
     }
     $sv = Get-Volume -DriveLetter $env:SystemDrive[0]
     $freeGB = [math]::Round($sv.SizeRemaining / 1GB, 1); $freePct = [math]::Round($sv.SizeRemaining * 100 / $sv.Size)
-    if ($freeGB -lt 10 -or $freePct -lt 10) { Rep 3 "На диске $($env:SystemDrive) свободно всего $freeGB ГБ ($freePct%). Windows тормозит и может не обновиться."; Fix 'clean' 'Почистить мусор и старые обновления' $true; Fix 'move' 'Перенести игры/программы на другой диск (меню «Диски»)' $false }
-    elseif ($freePct -lt 20) { Rep 2 "На диске $($env:SystemDrive) свободно $freeGB ГБ ($freePct%) — лучше освободить."; Fix 'clean' 'Почистить мусор и старые обновления' $true }
+    if ($freeGB -lt 10 -or $freePct -lt 10) { Rep 3 "На $($env:SystemDrive) свободно $freeGB ГБ — мало."; Fix 'clean' 'Почистить мусор и старые обновления' $true; Fix 'move' 'Перенести игры/программы на другой диск (меню «Диски»)' $false }
+    elseif ($freePct -lt 20) { Rep 2 "На $($env:SystemDrive) свободно $freeGB ГБ — лучше освободить."; Fix 'clean' 'Почистить мусор и старые обновления' $true }
     else { Rep 0 "Свободно на $($env:SystemDrive): $freeGB ГБ" }
 
     # Подкачка
@@ -976,8 +984,8 @@ function Check-PC {
     $bsod = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WER-SystemErrorReporting'; Id = 1001; StartTime = $since } -ErrorAction SilentlyContinue).Count
     $off = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 41; StartTime = $since } -ErrorAction SilentlyContinue).Count
     $apps = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error'; Id = 1000; StartTime = $since } -ErrorAction SilentlyContinue)
-    if ($bsod -gt 0) { Rep 3 "Синих экранов за 30 дней: $bsod. Проверь память (Memtest86+ с флешки), диск и драйверы."; Fix 'drivers' 'Поставить недостающие драйверы (сам, с флешки)' $true }
-    if ($off -gt 2) { Rep 2 "Компьютер внезапно выключался $off раз за 30 дней. Причины: блок питания, перегрев, свет, или выключали кнопкой." }
+    if ($bsod -gt 0) { Rep 3 "Синих экранов за месяц: $bsod. Проверь память и диск."; Fix 'drivers' 'Поставить недостающие драйверы (сам, с флешки)' $true }
+    if ($off -gt 2) { Rep 2 "Внезапных выключений за месяц: $off (БП, перегрев, свет)." }
     if ($apps.Count -gt 5) {
         $top = $apps | Group-Object { $_.Properties[0].Value } | Sort-Object Count -Descending | Select-Object -First 3 | ForEach-Object { "$($_.Name) ($($_.Count))" }
         Rep 1 ('Программы вылетали: ' + ($top -join ', '))
@@ -988,18 +996,18 @@ function Check-PC {
     $tz = Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue
     if ($tz) {
         $t = [math]::Round((($tz | Measure-Object CurrentTemperature -Maximum).Maximum / 10) - 273.15)
-        if ($t -ge 85) { Rep 3 "Температура около $t°C — перегрев! Почисти от пыли, замени термопасту." }
+        if ($t -ge 85) { Rep 3 "$t°C — перегрев! Чистка и термопаста." }
         elseif ($t -ge 75) { Rep 2 "Температура около $t°C — горячо. Почисти от пыли." }
         elseif ($t -gt 0) { Rep 0 "Температура около $t°C" }
-    } else { Rep 1 'Температуру Windows не показывает. Если ПК шумит или греется — почисти от пыли.' }
+    } else { Rep 1 'Температура не видна. Шумит — почисти от пыли.' }
 
     # Защита от вирусов
     $mp = Get-MpComputerStatus -ErrorAction SilentlyContinue
     $av = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction SilentlyContinue | ForEach-Object { $_.displayName })
     if ($mp -and $mp.AntivirusEnabled) {
         $threats = @(Get-MpThreatDetection -ErrorAction SilentlyContinue)
-        if ($threats.Count) { Rep 3 "Защитник находил угрозы: $($threats.Count). Открой Безопасность Windows → Журнал защиты." }
-        if ($mp.AntivirusSignatureAge -gt 7 -or $mp.QuickScanAge -gt 14) { Rep 2 "Базы антивируса старые ($($mp.AntivirusSignatureAge) дн.) или давно не было проверки."; Fix 'defender' 'Обновить базы и проверить на вирусы' $true }
+        if ($threats.Count) { Rep 3 "Защитник находил угрозы: $($threats.Count)." }
+        if ($mp.AntivirusSignatureAge -gt 7 -or $mp.QuickScanAge -gt 14) { Rep 2 "Базы антивируса старые ($($mp.AntivirusSignatureAge) дн.)."; Fix 'defender' 'Обновить базы и проверить на вирусы' $true }
         else { Rep 0 'Защитник Windows работает' }
     } elseif ($av.Count) { Rep 1 ('Стоит антивирус: ' + ($av -join ', ') + '. Проверь им ПК.') }
     else { Rep 3 'Антивирус не работает!'; Fix 'defender' 'Обновить базы и проверить на вирусы' $true }
@@ -1007,12 +1015,12 @@ function Check-PC {
     # Питание
     $scheme = (powercfg /getactivescheme) -join ' '
     if ($scheme -match 'a1841308-3541-4fab-bc81-f71556f20b4a') { Rep 2 'Включена схема «Экономия энергии» — процессор работает медленно.'; Fix 'power' 'Включить нормальную схему питания' $true }
-    elseif (-not $laptop -and $scheme -match '381b4222-f694-41f0-9685-ff5bb260df2e') { Rep 1 'Схема питания «Сбалансированная». На ПК можно «Высокую производительность».'; Fix 'power' 'Включить схему «Высокая производительность»' $true }
+    elseif (-not $laptop -and $scheme -match '381b4222-f694-41f0-9685-ff5bb260df2e') { Rep 1 'Питание «Сбалансированное» — можно быстрее.'; Fix 'power' 'Включить схему «Высокая производительность»' $true }
 
     # Предустановленный мусор
     $light = Join-Path $PSScriptRoot 'Light-Tweaks.ps1'
     $junk = @(Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'BingNews|BingWeather|Solitaire|CandyCrush|king\.com|Clipchamp|MicrosoftTeams|MSTeams|SkypeApp|ZuneVideo|ZuneMusic|GetHelp|Getstarted|Spotify|Disney|TikTok' })
-    if ($junk.Count -ge 3 -and (Test-Path $light)) { Rep 1 "Лишних предустановленных приложений и рекламы: $($junk.Count)."; Fix 'light' 'Убрать рекламу и лишние приложения (Магазин, Защитник, обновления остаются)' $true }
+    if ($junk.Count -ge 3 -and (Test-Path $light)) { Rep 1 "Лишних предустановленных приложений и рекламы: $($junk.Count)."; Fix 'light' 'Убрать рекламу и лишние приложения' $true }
 
     # Скорость включения
     $bootS = 0; $postS = 0
@@ -1030,18 +1038,18 @@ function Check-PC {
         else { Rep 1 $bt }
     }
     # Плата: на старых платах (без UEFI) Windows не видит время BIOS, а оно часто 10-15 сек
-    if ($postS -ge 7 -or (-not $postS -and -not $laptop)) { Fix 'bios' 'Ускорить саму плату: в конце перезагружу в BIOS и покажу, что переключить' $true }
+    if ($postS -ge 7 -or (-not $postS -and -not $laptop)) { Fix 'bios' 'Ускорить плату: покажу, что переключить в BIOS' $true }
     # SSD в режиме IDE — медленнее и дольше грузится. Готовим Windows к AHCI, чтобы после переключения в BIOS не было синего экрана.
     $script:ahciPrep = $false; $script:ahciOffer = $false
     $hdc = @(Get-CimInstance Win32_IDEController -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
     if (($hdc | Where-Object { $_ -match 'IDE|ATA' -and $_ -notmatch 'AHCI|RAID|NVM' }) -and -not ($hdc | Where-Object { $_ -match 'AHCI' })) {
-        Rep 2 'Диски работают в старом режиме IDE — SSD медленнее, загрузка дольше. Нужен режим AHCI.'
+        Rep 2 'Диски в режиме IDE — медленно. Нужен AHCI.'
         $script:ahciOffer = $true
     }
     $hibOff = ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' -ErrorAction SilentlyContinue).HibernateEnabled -eq 0)
     if (-not $pwr -or $pwr.HiberbootEnabled -ne 1 -or $hibOff) { Rep 2 'Быстрый запуск Windows выключен — включение дольше.'; Fix 'faststart' 'Включить быстрый запуск Windows' $true }
     $junkStart = @(Get-JunkStartup)
-    if ($junkStart.Count) { Rep 2 ("Лишнее в автозагрузке: {0}." -f (($junkStart | ForEach-Object { $_.name }) -join ', ')); Fix 'startupapps' 'Убрать лишнее из автозагрузки (Steam, Discord, Edge и т.п. работают, просто не стартуют сами)' $true }
+    if ($junkStart.Count) { Rep 2 ("Лишнее в автозагрузке: {0}." -f (($junkStart | ForEach-Object { $_.name }) -join ', ')); Fix 'startupapps' 'Убрать лишнее из автозагрузки' $true }
     $bm = (bcdedit /enum '{bootmgr}' 2>$null) -join "`n"
     $nLoaders = @((bcdedit /enum osloader 2>$null) | Where-Object { $_ -match '^identifier|^идентификатор|^Ідентифікатор' }).Count
     if ($bm -match '(?im)^\s*timeout\s+(\d+)' -and [int]$Matches[1] -gt 3 -and $nLoaders -gt 1) { $script:bmOld = [int]$Matches[1]; Rep 1 "При включении меню выбора системы ждёт $($script:bmOld) сек."; Fix 'bootmenu' 'Сократить ожидание меню выбора системы до 3 секунд' $true }
@@ -1052,7 +1060,7 @@ function Check-PC {
 
     # Перезагрузка
     $up = (Get-Date) - $os.LastBootUpTime
-    if ($up.TotalDays -gt 7) { Rep 1 ("Компьютер не перезагружался {0:N0} дней. Перезагрузка часто помогает." -f $up.TotalDays) }
+    if ($up.TotalDays -gt 7) { Rep 1 ("Без перезагрузки {0:N0} дней." -f $up.TotalDays) }
 
     # ---- Отчёт ----
     $names = @{ 3 = 'КРИТИЧНО'; 2 = 'ВАЖНО'; 1 = 'СОВЕТ'; 0 = 'OK' }
@@ -1061,7 +1069,7 @@ function Check-PC {
     $lines.Add("ПРОВЕРКА ПК $(Get-Date -Format 'dd.MM.yyyy HH:mm')  ($env:COMPUTERNAME)")
     Write-Host ''; Write-Host '========== РЕЗУЛЬТАТ ==========' -ForegroundColor White
     foreach ($r in ($found | Sort-Object L -Descending)) {
-        Write-Host ("[{0}] {1}" -f $names[$r.L], $r.T) -ForegroundColor $colors[$r.L]
+        $ls = Wrap ("[{0}] {1}" -f $names[$r.L], $r.T) 3; Write-Host ('  ' + $ls[0]) -ForegroundColor $colors[$r.L]; foreach ($x in ($ls | Select-Object -Skip 1)) { Write-Host ('     ' + $x) -ForegroundColor $colors[$r.L] }
         $lines.Add(("[{0}] {1}" -f $names[$r.L], $r.T))
     }
     RepAdd 'Проверка ПК' @($lines | Select-Object -Skip 1)
@@ -1092,7 +1100,7 @@ function Check-PC {
                 Good ("готово, свободно на {0}: {1:N1} ГБ" -f $env:SystemDrive, ((Get-Volume -DriveLetter $env:SystemDrive[0]).SizeRemaining / 1GB))
             }
             'sysfiles' { Dism.exe /Online /Cleanup-Image /RestoreHealth; sfc.exe /scannow; Good 'проверка закончена' }
-            'defender' { Update-MpSignature -ErrorAction SilentlyContinue; Start-MpScan -ScanType QuickScan -ErrorAction SilentlyContinue; $th = @(Get-MpThreatDetection -ErrorAction SilentlyContinue); if ($th.Count) { Bad "Найдено угроз: $($th.Count) — открой Безопасность Windows → Журнал защиты" } else { Good 'угроз не найдено' } }
+            'defender' { Update-MpSignature -ErrorAction SilentlyContinue; Start-MpScan -ScanType QuickScan -ErrorAction SilentlyContinue; $th = @(Get-MpThreatDetection -ErrorAction SilentlyContinue); if ($th.Count) { Bad "Найдено угроз: $($th.Count)" } else { Good 'угроз не найдено' } }
             'power' {
                 if ((powercfg /getactivescheme) -join ' ' -match '([0-9a-fA-F-]{36})') { Add-Undo ([pscustomobject]@{ type = 'power'; old = $Matches[1]; when = (Get-Date).ToString('s') }) }
                 if ($laptop) { powercfg /setactive SCHEME_BALANCED } else { powercfg /setactive SCHEME_MIN }
@@ -1106,10 +1114,10 @@ function Check-PC {
             'wuauserv' { Add-Undo ([pscustomobject]@{ type = 'service'; name = 'wuauserv'; old = 'Disabled'; when = (Get-Date).ToString('s') }); Set-Service wuauserv -StartupType Manual; Good 'служба обновлений включена' }
             'optimize' { Get-Volume | Where-Object { $_.DriveLetter -and $_.DriveType -eq 'Fixed' } | ForEach-Object { Info "Диск $($_.DriveLetter):"; Optimize-Volume -DriveLetter $_.DriveLetter -ErrorAction SilentlyContinue }; Good 'диски оптимизированы' }
             'light' { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $light -Auto; Good 'лишнее убрано (вернуть: MASTER → 4_Облегчить_Windows.cmd → 2)' }
-            'startup' { Info 'Отключай ненужное. НЕ трогай драйверы звука/видео/тачпада и антивирус.'; Start-Process taskmgr.exe -ArgumentList '/0 /startup'; Read-Host 'Когда закончишь, нажми Enter' | Out-Null }
+            'startup' { Info 'Отключай ненужное. Драйверы и антивирус не трогай.'; Start-Process taskmgr.exe -ArgumentList '/0 /startup'; Read-Host 'Когда закончишь, нажми Enter' | Out-Null }
             'drivers' {
                 $sdio = Get-ChildItem (Join-Path $PSScriptRoot 'SDIO') -Filter 'SDIO_x64*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-                if ($sdio) { Info 'Ставлю недостающие драйверы с флешки, ничего нажимать не надо (5-15 минут)...'; Start-Process $sdio.FullName -WorkingDirectory $sdio.DirectoryName -ArgumentList '-license -expertmode -nostop -autoinstall -autoclose' -Wait; Good 'драйверы поставлены' }
+                if ($sdio) { Info 'Ставлю драйверы с флешки (5-15 мин)...'; Start-Process $sdio.FullName -WorkingDirectory $sdio.DirectoryName -ArgumentList '-license -expertmode -nostop -autoinstall -autoclose' -Wait; Good 'драйверы поставлены' }
                 else { Info 'Драйверов на флешке нет — ищу через Центр обновлений Windows.'; try { Start-Process "$env:SystemRoot\System32\UsoClient.exe" -ArgumentList 'StartScan' -WindowStyle Hidden -ErrorAction Stop } catch {}; Good 'поиск драйверов запущен в фоне' }
             }
             'update' { try { Start-Process "$env:SystemRoot\System32\UsoClient.exe" -ArgumentList 'StartScan' -WindowStyle Hidden -ErrorAction Stop; Good 'обновления ищутся и ставятся в фоне' } catch { Start-Process 'ms-settings:windowsupdate'; Info 'Нажми «Проверить наличие обновлений».' } }
@@ -1121,16 +1129,16 @@ function Check-PC {
                 Add-Undo ([pscustomobject]@{ type = 'visual'; old = [int]$oldv; when = (Get-Date).ToString('s') })
                 Set-ItemProperty $vk -Name VisualFXSetting -Value 2 -Type DWord
                 Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name FontSmoothing -Value '2'
-                Good 'эффекты выключены, шрифты остались гладкими (полностью — после перезагрузки)'
+                Good 'эффекты выключены'
             }
             'ramlimit' {
                 $vals = @{}
                 foreach ($k in 'truncatememory', 'removememory', 'numproc') { if ($bcd -match "(?im)^\s*$k\s+(\S+)") { $vals[$k] = $Matches[1] } }
                 Add-Undo ([pscustomobject]@{ type = 'bcd'; old = ($vals.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ';'; when = (Get-Date).ToString('s') })
                 foreach ($k in $vals.Keys) { bcdedit /deletevalue '{current}' $k | Out-Null }
-                Good 'лимит снят — после перезагрузки Windows увидит всю память и все ядра'
+                Good 'лимит снят (после перезагрузки)'
             }
-            'move' { Info 'Это делается в главном меню: пункт 3 «Диски» → перенос. Меню откроется дальше.' }
+            'move' { Info 'Это в меню 3 «Диски».' }
             'faststart' {
                 $pk = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power'
                 $oldHb = (Get-ItemProperty $pk -ErrorAction SilentlyContinue).HiberbootEnabled; if ($null -eq $oldHb) { $oldHb = -1 }
@@ -1142,7 +1150,7 @@ function Check-PC {
                 Set-ItemProperty $pk -Name HiberbootEnabled -Value 1 -Type DWord
                 if (-not (Test-Path $sk)) { New-Item -Path $sk -Force | Out-Null }
                 Set-ItemProperty $sk -Name StartupDelayInMSec -Value 0 -Type DWord
-                Good 'быстрый запуск включён (работает, когда ПК выключают через «Завершение работы»)'
+                Good 'быстрый запуск включён'
             }
             'startupapps' {
                 $items = @(Get-JunkStartup)
@@ -1162,12 +1170,12 @@ function Check-PC {
         }
     }
     Write-Host ''; Good 'ГОТОВО.'
-    Info 'Если что-то не так: главное меню → 5 «Вернуть как было», или точка восстановления.'
+    Info 'Что-то не так? Меню 5 «Вернуть как было».'
     if ($script:ahciOffer) {
         Write-Host ''
-        Write-Host '   ОТДЕЛЬНО (по желанию): режим дисков AHCI — самое сильное ускорение загрузки и SSD.' -ForegroundColor White
-        Info 'Сейчас диски в старом режиме IDE. Я только подготовлю Windows, в BIOS переключишь сам.'
-        Info 'Если после переключения синий экран — в BIOS верни SATA Mode на IDE, всё будет как было.'
+        Write-Host '   ОТДЕЛЬНО: режим AHCI — сильно ускоряет загрузку.' -ForegroundColor White
+        Info 'Подготовлю Windows, в BIOS переключишь сам.'
+        Info 'Синий экран? Верни в BIOS IDE — всё как было.'
         if (Ask '   Подготовить Windows к AHCI?') {
             $sk = 'HKLM:\SYSTEM\CurrentControlSet\Services\storahci'
             if (Test-Path $sk) {
@@ -1177,27 +1185,27 @@ function Check-PC {
                 Remove-Item "$sk\StartOverride" -Recurse -Force -ErrorAction SilentlyContinue
                 $script:ahciPrep = $true
                 if (-not ($sel | Where-Object { $_.Id -eq 'bios' })) { $sel += [pscustomobject]@{ Id = 'bios'; T = ''; Auto = $true } }
-                Good 'Windows готова к AHCI. Пока в BIOS режим IDE — всё работает как раньше.'
+                Good 'Windows готова к AHCI.'
             } else { Info 'драйвера AHCI нет в этой Windows — режим IDE не трогаю' }
         }
     }
     # Замер «после» сам запустится после перезагрузки (только смотрит, ничего не меняет)
     if (Test-Path "$kitDir\zamer-do.json") {
-        if (Register-AfterCheck) { Info 'После перезагрузки программа сама откроется: проверит, что всё цело, починит если надо, и покажет «было / стало».' }
+        if (Register-AfterCheck) { Info 'После перезагрузки сама проверит всё и покажет «было/стало».' }
     }
     if ($sel | Where-Object { $_.Id -eq 'bios' }) {
         Write-Host ''
         Write-Host '   В BIOS переключи (стрелками, Enter — выбрать):' -ForegroundColor White
         Write-Host '     1. Fast Boot (Быстрая загрузка) → Enabled' -ForegroundColor Yellow
-        Write-Host '     2. Boot Option #1 (первый диск) → твой SSD, остальные Boot Option → Disabled' -ForegroundColor Yellow
+        Write-Host '     2. Boot Option #1 → SSD, остальные → Disabled' -ForegroundColor Yellow
         Write-Host '     3. Network / PXE / LAN Boot → Disabled' -ForegroundColor Yellow
         if ($script:ahciPrep) { Write-Host '     4. Storage Configuration → SATA Mode → AHCI   (самое важное)' -ForegroundColor Yellow }
         Write-Host '     Потом F10 → Yes (сохранить и выйти).' -ForegroundColor Yellow
-        if ($script:ahciPrep) { Write-Host '   Если вдруг синий экран — верни SATA Mode обратно на IDE, всё запустится как было.' -ForegroundColor DarkGray }
-        Write-Host '   Старый жёсткий диск, если он не нужен, лучше отключить кабелем — плата ждёт его 2-5 сек.' -ForegroundColor DarkGray
-        Write-Host '   Сменить это изнутри Windows программа не может — только сама плата.' -ForegroundColor DarkGray
+        if ($script:ahciPrep) { Write-Host '   Синий экран? Верни SATA Mode на IDE.' -ForegroundColor DarkGray }
+        Write-Host '   Ненужный старый HDD отключи — плата ждёт его 2-5 сек.' -ForegroundColor DarkGray
+        Write-Host '   Из Windows это не переключить.' -ForegroundColor DarkGray
         $uefi = ($env:firmware_type -eq 'UEFI')
-        if (-not $uefi) { Write-Host '   Сразу после перезагрузки жми Del (или F2), чтобы попасть в BIOS.' -ForegroundColor White }
+        if (-not $uefi) { Write-Host '   После перезагрузки жми Del (или F2).' -ForegroundColor White }
         Write-Host ''
         $a = Read-Host '  Enter — перезагрузить в BIOS сейчас, 0 — потом'
         if ($a.Trim() -ne '0') {
@@ -1207,7 +1215,7 @@ function Check-PC {
         }
     }
     Write-Host ''
-    $a = Read-Host '  Enter — перезагрузить компьютер сейчас, м — другие функции, 0 — выйти'
+    $a = Read-Host '  Enter — перезагрузка, м — меню, 0 — выход'
     if ($a -match '^(м|m|v)$') { return }
     Finish-Run
     if ($a.Trim() -ne '0') { shutdown.exe /r /t 3 }
@@ -1234,15 +1242,17 @@ function Get-Prices {
 # ========================= ЧТО ВНУТРИ ПК (вместо CPU-Z, AIDA и т.п.) =========================
 function Hardware-Info {
     Banner 'Что внутри ПК'
-    Info 'Собираю данные из самой Windows, ничего не скачиваю и ничего не меняю...'
+    Info 'Смотрю, ничего не меняю...'
     $out = New-Object System.Collections.Generic.List[string]
     function Head([string]$t) { Section $t; $out.Add(''); $out.Add("== $t ==") }
     function Row([string]$l, [string]$v, [string]$c = 'White') {
         $dots = [math]::Max(2, 22 - $l.Length)
-        Write-Host ('     ' + $l + ' ') -ForegroundColor Gray -NoNewline; Write-Host ([string][char]0x00B7 * $dots) -ForegroundColor DarkGray -NoNewline; Write-Host (' ' + $v) -ForegroundColor $c
+        Write-Host ('     ' + $l + ' ') -ForegroundColor Gray -NoNewline; Write-Host ([string][char]0x00B7 * $dots) -ForegroundColor DarkGray -NoNewline
+        $pad = 7 + $l.Length + $dots; $ls = Wrap $v $pad; Write-Host (' ' + $ls[0]) -ForegroundColor $c
+        foreach ($x in ($ls | Select-Object -Skip 1)) { Write-Host ((' ' * $pad) + $x) -ForegroundColor $c }
         $out.Add(('{0}: {1}' -f $l, $v))
     }
-    function Note([string]$t, [string]$c = 'Cyan') { Write-Host ('       ' + [char]0x25BA + ' ' + $t) -ForegroundColor $c; $out.Add('  > ' + $t) }
+    function Note([string]$t, [string]$c = 'Cyan') { $ls = Wrap $t 9; Write-Host ('       ' + [char]0x25BA + ' ' + $ls[0]) -ForegroundColor $c; foreach ($x in ($ls | Select-Object -Skip 1)) { Write-Host ('         ' + $x) -ForegroundColor $c }; $out.Add('  > ' + $t) }
     function Q($cls, $ns = 'root\cimv2') { try { @(Get-CimInstance -ClassName $cls -Namespace $ns -ErrorAction Stop) } catch { @() } }
 
     $cs = Q Win32_ComputerSystem | Select-Object -First 1
@@ -1314,8 +1324,8 @@ function Hardware-Info {
     Row 'Всего стоит' ('{0} ГБ, тип {1}, {2}' -f $inst, $type, $form)
     if ($inst -gt 0 -and $seen -lt $inst - 0.8) {
         Row 'Windows видит' ("$seen ГБ") 'Red'
-        if ("$($os.OSArchitecture)" -match '32') { Note 'Windows 32-битная — она больше ~3.5 ГБ не видит. Нужна 64-битная Windows.' 'Yellow' }
-        else { Note 'Часть памяти не работает: выключи ПК, вынь планки, протри контакты ластиком, поменяй их местами по слотам. Если не помогло — одна планка или слот неисправны.' 'Yellow' }
+        if ("$($os.OSArchitecture)" -match '32') { Note 'Windows 32-бит: больше 3.5 ГБ не видит.' 'Yellow' }
+        else { Note 'Часть памяти не видна: протри планки, поменяй слоты.' 'Yellow' }
     } else { Row 'Windows видит' ("$seen ГБ") 'Green' }
     $i = 0
     foreach ($m in $sticks) {
@@ -1333,7 +1343,7 @@ function Hardware-Info {
     if ($base -match '^DDR\d$') {
         $all = @('DDR2', 'DDR3', 'DDR4', 'DDR5') | Where-Object { $_ -ne $base }
         Note ('Подходит только {0} {1}. {2} сюда НЕ встанут — другой разъём.' -f $base, $(if ($form) { ($form -split ' ')[0] } else { '' }), ($all -join ', ')) 'Cyan'
-        if ($base -eq 'DDR3') { Note 'Для старых плат бери обычную DDR3 1.5 V, не DDR3L-только (1.35 V) — некоторые старые платы с ней не стартуют.' 'DarkGray' }
+        if ($base -eq 'DDR3') { Note 'Бери DDR3 1.5 V (не DDR3L).' 'DarkGray' }
     }
 
     # ---- Видео и монитор ----
@@ -1349,7 +1359,7 @@ function Hardware-Info {
         $dd = ''; if ($g.DriverDate) { $dd = $g.DriverDate.ToString('dd.MM.yyyy') }
         $c = 'White'; if ($g.Name -match 'Basic Display|Стандартный|Базовый') { $c = 'Red' }
         Row '  драйвер' ('{0} от {1}' -f $g.DriverVersion, $dd) $c
-        if ($c -eq 'Red') { Note 'Драйвер видеокарты не установлен — поставь его (флешка мастера → драйверы).' 'Yellow' }
+        if ($c -eq 'Red') { Note 'Нет драйвера видеокарты.' 'Yellow' }
         if ($g.CurrentHorizontalResolution) { Row '  экран' ('{0} x {1}, {2} Гц' -f $g.CurrentHorizontalResolution, $g.CurrentVerticalResolution, $g.CurrentRefreshRate) }
     }
     foreach ($mon in Q WmiMonitorID 'root\wmi') {
@@ -1380,7 +1390,7 @@ function Hardware-Info {
         }
         Row '  состояние' ($ht + $(if ($extra.Count) { ', ' + ($extra -join ', ') } else { '' })) $hc
     }
-    if (@($smart.Values | Where-Object { $_ }).Count) { Note 'SMART предупреждает о скором отказе диска! Сначала сохрани данные клиента.' 'Red'; $anyBad = $true }
+    if (@($smart.Values | Where-Object { $_ }).Count) { Note 'Диск скоро откажет! Сохрани данные.' 'Red'; $anyBad = $true }
     if (-not $anyBad) { Note 'Диски в порядке по данным самой Windows (SMART).' 'Green' }
 
     # ---- Батарея ----
@@ -1409,7 +1419,7 @@ function Hardware-Info {
 
     RepAdd 'Что внутри ПК' $out
     Write-Host ''
-    Good 'Добавлено в отчёт мастеру (отправится при выходе, на этом ПК ничего не сохраняется).'
+    Good 'Добавлено в отчёт мастеру.'
     Write-Host '   ' -NoNewline; Write-Host ' Enter ' -BackgroundColor DarkBlue -ForegroundColor White -NoNewline; Write-Host '  в меню    ' -ForegroundColor DarkGray -NoNewline
     Write-Host ' 2 ' -BackgroundColor DarkCyan -ForegroundColor White -NoNewline; Write-Host '  что докупить (апгрейд): ' -ForegroundColor DarkGray -NoNewline
     $a = "$(Read-Host)".Trim()
@@ -1419,7 +1429,7 @@ function Upgrade-PC([switch]$Short) {
     if (-not $Short) { Banner 'Апгрейд' }
     Write-Host ''; Write-Host '========== АПГРЕЙД: ЧТО ЗА ПК И ЧТО ДОКУПИТЬ ==========' -ForegroundColor White
     $out = New-Object System.Collections.Generic.List[string]
-    function Line([string]$t, [string]$c = 'Gray') { Write-Host "   $t" -ForegroundColor $c; $out.Add($t) }
+    function Line([string]$t, [string]$c = 'Gray') { $ls = Wrap $t 5; Write-Host ('   ' + $ls[0]) -ForegroundColor $c; foreach ($x in ($ls | Select-Object -Skip 1)) { Write-Host ('      ' + $x) -ForegroundColor $c }; $out.Add($t) }
     $cs = Get-CimInstance Win32_ComputerSystem
     $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
     $mb = Get-CimInstance Win32_BaseBoard
@@ -1464,7 +1474,7 @@ function Upgrade-PC([switch]$Short) {
     $maxTxt = "$maxGB ГБ"; if ($maxGB -le 0) { $maxTxt = 'неизвестен (смотри на сайте платы)' }
     if ($slots) { Line ("   слотов всего: {0}, свободно: {1}, максимум для платы: {2}" -f $slots, [math]::Max(0, $slots - $sticks.Count), $maxTxt) }
     $tb = ("$type" -split ' ')[0]
-    if ($tb -match '^DDR\d$') { Line ("   Подходит только {0} {1}. Другие типы (DDR3/DDR4/DDR5) сюда не встанут — другой разъём." -f $tb, ("$form" -split ' ')[0]) 'Cyan' }
+    if ($tb -match '^DDR\d$') { Line ("   Подходит только {0} {1}, другие не встанут." -f $tb, ("$form" -split ' ')[0]) 'Cyan' }
 
     # Видео
     $gpus = @(Get-CimInstance Win32_VideoController)
@@ -1490,13 +1500,13 @@ function Upgrade-PC([switch]$Short) {
         if ($d.BusType -eq 'NVMe') { $hasNVMe = $true }
         Line ("Диск: {0}, {1:N0} ГБ, {2} {3}{4}" -f $d.FriendlyName, ($d.Size / 1GB), $d.MediaType, $d.BusType, $sys)
     }
-    Line 'Блок питания: Windows его не видит. Мощность смотри на наклейке блока (ватты, W).'
+    Line 'Блок питания: смотри ватты на наклейке.'
 
     # Windows 11
     $tpm = Get-Tpm -ErrorAction SilentlyContinue
     $tpmOk = $tpm -and $tpm.TpmPresent
     $sb = $false; try { $sb = Confirm-SecureBootUEFI -ErrorAction Stop } catch {}
-    $w11 = 'нет TPM — официально Windows 11 не встанет (с флешки мастера можно в обход)'
+    $w11 = 'нет TPM (с флешки можно в обход)'
     if ($tpmOk) { $w11 = 'есть TPM — Windows 11 подходит' }
     Line "Windows 11: $w11"
 
@@ -1505,43 +1515,43 @@ function Upgrade-PC([switch]$Short) {
     $old = ($cpu.NumberOfLogicalProcessors -lt 4) -or ($biosYear -gt 0 -and $biosYear -lt 2013) -or ($type -in 'DDR', 'DDR2')
     $n = 0
     $script:buyList = New-Object System.Collections.Generic.List[string]
-    function Tip([string]$worth, [string]$t, [string]$buy = '') { if ($buy -and -not $script:buyList.Contains($buy)) { $script:buyList.Add($buy) }; $script:tipN++; $c = 'Green'; if ($worth -eq 'средний') { $c = 'Yellow' } elseif ($worth -eq 'маленький') { $c = 'DarkGray' }; Write-Host ("   {0}. [смысл: {1}] {2}" -f $script:tipN, $worth, $t) -ForegroundColor $c; $out.Add(("{0}. [смысл: {1}] {2}" -f $script:tipN, $worth, $t)) }
+    function Tip([string]$worth, [string]$t, [string]$buy = '') { if ($buy -and -not $script:buyList.Contains($buy)) { $script:buyList.Add($buy) }; $script:tipN++; $c = 'Green'; if ($worth -eq 'средний') { $c = 'Yellow' } elseif ($worth -eq 'маленький') { $c = 'DarkGray' }; $ls = Wrap ("{0}. {1}" -f $script:tipN, $t) 5; Write-Host ('   ' + $ls[0]) -ForegroundColor $c; foreach ($x in ($ls | Select-Object -Skip 1)) { Write-Host ('      ' + $x) -ForegroundColor $c }; $out.Add(("{0}. [смысл: {1}] {2}" -f $script:tipN, $worth, $t)) }
     $script:tipN = 0
     if ($sysHDD) {
-        if ($laptop) { Tip 'большой' 'Поставить SSD вместо жёсткого диска: SATA SSD 2.5" 256-512 ГБ подходит почти в любой ноутбук. Windows станет в 3-5 раз быстрее. Перенос Windows: меню «Диски» → «Перенести всю Windows».' 'ssd_sata' }
-        else { Tip 'большой' 'Поставить SSD под Windows: SATA SSD 2.5" 256-512 ГБ (подключается к любой плате). Если на плате есть слот M.2 — NVMe ещё быстрее (проверь модель платы). Windows станет в 3-5 раз быстрее.' 'ssd_sata' }
+        if ($laptop) { Tip 'большой' 'SSD 2.5" 256-512 ГБ вместо HDD. Windows в 3-5 раз быстрее.' 'ssd_sata' }
+        else { Tip 'большой' 'SSD SATA 256-512 ГБ под Windows. В 3-5 раз быстрее.' 'ssd_sata' }
     }
     $ramKey = ''; if ($type -eq 'DDR3' -and $form -like 'DIMM*') { $ramKey = 'ram_ddr3_8' } elseif ($type -eq 'DDR4' -and $form -like 'DIMM*') { $ramKey = 'ram_ddr4_8' }
     if ($totalGB -lt 8) {
         $free = $slots - $sticks.Count
         $what = "$type $form"
-        if ($free -gt 0) { Tip 'большой' ("Добавить память: свободных слотов {0}. Купить {1} 8 ГБ, частота {2} МГц (лучше такую же, как стоит). Будет {3} ГБ." -f $free, $what, $speed, ($totalGB + 8)) $ramKey }
+        if ($free -gt 0) { Tip 'большой' ("Докупить {1} 8 ГБ {2} МГц (слотов свободно {0}). Будет {3} ГБ." -f $free, $what, $speed, ($totalGB + 8)) $ramKey }
         elseif ($slots -gt 0) {
             $sizes = @($sticks | ForEach-Object { [math]::Round($_.Capacity / 1GB) } | Sort-Object)
             $small = $sizes[0]; $big = $sizes[-1]
-            if ($small -lt $big) { Tip 'большой' ("Память: свободных слотов нет. Заменить планку {0} ГБ на {1} ГБ ({2}, {3} МГц или 1600). Будет {4} ГБ и двухканальный режим. Дешёвый и самый заметный апгрейд." -f $small, $big, $what, $speed, ($big * $sizes.Count)) $(if ($type -eq 'DDR3' -and $big -eq 4) { 'ram_ddr3_4' } else { $ramKey }) }
-            else { Tip 'большой' ("Память: свободных слотов нет. Заменить планки на {0} по 8 ГБ, если плата держит 16 ГБ (смотри максимум на сайте платы)." -f $what) }
+            if ($small -lt $big) { Tip 'большой' ("Заменить планку {0} ГБ на {1} ГБ ({2} {3} МГц). Будет {4} ГБ." -f $small, $big, $what, $speed, ($big * $sizes.Count)) $(if ($type -eq 'DDR3' -and $big -eq 4) { 'ram_ddr3_4' } else { $ramKey }) }
+            else { Tip 'большой' ("Заменить планки на {0} по 8 ГБ (если плата держит)." -f $what) }
         }
-        else { Tip 'большой' "Памяти мало ($totalGB ГБ). Тип: $what. Если память в ноутбуке впаяна в плату — добавить нельзя." }
+        else { Tip 'большой' "Памяти мало ($totalGB ГБ, $what)." }
     } elseif ($totalGB -lt 16 -and -not $old) {
-        if ($sticks.Count -eq 1 -and $slots -ge 2) { Tip 'средний' ("Поставить вторую такую же планку ({0} {1} ГБ {2} МГц): будет {3} ГБ и двухканальный режим (+10-20% в играх)." -f $type, [math]::Round($sticks[0].Capacity / 1GB), $speed, ($totalGB * 2)) }
-        else { Tip 'средний' ("До 16 ГБ памяти ({0} {1}) — полезно для игр и браузера с кучей вкладок." -f $type, $form) }
+        if ($sticks.Count -eq 1 -and $slots -ge 2) { Tip 'средний' ("Вторая планка {0} {1} ГБ {2} МГц: {3} ГБ, +10-20% в играх." -f $type, [math]::Round($sticks[0].Capacity / 1GB), $speed, ($totalGB * 2)) }
+        else { Tip 'средний' ("До 16 ГБ памяти ({0}) — для игр." -f $type, $form) }
     }
-    if ($sticks.Count -eq 1 -and $slots -ge 2 -and $totalGB -ge 16) { Tip 'средний' 'Стоит одна планка памяти — вторая такая же включит двухканальный режим (+10-20% в играх).' }
+    if ($sticks.Count -eq 1 -and $slots -ge 2 -and $totalGB -ge 16) { Tip 'средний' 'Вторая такая же планка: +10-20% в играх.' }
     if (-not $laptop -and -not $discrete) {
-        if ($old) { Tip 'маленький' 'Видеокарты нет, но платформа старая — новая видеокарта упрётся в процессор. Тут выгоднее копить на новый ПК.' }
-        else { Tip 'средний' 'Видеокарты нет (только встроенная). Для игр поставь отдельную видеокарту в слот PCI-Express x16. Сначала посмотри мощность блока питания на наклейке: для простой карты хватит 450-500 W.' }
+        if ($old) { Tip 'маленький' 'Видеокарты нет, ПК старый — выгоднее копить на новый.' }
+        else { Tip 'средний' 'Для игр нужна видеокарта (PCI-E x16, БП от 450 W).' }
     }
     $weakGpu = @($gpus | Where-Object { $_.Name -match 'HD ?(5[0-6]\d0|6[0-5]\d0|7[0-5]\d0|8[0-5]\d0)|R5 2[0-4]\d|GT ?(2[0-4]0|4[0-4]0|5[0-2]0|6[0-3]0|7[0-3]0|10[0-3]0)|GeForce 210|Quadro (NVS|K[0-6]00)' })
     if (-not $laptop -and $discrete -and $weakGpu.Count) {
         $gn = $weakGpu[0].Name.Trim()
-        Tip 'средний' ("Для игр: видеокарта {0} — офисная, для игр слабая. Поставить б/у GTX 1050 Ti 4 ГБ: в играх в разы быстрее, доп. питание ей не нужно (до 75 W), подходит в слот PCI-Express x16. {1}" -f $gn, $(if ($old) { 'Старый процессор её немного придержит, но разница всё равно огромная.' } else { '' })) 'gpu_1050ti'
+        Tip 'средний' ("{0} — слабая. Б/у GTX 1050 Ti 4 ГБ: в разы быстрее, без доп. питания. {1}" -f $gn, $(if ($old) { '' } else { '' })) 'gpu_1050ti'
     }
-    if ($laptop) { Tip 'маленький' 'В ноутбуке процессор и видеокарту не меняют. Можно: SSD, память (если не впаяна), чистка от пыли и новая термопаста.' }
-    elseif ($old -and $cpu.NumberOfCores -le 2 -and $cpu.Name -match 'Phenom|Athlon|Sempron') { Tip 'средний' 'Процессор: на эту плату можно дёшево поставить б/у 6-ядерный AMD FX-6300 (95 W) или Phenom II X4 (95 W). Многозадачность станет в 2-3 раза лучше. Процессор на 125 W не ставить. Список подходящих — на сайте платы (CPU Support). Дальше апгрейдить старую плату смысла нет.' 'cpu_fx6300' }
-    elseif ($old) { Tip 'маленький' 'Процессор и плата старые. Менять процессор нет смысла — выгоднее новая плата+процессор+память или новый ПК. SSD и память всё равно помогут.' }
-    else { Tip 'средний' ("Процессор можно поменять только на подходящий для платы {0} {1} (тот же сокет {2}). Список подходящих — на сайте производителя платы, раздел CPU Support. Обнови BIOS перед заменой." -f $mb.Manufacturer, $mb.Product, $cpu.SocketDesignation) }
-    if (-not $sysHDD -and $totalGB -ge 16 -and $discrete) { Tip 'маленький' 'Компьютер уже хорошо собран. Если тормозит — дело скорее в Windows (пункт 1 меню), пыли или перегреве.' }
+    if ($laptop) { Tip 'маленький' 'Ноутбук: SSD, память, чистка и термопаста.' }
+    elseif ($old -and $cpu.NumberOfCores -le 2 -and $cpu.Name -match 'Phenom|Athlon|Sempron') { Tip 'средний' 'Б/у AMD FX-6300 (95 W): в 2-3 раза лучше. Не ставь 125 W.' 'cpu_fx6300' }
+    elseif ($old) { Tip 'маленький' 'Процессор менять нет смысла. SSD и память помогут.' }
+    else { Tip 'средний' ("Процессор — только под сокет {2} (список на сайте {0} {1})." -f $mb.Manufacturer, $mb.Product, $cpu.SocketDesignation) }
+    if (-not $sysHDD -and $totalGB -ge 16 -and $discrete) { Tip 'маленький' 'Железо хорошее. Тормозит — чисти Windows и пыль.' }
 
     # ---- Цены (берутся с GitHub, у каждой цены дата) ----
     $pr = Get-Prices
@@ -1559,13 +1569,13 @@ function Upgrade-PC([switch]$Short) {
             $links += [pscustomobject]@{ name = $it.name; hot = "https://hotline.ua/ua/sr/?q=$qe"; olx = "https://www.olx.ua/uk/list/q-$(($it.q -replace ' ', '-'))/" }
             $out.Add("     Hotline (новые): https://hotline.ua/ua/sr/?q=$qe"); $out.Add("     OLX (б/у): https://www.olx.ua/uk/list/q-$(($it.q -replace ' ', '-'))/")
         }
-        if ($sum -gt 0) { $l = "   Всё вместе — от $sum грн (б/у, без того, где цена «смотри по ссылке»)."; Write-Host $l -ForegroundColor Green; $out.Add($l.Trim()) }
+        if ($sum -gt 0) { $l = "   Всё вместе — от $sum грн (б/у)."; Write-Host $l -ForegroundColor Green; $out.Add($l.Trim()) }
     }
     RepAdd 'Апгрейд' $out
     Write-Host ''; Info 'Добавлено в отчёт мастеру (с ссылками на магазины).'
     if ($Short) { return }
     if ($links.Count) {
-        $a = Read-Host '  Enter — открыть свежие цены в магазинах (Hotline и OLX), 0 — дальше'
+        $a = Read-Host '  Enter — цены в Hotline и OLX, 0 — дальше'
         if ($a.Trim() -ne '0') { foreach ($ln in $links) { Start-Process $ln.hot; Start-Sleep -Milliseconds 400; Start-Process $ln.olx; Start-Sleep -Milliseconds 400 } }
     }
     if (-not $laptop -and $mb.Product -and (Ask 'Открыть в браузере список процессоров, подходящих к этой плате?')) {
@@ -1597,8 +1607,8 @@ function Show-Volumes {
 }
 function Change-Letter {
     Say 'Сменить букву диска'
-    Info 'Букву диска с Windows (C:) поменять нельзя — Windows перестанет загружаться.'
-    Bad 'Если на диске стоят программы или игры, после смены буквы их ярлыки могут перестать работать.'
+    Info 'Букву C: менять нельзя.'
+    Bad 'Программы на диске могут перестать запускаться.'
     $vols = Show-Volumes
     $old = (Read-Host 'Какой диск (буква)').Trim().TrimEnd(':').ToUpper()
     if (-not $old) { return }
@@ -1614,15 +1624,15 @@ function Change-Letter {
     try {
         Set-Partition -DriveLetter $old -NewDriveLetter $new -ErrorAction Stop
         Add-Undo ([pscustomobject]@{ type = 'letter'; old = $old; new = $new; when = (Get-Date).ToString('s') })
-        Good "готово: теперь это диск ${new}: (вернуть — пункт «Вернуть как было»)"
+        Good "готово: теперь это ${new}:"
     } catch { Bad "Не получилось: $($_.Exception.Message)" }
     Pause-Key
 }
 function Resize-Disk {
     Say 'Изменить размер диска (раздела)'
-    Info 'Уменьшить — освобождает место, из него можно сделать новый диск (например D:).'
-    Info 'Увеличить — можно только если СРАЗУ ЗА этим разделом есть нераспределённое место.'
-    Bad 'Перед изменением размера важные файлы лучше скопировать. Обычно всё проходит без потерь, но 100% гарантии нет никогда.'
+    Info 'Уменьшить — освободит место под новый диск.'
+    Info 'Увеличить — только если свободное место сразу за ним.'
+    Bad 'Важные файлы лучше сначала скопировать.'
     $vols = Show-Volumes
     Write-Host ''
     Write-Host '   1 — уменьшить или увеличить раздел'
@@ -1642,22 +1652,22 @@ function Resize-Disk {
             $want = (Read-Host 'Новый размер в ГБ').Trim() -replace ',', '.'
             $w = 0.0; if (-not [double]::TryParse($want, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$w)) { Bad 'Нужно число.'; Pause-Key; return }
             if ($w -lt $minGB -or $w -gt $maxGB) { Bad "Нужно от $minGB до $maxGB."; Pause-Key; return }
-            if ("${l}:" -eq $env:SystemDrive -and $w -lt $curGB -and ($w - ($curGB - (Get-Volume -DriveLetter $l).SizeRemaining / 1GB)) -lt 20) { Bad 'На диске Windows оставь хотя бы 20 ГБ свободными, иначе всё будет тормозить.'; Pause-Key; return }
+            if ("${l}:" -eq $env:SystemDrive -and $w -lt $curGB -and ($w - ($curGB - (Get-Volume -DriveLetter $l).SizeRemaining / 1GB)) -lt 20) { Bad 'На C: оставь хотя бы 20 ГБ.'; Pause-Key; return }
             if (-not (Ask "Изменить размер ${l}: с $curGB ГБ на $w ГБ?")) { return }
             if ((Make-RestorePoint) -eq $false) { return }
             try { Resize-Partition -DriveLetter $l -Size ([int64]($w * 1GB)) -ErrorAction Stop; Good "готово: ${l}: теперь $w ГБ" }
-            catch { Bad "Не получилось: $($_.Exception.Message)"; Info 'Ничего не изменено. Можно попробовать через «Управление дисками» (пункт 3).' }
-            if ($w -lt $curGB) { Info 'Освободилось место. Сделать из него новый диск — этот же пункт, вариант 2.' }
+            catch { Bad "Не получилось: $($_.Exception.Message)"; Info 'Ничего не изменено. Попробуй вариант 3.' }
+            if ($w -lt $curGB) { Info 'Место свободно. Новый диск — вариант 2.' }
         }
         '2' {
             $d = @(Get-Disk | Where-Object { $_.LargestFreeExtent -gt 1GB })
-            if (-not $d.Count) { Bad 'Нераспределённого места нет. Сначала уменьши какой-нибудь раздел (вариант 1).'; Pause-Key; return }
+            if (-not $d.Count) { Bad 'Свободного места нет. Сначала вариант 1.'; Pause-Key; return }
             foreach ($x in $d) { Info ("диск №{0} {1}: свободно {2:N1} ГБ" -f $x.Number, $x.FriendlyName, ($x.LargestFreeExtent / 1GB)) }
             $num = (Read-Host 'Номер диска').Trim()
             $disk = $d | Where-Object { "$($_.Number)" -eq $num }
             if (-not $disk) { Bad 'Нет такого.'; Pause-Key; return }
             $label = (Read-Host 'Название нового диска (например Игры)').Trim(); if (-not $label) { $label = 'Новый' }
-            Info 'Новый диск создаётся только на пустом месте. Существующие диски и файлы не трогаются.'
+            Info 'Новый диск — только на пустом месте.'
             if (-not (Ask ("Создать новый диск {0:N1} ГБ на диске №{1}?" -f ($disk.LargestFreeExtent / 1GB), $disk.Number))) { return }
             try {
                 $np = New-Partition -DiskNumber $disk.Number -UseMaximumSize -AssignDriveLetter -ErrorAction Stop
@@ -1709,14 +1719,14 @@ function Disk-Tidy {
 
     Write-Host ''; Write-Host '   ПЛАН:' -ForegroundColor White
     $n = 0
-    foreach ($r in $resv) { $n++; Info ("{0}. Убрать букву {1}: у служебного раздела «{2}» — он не для файлов, в проводнике не нужен." -f $n, $r.L, $r.Label) }
+    foreach ($r in $resv) { $n++; Info ("{0}. Убрать букву {1}: у служебного раздела." -f $n, $r.L, $r.Label) }
     $userTarget = $dTarget
-    if ($userTarget) { $n++; Info ("{0}. Рабочий стол, Документы и Загрузки — на диск {1}: (на C останется только Windows, скачивания пойдут на {1}:)." -f $n, $(if ($toD) { 'D' } else { $userTarget })) }
+    if ($userTarget) { $n++; Info ("{0}. Рабочий стол, Документы, Загрузки — на {1}:" -f $n, $(if ($toD) { 'D' } else { $userTarget })) }
     if ($toD) { $n++; Info ("{0}. [спрошу отдельно] Диску {1}: «{2}» дать букву D:." -f $n, $toD.L, $toD.Label) }
-    if ($merge) { $n++; Info ("{0}. [спрошу отдельно] Диск {1}: почти пустой ({2:N1} ГБ файлов): перенести файлы на {3}:, а место {1}: присоединить к {3}:." -f $n, $merge.X.L, ($merge.X.Used / 1GB), $merge.Y.L) }
-    foreach ($o in $lonely) { Info ("   Диск {0}: почти пустой, но присоединить его к соседу нельзя (место не рядом). Оставляю как есть." -f $o.L) }
+    if ($merge) { $n++; Info ("{0}. [спрошу] Пустой {1}: присоединить к {3}:" -f $n, $merge.X.L, ($merge.X.Used / 1GB), $merge.Y.L) }
+    foreach ($o in $lonely) { Info ("   {0}: почти пустой, но присоединить нельзя." -f $o.L) }
     if (-not $n) { Good 'Диски уже в порядке, менять нечего.'; Pause-Key; return }
-    Info 'Файлы и программы на диске C: не трогаю, флешку не трогаю. Всё можно вернуть: главное меню → 5.'
+    Info 'C: и флешку не трогаю. Вернуть — меню 5.'
     Write-Host ''
     $a = (Read-Host '   Enter — НАВЕСТИ ПОРЯДОК, 0 — назад').Trim()
     if ($a -eq '0') { return }
@@ -1733,7 +1743,7 @@ function Disk-Tidy {
         $pg = Has-Programs $toD.L
         Write-Host ''
         Info ("Диску {0}: «{1}» дать букву D:." -f $toD.L, $toD.Label)
-        if ($pg) { Bad "На $($toD.L): есть программы/игры ($pg). После смены буквы их ярлыки могут не запуститься — тогда верни букву: меню → 5." }
+        if ($pg) { Bad "На $($toD.L): есть программы — ярлыки могут сломаться (откат: меню 5)." }
         if (Ask '   Сменить букву на D:?') {
             try { Set-Partition -DriveLetter $toD.L -NewDriveLetter 'D' -ErrorAction Stop; Add-Undo ([pscustomobject]@{ type = 'letter'; old = $toD.L; new = 'D'; when = (Get-Date).ToString('s') }); Good "теперь это диск D:"; $userTarget = 'D' }
             catch { Bad "Не получилось: $($_.Exception.Message)" }
@@ -1765,7 +1775,7 @@ function Disk-Tidy {
                 robocopy "$src" "$dst" /E /COPY:DAT /DCOPY:DAT /XJ /R:1 /W:1 /NFL /NDL /NP /NJH /NJS | Out-Null
                 if ($LASTEXITCODE -ge 8) { Bad "$($d.title): ошибка копирования, оставил как было"; continue }
                 $b = Get-ChildItem -LiteralPath $dst -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum
-                if ($b.Count -lt $st.Count -or $b.Sum -lt $st.Sum) { Bad "$($d.title): копия не совпала, оставил как было (файлы на C: не тронуты)"; continue }
+                if ($b.Count -lt $st.Count -or $b.Sum -lt $st.Sum) { Bad "$($d.title): копия не совпала, оставил как было"; continue }
                 foreach ($nm in $d.names) { if ($null -ne (Get-Item $usf).GetValue($nm, $null) -or $nm -eq $d.names[0]) { Set-ItemProperty $usf -Name $nm -Value $dst -Type ExpandString; Set-ItemProperty $sf -Name $nm -Value $dst -ErrorAction SilentlyContinue } }
                 $bak = "$src.backup_master"
                 if (-not (Test-Path -LiteralPath $bak)) { try { Rename-Item -LiteralPath $src -NewName (Split-Path $bak -Leaf) -ErrorAction Stop } catch { $bak = '' } } else { $bak = '' }
@@ -1774,16 +1784,16 @@ function Disk-Tidy {
                 $free -= $st.Sum
             }
         } finally { Start-Process explorer.exe }
-        Info 'Старые копии на C: переименованы в «…backup_master». Когда проверишь, что всё на месте, их можно удалить и освободить место на C:.'
+        Info 'Старые папки на C: — копии «backup_master». Проверь и удали.'
     }
     # 4 присоединить почти пустой раздел
     if ($merge) {
         $x = $merge.X; $y = $merge.Y
         Write-Host ''
-        Info ("Диск {0}: — файлов {1:N1} ГБ. Перенесу их в {2}:\С_диска_{0}, проверю, потом удалю раздел {0}: и отдам его место диску {2}:." -f $x.L, ($x.Used / 1GB), $y.L)
+        Info ("{0}: ({1:N1} ГБ) → в {2}:\С_диска_{0}, потом место к {2}:." -f $x.L, ($x.Used / 1GB), $y.L)
         $pg = Has-Programs $x.L
-        if ($pg) { Bad "На $($x.L): есть программы/игры ($pg) — после переноса их надо будет переустановить." }
-        Bad "Удаление раздела нельзя отменить. Файлы перед этим будут скопированы и проверены."
+        if ($pg) { Bad "На $($x.L): программы — их придётся переустановить." }
+        Bad "Удаление раздела не отменить. Файлы сначала копирую."
         if (Ask ("   Перенести файлы и присоединить {0}: к {1}:?" -f $x.L, $y.L)) {
             $dst = "$($y.L):\С_диска_$($x.L)"
             New-Item -ItemType Directory -Force -Path $dst | Out-Null
@@ -1791,7 +1801,7 @@ function Disk-Tidy {
             $rc = $LASTEXITCODE
             $a1 = Get-ChildItem -LiteralPath "$($x.L):\" -Recurse -Force -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(\$RECYCLE\.BIN|System Volume Information)\\' } | Measure-Object Length -Sum
             $b1 = Get-ChildItem -LiteralPath $dst -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum
-            if ($rc -ge 8 -or $b1.Count -lt $a1.Count -or $b1.Sum -lt $a1.Sum) { Bad "Копия не совпала ($($a1.Count) / $($b1.Count) файлов). Раздел $($x.L): НЕ удаляю, всё на месте." }
+            if ($rc -ge 8 -or $b1.Count -lt $a1.Count -or $b1.Sum -lt $a1.Sum) { Bad "Копия не совпала. $($x.L): НЕ удаляю." }
             else {
                 Good "файлы перенесены и проверены: $($b1.Count) шт. → $dst"
                 try {
@@ -1800,7 +1810,7 @@ function Disk-Tidy {
                     $mx = (Get-PartitionSupportedSize -DriveLetter $y.L).SizeMax
                     Resize-Partition -DriveLetter $y.L -Size $mx -ErrorAction Stop
                     Good ("готово: диск {0}: теперь {1:N1} ГБ" -f $y.L, ($mx / 1GB))
-                } catch { Bad "Не получилось до конца: $($_.Exception.Message)"; Info ('Файлы в безопасности в папке на диске ' + $y.L + ':. Остаток можно доделать в «Управление дисками» (меню Диски → 6 → 3).') }
+                } catch { Bad "Не получилось до конца: $($_.Exception.Message)"; Info ('Файлы в безопасности в папке на диске ' + $y.L + ':. Остальное — Диски → 6 → 3.') }
             }
         }
     }
@@ -1863,7 +1873,7 @@ function Tidy-Stick {
                 if ($pv -and $pv.FileSystemLabel -eq 'VTOYEFI' -and $p.DriveLetter -and $p.DriveLetter -ne [char]0) {
                     $dl = $p.DriveLetter
                     Remove-PartitionAccessPath -DiskNumber $disk.Number -PartitionNumber $p.PartitionNumber -AccessPath "${dl}:\" -ErrorAction Stop
-                    $moved.Add("убрал лишний диск ${dl}: — это служебная часть Ventoy, в проводнике она не нужна")
+                    $moved.Add("убрал служебный диск ${dl}: (Ventoy)")
                 }
             }
         }
@@ -1917,7 +1927,7 @@ function Tidy-Stick {
         Say "Навёл порядок на флешке $drv"
         foreach ($m in $moved) { Info "  - $m" }
         if ($moved.Count) { Info "Старое лежит в $old — проверь и удали папку, когда захочешь." }
-        if ($parts.Count) { Info ("Недокачанных файлов: {0}. Их докачает «СОБРАТЬ_ФЛЕШКУ.cmd» на ПК с интернетом." -f $parts.Count) }
+        if ($parts.Count) { Info ("Недокачано файлов: {0} — докачает СОБРАТЬ_ФЛЕШКУ.cmd." -f $parts.Count) }
         Start-Sleep -Seconds 3
     }
 }
@@ -1972,7 +1982,7 @@ function Self-Update {
         } catch { $bad += $pp.dst }
     }
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
-    if ($bad.Count) { Bad ("Флешка не записала {0} файл(ов) — возможно, она сбоит. Попробуй другой USB-порт или другую флешку." -f $bad.Count); return }
+    if ($bad.Count) { Bad ("Флешка не записала {0} файл(ов). Другой порт или флешка." -f $bad.Count); return }
     Good "Обновил программу до версии $bestS — перезапускаю."
     Start-Sleep -Seconds 2
     $arg = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""; if ($Check) { $arg += ' -Check' }
