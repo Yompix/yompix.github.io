@@ -1,0 +1,19 @@
+{
+    "control": [
+        { "VTOY_MENU_TIMEOUT": "15" },
+        { "VTOY_DEFAULT_IMAGE": "F4>Search and boot Windows" },
+        { "VTOY_WIN11_BYPASS_CHECK": "1" },
+        { "VTOY_WIN11_BYPASS_NRO": "1" }
+    ],
+    "auto_install": [
+        {
+            "parent": "/ISO/Windows",
+            "template": [
+                "/ventoy/script/windows-auto.xml",
+                "/ventoy/script/windows-light.xml"
+            ],
+            "autosel": 1,
+            "timeout": 10
+        }
+    ]
+}

@@ -1,0 +1,35 @@
+﻿# Список программ для флешки мастера.
+# Одна строка = одна программа (её номер в каталоге winget).
+# Чтобы убрать программу, поставь # в начале строки. Чтобы добавить, впиши новую строку.
+# Найти номер любой программы: на ПК с интернетом в командной строке  winget search название
+
+# --- Базовое, нужно почти всем ---
+7zip.7zip                        # архиватор 7-Zip
+Google.Chrome                    # браузер Chrome
+VideoLAN.VLC                     # видеоплеер VLC
+SumatraPDF.SumatraPDF            # лёгкая читалка PDF
+Notepad++.Notepad++              # блокнот Notepad++
+
+# --- Библиотеки для игр и программ (без них часто ошибки "нет dll") ---
+Microsoft.VCRedist.2015+.x64
+Microsoft.VCRedist.2015+.x86
+Microsoft.VCRedist.2013.x64
+Microsoft.VCRedist.2013.x86
+Microsoft.VCRedist.2012.x64
+Microsoft.VCRedist.2012.x86
+Microsoft.DotNet.DesktopRuntime.8
+Microsoft.DotNet.DesktopRuntime.10
+Microsoft.DirectX                # DirectX (ставится только при интернете)
+
+# --- По желанию: убери # чтобы включить ---
+# Mozilla.Firefox                # браузер Firefox
+# TheDocumentFoundation.LibreOffice   # бесплатный офис (большой, около 350 МБ)
+# Adobe.Acrobat.Reader.64-bit    # Adobe Reader (большой)
+# RustDesk.RustDesk              # удалённая помощь клиенту
+# Telegram.TelegramDesktop       # Telegram
+# CodecGuide.K-LiteCodecPack.Standard  # кодеки
+# CrystalDewWorld.CrystalDiskInfo      # здоровье диска
+# Microsoft.VCRedist.2010.x64
+# Microsoft.VCRedist.2010.x86
+# Microsoft.VCRedist.2008.x64
+# Microsoft.VCRedist.2008.x86
