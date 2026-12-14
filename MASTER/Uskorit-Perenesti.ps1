@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer)
-$KitVersion = '2026-12-14.17'
+$KitVersion = '2026-12-14.18'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -16,7 +16,34 @@ if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     exit
 }
 
-# ---- Внешний вид: крупный шрифт, тёмный фон, широкое окно ----
+# ---- Внешний вид: своя палитра, крупный шрифт, широкое окно ----
+function Set-Palette {
+    # Мягкая тёмная тема вместо кислотных стандартных цветов консоли. Если не вышло — останутся обычные цвета.
+    try {
+        if (-not ('MKLook.Pal' -as [type])) {
+            Add-Type -Namespace MKLook -Name Pal -MemberDefinition @"
+[StructLayout(LayoutKind.Sequential)] public struct COORD { public short X; public short Y; }
+[StructLayout(LayoutKind.Sequential)] public struct RECT { public short L; public short T; public short R; public short B; }
+[StructLayout(LayoutKind.Sequential)] public struct INFOEX {
+  public int cbSize; public COORD Size; public COORD Cursor; public short Attr; public RECT Win; public COORD Max; public short Popup; public bool Fullscreen;
+  [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public uint[] Colors; }
+[DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr GetStdHandle(int h);
+[DllImport("kernel32.dll", SetLastError = true)] public static extern bool GetConsoleScreenBufferInfoEx(IntPtr h, ref INFOEX i);
+[DllImport("kernel32.dll", SetLastError = true)] public static extern bool SetConsoleScreenBufferInfoEx(IntPtr h, ref INFOEX i);
+"@
+        }
+        $h = [MKLook.Pal]::GetStdHandle(-11)
+        $i = New-Object MKLook.Pal+INFOEX
+        $i.Colors = New-Object 'uint32[]' 16
+        $i.cbSize = [Runtime.InteropServices.Marshal]::SizeOf($i)
+        if (-not [MKLook.Pal]::GetConsoleScreenBufferInfoEx($h, [ref]$i)) { return }
+        # RGB → COLORREF (0x00BBGGRR)
+        $rgb = @('14151F','1F2335','2FA36B','1E8C9A','C0414F','8A4FD6','D69A2D','D5D8E0','5D6478','6EA8FE','63DC94','5CE1E6','FF6B7A','C792EA','FFD166','FFFFFF')
+        for ($k = 0; $k -lt 16; $k++) { $c = $rgb[$k]; $i.Colors[$k] = [uint32]([Convert]::ToInt32($c.Substring(4, 2), 16) * 65536 + [Convert]::ToInt32($c.Substring(2, 2), 16) * 256 + [Convert]::ToInt32($c.Substring(0, 2), 16)) }
+        $r = $i.Win; $r.R++; $r.B++; $i.Win = $r   # известная причуда Windows: иначе окно сжимается на 1
+        [MKLook.Pal]::SetConsoleScreenBufferInfoEx($h, [ref]$i) | Out-Null
+    } catch {}
+}
 function Set-Look {
     try {
         if (-not ('MKLook.Con' -as [type])) {
@@ -33,32 +60,75 @@ public struct FONTX { public int cbSize; public int nFont; public short X; publi
         $f.cbSize = [Runtime.InteropServices.Marshal]::SizeOf($f); $f.X = 0; $f.Y = $size; $f.Family = 54; $f.Weight = 400; $f.Face = 'Consolas'
         [MKLook.Con]::SetCurrentConsoleFontEx([MKLook.Con]::GetStdHandle(-11), $false, [ref]$f) | Out-Null
     } catch {}
+    Set-Palette
     try {
         $raw = $Host.UI.RawUI
         $raw.BackgroundColor = 'Black'; $raw.ForegroundColor = 'Gray'
         $max = $raw.MaxPhysicalWindowSize
-        $w = [math]::Min(110, $max.Width); $h = [math]::Min(38, $max.Height)
+        $w = [math]::Min(110, $max.Width); $h = [math]::Min(40, $max.Height)
         $b = $raw.BufferSize; if ($b.Width -lt $w) { $b.Width = $w }; $b.Height = 3000; $raw.BufferSize = $b
         $ws = $raw.WindowSize; $ws.Width = $w; $ws.Height = $h; $raw.WindowSize = $ws
         $b = $raw.BufferSize; $b.Width = $w; $raw.BufferSize = $b
     } catch {}
     Clear-Host
 }
+function UiWidth { $w = 72; try { $w = [math]::Max(44, [math]::Min(90, $Host.UI.RawUI.WindowSize.Width - 6)) } catch {}; return $w }
+function PcLine {
+    if ($script:pcLineCache) { return $script:pcLineCache }
+    $t = ''
+    try {
+        $os = Get-CimInstance Win32_OperatingSystem
+        $ram = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
+        $cf = (Get-PSDrive ($env:SystemDrive.Substring(0, 1)) -ErrorAction SilentlyContinue).Free
+        $cap = ($os.Caption -replace 'Microsoft ', '' -replace 'Майкрософт ', '')
+        $t = ('{0}  ·  {1}  ·  ОЗУ {2} ГБ  ·  C: свободно {3:N0} ГБ' -f $env:COMPUTERNAME, $cap, $ram, ($cf / 1GB))
+    } catch { $t = $env:COMPUTERNAME }
+    $script:pcLineCache = $t; return $t
+}
 function Banner([string]$sub = '') {
     Clear-Host
-    $w = 64; try { $w = [math]::Max(40, [math]::Min(80, $Host.UI.RawUI.WindowSize.Width - 6)) } catch {}
-    $line = [string][char]0x2550 * $w
-    function Mid([string]$t) { $p = [math]::Max(0, [int][math]::Floor(($w - $t.Length) / 2)); return (' ' * $p) + $t + (' ' * [math]::Max(0, $w - $p - $t.Length)) }
+    $w = UiWidth
     $v = [char]0x2551
+    function Mid([string]$t) { if ($t.Length -gt $w) { $t = $t.Substring(0, $w) }; $p = [math]::Max(0, [int][math]::Floor(($w - $t.Length) / 2)); return (' ' * $p) + $t + (' ' * [math]::Max(0, $w - $p - $t.Length)) }
     Write-Host ''
-    Write-Host ("  " + [char]0x2554 + $line + [char]0x2557) -ForegroundColor DarkCyan
-    Write-Host ("  $v") -ForegroundColor DarkCyan -NoNewline; Write-Host (Mid 'ФЛЕШКА МАСТЕРА') -ForegroundColor White -NoNewline; Write-Host "$v" -ForegroundColor DarkCyan
-    if ($sub) { Write-Host ("  $v") -ForegroundColor DarkCyan -NoNewline; Write-Host (Mid $sub) -ForegroundColor Cyan -NoNewline; Write-Host "$v" -ForegroundColor DarkCyan }
-    Write-Host ("  " + [char]0x255A + $line + [char]0x255D) -ForegroundColor DarkCyan
+    # Градиентная рамка: фиолетовый → бирюзовый
+    $cols = @('DarkMagenta', 'Magenta', 'Blue', 'Cyan', 'Cyan', 'Blue', 'Magenta', 'DarkMagenta')
+    Write-Host '  ' -NoNewline; Write-Host ([char]0x2554) -ForegroundColor DarkMagenta -NoNewline
+    $seg = [math]::Ceiling($w / $cols.Count)
+    for ($k = 0; $k -lt $w; $k++) { Write-Host ([char]0x2550) -ForegroundColor $cols[[math]::Min($cols.Count - 1, [int][math]::Floor($k / $seg))] -NoNewline }
+    Write-Host ([char]0x2557) -ForegroundColor DarkMagenta
+    $title = ('' + [char]0x2591 + [char]0x2592 + [char]0x2593 + '   Ф Л Е Ш К А   М А С Т Е Р А   ' + [char]0x2593 + [char]0x2592 + [char]0x2591)
+    Write-Host '  ' -NoNewline; Write-Host $v -ForegroundColor DarkMagenta -NoNewline; Write-Host (Mid $title) -ForegroundColor White -NoNewline; Write-Host $v -ForegroundColor DarkMagenta
+    if ($sub) { Write-Host '  ' -NoNewline; Write-Host $v -ForegroundColor DarkMagenta -NoNewline; Write-Host (Mid $sub) -ForegroundColor Cyan -NoNewline; Write-Host $v -ForegroundColor DarkMagenta }
+    Write-Host '  ' -NoNewline; Write-Host ([char]0x255A) -ForegroundColor DarkMagenta -NoNewline
+    for ($k = 0; $k -lt $w; $k++) { Write-Host ([char]0x2550) -ForegroundColor $cols[[math]::Min($cols.Count - 1, [int][math]::Floor($k / $seg))] -NoNewline }
+    Write-Host ([char]0x255D) -ForegroundColor DarkMagenta
+    Write-Host ('   ' + (PcLine)) -ForegroundColor DarkGray
     Write-Host ''
 }
-function Item([string]$k, [string]$t, [string]$c = 'White') {
-    Write-Host '    ' -NoNewline; Write-Host " $k " -BackgroundColor DarkCyan -ForegroundColor White -NoNewline; Write-Host "  $t" -ForegroundColor $c
+function Section([string]$t) {
+    $w = UiWidth
+    $rest = [math]::Max(3, $w - $t.Length - 4)
+    Write-Host ''
+    Write-Host ('   ' + [char]0x2500 + [char]0x2500 + ' ') -ForegroundColor DarkGray -NoNewline; Write-Host $t.ToUpper() -ForegroundColor Magenta -NoNewline; Write-Host (' ' + ([string][char]0x2500 * $rest)) -ForegroundColor DarkGray
+}
+function Item([string]$k, [string]$t, [string]$c = 'White', [string]$hint = '') {
+    $bg = 'DarkCyan'; if ($c -eq 'Green') { $bg = 'DarkGreen' } elseif ($c -eq 'DarkGray') { $bg = 'DarkBlue' }
+    Write-Host '    ' -NoNewline; Write-Host " $k " -BackgroundColor $bg -ForegroundColor White -NoNewline
+    Write-Host "  $t" -ForegroundColor $c -NoNewline
+    if ($hint) { Write-Host "  $hint" -ForegroundColor DarkGray } else { Write-Host '' }
+}
+function Choose([string]$q = 'Выбери цифру') {
+    Write-Host ''
+    Write-Host ('   ' + [char]0x25BA + ' ') -ForegroundColor Cyan -NoNewline; Write-Host "$q и нажми Enter: " -ForegroundColor White -NoNewline
+    return "$(Read-Host)".Trim()
+}
+function Bar([double]$part, [int]$len = 18) {
+    if ($part -lt 0) { $part = 0 }; if ($part -gt 1) { $part = 1 }
+    $n = [int][math]::Round($part * $len)
+    $c = 'Green'; if ($part -ge 0.9) { $c = 'Red' } elseif ($part -ge 0.75) { $c = 'Yellow' }
+    Write-Host ([string][char]0x2588 * $n) -ForegroundColor $c -NoNewline
+    Write-Host ([string][char]0x2591 * ($len - $n)) -ForegroundColor DarkGray -NoNewline
 }
 $Host.UI.RawUI.WindowTitle = "Флешка мастера (версия $KitVersion)"
 Set-Look
@@ -67,12 +137,12 @@ New-Item -ItemType Directory -Force -Path $kitDir | Out-Null
 Start-Transcript -Path "$kitDir\speedup-log.txt" -Append | Out-Null
 $undoFile = "$kitDir\undo.json"
 
-function Say([string]$t)  { Write-Host ''; Write-Host ("  " + [char]0x25BA + " $t") -ForegroundColor Cyan }
-function Info([string]$t) { Write-Host "    $t" }
-function Good([string]$t) { Write-Host ("    " + [char]0x221A + " $t") -ForegroundColor Green }
-function Bad([string]$t)  { Write-Host "   ! $t" -ForegroundColor Yellow }
-function Ask([string]$q)  { $a = Read-Host "$q (д/н)"; return ($a -match '^(д|Д|l|L|y|Y)') }
-function Pause-Key        { Read-Host 'Нажми Enter, чтобы вернуться в меню' | Out-Null }
+function Say([string]$t)  { Write-Host ''; Write-Host ('   ' + [char]0x25BA + ' ') -ForegroundColor Magenta -NoNewline; Write-Host $t -ForegroundColor Cyan }
+function Info([string]$t) { Write-Host ('     ' + [char]0x2022 + ' ') -ForegroundColor DarkGray -NoNewline; Write-Host $t }
+function Good([string]$t) { Write-Host '    ' -NoNewline; Write-Host (' ' + [char]0x221A + ' ') -BackgroundColor DarkGreen -ForegroundColor White -NoNewline; Write-Host " $t" -ForegroundColor Green }
+function Bad([string]$t)  { Write-Host '    ' -NoNewline; Write-Host ' ! ' -BackgroundColor DarkYellow -ForegroundColor Black -NoNewline; Write-Host " $t" -ForegroundColor Yellow }
+function Ask([string]$q)  { Write-Host '    ' -NoNewline; Write-Host ' ? ' -BackgroundColor DarkMagenta -ForegroundColor White -NoNewline; Write-Host (' ' + $q.Trim() + ' ') -ForegroundColor White -NoNewline; Write-Host '[д/н]: ' -ForegroundColor Yellow -NoNewline; $a = Read-Host; return ("$a" -match '^(д|Д|l|L|y|Y)') }
+function Pause-Key        { Write-Host ''; Write-Host '   ' -NoNewline; Write-Host ' Enter ' -BackgroundColor DarkBlue -ForegroundColor White -NoNewline; Write-Host '  вернуться в меню' -ForegroundColor DarkGray -NoNewline; Read-Host | Out-Null }
 function SizeGB([string]$path) {
     $s = (Get-ChildItem -LiteralPath $path -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
     if (-not $s) { $s = 0 }
@@ -1275,10 +1345,16 @@ function Show-Volumes {
     } | Sort-Object L)
     Write-Host ''
     foreach ($x in $vols) {
-        $m = ''; if ("$($x.L):" -eq $env:SystemDrive) { $m = '  ← Windows' } elseif ($x.Type -eq 'Removable') { $m = '  (флешка)' }
-        Write-Host ("   {0}:  {1,-14} {2,8:N1} ГБ, свободно {3,7:N1} ГБ   диск №{4}{5}" -f $x.L, $x.Label, $x.SizeGB, $x.FreeGB, $x.Disk, $m)
+        $m = ''; $mc = 'DarkGray'; if ("$($x.L):" -eq $env:SystemDrive) { $m = '' + [char]0x25C4 + ' Windows'; $mc = 'Cyan' } elseif ($x.Type -eq 'Removable') { $m = '(флешка)' }
+        $lab = "$($x.Label)"; if ($lab.Length -gt 14) { $lab = $lab.Substring(0, 13) + [char]0x2026 }
+        Write-Host '    ' -NoNewline; Write-Host (" $($x.L): ") -BackgroundColor DarkBlue -ForegroundColor White -NoNewline
+        Write-Host (' {0,-14} ' -f $lab) -NoNewline
+        $part = 0; if ($x.SizeGB -gt 0) { $part = ($x.SizeGB - $x.FreeGB) / $x.SizeGB }
+        Bar $part 16
+        Write-Host ('  свободно {0,6:N1} из {1,6:N1} ГБ  ' -f $x.FreeGB, $x.SizeGB) -NoNewline
+        Write-Host $m -ForegroundColor $mc
     }
-    foreach ($d in Get-Disk | Where-Object { $_.LargestFreeExtent -gt 1GB }) { Write-Host ("   диск №{0}: есть нераспределённое место {1:N1} ГБ" -f $d.Number, ($d.LargestFreeExtent / 1GB)) -ForegroundColor Cyan }
+    foreach ($d in Get-Disk | Where-Object { $_.LargestFreeExtent -gt 1GB }) { Write-Host '    ' -NoNewline; Write-Host ' + ' -BackgroundColor DarkCyan -ForegroundColor White -NoNewline; Write-Host (" диск №{0}: есть нераспределённое место {1:N1} ГБ" -f $d.Number, ($d.LargestFreeExtent / 1GB)) -ForegroundColor Cyan }
     return $vols
 }
 function Change-Letter {
@@ -1497,18 +1573,20 @@ function Disk-Tidy {
 function Disk-Menu {
     while ($true) {
         Banner 'Диски: перенос и настройка'
+        Section 'Твои диски'
         Show-Volumes | Out-Null
-        Write-Host ''
-        Item '7' 'НАВЕСТИ ПОРЯДОК В ДИСКАХ (одной кнопкой)' 'Green'
-        Item '1' 'Перенести программы на другой диск (без переустановки)'
-        Item '2' 'Перенести игры (Steam, Epic, Xbox...)'
+        Section 'Одной кнопкой'
+        Item '7' 'НАВЕСТИ ПОРЯДОК В ДИСКАХ' 'Green' 'C — только Windows, файлы на D'
+        Section 'Вручную'
+        Item '1' 'Перенести программы на другой диск' 'White' 'без переустановки'
+        Item '2' 'Перенести игры' 'White' 'Steam, Epic, Xbox...'
         Item '3' 'Перенести Рабочий стол / Документы / Загрузки'
-        Item '4' 'Перенести всю Windows на новый диск (SSD)'
+        Item '4' 'Перенести всю Windows на новый диск' 'White' 'на SSD'
         Item '5' 'Сменить букву диска'
-        Item '6' 'Изменить размер диска / сделать новый диск'
-        Item '0' 'Назад' 'DarkGray'
+        Item '6' 'Изменить размер диска / сделать новый'
         Write-Host ''
-        switch ((Read-Host '  Выбери цифру и нажми Enter').Trim()) {
+        Item '0' 'Назад' 'DarkGray'
+        switch (Choose) {
             '1' { Move-Program } '2' { Move-Games } '3' { Move-UserFolders } '4' { Move-Windows }
             '5' { Change-Letter } '6' { Resize-Disk } '7' { Disk-Tidy } default { return }
         }
@@ -1670,17 +1748,19 @@ try { Tidy-Stick } catch { Bad 'Порядок на флешке навести 
 if ($Check) { Check-PC }
 while ($true) {
     Banner "версия $KitVersion"
-    Item '1' 'Проверить и ускорить ПК' 'Green'
-    Item '2' 'Апгрейд: что за ПК и что докупить'
-    Item '3' 'Диски: перенос, буквы, размер'
+    Section 'Главное'
+    Item '1' 'ПРОВЕРИТЬ И УСКОРИТЬ ПК' 'Green' 'всё сам, ты только жмёшь Enter'
+    Item '6' 'Замер: было / стало' 'White' 'насколько стал быстрее'
+    Section 'Ещё'
+    Item '2' 'Апгрейд: что докупить' 'White' 'цены Hotline и OLX'
+    Item '3' 'Диски' 'White' 'порядок, перенос, буквы, размер'
     Item '4' 'Убрать рекламу и лишние приложения'
-    Item '5' 'Вернуть как было'
-    Item '6' 'Замер: было / стало (стал ли ПК быстрее)'
+    Item '5' 'Вернуть как было' 'White' 'откат любого шага'
+    Write-Host ''
     Item '0' 'Выход' 'DarkGray'
     Write-Host ''
-    Write-Host '    Перед любыми изменениями создаётся точка восстановления.' -ForegroundColor DarkGray
-    Write-Host ''
-    switch ((Read-Host '  Выбери цифру и нажми Enter').Trim()) {
+    Write-Host ('    ' + [char]0x2665 + ' ') -ForegroundColor Magenta -NoNewline; Write-Host 'Перед любыми изменениями создаётся точка восстановления.' -ForegroundColor DarkGray
+    switch (Choose) {
         '1' { Check-PC }
         '2' { Upgrade-PC }
         '3' { Disk-Menu }
