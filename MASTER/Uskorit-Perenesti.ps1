@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer)
-$KitVersion = '2026-12-14.21'
+$KitVersion = '2026-12-14.22'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -589,9 +589,14 @@ function Undo-Menu {
         Info 'Новые файлы останутся на новом месте.'
         if (Ask 'Вернуть папку на старое место?') {
             $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders'
-            foreach ($n in @($e.names)) { Set-ItemProperty $k -Name $n -Value $e.oldRaw -Type ExpandString }
+            $k2 = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders'
+            if ($e.bak -and (Test-Path -LiteralPath $e.bak) -and (Test-Path -LiteralPath $e.oldPath) -and (Desk-Count $e.oldPath) -le 0) {
+                Rename-Item -LiteralPath $e.oldPath -NewName ((Split-Path $e.oldPath -Leaf) + '.empty_' + (Get-Date -Format 'HHmmss')) -ErrorAction SilentlyContinue
+            }
             if ($e.bak -and (Test-Path -LiteralPath $e.bak) -and -not (Test-Path -LiteralPath $e.oldPath)) { Rename-Item -LiteralPath $e.bak -NewName (Split-Path $e.oldPath -Leaf) -ErrorAction SilentlyContinue }
-            Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+            if (-not (Test-Path -LiteralPath $e.oldPath)) { Bad "Старой папки нет, оставляю $($e.new)"; Pause-Key; return }
+            foreach ($n in @($e.names)) { Set-ItemProperty $k -Name $n -Value $e.oldRaw -Type ExpandString; Set-ItemProperty $k2 -Name $n -Value $e.oldPath -ErrorAction SilentlyContinue }
+            Restart-Shell
             Good 'вернул (Проводник перезапустился)'; $list = @($list | Where-Object { $_ -ne $e }); Save-Undo $list
         }
         Pause-Key; return
@@ -1696,6 +1701,57 @@ function Has-Programs([string]$L) {
     if ($exe.Count) { return 'есть программы (.exe)' }
     return ''
 }
+function Shell-User {
+    $p = Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $p) { return '' }
+    try { return "$((Invoke-CimMethod -InputObject $p -MethodName GetOwner -ErrorAction Stop).User)" } catch { return '' }
+}
+function Restart-Shell {
+    try { if (-not ('MK.Shell' -as [type])) { Add-Type -Namespace MK -Name Shell -MemberDefinition '[DllImport("shell32.dll")] public static extern void SHChangeNotify(int e, uint f, IntPtr a, IntPtr b);' -ErrorAction Stop } } catch {}
+    Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+    $ok = $false
+    for ($i = 0; $i -lt 16; $i++) { Start-Sleep -Milliseconds 500; if (Get-Process explorer -ErrorAction SilentlyContinue) { $ok = $true; break } }
+    if (-not $ok) {
+        # Windows сама не подняла Проводник — запускаю от обычного пользователя, не от админа
+        cmd /c "schtasks /create /tn MK_Explorer /tr `"$env:WINDIR\explorer.exe`" /sc once /st 00:00 /rl limited /f >nul 2>&1 & schtasks /run /tn MK_Explorer >nul 2>&1"
+        Start-Sleep -Seconds 3
+        cmd /c "schtasks /delete /tn MK_Explorer /f >nul 2>&1"
+        if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process "$env:WINDIR\explorer.exe" }
+    }
+    Start-Sleep -Seconds 2
+    try { [MK.Shell]::SHChangeNotify(0x08000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero) } catch {}
+}
+function Desk-Count([string]$p) {
+    if (-not $p -or -not (Test-Path -LiteralPath $p)) { return -1 }
+    return @(Get-ChildItem -LiteralPath $p -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'desktop.ini' }).Count
+}
+function Fix-Desktop([switch]$Quiet) {
+    $usf = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders'
+    $sf = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders'
+    $raw = (Get-Item $usf).GetValue('Desktop', $null, 'DoNotExpandEnvironmentNames')
+    $cur = [Environment]::ExpandEnvironmentVariables("$raw")
+    $cands = @($cur)
+    foreach ($v in @(Get-Volume -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter -and $_.DriveType -eq 'Fixed' })) { $cands += "$($v.DriveLetter):\Мои файлы\Рабочий стол" }
+    $cands += "$env:USERPROFILE\Desktop", "$env:USERPROFILE\Desktop.backup_master"
+    $best = $cur; $bestN = Desk-Count $cur
+    foreach ($c in $cands) { $n = Desk-Count $c; if ($n -gt $bestN) { $best = $c; $bestN = $n } }
+    if ($Quiet -and ($best -eq $cur -or (Desk-Count $cur) -gt 0)) { return }
+    if ($bestN -lt 0) { Bad 'Не нашёл папку Рабочего стола.'; return }
+    if ($best -ne $cur) {
+        if ($best -like '*.backup_master') {
+            $orig = "$env:USERPROFILE\Desktop"
+            if ((Desk-Count $orig) -le 0) {
+                if (Test-Path -LiteralPath $orig) { Rename-Item -LiteralPath $orig -NewName ('Desktop.empty_' + (Get-Date -Format 'HHmmss')) -ErrorAction SilentlyContinue }
+                if (-not (Test-Path -LiteralPath $orig)) { try { Rename-Item -LiteralPath $best -NewName 'Desktop' -ErrorAction Stop; $best = $orig } catch {} }
+            }
+        }
+        foreach ($nm in @('Desktop', '{754AC886-DF64-4CBA-86B5-F7FBF4FBCEF5}')) {
+            if ($null -ne (Get-Item $usf).GetValue($nm, $null) -or $nm -eq 'Desktop') { Set-ItemProperty $usf -Name $nm -Value $best -Type ExpandString; Set-ItemProperty $sf -Name $nm -Value $best -ErrorAction SilentlyContinue }
+        }
+    }
+    Restart-Shell
+    Good ("Рабочий стол: {0} ({1} шт.)" -f $best, $bestN)
+}
 function Disk-Tidy {
     Banner 'Порядок в дисках'
     $sysL = $env:SystemDrive.Substring(0, 1)
@@ -1760,7 +1816,9 @@ function Disk-Tidy {
             @{ title = 'Загрузки'; names = @('{374DE290-123F-4565-9164-39C4925E467B}', '{7D83EE9B-2244-4E70-B1F5-5393042AF1E4}'); dir = 'Загрузки' }
         )
         $free = (Get-Volume -DriveLetter $userTarget).SizeRemaining
-        Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2
+        $su = Shell-User
+        if ($su -and $su -ne $env:USERNAME) { Bad "Программа запущена от «$env:USERNAME», а на экране «$su». Папки не трогаю."; $defs = @() }
+        $moved = @()
         try {
             foreach ($d in $defs) {
                 $raw = (Get-Item $usf).GetValue($d.names[0], $null, 'DoNotExpandEnvironmentNames')
@@ -1777,14 +1835,24 @@ function Disk-Tidy {
                 $b = Get-ChildItem -LiteralPath $dst -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum
                 if ($b.Count -lt $st.Count -or $b.Sum -lt $st.Sum) { Bad "$($d.title): копия не совпала, оставил как было"; continue }
                 foreach ($nm in $d.names) { if ($null -ne (Get-Item $usf).GetValue($nm, $null) -or $nm -eq $d.names[0]) { Set-ItemProperty $usf -Name $nm -Value $dst -Type ExpandString; Set-ItemProperty $sf -Name $nm -Value $dst -ErrorAction SilentlyContinue } }
-                $bak = "$src.backup_master"
-                if (-not (Test-Path -LiteralPath $bak)) { try { Rename-Item -LiteralPath $src -NewName (Split-Path $bak -Leaf) -ErrorAction Stop } catch { $bak = '' } } else { $bak = '' }
-                Add-Undo ([pscustomobject]@{ type = 'shellfolder'; title = $d.title; names = $d.names; oldRaw = "$raw"; oldPath = $src; new = $dst; bak = $bak; when = (Get-Date).ToString('s') })
-                Good ("{0} → {1} ({2} файлов, проверено)" -f $d.title, $dst, $b.Count)
+                $moved += [pscustomobject]@{ d = $d; raw = "$raw"; src = $src; dst = $dst; n = $b.Count }
                 $free -= $st.Sum
             }
-        } finally { Start-Process explorer.exe }
-        Info 'Старые папки на C: — копии «backup_master». Проверь и удали.'
+        } finally {
+            # сначала Проводник перечитывает новые места, только потом старые папки переименовываются
+            if ($moved.Count) { Restart-Shell }
+        }
+        foreach ($m in $moved) {
+            $bak = "$($m.src).backup_master"
+            if (-not (Test-Path -LiteralPath $bak)) { try { Rename-Item -LiteralPath $m.src -NewName (Split-Path $bak -Leaf) -ErrorAction Stop } catch { $bak = '' } } else { $bak = '' }
+            Add-Undo ([pscustomobject]@{ type = 'shellfolder'; title = $m.d.title; names = $m.d.names; oldRaw = $m.raw; oldPath = $m.src; new = $m.dst; bak = $bak; when = (Get-Date).ToString('s') })
+            Good ("{0} → {1} ({2} файлов, проверено)" -f $m.d.title, $m.dst, $m.n)
+        }
+        if ($moved.Count) {
+            $dn = Desk-Count ([Environment]::GetFolderPath('Desktop'))
+            if ($dn -ge 0) { Info "На Рабочем столе: $dn шт. — всё на месте, как было." }
+            Info 'Старые папки на C: — копии «backup_master». Проверь и удали.'
+        }
     }
     # 4 присоединить почти пустой раздел
     if ($merge) {
@@ -1825,6 +1893,7 @@ function Disk-Menu {
         Show-Volumes | Out-Null
         Section 'Одной кнопкой'
         Item '7' 'НАВЕСТИ ПОРЯДОК В ДИСКАХ' 'Green' 'C — только Windows, файлы на D'
+        Item '8' 'Починить Рабочий стол' 'White' 'вернуть все ярлыки на экран'
         Section 'Вручную'
         Item '1' 'Перенести программы на другой диск' 'White' 'без переустановки'
         Item '2' 'Перенести игры' 'White' 'Steam, Epic, Xbox...'
@@ -1836,7 +1905,7 @@ function Disk-Menu {
         Item '0' 'Назад' 'DarkGray'
         switch (Choose) {
             '1' { Move-Program } '2' { Move-Games } '3' { Move-UserFolders } '4' { Move-Windows }
-            '5' { Change-Letter } '6' { Resize-Disk } '7' { Disk-Tidy } default { return }
+            '5' { Change-Letter } '6' { Resize-Disk } '7' { Disk-Tidy } '8' { Fix-Desktop; Pause-Key } default { return }
         }
     }
 }
@@ -1994,6 +2063,7 @@ function Self-Update {
 if ($Zamer) { Show-Zamer; Finish-Run; exit }
 try { Self-Update } catch {}
 try { Tidy-Stick } catch { Bad 'Порядок на флешке навести не получилось, это не мешает работе.' }
+try { Fix-Desktop -Quiet } catch {}
 if ($Check) { Check-PC }
 while ($true) {
     Banner "версия $KitVersion"
