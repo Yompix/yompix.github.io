@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer)
-$KitVersion = '2026-12-14.15'
+$KitVersion = '2026-12-14.16'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -1075,6 +1075,21 @@ function Check-PC {
 
 
 # ========================= АПГРЕЙД =========================
+function Get-Prices {
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 8 -Uri "https://raw.githubusercontent.com/Yompix/yompix.github.io/master-usb/prices.json?t=$([DateTime]::Now.Ticks)" -ErrorAction Stop
+        $txt = [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray())
+        $j = $txt | ConvertFrom-Json
+        try { [IO.File]::WriteAllText((Join-Path (Split-Path $PSScriptRoot -Parent) 'prices.json'), $txt, (New-Object Text.UTF8Encoding($false))) } catch {}
+        $j | Add-Member -NotePropertyName local -NotePropertyValue $false -Force
+        return $j
+    } catch {}
+    foreach ($f in @((Join-Path (Split-Path $PSScriptRoot -Parent) 'prices.json'), (Join-Path $PSScriptRoot 'prices.json'))) {
+        if (Test-Path $f) { try { $j = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8) | ConvertFrom-Json; $j | Add-Member -NotePropertyName local -NotePropertyValue $true -Force; return $j } catch {} }
+    }
+    return $null
+}
 function Upgrade-PC([switch]$Short) {
     if (-not $Short) { Banner 'Апгрейд' }
     Write-Host ''; Write-Host '========== АПГРЕЙД: ЧТО ЗА ПК И ЧТО ДОКУПИТЬ ==========' -ForegroundColor White
@@ -1162,20 +1177,22 @@ function Upgrade-PC([switch]$Short) {
     Write-Host ''; Write-Host '   ЧТО МОЖНО УЛУЧШИТЬ (сверху — самое полезное):' -ForegroundColor White; $out.Add(''); $out.Add('ЧТО МОЖНО УЛУЧШИТЬ:')
     $old = ($cpu.NumberOfLogicalProcessors -lt 4) -or ($biosYear -gt 0 -and $biosYear -lt 2013) -or ($type -in 'DDR', 'DDR2')
     $n = 0
-    function Tip([string]$worth, [string]$t) { $script:tipN++; $c = 'Green'; if ($worth -eq 'средний') { $c = 'Yellow' } elseif ($worth -eq 'маленький') { $c = 'DarkGray' }; Write-Host ("   {0}. [смысл: {1}] {2}" -f $script:tipN, $worth, $t) -ForegroundColor $c; $out.Add(("{0}. [смысл: {1}] {2}" -f $script:tipN, $worth, $t)) }
+    $script:buyList = New-Object System.Collections.Generic.List[string]
+    function Tip([string]$worth, [string]$t, [string]$buy = '') { if ($buy -and -not $script:buyList.Contains($buy)) { $script:buyList.Add($buy) }; $script:tipN++; $c = 'Green'; if ($worth -eq 'средний') { $c = 'Yellow' } elseif ($worth -eq 'маленький') { $c = 'DarkGray' }; Write-Host ("   {0}. [смысл: {1}] {2}" -f $script:tipN, $worth, $t) -ForegroundColor $c; $out.Add(("{0}. [смысл: {1}] {2}" -f $script:tipN, $worth, $t)) }
     $script:tipN = 0
     if ($sysHDD) {
-        if ($laptop) { Tip 'большой' 'Поставить SSD вместо жёсткого диска: SATA SSD 2.5" 256-512 ГБ подходит почти в любой ноутбук. Windows станет в 3-5 раз быстрее. Перенос Windows: меню «Диски» → «Перенести всю Windows».' }
-        else { Tip 'большой' 'Поставить SSD под Windows: SATA SSD 2.5" 256-512 ГБ (подключается к любой плате). Если на плате есть слот M.2 — NVMe ещё быстрее (проверь модель платы). Windows станет в 3-5 раз быстрее.' }
+        if ($laptop) { Tip 'большой' 'Поставить SSD вместо жёсткого диска: SATA SSD 2.5" 256-512 ГБ подходит почти в любой ноутбук. Windows станет в 3-5 раз быстрее. Перенос Windows: меню «Диски» → «Перенести всю Windows».' 'ssd_sata' }
+        else { Tip 'большой' 'Поставить SSD под Windows: SATA SSD 2.5" 256-512 ГБ (подключается к любой плате). Если на плате есть слот M.2 — NVMe ещё быстрее (проверь модель платы). Windows станет в 3-5 раз быстрее.' 'ssd_sata' }
     }
+    $ramKey = ''; if ($type -eq 'DDR3' -and $form -like 'DIMM*') { $ramKey = 'ram_ddr3_8' } elseif ($type -eq 'DDR4' -and $form -like 'DIMM*') { $ramKey = 'ram_ddr4_8' }
     if ($totalGB -lt 8) {
         $free = $slots - $sticks.Count
         $what = "$type $form"
-        if ($free -gt 0) { Tip 'большой' ("Добавить память: свободных слотов {0}. Купить {1} 8 ГБ, частота {2} МГц (лучше такую же, как стоит). Будет {3} ГБ." -f $free, $what, $speed, ($totalGB + 8)) }
+        if ($free -gt 0) { Tip 'большой' ("Добавить память: свободных слотов {0}. Купить {1} 8 ГБ, частота {2} МГц (лучше такую же, как стоит). Будет {3} ГБ." -f $free, $what, $speed, ($totalGB + 8)) $ramKey }
         elseif ($slots -gt 0) {
             $sizes = @($sticks | ForEach-Object { [math]::Round($_.Capacity / 1GB) } | Sort-Object)
             $small = $sizes[0]; $big = $sizes[-1]
-            if ($small -lt $big) { Tip 'большой' ("Память: свободных слотов нет. Заменить планку {0} ГБ на {1} ГБ ({2}, {3} МГц или 1600). Будет {4} ГБ и двухканальный режим. Дешёвый и самый заметный апгрейд." -f $small, $big, $what, $speed, ($big * $sizes.Count)) }
+            if ($small -lt $big) { Tip 'большой' ("Память: свободных слотов нет. Заменить планку {0} ГБ на {1} ГБ ({2}, {3} МГц или 1600). Будет {4} ГБ и двухканальный режим. Дешёвый и самый заметный апгрейд." -f $small, $big, $what, $speed, ($big * $sizes.Count)) $(if ($type -eq 'DDR3' -and $big -eq 4) { 'ram_ddr3_4' } else { $ramKey }) }
             else { Tip 'большой' ("Память: свободных слотов нет. Заменить планки на {0} по 8 ГБ, если плата держит 16 ГБ (смотри максимум на сайте платы)." -f $what) }
         }
         else { Tip 'большой' "Памяти мало ($totalGB ГБ). Тип: $what. Если память в ноутбуке впаяна в плату — добавить нельзя." }
@@ -1188,16 +1205,43 @@ function Upgrade-PC([switch]$Short) {
         if ($old) { Tip 'маленький' 'Видеокарты нет, но платформа старая — новая видеокарта упрётся в процессор. Тут выгоднее копить на новый ПК.' }
         else { Tip 'средний' 'Видеокарты нет (только встроенная). Для игр поставь отдельную видеокарту в слот PCI-Express x16. Сначала посмотри мощность блока питания на наклейке: для простой карты хватит 450-500 W.' }
     }
+    $weakGpu = @($gpus | Where-Object { $_.Name -match 'HD ?(5[0-6]\d0|6[0-5]\d0|7[0-5]\d0|8[0-5]\d0)|R5 2[0-4]\d|GT ?(2[0-4]0|4[0-4]0|5[0-2]0|6[0-3]0|7[0-3]0|10[0-3]0)|GeForce 210|Quadro (NVS|K[0-6]00)' })
+    if (-not $laptop -and $discrete -and $weakGpu.Count) {
+        $gn = $weakGpu[0].Name.Trim()
+        Tip 'средний' ("Для игр: видеокарта {0} — офисная, для игр слабая. Поставить б/у GTX 1050 Ti 4 ГБ: в играх в разы быстрее, доп. питание ей не нужно (до 75 W), подходит в слот PCI-Express x16. {1}" -f $gn, $(if ($old) { 'Старый процессор её немного придержит, но разница всё равно огромная.' } else { '' })) 'gpu_1050ti'
+    }
     if ($laptop) { Tip 'маленький' 'В ноутбуке процессор и видеокарту не меняют. Можно: SSD, память (если не впаяна), чистка от пыли и новая термопаста.' }
-    elseif ($old -and $cpu.NumberOfCores -le 2 -and $cpu.Name -match 'Phenom|Athlon|Sempron') { Tip 'средний' 'Процессор: на эту плату можно дёшево поставить б/у 6-ядерный AMD FX-6300 (95 W) или Phenom II X4 (95 W). Многозадачность станет в 2-3 раза лучше. Процессор на 125 W не ставить. Список подходящих — на сайте платы (CPU Support). Дальше апгрейдить старую плату смысла нет.' }
+    elseif ($old -and $cpu.NumberOfCores -le 2 -and $cpu.Name -match 'Phenom|Athlon|Sempron') { Tip 'средний' 'Процессор: на эту плату можно дёшево поставить б/у 6-ядерный AMD FX-6300 (95 W) или Phenom II X4 (95 W). Многозадачность станет в 2-3 раза лучше. Процессор на 125 W не ставить. Список подходящих — на сайте платы (CPU Support). Дальше апгрейдить старую плату смысла нет.' 'cpu_fx6300' }
     elseif ($old) { Tip 'маленький' 'Процессор и плата старые. Менять процессор нет смысла — выгоднее новая плата+процессор+память или новый ПК. SSD и память всё равно помогут.' }
     else { Tip 'средний' ("Процессор можно поменять только на подходящий для платы {0} {1} (тот же сокет {2}). Список подходящих — на сайте производителя платы, раздел CPU Support. Обнови BIOS перед заменой." -f $mb.Manufacturer, $mb.Product, $cpu.SocketDesignation) }
     if (-not $sysHDD -and $totalGB -ge 16 -and $discrete) { Tip 'маленький' 'Компьютер уже хорошо собран. Если тормозит — дело скорее в Windows (пункт 1 меню), пыли или перегреве.' }
 
+    # ---- Цены (берутся с GitHub, у каждой цены дата) ----
+    $pr = Get-Prices
+    $links = @()
+    if ($script:buyList.Count -and $pr) {
+        Write-Host ''; Write-Host ("   ЦЕНЫ (ориентир на {0}{1}):" -f $pr.updated, $(if ($pr.local) { ', без интернета — сохранённые' } else { '' })) -ForegroundColor White
+        $out.Add(''); $out.Add("ЦЕНЫ (ориентир на $($pr.updated)):")
+        $sum = 0
+        foreach ($k in $script:buyList) {
+            $it = $pr.items.$k; if (-not $it) { continue }
+            $l = "   - {0}: {1}" -f $it.name, $it.price
+            Write-Host $l -ForegroundColor Cyan; $out.Add($l.Trim())
+            if ($it.min) { $sum += [int]$it.min }
+            $qe = [uri]::EscapeDataString($it.q)
+            $links += [pscustomobject]@{ name = $it.name; hot = "https://hotline.ua/ua/sr/?q=$qe"; olx = "https://www.olx.ua/uk/list/q-$(($it.q -replace ' ', '-'))/" }
+            $out.Add("     Hotline (новые): https://hotline.ua/ua/sr/?q=$qe"); $out.Add("     OLX (б/у): https://www.olx.ua/uk/list/q-$(($it.q -replace ' ', '-'))/")
+        }
+        if ($sum -gt 0) { $l = "   Всё вместе — от $sum грн (б/у, без того, где цена «смотри по ссылке»)."; Write-Host $l -ForegroundColor Green; $out.Add($l.Trim()) }
+    }
     $rpt = Join-Path $kitDir ("Апгрейд_{0}.txt" -f (Get-Date -Format 'yyyy-MM-dd_HH-mm'))
     $out | Set-Content -Path $rpt -Encoding UTF8
-    Write-Host ''; Info "Сохранено для клиента: $rpt"
+    Write-Host ''; Info "Сохранено для клиента (с ссылками на магазины): $rpt"
     if ($Short) { return }
+    if ($links.Count) {
+        $a = Read-Host '  Enter — открыть свежие цены в магазинах (Hotline и OLX), 0 — дальше'
+        if ($a.Trim() -ne '0') { foreach ($ln in $links) { Start-Process $ln.hot; Start-Sleep -Milliseconds 400; Start-Process $ln.olx; Start-Sleep -Milliseconds 400 } }
+    }
     if (-not $laptop -and $mb.Product -and (Ask 'Открыть в браузере список процессоров, подходящих к этой плате?')) {
         $q = [uri]::EscapeDataString("$($mb.Manufacturer) $($mb.Product) CPU support list")
         Start-Process "https://www.google.com/search?q=$q"
