@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer)
-$KitVersion = '2026-12-14.16'
+$KitVersion = '2026-12-14.17'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -412,6 +412,8 @@ function Undo-Menu {
         elseif ($e.type -eq 'visual') { Info ("{0}) Визуальные эффекты, {1}" -f ($i + 1), $e.when) }
         elseif ($e.type -eq 'faststart') { Info ("{0}) Быстрый запуск Windows, {1}" -f ($i + 1), $e.when) }
         elseif ($e.type -eq 'startupapp') { Info ("{0}) Автозагрузка: выключено программ {1}, {2}" -f ($i + 1), @($e.items).Count, $e.when) }
+        elseif ($e.type -eq 'unletter') { Info ("{0}) Убрана буква {1}: у служебного раздела, {2}" -f ($i + 1), $e.old, $e.when) }
+        elseif ($e.type -eq 'shellfolder') { Info ("{0}) Папка «{1}» перенесена на {2}, {3}" -f ($i + 1), $e.title, $e.new, $e.when) }
         elseif ($e.type -eq 'ahci') { Info ("{0}) Подготовка к AHCI, {1}" -f ($i + 1), $e.when) }
         elseif ($e.type -eq 'bcdtimeout') { Info ("{0}) Меню выбора системы (было {1} сек), {2}" -f ($i + 1), $e.old, $e.when) }
         elseif ($e.type -eq 'bcd') { Info ("{0}) Лимит памяти/процессоров ({1}), {2}" -f ($i + 1), $e.old, $e.when) }
@@ -441,6 +443,22 @@ function Undo-Menu {
                 else { Remove-ItemProperty $it.key -Name $it.name -ErrorAction SilentlyContinue }
             }
             Good 'вернул'; $list = @($list | Where-Object { $_ -ne $e }); Save-Undo $list
+        }
+        Pause-Key; return
+    }
+    if ($e.type -eq 'unletter') {
+        if (Ask "Вернуть букву $($e.old): служебному разделу?") { try { Add-PartitionAccessPath -DiskNumber ([int]$e.disk) -PartitionNumber ([int]$e.part) -AccessPath "$($e.old):\" -ErrorAction Stop; Good 'вернул'; $list = @($list | Where-Object { $_ -ne $e }); Save-Undo $list } catch { Bad "Не получилось: $($_.Exception.Message)" } }
+        Pause-Key; return
+    }
+    if ($e.type -eq 'shellfolder') {
+        Info "Папка «$($e.title)» сейчас: $($e.new). Было: $($e.oldPath)."
+        Info 'Файлы, которые появились на новом месте после переноса, останутся там.'
+        if (Ask 'Вернуть папку на старое место?') {
+            $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders'
+            foreach ($n in @($e.names)) { Set-ItemProperty $k -Name $n -Value $e.oldRaw -Type ExpandString }
+            if ($e.bak -and (Test-Path -LiteralPath $e.bak) -and -not (Test-Path -LiteralPath $e.oldPath)) { Rename-Item -LiteralPath $e.bak -NewName (Split-Path $e.oldPath -Leaf) -ErrorAction SilentlyContinue }
+            Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+            Good 'вернул (Проводник перезапустился)'; $list = @($list | Where-Object { $_ -ne $e }); Save-Undo $list
         }
         Pause-Key; return
     }
@@ -1337,11 +1355,151 @@ function Resize-Disk {
     }
     Pause-Key
 }
+# ========================= ПОРЯДОК В ДИСКАХ =========================
+function Get-FixedVols {
+    @(Get-Partition -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter -and $_.DriveLetter -ne [char]0 } | ForEach-Object {
+        $v = Get-Volume -Partition $_ -ErrorAction SilentlyContinue
+        $dk = Get-Disk -Number $_.DiskNumber -ErrorAction SilentlyContinue
+        if ($v -and $v.DriveType -eq 'Fixed' -and $dk -and $dk.BusType -ne 'USB') {
+            [pscustomobject]@{ L = "$($_.DriveLetter)"; Disk = $_.DiskNumber; Part = $_.PartitionNumber; Off = $_.Offset; Size = $_.Size; Label = $v.FileSystemLabel; Free = $v.SizeRemaining; Used = ($_.Size - $v.SizeRemaining); FS = $v.FileSystem }
+        }
+    })
+}
+function Has-Programs([string]$L) {
+    $hit = @(Get-ChildItem -LiteralPath "${L}:\" -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'Program Files|Games|Игры|Steam|SteamLibrary|Epic|GOG|Origin|Ubisoft|Riot|Battle\.net|XboxGames' })
+    if ($hit.Count) { return ($hit.Name -join ', ') }
+    $exe = @(Get-ChildItem -LiteralPath "${L}:\" -Filter *.exe -Recurse -Depth 2 -File -ErrorAction SilentlyContinue | Select-Object -First 3)
+    if ($exe.Count) { return 'есть программы (.exe)' }
+    return ''
+}
+function Disk-Tidy {
+    Banner 'Порядок в дисках'
+    $sysL = $env:SystemDrive.Substring(0, 1)
+    $vols = Get-FixedVols
+    $sysDisk = ($vols | Where-Object { $_.L -eq $sysL }).Disk
+    # 1. служебный раздел с буквой
+    $resv = @($vols | Where-Object { $_.L -ne $sysL -and ($_.Label -match 'Зарезерв|System Reserved|Резерв|Восстанов|Recovery' -or $_.Size -lt 1.5GB) })
+    # 2. кто будет D
+    $dataCand = @($vols | Where-Object { $_.L -ne $sysL -and $resv.L -notcontains $_.L -and $_.Size -ge 20GB } | Sort-Object @{ e = { $_.Disk -ne $sysDisk } }, @{ e = { $_.Size }; Descending = $true })
+    $dOwner = $vols | Where-Object { $_.L -eq 'D' }
+    $toD = $null
+    if ((-not $dOwner -or $resv.L -contains 'D') -and $dataCand.Count) { $toD = $dataCand[0] }
+    $dTarget = if ($toD) { $toD.L } elseif ($dOwner -and $resv.L -notcontains 'D') { 'D' } elseif ($dataCand.Count) { $dataCand[0].L } else { '' }
+    # 3. почти пустой раздел, который можно присоединить к соседу слева
+    $merge = $null
+    foreach ($x in ($vols | Where-Object { $_.L -ne $sysL -and $_.L -ne $dTarget -and $resv.L -notcontains $_.L -and $_.Used -lt 10GB -and $_.Size -ge 5GB })) {
+        $left = $vols | Where-Object { $_.Disk -eq $x.Disk -and $_.L -ne $x.L -and $_.L -ne $sysL -and [math]::Abs(($_.Off + $_.Size) - $x.Off) -lt 16MB } | Select-Object -First 1
+        if ($left -and $left.Free -gt ($x.Used + 2GB)) { $merge = [pscustomobject]@{ X = $x; Y = $left }; break }
+    }
+    $lonely = @($vols | Where-Object { $_.L -ne $sysL -and $_.L -ne $dTarget -and $resv.L -notcontains $_.L -and $_.Used -lt 10GB -and $_.Size -ge 5GB -and (-not $merge -or $_.L -ne $merge.X.L) })
+
+    Write-Host ''; Write-Host '   ПЛАН:' -ForegroundColor White
+    $n = 0
+    foreach ($r in $resv) { $n++; Info ("{0}. Убрать букву {1}: у служебного раздела «{2}» — он не для файлов, в проводнике не нужен." -f $n, $r.L, $r.Label) }
+    $userTarget = $dTarget
+    if ($userTarget) { $n++; Info ("{0}. Рабочий стол, Документы и Загрузки — на диск {1}: (на C останется только Windows, скачивания пойдут на {1}:)." -f $n, $(if ($toD) { 'D' } else { $userTarget })) }
+    if ($toD) { $n++; Info ("{0}. [спрошу отдельно] Диску {1}: «{2}» дать букву D:." -f $n, $toD.L, $toD.Label) }
+    if ($merge) { $n++; Info ("{0}. [спрошу отдельно] Диск {1}: почти пустой ({2:N1} ГБ файлов): перенести файлы на {3}:, а место {1}: присоединить к {3}:." -f $n, $merge.X.L, ($merge.X.Used / 1GB), $merge.Y.L) }
+    foreach ($o in $lonely) { Info ("   Диск {0}: почти пустой, но присоединить его к соседу нельзя (место не рядом). Оставляю как есть." -f $o.L) }
+    if (-not $n) { Good 'Диски уже в порядке, менять нечего.'; Pause-Key; return }
+    Info 'Файлы и программы на диске C: не трогаю, флешку не трогаю. Всё можно вернуть: главное меню → 5.'
+    Write-Host ''
+    $a = (Read-Host '   Enter — НАВЕСТИ ПОРЯДОК, 0 — назад').Trim()
+    if ($a -eq '0') { return }
+    if ((Make-RestorePoint) -eq $false) { return }
+
+    # 1
+    foreach ($r in $resv) {
+        try { Remove-PartitionAccessPath -DiskNumber $r.Disk -PartitionNumber $r.Part -AccessPath "$($r.L):\" -ErrorAction Stop
+              Add-Undo ([pscustomobject]@{ type = 'unletter'; old = $r.L; disk = $r.Disk; part = $r.Part; when = (Get-Date).ToString('s') }); Good "буква $($r.L): у служебного раздела убрана" }
+        catch { Bad "Букву $($r.L): убрать не получилось: $($_.Exception.Message)" }
+    }
+    # 3 (буква D) — до переноса папок, чтобы папки сразу легли на D
+    if ($toD) {
+        $pg = Has-Programs $toD.L
+        Write-Host ''
+        Info ("Диску {0}: «{1}» дать букву D:." -f $toD.L, $toD.Label)
+        if ($pg) { Bad "На $($toD.L): есть программы/игры ($pg). После смены буквы их ярлыки могут не запуститься — тогда верни букву: меню → 5." }
+        if (Ask '   Сменить букву на D:?') {
+            try { Set-Partition -DriveLetter $toD.L -NewDriveLetter 'D' -ErrorAction Stop; Add-Undo ([pscustomobject]@{ type = 'letter'; old = $toD.L; new = 'D'; when = (Get-Date).ToString('s') }); Good "теперь это диск D:"; $userTarget = 'D' }
+            catch { Bad "Не получилось: $($_.Exception.Message)" }
+        }
+    }
+    # 2 папки пользователя
+    if ($userTarget -and (Test-Path "${userTarget}:\")) {
+        Say "Переношу Рабочий стол, Документы и Загрузки на ${userTarget}:"
+        $usf = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders'
+        $sf = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders'
+        $defs = @(
+            @{ title = 'Рабочий стол'; names = @('Desktop', '{754AC886-DF64-4CBA-86B5-F7FBF4FBCEF5}'); dir = 'Рабочий стол' },
+            @{ title = 'Документы'; names = @('Personal', '{F42EE2D3-909F-4907-8871-4C22FC0BF756}'); dir = 'Документы' },
+            @{ title = 'Загрузки'; names = @('{374DE290-123F-4565-9164-39C4925E467B}', '{7D83EE9B-2244-4E70-B1F5-5393042AF1E4}'); dir = 'Загрузки' }
+        )
+        $free = (Get-Volume -DriveLetter $userTarget).SizeRemaining
+        Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2
+        try {
+            foreach ($d in $defs) {
+                $raw = (Get-Item $usf).GetValue($d.names[0], $null, 'DoNotExpandEnvironmentNames')
+                $src = [Environment]::ExpandEnvironmentVariables("$raw")
+                if (-not $src -or -not (Test-Path -LiteralPath $src)) { continue }
+                if ($src -notlike "$env:SystemDrive\*") { Info "$($d.title): уже не на C: ($src) — пропускаю"; continue }
+                if ($src -match 'OneDrive') { Info "$($d.title): в OneDrive — пропускаю"; continue }
+                $dst = "${userTarget}:\Мои файлы\$($d.dir)"
+                $st = Get-ChildItem -LiteralPath $src -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum
+                if (($st.Sum + 1GB) -gt $free) { Bad "$($d.title): на ${userTarget}: мало места — пропускаю"; continue }
+                New-Item -ItemType Directory -Force -Path $dst | Out-Null
+                robocopy "$src" "$dst" /E /COPY:DAT /DCOPY:DAT /XJ /R:1 /W:1 /NFL /NDL /NP /NJH /NJS | Out-Null
+                if ($LASTEXITCODE -ge 8) { Bad "$($d.title): ошибка копирования, оставил как было"; continue }
+                $b = Get-ChildItem -LiteralPath $dst -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum
+                if ($b.Count -lt $st.Count -or $b.Sum -lt $st.Sum) { Bad "$($d.title): копия не совпала, оставил как было (файлы на C: не тронуты)"; continue }
+                foreach ($nm in $d.names) { if ($null -ne (Get-Item $usf).GetValue($nm, $null) -or $nm -eq $d.names[0]) { Set-ItemProperty $usf -Name $nm -Value $dst -Type ExpandString; Set-ItemProperty $sf -Name $nm -Value $dst -ErrorAction SilentlyContinue } }
+                $bak = "$src.backup_master"
+                if (-not (Test-Path -LiteralPath $bak)) { try { Rename-Item -LiteralPath $src -NewName (Split-Path $bak -Leaf) -ErrorAction Stop } catch { $bak = '' } } else { $bak = '' }
+                Add-Undo ([pscustomobject]@{ type = 'shellfolder'; title = $d.title; names = $d.names; oldRaw = "$raw"; oldPath = $src; new = $dst; bak = $bak; when = (Get-Date).ToString('s') })
+                Good ("{0} → {1} ({2} файлов, проверено)" -f $d.title, $dst, $b.Count)
+                $free -= $st.Sum
+            }
+        } finally { Start-Process explorer.exe }
+        Info 'Старые копии на C: переименованы в «…backup_master». Когда проверишь, что всё на месте, их можно удалить и освободить место на C:.'
+    }
+    # 4 присоединить почти пустой раздел
+    if ($merge) {
+        $x = $merge.X; $y = $merge.Y
+        Write-Host ''
+        Info ("Диск {0}: — файлов {1:N1} ГБ. Перенесу их в {2}:\С_диска_{0}, проверю, потом удалю раздел {0}: и отдам его место диску {2}:." -f $x.L, ($x.Used / 1GB), $y.L)
+        $pg = Has-Programs $x.L
+        if ($pg) { Bad "На $($x.L): есть программы/игры ($pg) — после переноса их надо будет переустановить." }
+        Bad "Удаление раздела нельзя отменить. Файлы перед этим будут скопированы и проверены."
+        if (Ask ("   Перенести файлы и присоединить {0}: к {1}:?" -f $x.L, $y.L)) {
+            $dst = "$($y.L):\С_диска_$($x.L)"
+            New-Item -ItemType Directory -Force -Path $dst | Out-Null
+            robocopy "$($x.L):\" "$dst" /E /COPY:DAT /DCOPY:DAT /XJ /R:1 /W:1 /XD '$RECYCLE.BIN' 'System Volume Information' /NFL /NDL /NP /NJH /NJS | Out-Null
+            $rc = $LASTEXITCODE
+            $a1 = Get-ChildItem -LiteralPath "$($x.L):\" -Recurse -Force -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(\$RECYCLE\.BIN|System Volume Information)\\' } | Measure-Object Length -Sum
+            $b1 = Get-ChildItem -LiteralPath $dst -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum
+            if ($rc -ge 8 -or $b1.Count -lt $a1.Count -or $b1.Sum -lt $a1.Sum) { Bad "Копия не совпала ($($a1.Count) / $($b1.Count) файлов). Раздел $($x.L): НЕ удаляю, всё на месте." }
+            else {
+                Good "файлы перенесены и проверены: $($b1.Count) шт. → $dst"
+                try {
+                    Remove-Partition -DiskNumber $x.Disk -PartitionNumber $x.Part -Confirm:$false -ErrorAction Stop
+                    Start-Sleep -Seconds 2; Update-HostStorageCache -ErrorAction SilentlyContinue
+                    $mx = (Get-PartitionSupportedSize -DriveLetter $y.L).SizeMax
+                    Resize-Partition -DriveLetter $y.L -Size $mx -ErrorAction Stop
+                    Good ("готово: диск {0}: теперь {1:N1} ГБ" -f $y.L, ($mx / 1GB))
+                } catch { Bad "Не получилось до конца: $($_.Exception.Message)"; Info ('Файлы в безопасности в папке на диске ' + $y.L + ':. Остаток можно доделать в «Управление дисками» (меню Диски → 6 → 3).') }
+            }
+        }
+    }
+    Write-Host ''; Show-Volumes | Out-Null
+    Write-Host ''; Good 'ПОРЯДОК НАВЕДЁН.'
+    Pause-Key
+}
 function Disk-Menu {
     while ($true) {
         Banner 'Диски: перенос и настройка'
         Show-Volumes | Out-Null
         Write-Host ''
+        Item '7' 'НАВЕСТИ ПОРЯДОК В ДИСКАХ (одной кнопкой)' 'Green'
         Item '1' 'Перенести программы на другой диск (без переустановки)'
         Item '2' 'Перенести игры (Steam, Epic, Xbox...)'
         Item '3' 'Перенести Рабочий стол / Документы / Загрузки'
@@ -1352,7 +1510,7 @@ function Disk-Menu {
         Write-Host ''
         switch ((Read-Host '  Выбери цифру и нажми Enter').Trim()) {
             '1' { Move-Program } '2' { Move-Games } '3' { Move-UserFolders } '4' { Move-Windows }
-            '5' { Change-Letter } '6' { Resize-Disk } default { return }
+            '5' { Change-Letter } '6' { Resize-Disk } '7' { Disk-Tidy } default { return }
         }
     }
 }
