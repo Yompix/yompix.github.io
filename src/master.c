@@ -12,6 +12,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+#include <wctype.h>
+#include <urlmon.h>
 
 // ---------- GDI+ (плоский API) для сглаженных скруглений ----------
 typedef struct { UINT32 GdiplusVersion; void *cb; BOOL noThread; BOOL noCodecs; } GpInput;
@@ -119,6 +121,10 @@ static HBRUSH brEdit;
 #define S(x) MulDiv((x), dpi, 96)
 #define WM_APP_LINE (WM_APP + 1)
 #define WM_APP_EXIT (WM_APP + 2)
+#define WM_APP_READY (WM_APP + 3)
+static wchar_t home[MAX_PATH];   // корень флешки, где лежит папка MASTER
+static int tempHome, updating;
+static int startEngine(const wchar_t *script, const wchar_t *args);
 
 static wchar_t *wdup(const wchar_t *s) { size_t n = wcslen(s ? s : L"") + 1; wchar_t *r = malloc(n * sizeof(wchar_t)); memcpy(r, s ? s : L"", n * sizeof(wchar_t)); return r; }
 static Block *addBlock(int type) {
@@ -549,7 +555,21 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         mode = M_DONE; nbtn = 0; lstrcpynW(prompt, L"Программа закончила работу.", 2048); addBtn(L"Закрыть окно", "", 1);
         ShowWindow(hEdit, SW_HIDE); layoutBar(); relayout(1);
         return 0;
+    case WM_APP_READY: {
+        updating = 0;
+        if ((int)w < 0) {
+            handleProto(L"BAD\tНет интернета, а программы на флешке ещё нет. Подключи интернет и открой снова.");
+            mode = M_DONE; nbtn = 0; lstrcpynW(prompt, L"Не получилось скачать программу.", 2048); addBtn(L"Закрыть окно", "", 1);
+            ShowWindow(hEdit, SW_HIDE); layoutBar(); relayout(1); return 0;
+        }
+        if (!startEngine(L"Uskorit-Perenesti.ps1", L"-Check")) {
+            handleProto(L"BAD\tНе нашёл части программы. Подключи интернет и открой снова — скачаю.");
+            mode = M_DONE; nbtn = 0; lstrcpynW(prompt, L"Программа не запустилась.", 2048); addBtn(L"Закрыть окно", "", 1);
+            ShowWindow(hEdit, SW_HIDE); layoutBar(); relayout(1);
+        }
+        return 0; }
     case WM_CLOSE:
+        if (updating) { MessageBoxW(h, L"Сейчас скачиваю свежую версию. Подожди несколько секунд.", L"Флешка мастера", MB_ICONINFORMATION); return 0; }
         if (!engineAlive) { DestroyWindow(h); return 0; }
         if (mode == M_BUSY) {
             MessageBoxW(h, L"Сейчас программа работает. Закрыть окно можно, когда она спросит что-то или закончит — так ничего не сломается.", L"Флешка мастера", MB_ICONINFORMATION);
@@ -557,7 +577,13 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         }
         if (mode == M_ASKT) { closeAsked = 1; addAnswer(prompt, L"Окно закрывают — вернул как было"); sendReply("н"); setBusy(); relayout(1); return 0; }
         CloseHandle(hInW); hInW = NULL; DestroyWindow(h); return 0;
-    case WM_DESTROY: PostQuitMessage(0); return 0;
+    case WM_DESTROY:
+        if (tempHome && home[0]) {   // запуск без флешки: временную папку убираем за собой
+            wchar_t c[1024]; STARTUPINFOW si; PROCESS_INFORMATION pi; memset(&si, 0, sizeof si); si.cb = sizeof si;
+            wsprintfW(c, L"cmd.exe /c ping -n 4 127.0.0.1 >nul & rd /s /q \"%s\"", home);
+            if (CreateProcessW(NULL, c, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) { CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
+        }
+        PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(h, m, w, l);
 }
@@ -594,7 +620,7 @@ static DWORD WINAPI Watcher(LPVOID p) {
 }
 static int startEngine(const wchar_t *script, const wchar_t *args) {
     wchar_t dir[MAX_PATH], path[MAX_PATH], ps[MAX_PATH], cmd[2048];
-    GetModuleFileNameW(NULL, dir, MAX_PATH); wchar_t *sl = wcsrchr(dir, L'\\'); if (sl) *sl = 0;
+    wsprintfW(dir, L"%s\\MASTER", home);
     wsprintfW(path, L"%s\\%s", dir, script);
     if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return 0;
     GetSystemDirectoryW(ps, MAX_PATH); lstrcatW(ps, L"\\WindowsPowerShell\\v1.0\\powershell.exe");
@@ -616,6 +642,108 @@ static int startEngine(const wchar_t *script, const wchar_t *args) {
     return 1;
 }
 
+
+// ---------- одна программа: найти флешку, взять свежую версию с GitHub ----------
+static DWORD runHidden(wchar_t *cmd) {
+    STARTUPINFOW si; PROCESS_INFORMATION pi; DWORD code = 9999; memset(&si, 0, sizeof si); si.cb = sizeof si;
+    if (!CreateProcessW(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) return 9999;
+    WaitForSingleObject(pi.hProcess, INFINITE); GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hProcess); CloseHandle(pi.hThread); return code;
+}
+static LONGLONG fsz(const wchar_t *p) {
+    WIN32_FILE_ATTRIBUTE_DATA a; if (!GetFileAttributesExW(p, GetFileExInfoStandard, &a)) return -1;
+    return ((LONGLONG)a.nFileSizeHigh << 32) | a.nFileSizeLow;
+}
+static int hasKit(const wchar_t *root) { wchar_t p[MAX_PATH]; wsprintfW(p, L"%s\\MASTER\\Uskorit-Perenesti.ps1", root); return fsz(p) > 0; }
+static int sameFile(const wchar_t *a, const wchar_t *b) {
+    LONGLONG n = fsz(a); if (n <= 0 || n != fsz(b) || n > 16 * 1024 * 1024) return 0;
+    HANDLE ha = CreateFileW(a, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+    HANDLE hb = CreateFileW(b, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+    int same = 0;
+    if (ha != INVALID_HANDLE_VALUE && hb != INVALID_HANDLE_VALUE) {
+        char *x = malloc((size_t)n), *y = malloc((size_t)n); DWORD r1 = 0, r2 = 0;
+        if (x && y && ReadFile(ha, x, (DWORD)n, &r1, NULL) && ReadFile(hb, y, (DWORD)n, &r2, NULL) && r1 == r2 && r1 == (DWORD)n) same = !memcmp(x, y, (size_t)n);
+        free(x); free(y);
+    }
+    if (ha != INVALID_HANDLE_VALUE) CloseHandle(ha); if (hb != INVALID_HANDLE_VALUE) CloseHandle(hb);
+    return same;
+}
+static void say8(const char *kind, const wchar_t *text) {   // строка протокола от самой программы
+    wchar_t w[1024]; wsprintfW(w, L"@@%S%s%s", kind, text ? L"\t" : L"", text ? text : L"");
+    int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, NULL, 0, NULL, NULL); char *s = malloc(n + 1);
+    WideCharToMultiByte(CP_UTF8, 0, w, -1, s, n, NULL, NULL);
+    PostMessageW(hwnd, WM_APP_LINE, 0, (LPARAM)s);
+}
+// Где флешка: сама программа на флешке, или ищем флешку с набором, или (флешки нет) временная папка
+static void findHome(const wchar_t *me, int copySelf) {
+    wchar_t dir[MAX_PATH], win[MAX_PATH], root[8], p[MAX_PATH];
+    lstrcpynW(dir, me, MAX_PATH); wchar_t *sl = wcsrchr(dir, L'\\'); if (sl) *sl = 0;
+    GetWindowsDirectoryW(win, MAX_PATH);
+    // старый Master.exe внутри MASTER
+    sl = wcsrchr(dir, L'\\');
+    if (sl && !lstrcmpiW(sl + 1, L"MASTER")) { wchar_t up[MAX_PATH]; lstrcpynW(up, dir, (int)(sl - dir) + 1); if (hasKit(up)) { lstrcpynW(home, up, MAX_PATH); return; } }
+    wsprintfW(root, L"%c:\\", dir[0]);
+    if (dir[1] == L':' && towupper(dir[0]) != towupper(win[0])) {
+        if (hasKit(dir)) { lstrcpynW(home, dir, MAX_PATH); return; }
+        wchar_t r2[4] = { dir[0], L':', 0, 0 };
+        if (GetDriveTypeW(root) == DRIVE_REMOVABLE) { lstrcpynW(home, r2, MAX_PATH); return; }
+    }
+    for (wchar_t c = L'D'; c <= L'Z'; c++) {
+        if (towupper(c) == towupper(win[0])) continue;
+        wchar_t r2[4] = { c, L':', 0, 0 }, rr[4] = { c, L':', L'\\', 0 }, lab[64] = L"";
+        UINT dt = GetDriveTypeW(rr); if (dt != DRIVE_REMOVABLE && dt != DRIVE_FIXED) continue;
+        int ok = hasKit(r2);
+        if (!ok && dt == DRIVE_REMOVABLE && GetVolumeInformationW(rr, lab, 64, NULL, NULL, NULL, NULL, 0) && !lstrcmpiW(lab, L"Ventoy")) ok = 1;
+        if (!ok) continue;
+        lstrcpynW(home, r2, MAX_PATH);
+        if (copySelf) { wsprintfW(p, L"%s\\Fleshka-Mastera.exe", home); if (lstrcmpiW(p, me) && !sameFile(p, me)) CopyFileW(me, p, FALSE); }
+        return;
+    }
+    GetTempPathW(MAX_PATH, p); wsprintfW(home, L"%sfleshka-mastera-run", p); tempHome = 1;
+    CreateDirectoryW(home, NULL);
+}
+static DWORD WINAPI Updater(LPVOID arg) {
+    const wchar_t *me = (const wchar_t *)arg;
+    wchar_t tmp[MAX_PATH], zip[MAX_PATH], ex[MAX_PATH], src[MAX_PATH], url[512], cmd[4096], nw[MAX_PATH], tgt[MAX_PATH], old[MAX_PATH];
+    say8("CLEAR", NULL);
+    say8("BANNER", L"запуск\t");
+    say8("SAY", L"Беру самую свежую версию с GitHub");
+    if (tempHome) say8("INFO", L"Флешки с программой не вижу — работаю без неё, на ПК ничего не оставлю.");
+    else { wchar_t w[300]; wsprintfW(w, L"Флешка: %s", home); say8("INFO", w); }
+    GetTempPathW(MAX_PATH, tmp); lstrcatW(tmp, L"fleshka-mastera-upd");
+    wsprintfW(cmd, L"cmd.exe /c rd /s /q \"%s\"", tmp); runHidden(cmd);
+    CreateDirectoryW(tmp, NULL);
+    wsprintfW(zip, L"%s\\kit.zip", tmp); wsprintfW(ex, L"%s\\x", tmp); CreateDirectoryW(ex, NULL);
+    wsprintfW(url, L"https://codeload.github.com/Yompix/yompix.github.io/zip/refs/heads/master-usb?t=%lu", GetTickCount());
+    int ok = 0;
+    if (URLDownloadToFileW(NULL, url, zip, 0, NULL) == S_OK && fsz(zip) > 20000) {
+        wsprintfW(cmd, L"tar.exe -xf \"%s\" -C \"%s\"", zip, ex);
+        if (runHidden(cmd) == 0) {
+            wsprintfW(src, L"%s\\yompix.github.io-master-usb", ex);
+            if (hasKit(src)) {
+                say8("INFO", L"Скачал. Кладу на флешку (твои файлы не трогаю)...");
+                wsprintfW(cmd, L"robocopy.exe \"%s\" \"%s\\.\" /E /R:2 /W:1 /NP /NFL /NDL /NJH /NJS /XF Fleshka-Mastera.exe README.md ПРОВЕРИТЬ_ПК.cmd ЭКРАН_МИГАЕТ.cmd СОБРАТЬ_ФЛЕШКУ.cmd", src, home);
+                DWORD rc = runHidden(cmd);
+                if (rc < 8 && hasKit(home)) ok = 1;
+                // сама программа тоже обновляется
+                wsprintfW(nw, L"%s\\Fleshka-Mastera.exe", src); wsprintfW(tgt, L"%s\\Fleshka-Mastera.exe", home);
+                if (ok && tempHome) CopyFileW(fsz(nw) > 50000 ? nw : me, tgt, FALSE);   // чтобы «Собрать флешку» положил её и на флешку
+                else if (ok && fsz(nw) > 50000 && !sameFile(nw, tgt)) {
+                    if (!lstrcmpiW(tgt, me)) {
+                        wsprintfW(old, L"%s\\Fleshka-Mastera.old", home); DeleteFileW(old);
+                        if (MoveFileW(me, old)) { if (!CopyFileW(nw, tgt, FALSE)) MoveFileW(old, me); }
+                    } else CopyFileW(nw, tgt, FALSE);
+                }
+            }
+        }
+    }
+    wsprintfW(cmd, L"cmd.exe /c rd /s /q \"%s\"", tmp); runHidden(cmd);
+    if (ok) say8("GOOD", L"на флешке самая свежая версия");
+    else if (hasKit(home)) say8("INFO", L"Интернета нет — запускаю то, что уже есть на флешке.");
+    PostMessageW(hwnd, WM_APP_READY, ok ? 1 : (hasKit(home) ? 0 : (WPARAM)-1), 0);
+    return 0;
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmdLine, int show) {
     (void)prev;
     ULONG_PTR tok; GpInput gi = { 1, NULL, FALSE, FALSE }; GdiplusStartup(&tok, &gi, NULL);
@@ -633,11 +761,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmdLine, int show) {
     HMODULE dw = LoadLibraryW(L"dwmapi.dll");
     if (dw) { typedef HRESULT (WINAPI *DS)(HWND, DWORD, LPCVOID, DWORD); DS f = (DS)GetProcAddress(dw, "DwmSetWindowAttribute"); BOOL on = TRUE; if (f) { if (f(hwnd, 20, &on, sizeof on) != S_OK) f(hwnd, 19, &on, sizeof on); } }
     ShowWindow(hwnd, show); UpdateWindow(hwnd);
-    int ok;
+    static wchar_t me[MAX_PATH]; GetModuleFileNameW(NULL, me, MAX_PATH);
+    int ok = 1, special = cmdLine && (wcsstr(cmdLine, L"/ekran") || wcsstr(cmdLine, L"/zamer"));
+    findHome(me, !special);
+    { wchar_t o[MAX_PATH]; lstrcpynW(o, me, MAX_PATH); wchar_t *d = wcsrchr(o, L'\\'); if (d) { lstrcpyW(d, L"\\Fleshka-Mastera.old"); DeleteFileW(o); } }
     if (cmdLine && wcsstr(cmdLine, L"/ekranafter")) ok = startEngine(L"Ekran-Migaet.ps1", L"-After");
     else if (cmdLine && wcsstr(cmdLine, L"/ekran")) ok = startEngine(L"Ekran-Migaet.ps1", L"");
     else if (cmdLine && wcsstr(cmdLine, L"/zamer")) ok = startEngine(L"Uskorit-Perenesti.ps1", L"-Zamer");
-    else ok = startEngine(L"Uskorit-Perenesti.ps1", L"-Check");
+    else { updating = 1; setBusy(); CloseHandle(CreateThread(NULL, 0, Updater, me, 0, NULL)); }
     if (!ok) {
         MessageBoxW(hwnd, L"Не нашёл файлы программы рядом с Master.exe. Запусти ПРОВЕРИТЬ_ПК.cmd с флешки.", L"Флешка мастера", MB_ICONWARNING);
         return 1;

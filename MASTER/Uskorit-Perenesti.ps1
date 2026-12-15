@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer)
-$KitVersion = '2026-12-15.5'
+$KitVersion = '2026-12-15.6'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -825,7 +825,7 @@ function Ensure-Recovery {
 # Автозапуск проверки после перезагрузки — без окна «Разрешить?»
 function Register-AfterCheck {
     # Задача запускает программу прямо с флешки. Флешки нет — задача сама себя удаляет. Копий на ПК нет.
-    $exe = Join-Path $PSScriptRoot 'Master.exe'
+    $exe = Join-Path (Split-Path $PSScriptRoot -Parent) 'Fleshka-Mastera.exe'
     if (Test-Path -LiteralPath $exe) { $run = "start `"`" `"$exe`" /zamer"; $chk = $exe }
     else { $run = "start `"`" powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Zamer"; $chk = $PSCommandPath }
     try {
@@ -1323,7 +1323,7 @@ function Get-Prices {
 # ========================= ЧТО ВНУТРИ ПК (вместо CPU-Z, AIDA и т.п.) =========================
 # ---- Проверка флешки: всё ли нужное докачано ----
 function Stick-Root {
-    if ($PSScriptRoot -like 'C:\MasterKit*') { return $null }
+    if ($PSScriptRoot -like 'C:\MasterKit*' -or ($env:TEMP -and $PSScriptRoot -like "$env:TEMP*")) { return $null }
     $r = Split-Path $PSScriptRoot -Parent
     if (-not $r -or -not (Test-Path (Join-Path $r 'MASTER'))) { return $null }
     return $r
@@ -1376,7 +1376,14 @@ function Stick-Quick {
 function Check-Stick {
     Banner 'Флешка: всё ли скачано'
     $root = Stick-Root
-    if (-not $root) { Bad 'Запусти программу с флешки — тогда проверю, что на ней есть.'; Pause-Key; return }
+    if (-not $root) {
+        Bad 'Флешки с программой не вижу.'
+        Info 'Могу собрать флешку: Windows 10/11, драйверы, программы, спасательные диски. Нужен интернет и флешка 64–128 ГБ.'
+        Info 'Новую флешку один раз сотру (спрошу номер флешки и слово ДА). Потом она больше не стирается.'
+        $bs0 = Join-Path $PSScriptRoot 'Build-Stick.ps1'
+        if ((Test-Path $bs0) -and (Ask 'Собрать флешку сейчас?')) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $bs0 }
+        Pause-Key; return
+    }
     Say "Смотрю флешку $root"
     $items = @(Stick-Items)
     foreach ($it in $items) {
@@ -2111,15 +2118,22 @@ function Tidy-Stick {
             $moved.Add('программа обновлена в MASTER')
         }
     }
-    $rootCmd = Join-Path $root 'ПРОВЕРИТЬ_ПК.cmd'
-    $cmdText = "@echo off`r`nrem Fleshka mastera: check this PC and show what to fix`r`nif exist `"%~dp0MASTER\Master.exe`" start `"`" `"%~dp0MASTER\Master.exe`" && exit /b`r`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%~dp0MASTER\Uskorit-Perenesti.ps1`" -Check`r`n"
-    if (-not (Test-Path $rootCmd) -or ((Get-Content $rootCmd -Raw) -ne $cmdText)) { [IO.File]::WriteAllText("$rootCmd.new", $cmdText, [Text.Encoding]::ASCII); if ((Get-Item "$rootCmd.new").Length -gt 0) { Move-Item "$rootCmd.new" $rootCmd -Force } else { Remove-Item "$rootCmd.new" -Force -ErrorAction SilentlyContinue } }
+    # Одна программа: снаружи только Fleshka-Mastera.exe. Старые ярлыки .cmd и инструкцию — в «_Старое_можно_удалить».
+    $rootExe = Join-Path $root 'Fleshka-Mastera.exe'; $newExe = Join-Path $mainDir 'Fleshka-Mastera.new'
+    if ((Test-Path -LiteralPath $newExe) -and (Get-Item -LiteralPath $newExe).Length -gt 50000) {
+        $need = -not (Test-Path -LiteralPath $rootExe)
+        if (-not $need) { try { $need = (Get-FileHash -LiteralPath $rootExe).Hash -ne (Get-FileHash -LiteralPath $newExe).Hash } catch {} }
+        if ($need) { try { Copy-Item -LiteralPath $newExe -Destination $rootExe -Force -ErrorAction Stop; $moved.Add('Fleshka-Mastera.exe обновлена') } catch {} }
+    }
+    if ((Test-Path -LiteralPath $rootExe) -and (Get-Item -LiteralPath $rootExe).Length -gt 50000) {
+        foreach ($o in 'ПРОВЕРИТЬ_ПК.cmd', 'ЭКРАН_МИГАЕТ.cmd', 'СОБРАТЬ_ФЛЕШКУ.cmd', 'Инструкция.txt', 'MASTER\Master.exe') { $op = Join-Path $root $o; if (Test-Path -LiteralPath $op) { Park $op } }
+    }
     # 2. Старые копии программы в других папках
     $copies = Get-ChildItem $root -Recurse -Filter 'Uskorit-Perenesti.ps1' -File -ErrorAction SilentlyContinue |
         Where-Object { $_.DirectoryName -ne $mainDir -and $_.FullName -notlike "$old*" -and $_.FullName -ne $me }
     foreach ($c in $copies) {
         $top = $c.Directory; if ($top.Name -eq 'MASTER') { $top = $top.Parent }
-        $kitNames = 'MASTER', 'FLESHKA', 'ventoy', 'ISO', 'ПРОВЕРИТЬ_ПК.cmd', 'ПРОЧТИ.txt', 'Инструкция.txt', 'Build-Stick.ps1', 'СОБРАТЬ_ФЛЕШКУ.cmd', 'ЭКРАН_МИГАЕТ.cmd'
+        $kitNames = 'MASTER', 'FLESHKA', 'ventoy', 'ISO', 'ПРОВЕРИТЬ_ПК.cmd', 'ПРОЧТИ.txt', 'Инструкция.txt', 'Build-Stick.ps1', 'СОБРАТЬ_ФЛЕШКУ.cmd', 'ЭКРАН_МИГАЕТ.cmd', 'Fleshka-Mastera.exe'
         $foreign = @(Get-ChildItem $top.FullName -Force -ErrorAction SilentlyContinue | Where-Object { $kitNames -notcontains $_.Name })
         if ($top.FullName.TrimEnd('\') -eq $drv -or $foreign.Count) {
             Park $c.FullName   # рядом есть чужие файлы — переношу только старую программу
@@ -2131,9 +2145,6 @@ function Tidy-Stick {
     # 3б. Старый сборщик в корне (теперь он в MASTER) и старая папка FLESHKA от прошлых архивов
     $oldBuild = Join-Path $root 'Build-Stick.ps1'; if ((Test-Path $oldBuild) -and (Test-Path (Join-Path $mainDir 'Build-Stick.ps1'))) { Park $oldBuild }
     $oldFl = Join-Path $root 'FLESHKA'; if ((Test-Path $oldFl) -and $PSScriptRoot -notlike "$oldFl*") { Park $oldFl }
-    $rootBuild = Join-Path $root 'СОБРАТЬ_ФЛЕШКУ.cmd'
-    $buildText = "@echo off`r`nrem Fleshka mastera: build or update the USB stick (needs internet)`r`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%~dp0MASTER\Build-Stick.ps1`"`r`n"
-    if ((Test-Path (Join-Path $mainDir 'Build-Stick.ps1')) -and (-not (Test-Path $rootBuild) -or ((Get-Content $rootBuild -Raw) -ne $buildText))) { [IO.File]::WriteAllText("$rootBuild.new", $buildText, [Text.Encoding]::ASCII); if ((Get-Item "$rootBuild.new").Length -gt 0) { Move-Item "$rootBuild.new" $rootBuild -Force } else { Remove-Item "$rootBuild.new" -Force -ErrorAction SilentlyContinue } }
     foreach ($o in 'ПРОЧТИ.txt', 'MASTER\3_Ускорить_и_перенести.cmd') { $op = Join-Path $root $o; if (Test-Path $op) { Park $op } }
     # 4. Старые версии образов (оставляю самую новую)
     $res = Join-Path $root 'ISO\Rescue'
@@ -2149,7 +2160,7 @@ function Tidy-Stick {
         Say "Навёл порядок на флешке $drv"
         foreach ($m in $moved) { Info "  - $m" }
         if ($moved.Count) { Info "Старое лежит в $old — проверь и удали папку, когда захочешь." }
-        if ($parts.Count) { Info ("Недокачано файлов: {0} — докачает СОБРАТЬ_ФЛЕШКУ.cmd." -f $parts.Count) }
+        if ($parts.Count) { Info ("Недокачано файлов: {0} — докачает пункт 9." -f $parts.Count) }
         Start-Sleep -Seconds 3
     }
 }
@@ -2234,6 +2245,7 @@ while ($true) {
     Item '3' 'Диски' 'White' 'порядок, перенос, буквы, размер'
     Item '4' 'Убрать рекламу и лишние приложения'
     Item '5' 'Вернуть как было' 'White' 'откат любого шага'
+    Item '10' 'Поставить драйверы и программы' 'White' 'с флешки, после установки Windows'
     Write-Host ''
     Item '0' 'Выход' 'DarkGray'
     Write-Host ''
@@ -2248,6 +2260,7 @@ while ($true) {
         '7' { Hardware-Info }
         '8' { $ek = Join-Path $PSScriptRoot 'Ekran-Migaet.ps1'; if (Test-Path $ek) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ek } else { Bad 'Нет файла Ekran-Migaet.ps1 рядом с программой.'; Pause-Key } }
         '9' { Check-Stick }
+        '10' { $ia = Join-Path $PSScriptRoot 'Install-All.ps1'; if (Test-Path $ia) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ia } else { Bad 'Нет файла Install-All.ps1 рядом с программой.' }; Pause-Key }
         '0' { Finish-Run; exit }
     }
 }

@@ -28,6 +28,7 @@ $report = New-Object System.Collections.Generic.List[string]
 function Say([string]$t, [string]$c = 'Cyan') { Write-Host ''; Write-Host "== $t" -ForegroundColor $c }
 function Add-Report([string]$t) { $report.Add($t); Write-Host "   $t" }
 
+if ($env:MK_GUI -eq '1') { . (Join-Path $PSScriptRoot 'Gui-Mode.ps1'); function Say([string]$t, [string]$c = 'Cyan') { MkSend 'SAY' @($t) } }
 function Test-Internet {
     try {
         $r = Invoke-WebRequest -Uri 'http://www.msftconnecttest.com/connecttest.txt' -UseBasicParsing -TimeoutSec 8

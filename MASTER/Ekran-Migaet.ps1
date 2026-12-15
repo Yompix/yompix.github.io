@@ -307,7 +307,7 @@ function Unregister-Safe { Unregister-ScheduledTask -TaskName $SafeTask -Confirm
 function Register-After {
     # Задача запускает программу прямо с флешки. Флешки нет — задача сама себя удаляет. Копий на ПК нет.
     if (-not $PSCommandPath) { return $false }
-    $exe = Join-Path $PSScriptRoot 'Master.exe'
+    $exe = Join-Path (Split-Path $PSScriptRoot -Parent) 'Fleshka-Mastera.exe'
     if ((Test-Path -LiteralPath $exe) -and $kitDir -ne 'C:\MasterKit') { $run = "start `"`" `"$exe`" /ekranafter"; $chk = $exe }
     else { $run = "start `"`" powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -After"; $chk = $PSCommandPath }
     if ($kitDir -eq 'C:\MasterKit' -and $env:TEMP -and $PSCommandPath -like "$env:TEMP*") {
