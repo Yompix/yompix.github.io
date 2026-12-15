@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer)
-$KitVersion = '2026-12-15.6'
+$KitVersion = '2026-12-15.7'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -119,6 +119,7 @@ function Banner([string]$sub = '') {
     Write-Host ('   ' + (PcLine)) -ForegroundColor DarkGray
     Write-Host ''
 }
+function Progress([int]$v, [int]$max, [string]$t) { Write-Host ("     [{0}/{1}] {2}" -f $v, $max, $t) -ForegroundColor DarkCyan }
 function Section([string]$t) {
     $w = UiWidth
     $rest = [math]::Max(3, $w - $t.Length - 4)
@@ -978,6 +979,7 @@ function Check-PC {
     Info "Windows: $($os.Caption) $($os.Version)"
     Info "Процессор: $($cpu.Name.Trim())"
 
+    Progress 1 15 'Память'
     # Память
     $ram = [math]::Round($cs.TotalPhysicalMemory / 1GB, 1)
     $inst = [math]::Round((Get-CimInstance Win32_PhysicalMemory -ErrorAction SilentlyContinue | Measure-Object Capacity -Sum).Sum / 1GB, 1)
@@ -997,6 +999,7 @@ function Check-PC {
     else { Rep 0 "Память: $ram ГБ" }
     if ($used -gt 85) { Rep 2 "Память занята на $used%." }
 
+    Progress 2 15 'Диски'
     # Диски
     $sysHDDc = $false
     $sysNum = (Get-Partition -DriveLetter $env:SystemDrive[0] -ErrorAction SilentlyContinue).DiskNumber
@@ -1018,16 +1021,19 @@ function Check-PC {
     elseif ($freePct -lt 20) { Rep 2 "На $($env:SystemDrive) свободно $freeGB ГБ — лучше освободить."; Fix 'clean' 'Почистить мусор и старые обновления' $true }
     else { Rep 0 "Свободно на $($env:SystemDrive): $freeGB ГБ" }
 
+    Progress 3 15 'Подкачка'
     # Подкачка
     if (-not $cs.AutomaticManagedPagefile -and -not (Get-CimInstance Win32_PageFileSetting -ErrorAction SilentlyContinue)) {
         Rep 2 'Файл подкачки выключен — из-за этого бывают вылеты игр и программ.'; Fix 'pagefile' 'Включить файл подкачки (автоматически)' $true
     }
 
+    Progress 4 15 'Автозагрузка'
     # Автозагрузка
     $start = @(Get-CimInstance Win32_StartupCommand -ErrorAction SilentlyContinue)
     if ($start.Count -gt 10) { Rep 2 "В автозагрузке $($start.Count) программ — Windows долго включается."; }
     else { Rep 0 "Автозагрузка: $($start.Count) программ" }
 
+    Progress 5 15 'Что грузит процессор (5 сек)'
     # Что грузит процессор
     Info 'Смотрю, что грузит процессор (5 секунд)...'
     $c1 = @{}; foreach ($p in Get-Process) { $c1[$p.Id] = $p.TotalProcessorTime.TotalSeconds }
@@ -1042,11 +1048,13 @@ function Check-PC {
     $mem = Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 3 | ForEach-Object { "{0} ({1:N0} МБ)" -f $_.ProcessName, ($_.WorkingSet64 / 1MB) }
     Rep 1 ('Больше всего памяти едят: ' + ($mem -join ', '))
 
+    Progress 6 15 'Драйверы'
     # Драйверы
     $bad = @(Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object { $_.ConfigManagerErrorCode -ne 0 })
     if ($bad.Count) { Rep 2 ("Устройств без драйвера или с ошибкой: $($bad.Count) (" + (($bad | Select-Object -First 3 | ForEach-Object { $_.Name }) -join '; ') + ')'); Fix 'drivers' 'Поставить недостающие драйверы (сам, с флешки)' $true }
     else { Rep 0 'Драйверы: все устройства работают' }
 
+    Progress 7 15 'Обновления'
     # Обновления
     $wu = Get-Service wuauserv -ErrorAction SilentlyContinue
     if ($wu -and $wu.StartType -eq 'Disabled') { Rep 2 'Служба обновлений Windows выключена (кто-то отключил).'; Fix 'wuauserv' 'Включить службу обновлений обратно' $true }
@@ -1054,12 +1062,14 @@ function Check-PC {
     if ($last -and $last.InstalledOn -lt (Get-Date).AddDays(-60)) { Rep 2 ("Обновления не ставились с {0:dd.MM.yyyy}." -f $last.InstalledOn); Fix 'update' 'Запустить обновления Windows (сам, в фоне)' $true }
     elseif ($last) { Rep 0 ("Последнее обновление: {0:dd.MM.yyyy}" -f $last.InstalledOn) }
 
+    Progress 8 15 'Системные файлы'
     # Системные файлы (быстрая проверка)
     Info 'Быстрая проверка системных файлов...'
     $ch = (Dism.exe /Online /Cleanup-Image /CheckHealth) -join ' '
     if ($ch -match 'repairable|подлежит восстановлению|можна відновити|не подлежит|не можна') { Rep 2 'Системные файлы Windows повреждены.'; Fix 'sysfiles' 'Починить системные файлы (sfc + DISM, 15-30 минут)' $true }
     else { Rep 0 'Системные файлы: повреждений не найдено' }
 
+    Progress 9 15 'Вылеты и синие экраны'
     # Вылеты и синие экраны за 30 дней
     $since = (Get-Date).AddDays(-30)
     $bsod = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WER-SystemErrorReporting'; Id = 1001; StartTime = $since } -ErrorAction SilentlyContinue).Count
@@ -1073,6 +1083,7 @@ function Check-PC {
     }
     if ($bsod -eq 0 -and $off -le 2) { Rep 0 'Синих экранов и аварийных выключений нет' }
 
+    Progress 10 15 'Температура'
     # Температура (если материнская плата отдаёт)
     $tz = Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue
     if ($tz) {
@@ -1082,6 +1093,7 @@ function Check-PC {
         elseif ($t -gt 0) { Rep 0 "Температура около $t°C" }
     } else { Rep 1 'Температура не видна. Шумит — почисти от пыли.' }
 
+    Progress 11 15 'Защита от вирусов'
     # Защита от вирусов
     $mp = Get-MpComputerStatus -ErrorAction SilentlyContinue
     $av = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction SilentlyContinue | ForEach-Object { $_.displayName })
@@ -1093,16 +1105,19 @@ function Check-PC {
     } elseif ($av.Count) { Rep 1 ('Стоит антивирус: ' + ($av -join ', ') + '. Проверь им ПК.') }
     else { Rep 3 'Антивирус не работает!'; Fix 'defender' 'Обновить базы и проверить на вирусы' $true }
 
+    Progress 12 15 'Питание'
     # Питание
     $scheme = (powercfg /getactivescheme) -join ' '
     if ($scheme -match 'a1841308-3541-4fab-bc81-f71556f20b4a') { Rep 2 'Включена схема «Экономия энергии» — процессор работает медленно.'; Fix 'power' 'Включить нормальную схему питания' $true }
     elseif (-not $laptop -and $scheme -match '381b4222-f694-41f0-9685-ff5bb260df2e') { Rep 1 'Питание «Сбалансированное» — можно быстрее.'; Fix 'power' 'Включить схему «Высокая производительность»' $true }
 
+    Progress 13 15 'Лишние программы'
     # Предустановленный мусор
     $light = Join-Path $PSScriptRoot 'Light-Tweaks.ps1'
     $junk = @(Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'BingNews|BingWeather|Solitaire|CandyCrush|king\.com|Clipchamp|MicrosoftTeams|MSTeams|SkypeApp|ZuneVideo|ZuneMusic|GetHelp|Getstarted|Spotify|Disney|TikTok' })
     if ($junk.Count -ge 3 -and (Test-Path $light)) { Rep 1 "Лишних предустановленных приложений и рекламы: $($junk.Count)."; Fix 'light' 'Убрать рекламу и лишние приложения' $true }
 
+    Progress 14 15 'Скорость включения'
     # Скорость включения
     $bootS = 0; $postS = 0
     try {
@@ -1143,6 +1158,7 @@ function Check-PC {
     $up = (Get-Date) - $os.LastBootUpTime
     if ($up.TotalDays -gt 7) { Rep 1 ("Без перезагрузки {0:N0} дней." -f $up.TotalDays) }
 
+    Progress 15 15 'Готово'
     # ---- Отчёт ----
     $names = @{ 3 = 'КРИТИЧНО'; 2 = 'ВАЖНО'; 1 = 'СОВЕТ'; 0 = 'OK' }
     $colors = @{ 3 = 'Red'; 2 = 'Yellow'; 1 = 'Cyan'; 0 = 'Green' }
@@ -2120,7 +2136,8 @@ function Tidy-Stick {
     }
     # Одна программа: снаружи только Fleshka-Mastera.exe. Старые ярлыки .cmd и инструкцию — в «_Старое_можно_удалить».
     $rootExe = Join-Path $root 'Fleshka-Mastera.exe'; $newExe = Join-Path $mainDir 'Fleshka-Mastera.new'
-    if ((Test-Path -LiteralPath $newExe) -and (Get-Item -LiteralPath $newExe).Length -gt 50000) {
+    # в окне программа обновляет себя сама (и может как раз дописывать .new) — тут не трогаем
+    if ($env:MK_GUI -ne '1' -and (Test-Path -LiteralPath $newExe) -and (Get-Item -LiteralPath $newExe).Length -gt 50000) {
         $need = -not (Test-Path -LiteralPath $rootExe)
         if (-not $need) { try { $need = (Get-FileHash -LiteralPath $rootExe).Hash -ne (Get-FileHash -LiteralPath $newExe).Hash } catch {} }
         if ($need) { try { Copy-Item -LiteralPath $newExe -Destination $rootExe -Force -ErrorAction Stop; $moved.Add('Fleshka-Mastera.exe обновлена') } catch {} }
@@ -2129,7 +2146,7 @@ function Tidy-Stick {
         foreach ($o in 'ПРОВЕРИТЬ_ПК.cmd', 'ЭКРАН_МИГАЕТ.cmd', 'СОБРАТЬ_ФЛЕШКУ.cmd', 'Инструкция.txt', 'MASTER\Master.exe') { $op = Join-Path $root $o; if (Test-Path -LiteralPath $op) { Park $op } }
     }
     # 2. Старые копии программы в других папках
-    $copies = Get-ChildItem $root -Recurse -Filter 'Uskorit-Perenesti.ps1' -File -ErrorAction SilentlyContinue |
+    $copies = Get-ChildItem $root -Recurse -Depth 2 -Filter 'Uskorit-Perenesti.ps1' -File -ErrorAction SilentlyContinue |
         Where-Object { $_.DirectoryName -ne $mainDir -and $_.FullName -notlike "$old*" -and $_.FullName -ne $me }
     foreach ($c in $copies) {
         $top = $c.Directory; if ($top.Name -eq 'MASTER') { $top = $top.Parent }
@@ -2155,7 +2172,7 @@ function Tidy-Stick {
     if ((Test-Path (Join-Path $res 'Memtest86plus.iso')) -and (Get-ChildItem $res -Filter 'mt86plus_*.iso' -ErrorAction SilentlyContinue)) { Park (Join-Path $res 'Memtest86plus.iso') }
     # 5. Пустые и битые файлы
     foreach ($f in Get-ChildItem (Join-Path $root 'ISO') -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -eq '.iso' -and $_.Length -lt 1MB }) { Park $f.FullName }
-    $parts = @(Get-ChildItem $root -Recurse -Filter '*.part' -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notlike "$old*" })
+    $parts = @(Get-ChildItem $root -Recurse -Depth 3 -Filter '*.part' -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notlike "$old*" })
     if ($moved.Count -or $parts.Count) {
         Say "Навёл порядок на флешке $drv"
         foreach ($m in $moved) { Info "  - $m" }
@@ -2231,11 +2248,11 @@ try { Tidy-Stick } catch { Bad 'Порядок на флешке навести 
 try { Fix-Desktop -Quiet } catch {}
 try { Move-OldData } catch {}
 try { Stick-Quick } catch {}
-if ($Check) { Check-PC }
+if ($Check -and $env:MK_GUI -ne '1') { Check-PC }
 while ($true) {
     Banner "версия $KitVersion"
     Section 'Главное'
-    Item '1' 'ПРОВЕРИТЬ И УСКОРИТЬ ПК' 'Green' 'всё сам, ты только жмёшь Enter'
+    Item '1' 'ПРОВЕРИТЬ И УСКОРИТЬ ПК' 'Green' 'начни отсюда: сам найдёт, что тормозит, и спросит, исправить ли'
     Item '6' 'Замер: было / стало' 'White' 'насколько стал быстрее'
     Item '7' 'Что внутри ПК' 'White' 'память, плата, диски, батарея — без CPU-Z'
     Item '8' 'Мигает экран' 'White' 'сам найдёт причину и уберёт'

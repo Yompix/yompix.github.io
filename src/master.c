@@ -99,11 +99,14 @@ static COLORREF conColor(const wchar_t *n, COLORREF def) {
 }
 
 // ---------- содержимое ----------
-enum { T_SECTION = 1, T_ITEM, T_SAY, T_INFO, T_GOOD, T_BAD, T_BIG, T_TEXT, T_RAW, T_ANSWER };
+enum { T_SECTION = 1, T_ITEM, T_SAY, T_INFO, T_GOOD, T_BAD, T_BIG, T_TEXT, T_RAW, T_ANSWER, T_PROG };
 typedef struct { wchar_t *t; COLORREF fg; COLORREF bg; int hasBg; } Seg;
-typedef struct { int type; wchar_t *a, *b, *c; COLORREF col; int flag; Seg *seg; int nseg, cseg; RECT rc; } Block;
+typedef struct { int type; wchar_t *a, *b, *c; COLORREF col; int flag; Seg *seg; int nseg, cseg; RECT rc; int v, mx; } Block;
 static Block *blk; static int nblk, cblk;
-static int openText = -1, liveRaw = -1;
+static int openText = -1, liveRaw = -1, progIdx = -1;
+static RECT *grp; static int ngrp, cgrp;          // карточки, в которые собраны строки текста
+static int progV, progM; static wchar_t progLabel[256], updNote[160];
+static int relayPending, startMode, haveIcons;
 
 enum { M_BUSY, M_ASK, M_ASK3, M_ASKT, M_CHOOSE, M_PAUSE, M_INPUT, M_DONE };
 static int mode = M_BUSY;
@@ -116,12 +119,13 @@ static ULONGLONG asktEnd; static int closeAsked, lastPauseClose;
 static HWND hwnd, hEdit; static WNDPROC editOld;
 static HANDLE hInW, hProc; static int engineAlive;
 static int dpi = 96, W, H, headH, barH, scrollY, contentH, hover = -1, hoverTile = -1, anim;
-static HFONT fTitle, fSub, fBody, fBold, fSmall, fMono, fKey, fBtn, fSect, fBig;
+static HFONT fTitle, fSub, fBody, fBold, fSmall, fMono, fKey, fBtn, fSect, fBig, fIcon, fIconBig, fHero;
 static HBRUSH brEdit;
 #define S(x) MulDiv((x), dpi, 96)
 #define WM_APP_LINE (WM_APP + 1)
 #define WM_APP_EXIT (WM_APP + 2)
 #define WM_APP_READY (WM_APP + 3)
+#define WM_APP_UPD (WM_APP + 4)
 static wchar_t home[MAX_PATH];   // корень флешки, где лежит папка MASTER
 static int tempHome, updating;
 static int startEngine(const wchar_t *script, const wchar_t *args);
@@ -132,7 +136,7 @@ static Block *addBlock(int type) {
     Block *b = &blk[nblk++]; memset(b, 0, sizeof(*b)); b->type = type; return b;
 }
 static void freeBlock(Block *b) { free(b->a); free(b->b); free(b->c); for (int i = 0; i < b->nseg; i++) free(b->seg[i].t); free(b->seg); }
-static void clearAll(void) { for (int i = 0; i < nblk; i++) freeBlock(&blk[i]); nblk = 0; openText = liveRaw = -1; scrollY = 0; }
+static void clearAll(void) { for (int i = 0; i < nblk; i++) freeBlock(&blk[i]); nblk = 0; openText = liveRaw = progIdx = -1; progM = 0; scrollY = 0; }
 static void addSeg(Block *b, const wchar_t *t, COLORREF fg, COLORREF bg, int hasBg) {
     if (!*t) return;
     if (b->nseg == b->cseg) { b->cseg = b->cseg ? b->cseg * 2 : 4; b->seg = realloc(b->seg, b->cseg * sizeof(Seg)); }
@@ -142,9 +146,17 @@ static void addSeg(Block *b, const wchar_t *t, COLORREF fg, COLORREF bg, int has
 static HFONT mkFont(int px, int weight, const wchar_t *face) {
     return CreateFontW(-S(px), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, face);
 }
+static int CALLBACK fontHit(const LOGFONTW *lf, const TEXTMETRICW *tm, DWORD t, LPARAM p) { (void)lf; (void)tm; (void)t; *(int *)p = 1; return 0; }
+static int fontExists(const wchar_t *face) {
+    LOGFONTW lf; memset(&lf, 0, sizeof lf); lf.lfCharSet = DEFAULT_CHARSET; lstrcpynW(lf.lfFaceName, face, LF_FACESIZE);
+    int hit = 0; HDC dc = GetDC(NULL); EnumFontFamiliesExW(dc, &lf, fontHit, (LPARAM)&hit, 0); ReleaseDC(NULL, dc); return hit;
+}
 static void makeFonts(void) {
-    HFONT all[] = { fTitle, fSub, fBody, fBold, fSmall, fMono, fKey, fBtn, fSect, fBig };
-    for (int i = 0; i < 10; i++) if (all[i]) DeleteObject(all[i]);
+    HFONT all[] = { fTitle, fSub, fBody, fBold, fSmall, fMono, fKey, fBtn, fSect, fBig, fIcon, fIconBig, fHero };
+    for (int i = 0; i < 13; i++) if (all[i]) DeleteObject(all[i]);
+    const wchar_t *ic = fontExists(L"Segoe Fluent Icons") ? L"Segoe Fluent Icons" : fontExists(L"Segoe MDL2 Assets") ? L"Segoe MDL2 Assets" : NULL;
+    haveIcons = ic != NULL; fIcon = mkFont(20, 400, ic ? ic : L"Segoe UI"); fIconBig = mkFont(28, 400, ic ? ic : L"Segoe UI");
+    fHero = mkFont(19, 700, L"Segoe UI");
     fTitle = mkFont(22, 600, L"Segoe UI"); fSub = mkFont(14, 400, L"Segoe UI"); fBody = mkFont(15, 400, L"Segoe UI");
     fBold = mkFont(15, 600, L"Segoe UI"); fSmall = mkFont(13, 400, L"Segoe UI"); fMono = mkFont(14, 400, L"Consolas");
     fKey = mkFont(16, 700, L"Segoe UI"); fBtn = mkFont(15, 600, L"Segoe UI"); fSect = mkFont(12, 700, L"Segoe UI"); fBig = mkFont(17, 700, L"Segoe UI");
@@ -210,6 +222,14 @@ static void handleProto(wchar_t *line) {
     else if (!wcscmp(k, L"STICK")) { stickState = !wcscmp(F(1), L"ok") ? 1 : 2; lstrcpynW(stickText, F(2), 256); }
     else if (!wcscmp(k, L"SECTION")) { Block *b = addBlock(T_SECTION); b->a = wdup(F(1)); }
     else if (!wcscmp(k, L"ITEM")) { Block *b = addBlock(T_ITEM); b->a = wdup(F(1)); b->b = wdup(F(2)); b->c = wdup(F(4)); b->flag = !wcscmp(F(3), L"Green") ? 1 : !wcscmp(F(3), L"DarkGray") ? 2 : 0; }
+    else if (!wcscmp(k, L"PROGRESS")) {
+        int v = _wtoi(F(1)), mx = _wtoi(F(2)); if (mx <= 0) mx = 1; if (v > mx) v = mx;
+        Block *b = progIdx >= 0 && progIdx < nblk && blk[progIdx].type == T_PROG ? &blk[progIdx] : NULL;
+        if (!b) { b = addBlock(T_PROG); progIdx = nblk - 1; }
+        free(b->a); b->a = wdup(F(3)); b->v = v; b->mx = mx;
+        progV = v; progM = v < mx ? mx : 0; lstrcpynW(progLabel, F(3), 256);
+        if (v >= mx) progIdx = -1;
+    }
     else if (!wcscmp(k, L"SAY")) { Block *b = addBlock(T_SAY); b->a = wdup(F(1)); }
     else if (!wcscmp(k, L"INFO")) { Block *b = addBlock(T_INFO); b->a = wdup(F(1)); }
     else if (!wcscmp(k, L"GOOD")) { Block *b = addBlock(T_GOOD); b->a = wdup(F(1)); }
@@ -249,6 +269,21 @@ static void handleRaw(const char *bytes, int part) {
     if (!part) liveRaw = -1;
 }
 
+// ---------- значки плиток ----------
+static const wchar_t *tileIcon(const wchar_t *key, const wchar_t *title) {
+    wchar_t t[256]; lstrcpynW(t, title ? title : L"", 256); CharLowerW(t);
+    static const struct { const wchar_t *w; const wchar_t *g; } m[] = {
+        { L"ускор", L"\xE945" }, { L"провер", L"\xE9D9" }, { L"замер", L"\xE916" }, { L"внутри", L"\xE950" },
+        { L"мига", L"\xE7F4" }, { L"экран", L"\xE7F4" }, { L"флешк", L"\xE88E" }, { L"апгрейд", L"\xE719" }, { L"докуп", L"\xE719" },
+        { L"диск", L"\xEDA2" }, { L"реклам", L"\xEA18" }, { L"вернуть", L"\xE7A7" }, { L"откат", L"\xE7A7" },
+        { L"драйвер", L"\xE896" }, { L"программ", L"\xE896" }, { L"windows", L"\xE770" }, { L"скорост", L"\xEC4A" },
+        { L"перенес", L"\xE8DE" }, { L"букв", L"\xE8D2" }, { L"памят", L"\xE950" }, { L"батаре", L"\xE83F" },
+        { L"выход", L"\xE7E8" }, { L"назад", L"\xE72B" }, { L"отмена", L"\xE711" } };
+    for (size_t i = 0; i < sizeof m / sizeof m[0]; i++) if (wcsstr(t, m[i].w)) return m[i].g;
+    if (key && !wcscmp(key, L"0")) return L"\xE7E8";
+    return L"\xE713";
+}
+
 // ---------- раскладка ----------
 static int textH(HDC dc, HFONT f, const wchar_t *t, int w) {
     RECT r = { 0, 0, w, 0 }; SelectObject(dc, f);
@@ -281,22 +316,42 @@ static void layoutBar(void) {
     }
     ReleaseDC(hwnd, dc);
 }
+static int isLine(const Block *b, int inG) {
+    if (b->type == T_TEXT && !b->nseg) return inG;   // пустая строка не открывает и не закрывает карточку
+    if (b->type == T_RAW && (!b->a || !*b->a)) return inG;
+    return b->type == T_INFO || b->type == T_GOOD || b->type == T_BAD || b->type == T_TEXT || b->type == T_RAW;
+}
+static void addGrp(int x, int y1, int w, int y2) {
+    if (ngrp == cgrp) { cgrp = cgrp ? cgrp * 2 : 32; grp = realloc(grp, cgrp * sizeof(RECT)); }
+    RECT r = { x, y1, x + w, y2 }; grp[ngrp++] = r;
+}
 static void layout(HDC dc) {
-    int pad = S(28), x0 = pad, w = W - 2 * pad, y = headH + S(14);
-    int cols = w > S(620) ? 2 : 1, gap = S(12), tw = (w - gap * (cols - 1)) / cols, col = 0;
+    int pad = S(28), x0 = pad, w0 = W - 2 * pad, y = headH + S(16);
+    int cols = w0 > S(900) ? 3 : w0 > S(560) ? 2 : 1, gap = S(12), tw = (w0 - gap * (cols - 1)) / cols, col = 0, th = S(76);
+    int gx = S(18), inG = 0, gTop = 0;
+    ngrp = 0;
     for (int i = 0; i < nblk; i++) {
-        Block *b = &blk[i]; int h = 0, x = x0, bw = w;
-        if (b->type != T_ITEM && col) { col = 0; y += S(68) + gap; }
+        Block *b = &blk[i]; int h = 0, x = x0, bw = w0, w = w0;
+        if (b->type != T_ITEM && col) { col = 0; y += th + gap; }
+        int ln = isLine(b, inG);
+        if (ln && !inG) { inG = 1; y += S(8); gTop = y; y += S(12); }
+        if (!ln && inG) { inG = 0; y += S(12); addGrp(x0, gTop, w0, y); y += S(4); }
+        if (inG) { x = x0 + gx; bw = w = w0 - 2 * gx; }
         switch (b->type) {
-        case T_SECTION: y += S(14); h = S(24); break;
+        case T_SECTION: y += S(18); h = S(26); break;
         case T_ITEM: {
+            if (b->flag == 1) {   // главная плитка — на всю ширину
+                if (col) { col = 0; y += th + gap; }
+                b->rc.left = x0; b->rc.top = y; b->rc.right = x0 + w0; b->rc.bottom = y + S(92); y += S(92) + gap; continue;
+            }
             x = x0 + col * (tw + gap); bw = tw;
-            b->rc.left = x; b->rc.top = y; b->rc.right = x + bw; b->rc.bottom = y + S(68);
-            if (++col >= cols) { col = 0; y += S(68) + gap; }
+            b->rc.left = x; b->rc.top = y; b->rc.right = x + bw; b->rc.bottom = y + th;
+            if (++col >= cols) { col = 0; y += th + gap; }
             continue; }
-        case T_SAY: y += S(12); h = textH(dc, fBold, b->a, w - S(16)) + S(6); break;
-        case T_INFO: h = textH(dc, fBody, b->a, w - S(22)) + S(4); break;
-        case T_GOOD: case T_BAD: h = textH(dc, fBody, b->a, w - S(34)); if (h < S(24)) h = S(24); h += S(6); break;
+        case T_PROG: y += S(8); h = S(66); break;
+        case T_SAY: y += S(14); h = textH(dc, fBold, b->a, w - S(16)) + S(6); break;
+        case T_INFO: h = textH(dc, fBody, b->a, w - S(22)) + S(6); break;
+        case T_GOOD: case T_BAD: h = textH(dc, fBody, b->a, w - S(34)); if (h < S(24)) h = S(24); h += S(8); break;
         case T_BIG: y += S(8); h = S(44); break;
         case T_ANSWER: y += S(4); h = textH(dc, fSmall, b->a, w - S(200)); if (h < S(30)) h = S(30); h += S(8); break;
         case T_RAW: h = textH(dc, fMono, b->a, w); break;
@@ -310,8 +365,9 @@ static void layout(HDC dc) {
         }
         b->rc.left = x; b->rc.top = y; b->rc.right = x + bw; b->rc.bottom = y + h; y += h;
     }
-    if (col) y += S(68) + gap;
-    contentH = y - headH + S(20);
+    if (col) y += th + gap;
+    if (inG) { y += S(12); addGrp(x0, gTop, w0, y); }
+    contentH = y - headH + S(24);
 }
 
 // ---------- рисование ----------
@@ -322,6 +378,10 @@ static void drawText(HDC dc, HFONT f, COLORREF c, const wchar_t *t, RECT r, UINT
 static void drawBlocks(HDC dc) {
     int top = headH, bot = H - barH;
     HRGN rg = CreateRectRgn(0, top, W, bot); SelectClipRgn(dc, rg);
+    for (int i = 0; i < ngrp; i++) {
+        RECT r = grp[i]; OffsetRect(&r, 0, -scrollY); if (r.bottom < top || r.top > bot) continue;
+        fillRound(dc, r, S(16), RGB(22, 25, 35)); strokeRound(dc, r, S(16), C_LINE, (float)S(1));
+    }
     for (int i = 0; i < nblk; i++) {
         Block *b = &blk[i]; RECT r = b->rc; OffsetRect(&r, 0, -scrollY);
         if (r.bottom < top || r.top > bot) continue;
@@ -336,17 +396,33 @@ static void drawBlocks(HDC dc) {
             int hov = (hoverTile == i) && (mode == M_CHOOSE || mode == M_INPUT);
             if (b->flag == 1) { gradRound(dc, r, S(14), RGB(76, 45, 160), RGB(8, 98, 120)); if (hov) strokeRound(dc, r, S(14), RGB(196, 181, 253), (float)S(2)); }
             else { fillRound(dc, r, S(14), hov ? C_CARDH : C_CARD); strokeRound(dc, r, S(14), hov ? C_ACC1 : C_LINE, (float)S(1)); }
-            int d = S(40); RECT kr = { r.left + S(14), r.top + (r.bottom - r.top - d) / 2, r.left + S(14) + d, r.top + (r.bottom - r.top - d) / 2 + d };
-            if (b->flag == 1) fillRound(dc, kr, S(12), RGB(255, 255, 255));
-            else if (b->flag == 2) fillRound(dc, kr, S(12), C_LINE);
-            else gradRound(dc, kr, S(12), C_ACC1, C_ACC2);
-            drawText(dc, fKey, b->flag == 1 ? C_ACC1 : RGB(255, 255, 255), b->a, kr, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
-            RECT tr = { kr.right + S(14), r.top + S(12), r.right - S(12), r.bottom - S(10) };
+            int hero = b->flag == 1, d = hero ? S(56) : S(44);
+            RECT kr = { r.left + S(16), r.top + (r.bottom - r.top - d) / 2, r.left + S(16) + d, r.top + (r.bottom - r.top - d) / 2 + d };
+            if (hero) fillRound(dc, kr, S(16), RGB(255, 255, 255));
+            else if (b->flag == 2) fillRound(dc, kr, S(13), C_LINE);
+            else gradRound(dc, kr, S(13), C_ACC1, C_ACC2);
+            if (haveIcons) drawText(dc, hero ? fIconBig : fIcon, hero ? C_ACC1 : RGB(255, 255, 255), tileIcon(b->a, b->b), kr, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+            else drawText(dc, fKey, hero ? C_ACC1 : RGB(255, 255, 255), b->a, kr, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+            // цифра для клавиатуры — маленькая, в углу
+            int kw = S(lstrlenW(b->a) > 1 ? 30 : 22);
+            RECT kp = { r.right - S(10) - kw, r.top + S(10), r.right - S(10), r.top + S(10) + S(20) };
+            if (haveIcons) { fillRound(dc, kp, S(6), hero ? RGB(255, 255, 255) : C_BG); drawText(dc, fSect, hero ? C_ACC1 : C_SOFT, b->a, kp, DT_SINGLELINE | DT_CENTER | DT_VCENTER); }
+            RECT tr = { kr.right + S(16), r.top + S(12), r.right - S(14) - (haveIcons ? kw : 0), r.bottom - S(10) };
             COLORREF tc = b->flag == 2 ? C_SOFT : RGB(255, 255, 255);
+            HFONT tf = hero ? fHero : fBold; int lh = hero ? S(28) : S(22);
             if (b->c && *b->c) {
-                RECT t1 = tr; t1.bottom = t1.top + S(22); drawText(dc, fBold, tc, b->b, t1, DT_SINGLELINE | DT_END_ELLIPSIS);
-                RECT t2 = tr; t2.top += S(23); drawText(dc, fSmall, b->flag == 1 ? RGB(221, 214, 254) : C_SOFT, b->c, t2, DT_SINGLELINE | DT_END_ELLIPSIS);
-            } else drawText(dc, fBold, tc, b->b, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+                int blockH = lh + S(20), ty = r.top + (r.bottom - r.top - blockH) / 2;
+                RECT t1 = { tr.left, ty, tr.right, ty + lh }; drawText(dc, tf, tc, b->b, t1, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+                RECT t2 = { tr.left, ty + lh, tr.right, ty + lh + S(20) }; drawText(dc, fSmall, hero ? RGB(221, 214, 254) : C_SOFT, b->c, t2, DT_SINGLELINE | DT_END_ELLIPSIS);
+            } else drawText(dc, tf, tc, b->b, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+            break; }
+        case T_PROG: {
+            fillRound(dc, r, S(14), C_CARD); strokeRound(dc, r, S(14), C_LINE, (float)S(1));
+            wchar_t n[64]; if (b->v >= b->mx) lstrcpyW(n, L"готово"); else wsprintfW(n, L"%d из %d", b->v, b->mx);
+            RECT t1 = { r.left + S(18), r.top + S(10), r.right - S(110), r.top + S(34) }; drawText(dc, fBold, RGB(255, 255, 255), b->a, t1, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+            RECT t2 = { r.right - S(130), r.top + S(10), r.right - S(18), r.top + S(34) }; drawText(dc, fSmall, b->v >= b->mx ? C_GOOD : C_SOFT, n, t2, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
+            RECT tk = { r.left + S(18), r.bottom - S(22), r.right - S(18), r.bottom - S(14) }; fillRound(dc, tk, S(4), C_BG);
+            RECT fl = tk; fl.right = tk.left + (int)((long long)(tk.right - tk.left) * b->v / b->mx); if (fl.right > fl.left + S(8)) gradRound(dc, fl, S(4), C_ACC1, C_ACC2);
             break; }
         case T_SAY: {
             RECT bar = { r.left, r.top + S(2), r.left + S(4), r.bottom - S(4) }; gradRound(dc, bar, S(2), C_ACC1, C_ACC2);
@@ -410,11 +486,14 @@ static void drawHeader(HDC dc) {
     RECT body = { lg.left + S(16), lg.top + S(16), lg.right - S(16), lg.bottom - S(9) }; fillRound(dc, body, S(4), RGB(255, 255, 255));
     RECT cap = { lg.left + S(19), lg.top + S(9), lg.right - S(19), lg.top + S(17) }; fillRound(dc, cap, S(2), RGB(237, 233, 254));
     int tx = lg.right + S(16);
-    RECT t1 = { tx, S(16), W - S(300), S(16) + S(32) }; drawText(dc, fTitle, RGB(255, 255, 255), L"Флешка мастера", t1, DT_SINGLELINE | DT_VCENTER);
+    RECT t1 = { tx, S(12), W - S(300), S(12) + S(32) }; drawText(dc, fTitle, RGB(255, 255, 255), L"Флешка мастера", t1, DT_SINGLELINE | DT_VCENTER);
     wchar_t sub[1100]; sub[0] = 0;
     if (*subTitle) { lstrcpynW(sub, subTitle, 512); }
     if (*pcLine) { if (*sub) lstrcatW(sub, L"   ·   "); wcsncat(sub, pcLine, 560); }
-    RECT t2 = { tx, S(50), W - S(260), S(50) + S(22) }; drawText(dc, fSub, C_SOFT, sub, t2, DT_SINGLELINE | DT_END_ELLIPSIS);
+    RECT t2 = { tx, S(46), W - S(260), S(46) + S(22) }; drawText(dc, fSub, C_SOFT, sub, t2, DT_SINGLELINE | DT_END_ELLIPSIS);
+    if (*updNote) {
+        RECT ur = { tx, S(70), W - S(260), S(70) + S(16) }; drawText(dc, fSmall, C_ACC2, updNote, ur, DT_SINGLELINE | DT_END_ELLIPSIS);
+    }
     if (stickState) {
         SIZE sz; SelectObject(dc, fSmall); GetTextExtentPoint32W(dc, stickText, lstrlenW(stickText), &sz);
         RECT pr = { W - pad - sz.cx - S(44), (headH - S(32)) / 2, W - pad, (headH - S(32)) / 2 + S(32) };
@@ -427,8 +506,15 @@ static void drawBar(HDC dc) {
     int top = H - barH, pad = S(28);
     RECT b = { 0, top, W, H }; HBRUSH br = CreateSolidBrush(C_HEAD); FillRect(dc, &b, br); DeleteObject(br);
     RECT ln = { 0, top, W, top + 1 }; br = CreateSolidBrush(C_LINE); FillRect(dc, &ln, br); DeleteObject(br);
+    if (mode == M_BUSY && progM > 0) {
+        wchar_t s[320]; wsprintfW(s, L"%s  ·  %d из %d", progLabel, progV, progM);
+        RECT tr = { pad, top, W / 2 - S(70), H - S(6) }; drawText(dc, fBold, RGB(255, 255, 255), s, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+        RECT tk = { W / 2 - S(60), top + barH / 2 - S(4), W - pad, top + barH / 2 + S(4) }; fillRound(dc, tk, S(4), C_CARD);
+        RECT fl = tk; fl.right = tk.left + (int)((long long)(tk.right - tk.left) * progV / progM); if (fl.right > fl.left + S(8)) gradRound(dc, fl, S(4), C_ACC1, C_ACC2);
+        return;
+    }
     if (mode == M_BUSY) {
-        RECT tr = { pad, top, W / 2, H - S(6) }; drawText(dc, fBold, RGB(255, 255, 255), engineAlive ? L"Работаю…" : L"Запускаю…", tr, DT_SINGLELINE | DT_VCENTER);
+        RECT tr = { pad, top, W / 2, H - S(6) }; drawText(dc, fBold, RGB(255, 255, 255), engineAlive ? L"Работаю…" : L"Открываю…", tr, DT_SINGLELINE | DT_VCENTER);
         RECT tk = { W / 2 - S(60), top + barH / 2 - S(3), W - pad, top + barH / 2 + S(3) }; fillRound(dc, tk, S(3), C_CARD);
         int tw = tk.right - tk.left, sw = tw / 4, pos = (anim * S(6)) % (tw + sw) - sw;
         RECT seg = { tk.left + pos, tk.top, tk.left + pos + sw, tk.bottom }; if (seg.left < tk.left) seg.left = tk.left; if (seg.right > tk.right) seg.right = tk.right;
@@ -501,6 +587,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_ERASEBKGND: return 1;
     case WM_PAINT: { PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps); paint(dc); EndPaint(h, &ps); return 0; }
     case WM_TIMER:
+        if (w == 2) { KillTimer(h, 2); if (relayPending) { relayPending = 0; relayout(0); } return 0; }
         if (mode == M_BUSY) { anim++; RECT r = { 0, H - barH, W, H }; InvalidateRect(h, &r, FALSE); }
         else if (mode == M_ASKT) {
             if (GetTickCount64() >= asktEnd) { addAnswer(prompt, L"Нет ответа — вернул как было"); sendReply("н"); setBusy(); relayout(1); }
@@ -547,7 +634,9 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             handleProto(ws); free(ws);
         } else handleRaw(s, (int)w);
         free(s);
-        if (IsWindow(h)) relayout(mode != M_BUSY);
+        if (!IsWindow(h)) return 0;
+        if (mode != M_BUSY) { relayPending = 0; KillTimer(h, 2); relayout(1); }   // вопрос — показать сразу
+        else if (!relayPending) { relayPending = 1; SetTimer(h, 2, 60, NULL); }   // поток строк — раскладка раз в 60 мс, окно не тормозит
         return 0; }
     case WM_APP_EXIT:
         engineAlive = 0;
@@ -555,21 +644,32 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         mode = M_DONE; nbtn = 0; lstrcpynW(prompt, L"Программа закончила работу.", 2048); addBtn(L"Закрыть окно", "", 1);
         ShowWindow(hEdit, SW_HIDE); layoutBar(); relayout(1);
         return 0;
+    case WM_APP_UPD:
+        if ((int)w == 1) lstrcpynW(updNote, L"Скачал свежую версию — она откроется при следующем запуске", 160);
+        InvalidateRect(h, NULL, FALSE); return 0;
     case WM_APP_READY: {
         updating = 0;
+        if ((int)w >= 11) {
+            int ok2 = (int)w == 11 ? startEngine(L"Ekran-Migaet.ps1", L"-After") : (int)w == 12 ? startEngine(L"Ekran-Migaet.ps1", L"") : startEngine(L"Uskorit-Perenesti.ps1", L"-Zamer");
+            if (!ok2) {
+                handleProto(L"BAD\tНе нашёл файлы программы на флешке. Открой Fleshka-Mastera.exe с интернетом — она докачает.");
+                mode = M_DONE; nbtn = 0; lstrcpynW(prompt, L"Программа не запустилась.", 2048); addBtn(L"Закрыть окно", "", 1);
+                ShowWindow(hEdit, SW_HIDE); layoutBar(); relayout(1);
+            }
+            return 0;
+        }
         if ((int)w < 0) {
             handleProto(L"BAD\tНет интернета, а программы на флешке ещё нет. Подключи интернет и открой снова.");
             mode = M_DONE; nbtn = 0; lstrcpynW(prompt, L"Не получилось скачать программу.", 2048); addBtn(L"Закрыть окно", "", 1);
             ShowWindow(hEdit, SW_HIDE); layoutBar(); relayout(1); return 0;
         }
-        if (!startEngine(L"Uskorit-Perenesti.ps1", L"-Check")) {
+        if (!startEngine(L"Uskorit-Perenesti.ps1", L"")) {
             handleProto(L"BAD\tНе нашёл части программы. Подключи интернет и открой снова — скачаю.");
             mode = M_DONE; nbtn = 0; lstrcpynW(prompt, L"Программа не запустилась.", 2048); addBtn(L"Закрыть окно", "", 1);
             ShowWindow(hEdit, SW_HIDE); layoutBar(); relayout(1);
         }
         return 0; }
     case WM_CLOSE:
-        if (updating) { MessageBoxW(h, L"Сейчас скачиваю свежую версию. Подожди несколько секунд.", L"Флешка мастера", MB_ICONINFORMATION); return 0; }
         if (!engineAlive) { DestroyWindow(h); return 0; }
         if (mode == M_BUSY) {
             MessageBoxW(h, L"Сейчас программа работает. Закрыть окно можно, когда она спросит что-то или закончит — так ничего не сломается.", L"Флешка мастера", MB_ICONINFORMATION);
@@ -702,45 +802,84 @@ static void findHome(const wchar_t *me, int copySelf) {
     GetTempPathW(MAX_PATH, p); wsprintfW(home, L"%sfleshka-mastera-run", p); tempHome = 1;
     CreateDirectoryW(home, NULL);
 }
-static DWORD WINAPI Updater(LPVOID arg) {
-    const wchar_t *me = (const wchar_t *)arg;
-    wchar_t tmp[MAX_PATH], zip[MAX_PATH], ex[MAX_PATH], src[MAX_PATH], url[512], cmd[4096], nw[MAX_PATH], tgt[MAX_PATH], old[MAX_PATH];
-    say8("CLEAR", NULL);
-    say8("BANNER", L"запуск\t");
-    say8("SAY", L"Беру самую свежую версию с GitHub");
-    if (tempHome) say8("INFO", L"Флешки с программой не вижу — работаю без неё, на ПК ничего не оставлю.");
-    else { wchar_t w[300]; wsprintfW(w, L"Флешка: %s", home); say8("INFO", w); }
+static int readSmall(const wchar_t *p, char *buf, int cap) {
+    HANDLE f = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); DWORD n = 0;
+    if (f == INVALID_HANDLE_VALUE) { buf[0] = 0; return 0; }
+    ReadFile(f, buf, cap - 1, &n, NULL); CloseHandle(f); buf[n] = 0; return (int)n;
+}
+static void writeSmall(const wchar_t *p, const char *t) {
+    HANDLE f = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL); DWORD n;
+    if (f != INVALID_HANDLE_VALUE) { WriteFile(f, t, (DWORD)strlen(t), &n, NULL); CloseHandle(f); }
+}
+// Последний коммит ветки (маленький запрос). Пусто — не узнали (нет сети или лимит GitHub).
+static void latestSha(const wchar_t *tmp, char *sha) {
+    wchar_t f[MAX_PATH], url[256]; char buf[4096]; sha[0] = 0;
+    wsprintfW(f, L"%s\\sha.json", tmp);
+    wsprintfW(url, L"https://api.github.com/repos/Yompix/yompix.github.io/commits/master-usb?t=%lu", GetTickCount());
+    if (URLDownloadToFileW(NULL, url, f, 0, NULL) != S_OK) return;
+    readSmall(f, buf, sizeof buf); DeleteFileW(f);
+    char *p = strstr(buf, "\"sha\""); if (!p) return; p = strchr(p + 5, '"'); if (!p) return; p++;
+    int n = 0; while (n < 40 && ((p[n] >= '0' && p[n] <= '9') || (p[n] >= 'a' && p[n] <= 'f'))) n++;
+    if (n == 40) { memcpy(sha, p, 40); sha[40] = 0; }
+}
+// Скачать ветку и положить на флешку. quiet — в фоне, пока работает меню. 1 обновил, 0 уже свежая, -1 не вышло.
+static int doUpdate(const wchar_t *me, int quiet) {
+    wchar_t tmp[MAX_PATH], zip[MAX_PATH], ex[MAX_PATH], src[MAX_PATH], url[512], cmd[4096], nw[MAX_PATH], tgt[MAX_PATH], old[MAX_PATH], shaF[MAX_PATH];
+    char sha[48], have[64];
     GetTempPathW(MAX_PATH, tmp); lstrcatW(tmp, L"fleshka-mastera-upd");
     wsprintfW(cmd, L"cmd.exe /c rd /s /q \"%s\"", tmp); runHidden(cmd);
     CreateDirectoryW(tmp, NULL);
+    wsprintfW(shaF, L"%s\\MASTER\\_kit-sha.txt", home);
+    latestSha(tmp, sha);
+    if (quiet && sha[0]) { readSmall(shaF, have, sizeof have); if (!strncmp(have, sha, 40)) { wsprintfW(cmd, L"cmd.exe /c rd /s /q \"%s\"", tmp); runHidden(cmd); return 0; } }
     wsprintfW(zip, L"%s\\kit.zip", tmp); wsprintfW(ex, L"%s\\x", tmp); CreateDirectoryW(ex, NULL);
     wsprintfW(url, L"https://codeload.github.com/Yompix/yompix.github.io/zip/refs/heads/master-usb?t=%lu", GetTickCount());
-    int ok = 0;
+    int ok = -1;
     if (URLDownloadToFileW(NULL, url, zip, 0, NULL) == S_OK && fsz(zip) > 20000) {
         wsprintfW(cmd, L"tar.exe -xf \"%s\" -C \"%s\"", zip, ex);
         if (runHidden(cmd) == 0) {
             wsprintfW(src, L"%s\\yompix.github.io-master-usb", ex);
             if (hasKit(src)) {
-                say8("INFO", L"Скачал. Кладу на флешку (твои файлы не трогаю)...");
+                if (!quiet) say8("INFO", L"Скачал. Кладу на флешку (твои файлы не трогаю)...");
                 wsprintfW(cmd, L"robocopy.exe \"%s\" \"%s\\.\" /E /R:2 /W:1 /NP /NFL /NDL /NJH /NJS /XF Fleshka-Mastera.exe README.md ПРОВЕРИТЬ_ПК.cmd ЭКРАН_МИГАЕТ.cmd СОБРАТЬ_ФЛЕШКУ.cmd", src, home);
                 DWORD rc = runHidden(cmd);
                 if (rc < 8 && hasKit(home)) ok = 1;
-                // сама программа тоже обновляется
                 wsprintfW(nw, L"%s\\Fleshka-Mastera.exe", src); wsprintfW(tgt, L"%s\\Fleshka-Mastera.exe", home);
-                if (ok && tempHome) CopyFileW(fsz(nw) > 50000 ? nw : me, tgt, FALSE);   // чтобы «Собрать флешку» положил её и на флешку
-                else if (ok && fsz(nw) > 50000 && !sameFile(nw, tgt)) {
+                if (ok == 1 && tempHome) CopyFileW(fsz(nw) > 50000 ? nw : me, tgt, FALSE);   // чтобы «Собрать флешку» положил её и на флешку
+                else if (ok == 1 && fsz(nw) > 50000 && !sameFile(nw, tgt)) {
                     if (!lstrcmpiW(tgt, me)) {
                         wsprintfW(old, L"%s\\Fleshka-Mastera.old", home); DeleteFileW(old);
                         if (MoveFileW(me, old)) { if (!CopyFileW(nw, tgt, FALSE)) MoveFileW(old, me); }
                     } else CopyFileW(nw, tgt, FALSE);
                 }
+                if (ok == 1 && sha[0]) writeSmall(shaF, sha);
             }
         }
     }
     wsprintfW(cmd, L"cmd.exe /c rd /s /q \"%s\"", tmp); runHidden(cmd);
-    if (ok) say8("GOOD", L"на флешке самая свежая версия");
-    else if (hasKit(home)) say8("INFO", L"Интернета нет — запускаю то, что уже есть на флешке.");
-    PostMessageW(hwnd, WM_APP_READY, ok ? 1 : (hasKit(home) ? 0 : (WPARAM)-1), 0);
+    return ok;
+}
+// Весь медленный старт — здесь, не в окне: окно открывается сразу и не зависает
+static DWORD WINAPI Starter(LPVOID arg) {
+    const wchar_t *me = (const wchar_t *)arg;
+    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    say8("CLEAR", NULL); say8("BANNER", L"запуск\t"); say8("SAY", L"Открываю меню…");
+    findHome(me, startMode == 0);
+    { wchar_t o[MAX_PATH]; lstrcpynW(o, me, MAX_PATH); wchar_t *d = wcsrchr(o, L'\\'); if (d) { lstrcpyW(d, L"\\Fleshka-Mastera.old"); DeleteFileW(o); } }
+    if (startMode) { PostMessageW(hwnd, WM_APP_READY, (WPARAM)(10 + startMode), 0); return 0; }
+    if (hasKit(home)) {
+        PostMessageW(hwnd, WM_APP_READY, 2, 0);          // программа уже на флешке — меню сразу
+        int r = doUpdate(me, 1);                          // свежую версию проверяю тихо, в фоне
+        PostMessageW(hwnd, WM_APP_UPD, (WPARAM)r, 0);
+        return 0;
+    }
+    updating = 1;
+    say8("SAY", L"Первый запуск: скачиваю программу с GitHub");
+    if (tempHome) say8("INFO", L"Флешки с программой не вижу — работаю без неё, на ПК ничего не оставлю.");
+    else { wchar_t w[300]; wsprintfW(w, L"Флешка: %s", home); say8("INFO", w); }
+    int r = doUpdate(me, 0);
+    if (r == 1) say8("GOOD", L"на флешке самая свежая версия");
+    PostMessageW(hwnd, WM_APP_READY, r == 1 ? 1 : (WPARAM)-1, 0);
     return 0;
 }
 
@@ -762,17 +901,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmdLine, int show) {
     if (dw) { typedef HRESULT (WINAPI *DS)(HWND, DWORD, LPCVOID, DWORD); DS f = (DS)GetProcAddress(dw, "DwmSetWindowAttribute"); BOOL on = TRUE; if (f) { if (f(hwnd, 20, &on, sizeof on) != S_OK) f(hwnd, 19, &on, sizeof on); } }
     ShowWindow(hwnd, show); UpdateWindow(hwnd);
     static wchar_t me[MAX_PATH]; GetModuleFileNameW(NULL, me, MAX_PATH);
-    int ok = 1, special = cmdLine && (wcsstr(cmdLine, L"/ekran") || wcsstr(cmdLine, L"/zamer"));
-    findHome(me, !special);
-    { wchar_t o[MAX_PATH]; lstrcpynW(o, me, MAX_PATH); wchar_t *d = wcsrchr(o, L'\\'); if (d) { lstrcpyW(d, L"\\Fleshka-Mastera.old"); DeleteFileW(o); } }
-    if (cmdLine && wcsstr(cmdLine, L"/ekranafter")) ok = startEngine(L"Ekran-Migaet.ps1", L"-After");
-    else if (cmdLine && wcsstr(cmdLine, L"/ekran")) ok = startEngine(L"Ekran-Migaet.ps1", L"");
-    else if (cmdLine && wcsstr(cmdLine, L"/zamer")) ok = startEngine(L"Uskorit-Perenesti.ps1", L"-Zamer");
-    else { updating = 1; setBusy(); CloseHandle(CreateThread(NULL, 0, Updater, me, 0, NULL)); }
-    if (!ok) {
-        MessageBoxW(hwnd, L"Не нашёл файлы программы рядом с Master.exe. Запусти ПРОВЕРИТЬ_ПК.cmd с флешки.", L"Флешка мастера", MB_ICONWARNING);
-        return 1;
-    }
+    if (cmdLine && wcsstr(cmdLine, L"/ekranafter")) startMode = 1;
+    else if (cmdLine && wcsstr(cmdLine, L"/ekran")) startMode = 2;
+    else if (cmdLine && wcsstr(cmdLine, L"/zamer")) startMode = 3;
+    setBusy(); CloseHandle(CreateThread(NULL, 0, Starter, me, 0, NULL));
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) { TranslateMessage(&msg); DispatchMessageW(&msg); }
     return 0;

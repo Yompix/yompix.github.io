@@ -2,6 +2,7 @@
 # Вся проверенная логика остаётся прежней — меняется только то, как текст и вопросы
 # показываются: вместо консоли они уходят в окно программы, ответы приходят из окна.
 $ProgressPreference = 'SilentlyContinue'
+$ConfirmPreference = 'None'
 if (-not $script:mkOut) {
     $script:mkOut = New-Object IO.StreamWriter([Console]::OpenStandardOutput(), (New-Object Text.UTF8Encoding($false)))
     $script:mkOut.AutoFlush = $true
@@ -61,6 +62,7 @@ function Set-Palette {}
 function Banner([string]$sub = '') { $pc = ''; if (Get-Command PcLine -CommandType Function -ErrorAction SilentlyContinue) { try { $pc = PcLine } catch {} }; MkSend 'CLEAR' @(); MkSend 'BANNER' @($sub, $pc) }
 function Head([string]$t) { MkSend 'CLEAR' @(); MkSend 'BANNER' @($t, '') }
 function Section([string]$t) { MkSend 'SECTION' @($t) }
+function Progress([int]$v, [int]$max, [string]$t) { MkSend 'PROGRESS' @("$v", "$max", $t) }
 function Item([string]$k, [string]$t, [string]$c = 'White', [string]$hint = '') { MkSend 'ITEM' @($k, $t, $c, $hint) }
 function Choose([string]$q = 'Выбери цифру') { MkSend 'CHOOSE' @($q); return (MkRead) }
 function Say([string]$t)  { MkSend 'SAY' @($t) }
