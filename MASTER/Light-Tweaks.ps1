@@ -2,7 +2,7 @@
 # Убирает предустановленные приложения-рекламу, советы, рекламный ID, ленту новостей,
 # предложения в Пуске. НЕ трогает: Защитник, обновления Windows, Microsoft Store,
 # калькулятор, фото, блокнот, Xbox. Всё убранное можно вернуть (пункт «Вернуть»
-# или из Microsoft Store). Журнал: C:\MasterKit\light-log.txt
+# или из Microsoft Store). Журналов на ПК не оставляет
 param([switch]$Auto, [switch]$Undo)
 
 $ErrorActionPreference = 'Continue'
@@ -16,8 +16,6 @@ if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     } else { Start-Process powershell.exe -Verb RunAs -ArgumentList $a }
     exit
 }
-New-Item -ItemType Directory -Force -Path 'C:\MasterKit' | Out-Null
-Start-Transcript -Path 'C:\MasterKit\light-log.txt' -Append | Out-Null
 
 # ---- Внешний вид: крупный шрифт, тёмный фон, широкое окно ----
 function Set-Font {
@@ -170,4 +168,3 @@ else {
     switch (Read-Host 'Выбор') { '1' { Do-Light } '2' { Do-Undo } }
     Read-Host 'Нажми Enter, чтобы закрыть' | Out-Null
 }
-Stop-Transcript | Out-Null

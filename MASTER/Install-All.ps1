@@ -17,9 +17,12 @@ if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
 $EnableNetFx3 = $true      # включить .NET Framework 3.5 (для старых программ), только при интернете
 
 $Host.UI.RawUI.WindowTitle = 'Флешка мастера: драйверы и программы'
-$logDir = 'C:\MasterKit'
-New-Item -ItemType Directory -Force -Path $logDir | Out-Null
-Start-Transcript -Path "$logDir\log.txt" -Append | Out-Null
+# Журнал и отчёт — на флешку (папка MASTER\_Отчёты), на ПК клиента ничего не оставляем
+$logDir = Join-Path $PSScriptRoot '_Отчёты'
+$logOk = $false
+try { New-Item -ItemType Directory -Force -Path $logDir -ErrorAction Stop | Out-Null; $logOk = $true } catch {}
+$stamp = Get-Date -Format 'yyyy-MM-dd_HH-mm'
+if ($logOk) { try { Start-Transcript -Path (Join-Path $logDir "Установка_${stamp}_журнал.txt") | Out-Null } catch {} }
 $report = New-Object System.Collections.Generic.List[string]
 
 function Say([string]$t, [string]$c = 'Cyan') { Write-Host ''; Write-Host "== $t" -ForegroundColor $c }
@@ -169,12 +172,12 @@ if ($EnableNetFx3 -and $online) {
 }
 
 # ---------- Отчёт ----------
-$desk = [Environment]::GetFolderPath('Desktop')
-$repFile = Join-Path $desk 'Отчёт_флешки_мастера.txt'
-$head = "Флешка мастера, отчёт от $(Get-Date -Format 'dd.MM.yyyy HH:mm'). Полный журнал: $logDir\log.txt"
-@($head, '') + $report | Set-Content -Path $repFile -Encoding UTF8
+try { Stop-Transcript | Out-Null } catch {}
+$head = "Флешка мастера, отчёт от $(Get-Date -Format 'dd.MM.yyyy HH:mm')"
+if ($logOk) {
+    $repFile = Join-Path $logDir "Установка_${stamp}.txt"
+    try { @($head, '') + $report | Set-Content -Path $repFile -Encoding UTF8 -ErrorAction Stop; Write-Host "Отчёт на флешке: $repFile" } catch {}
+}
 Say 'Готово. Флешку можно вынимать.' 'Green'
-Write-Host "Отчёт лежит на рабочем столе: $repFile"
-Stop-Transcript | Out-Null
 $a = Read-Host 'Перезагрузить компьютер сейчас, чтобы драйверы заработали? (д/н)'
 if ($a -match '^(д|l|y|Д|L|Y)') { Restart-Computer -Force }

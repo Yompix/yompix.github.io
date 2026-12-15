@@ -1,6 +1,6 @@
 ﻿# Флешка мастера: МИГАЕТ ЭКРАН — программа сама ищет причину и убирает её.
 # Правила: ничего не меняем без «да»; перед изменениями проверенная точка восстановления;
-# каждое изменение записывается в C:\MasterKit\undo.json и откатывается («Вернуть как было»).
+# каждое изменение записывается в undo.json на флешке и откатывается («Вернуть как было»).
 # Если похоже на железо (шлейф, матрица) — настройки не трогаем и честно говорим.
 # Отчётов и журналов на ПК клиента не оставляем.
 
@@ -98,8 +98,29 @@ function Ask-Timed([string]$q, [int]$sec) {
 }
 
 # ------------------------- Общее -------------------------
-$kitDir = 'C:\MasterKit'
-New-Item -ItemType Directory -Force -Path $kitDir | Out-Null
+# Данные программы (undo.json, замеры) — на флешке, в своей папке для каждого ПК. На ПК ничего не оставляем.
+function Data-Dir {
+    $id = 'pc'
+    try {
+        $g = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Cryptography' -Name MachineGuid -ErrorAction Stop).MachineGuid
+        $sha = [Security.Cryptography.SHA256]::Create()
+        $id = 'ПК_' + (-join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes("$g"))[0..3] | ForEach-Object { $_.ToString('x2') }))
+    } catch {}
+    $here = "$PSScriptRoot"
+    $onPc = (-not $here) -or ($env:TEMP -and $here -like "$env:TEMP*") -or ($here -like 'C:\MasterKit*')
+    if (-not $onPc) {
+        $d = Join-Path $here ('_Данные_ПК\' + $id)
+        try {
+            New-Item -ItemType Directory -Force -Path $d -ErrorAction Stop | Out-Null
+            $t = Join-Path $d '.check'; [IO.File]::WriteAllText($t, '1'); Remove-Item -LiteralPath $t -Force -ErrorAction Stop
+            return $d
+        } catch {}
+    }
+    # Запуск без флешки (одной командой) или флешка только для чтения — тогда временно C:\MasterKit
+    New-Item -ItemType Directory -Force -Path 'C:\MasterKit' | Out-Null
+    return 'C:\MasterKit'
+}
+$kitDir = Data-Dir
 $undoFile = Join-Path $kitDir 'undo.json'
 # Windows PowerShell 5.1 отдаёт массив из ConvertFrom-Json одним куском — раскладываем по одному (и чиним вложенность старых версий)
 function Flat($x) { if ($null -eq $x) { return }; if ($x -is [array]) { foreach ($y in $x) { Flat $y } } else { $x } }
@@ -284,9 +305,18 @@ function Register-Safe([string]$id) {
 }
 function Unregister-Safe { Unregister-ScheduledTask -TaskName $SafeTask -Confirm:$false -ErrorAction SilentlyContinue }
 function Register-After {
+    # Задача запускает программу прямо с флешки. Флешки нет — задача сама себя удаляет. Копий на ПК нет.
+    if (-not $PSCommandPath) { return $false }
+    $exe = Join-Path $PSScriptRoot 'Master.exe'
+    if ((Test-Path -LiteralPath $exe) -and $kitDir -ne 'C:\MasterKit') { $run = "start `"`" `"$exe`" /ekranafter"; $chk = $exe }
+    else { $run = "start `"`" powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -After"; $chk = $PSCommandPath }
+    if ($kitDir -eq 'C:\MasterKit' -and $env:TEMP -and $PSCommandPath -like "$env:TEMP*") {
+        # запуск одной командой без флешки: из TEMP файл удалится, поэтому временная копия в C:\MasterKit (уберётся после проверки)
+        try { Copy-Item -LiteralPath $PSCommandPath -Destination "$kitDir\Ekran.ps1" -Force -ErrorAction Stop } catch { return $false }
+        $chk = "$kitDir\Ekran.ps1"; $run = "start `"`" powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$chk`" -After"
+    }
     try {
-        Copy-Item -LiteralPath $PSCommandPath -Destination "$kitDir\Ekran.ps1" -Force -ErrorAction Stop
-        $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$kitDir\Ekran.ps1`" -After"
+        $act = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c if exist `"$chk`" ($run) else (schtasks /delete /tn $AfterTask /f)"
         $trg = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"; $trg.Delay = 'PT40S'
         $pr = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest
         Register-ScheduledTask -TaskName $AfterTask -Action $act -Trigger $trg -Principal $pr -Force -ErrorAction Stop | Out-Null
@@ -295,7 +325,9 @@ function Register-After {
 }
 function Unregister-After {
     Unregister-ScheduledTask -TaskName $AfterTask -Confirm:$false -ErrorAction SilentlyContinue
-    Remove-Item -LiteralPath "$kitDir\Ekran.ps1" -Force -ErrorAction SilentlyContinue
+    $o = 'C:\MasterKit'
+    Remove-Item -LiteralPath (Join-Path $o 'Ekran.ps1') -Force -ErrorAction SilentlyContinue
+    if ((Test-Path -LiteralPath $o) -and -not @(Get-ChildItem -LiteralPath $o -Force -ErrorAction SilentlyContinue).Count) { Remove-Item -LiteralPath $o -Force -ErrorAction SilentlyContinue }
 }
 function Dev-Status([string]$id) { try { return "$((Get-PnpDevice -InstanceId $id -ErrorAction Stop).Status)" } catch { return '' } }
 

@@ -1,10 +1,10 @@
 ﻿# Флешка мастера: ускорение рабочей Windows и перенос на другой диск.
 # Правила: сначала точка восстановления, перед каждым изменением вопрос,
-# всё пишется в журнал C:\MasterKit\speedup-log.txt, оригиналы не удаляются,
+# журналов на ПК нет (данные для «вернуть как было» — на флешке), оригиналы не удаляются,
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer)
-$KitVersion = '2026-12-15.4'
+$KitVersion = '2026-12-15.5'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -145,18 +145,58 @@ function Bar([double]$part, [int]$len = 18) {
 }
 $Host.UI.RawUI.WindowTitle = "Флешка мастера (версия $KitVersion)"
 Set-Look
-$kitDir = 'C:\MasterKit'
-New-Item -ItemType Directory -Force -Path $kitDir | Out-Null
-# Журнал этого запуска — только во временной папке, после отправки удаляется. На ПК клиента отчёты не храним.
+# Данные программы (undo.json, замеры) — на флешке, в своей папке для каждого ПК. На ПК ничего не оставляем.
+function Data-Dir {
+    $id = 'pc'
+    try {
+        $g = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Cryptography' -Name MachineGuid -ErrorAction Stop).MachineGuid
+        $sha = [Security.Cryptography.SHA256]::Create()
+        $id = 'ПК_' + (-join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes("$g"))[0..3] | ForEach-Object { $_.ToString('x2') }))
+    } catch {}
+    $here = "$PSScriptRoot"
+    $onPc = (-not $here) -or ($env:TEMP -and $here -like "$env:TEMP*") -or ($here -like 'C:\MasterKit*')
+    if (-not $onPc) {
+        $d = Join-Path $here ('_Данные_ПК\' + $id)
+        try {
+            New-Item -ItemType Directory -Force -Path $d -ErrorAction Stop | Out-Null
+            $t = Join-Path $d '.check'; [IO.File]::WriteAllText($t, '1'); Remove-Item -LiteralPath $t -Force -ErrorAction Stop
+            return $d
+        } catch {}
+    }
+    # Запуск без флешки (одной командой) или флешка только для чтения — тогда временно C:\MasterKit
+    New-Item -ItemType Directory -Force -Path 'C:\MasterKit' | Out-Null
+    return 'C:\MasterKit'
+}
+$kitDir = Data-Dir
+# Журнал не ведём: на ПК клиента ни отчётов, ни логов. Отчёт уходит только по кнопке «Отправить».
 $script:trFile = Join-Path $env:TEMP ('mk-run-' + [guid]::NewGuid().ToString('N') + '.txt')
-try {
-    Remove-Item -LiteralPath "$kitDir\speedup-log.txt" -Force -ErrorAction SilentlyContinue
-    Get-ChildItem -LiteralPath $kitDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(Замер|Проверка_ПК|Железо|Апгрейд)_.*\.txt$' } | Remove-Item -Force -ErrorAction SilentlyContinue
-    Get-ChildItem -LiteralPath $env:TEMP -Filter 'mk-run-*.txt' -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -lt (Get-Date).AddMinutes(-5) } | Remove-Item -Force -ErrorAction SilentlyContinue
-} catch {}
-Start-Transcript -Path $script:trFile | Out-Null
+try { Get-ChildItem -LiteralPath $env:TEMP -Filter 'mk-run-*.txt' -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue } catch {}
 $script:runStart = (Get-Date).AddSeconds(-5)
 $undoFile = "$kitDir\undo.json"
+# Старые версии хранили данные в C:\MasterKit — переносим на флешку, свои старые журналы убираем.
+# Удаляем только свои известные файлы; папку — только если она пустая.
+function Move-OldData {
+    $o = 'C:\MasterKit'
+    if ($kitDir -eq $o -or -not (Test-Path -LiteralPath $o)) { return }
+    foreach ($n in 'undo.json', 'zamer-do.json') {
+        $src = Join-Path $o $n; $dst = Join-Path $kitDir $n
+        if (-not (Test-Path -LiteralPath $src)) { continue }
+        try {
+            if (-not (Test-Path -LiteralPath $dst)) { Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop }
+            elseif ($n -eq 'undo.json') {
+                $b = @(Flat (Get-Content -LiteralPath $src -Raw -Encoding UTF8 | ConvertFrom-Json))
+                $a = @(); try { $a = @(Flat (Get-Content -LiteralPath $dst -Raw -Encoding UTF8 | ConvertFrom-Json)) } catch {}
+                ConvertTo-Json -InputObject @($b + $a) -Depth 6 | Set-Content -LiteralPath $dst -Encoding UTF8 -ErrorAction Stop
+            }
+            if ((Test-Path -LiteralPath $dst) -and (Get-Item -LiteralPath $dst).Length -gt 0) { Remove-Item -LiteralPath $src -Force -ErrorAction SilentlyContinue }
+        } catch {}
+    }
+    foreach ($n in 'speedup-log.txt', 'light-log.txt', 'log.txt') { Remove-Item -LiteralPath (Join-Path $o $n) -Force -ErrorAction SilentlyContinue }
+    Get-ChildItem -LiteralPath $o -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(Замер|Проверка_ПК|Железо|Апгрейд)_.*\.txt$' } | Remove-Item -Force -ErrorAction SilentlyContinue
+    if (-not (Get-ScheduledTask -TaskName 'MasterKitZamer' -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath (Join-Path $o 'Zamer.ps1') -Force -ErrorAction SilentlyContinue }
+    if (-not (Get-ScheduledTask -TaskName 'MasterKitEkran' -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath (Join-Path $o 'Ekran.ps1') -Force -ErrorAction SilentlyContinue }
+    if (-not @(Get-ChildItem -LiteralPath $o -Force -ErrorAction SilentlyContinue).Count) { Remove-Item -LiteralPath $o -Force -ErrorAction SilentlyContinue }
+}
 $script:Rep = New-Object System.Collections.Generic.List[string]
 function RepAdd([string]$title, $lines) { $script:Rep.Add(''); $script:Rep.Add("== $title ==") ; foreach ($l in @($lines)) { $script:Rep.Add("$l") } }
 function Clean([string]$t) {
@@ -784,15 +824,18 @@ function Ensure-Recovery {
 }
 # Автозапуск проверки после перезагрузки — без окна «Разрешить?»
 function Register-AfterCheck {
+    # Задача запускает программу прямо с флешки. Флешки нет — задача сама себя удаляет. Копий на ПК нет.
+    $exe = Join-Path $PSScriptRoot 'Master.exe'
+    if (Test-Path -LiteralPath $exe) { $run = "start `"`" `"$exe`" /zamer"; $chk = $exe }
+    else { $run = "start `"`" powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Zamer"; $chk = $PSCommandPath }
     try {
-        Copy-Item -LiteralPath $PSCommandPath -Destination "$kitDir\Zamer.ps1" -Force
-        $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$kitDir\Zamer.ps1`" -Zamer"
+        $act = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c if exist `"$chk`" ($run) else (schtasks /delete /tn MasterKitZamer /f)"
         $trg = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"; $trg.Delay = 'PT40S'
         $pr = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest
         Register-ScheduledTask -TaskName 'MasterKitZamer' -Action $act -Trigger $trg -Principal $pr -Force -ErrorAction Stop | Out-Null
         return $true
     } catch {
-        try { Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'MasterKitZamer' -Value ("powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$kitDir\Zamer.ps1`" -Zamer") -ErrorAction Stop; return $true } catch { return $false }
+        try { Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'MasterKitZamer' -Value ("cmd.exe /c if exist `"$chk`" $run") -ErrorAction Stop; return $true } catch { return $false }
     }
 }
 # Проверка «всё ли цело» после перезагрузки и самопочинка
@@ -871,6 +914,7 @@ function Show-Zamer {
     }
     $do = Get-Content $f -Raw | ConvertFrom-Json
     Unregister-ScheduledTask -TaskName 'MasterKitZamer' -Confirm:$false -ErrorAction SilentlyContinue
+    if ($Zamer) { Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'MasterKitZamer' -ErrorAction SilentlyContinue }
     if ($Zamer) { After-Check $do }
     # Windows пишет время загрузки через 1-3 минуты после включения — подождём
     $since = [datetime]$do.when
@@ -1279,7 +1323,7 @@ function Get-Prices {
 # ========================= ЧТО ВНУТРИ ПК (вместо CPU-Z, AIDA и т.п.) =========================
 # ---- Проверка флешки: всё ли нужное докачано ----
 function Stick-Root {
-    if ($PSScriptRoot -like "$kitDir*") { return $null }
+    if ($PSScriptRoot -like 'C:\MasterKit*') { return $null }
     $r = Split-Path $PSScriptRoot -Parent
     if (-not $r -or -not (Test-Path (Join-Path $r 'MASTER'))) { return $null }
     return $r
@@ -2115,7 +2159,7 @@ function Tidy-Stick {
 # ---- Самообновление: новый fleshka-mastera.zip в «Загрузках» или на Рабочем столе сам ставится на флешку ----
 function VerNum([string]$v) { if ($v -match '^(\d{4})-(\d{2})-(\d{2})\.(\d+)$') { return [int64]("$($Matches[1])$($Matches[2])$($Matches[3])") * 1000 + [int]$Matches[4] }; return 0 }
 function Self-Update {
-    if ($Zamer -or $PSScriptRoot -like "$kitDir*" -or $env:MK_GUI -eq '1') { return }
+    if ($Zamer -or $PSScriptRoot -like 'C:\MasterKit*' -or $env:MK_GUI -eq '1') { return }
     $kit = Split-Path $PSScriptRoot -Parent
     if (-not (Test-Path (Join-Path $kit 'ПРОВЕРИТЬ_ПК.cmd'))) { return }
     $dirs = @("$env:USERPROFILE\Downloads", [Environment]::GetFolderPath('Desktop'))
@@ -2174,6 +2218,7 @@ if ($Zamer) { Show-Zamer; Finish-Run; exit }
 try { Self-Update } catch {}
 try { Tidy-Stick } catch { Bad 'Порядок на флешке навести не получилось, это не мешает работе.' }
 try { Fix-Desktop -Quiet } catch {}
+try { Move-OldData } catch {}
 try { Stick-Quick } catch {}
 if ($Check) { Check-PC }
 while ($true) {

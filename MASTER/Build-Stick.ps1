@@ -81,9 +81,10 @@ if ($env:MK_GUI -eq '1') { . (Join-Path $PSScriptRoot 'Gui-Mode.ps1') }
 $Host.UI.RawUI.WindowTitle = 'Сборка флешки мастера'
 Set-Look; Banner 'Сборка флешки'
 $kit = Split-Path $PSScriptRoot -Parent   # набор лежит уровнем выше папки MASTER (как на флешке)
-$tmp = Join-Path $env:TEMP 'MasterUSB'
+# Временные файлы: при докачке с ПК клиента — на флешке; в конце папка удаляется, журналов на ПК нет
+if ($Target) { $tmp = Join-Path $Target 'MASTER\_temp' } else { $tmp = Join-Path $env:TEMP 'MasterUSB' }
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-Start-Transcript -Path (Join-Path $tmp 'build-log.txt') -Append | Out-Null
+function Drop-Tmp { if ($tmp -and (Test-Path -LiteralPath $tmp)) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue } }
 $summary = New-Object System.Collections.Generic.List[string]
 $script:replaced = New-Object System.Collections.Generic.List[string]
 function Replaced([string]$name, [string]$why) {
@@ -97,7 +98,7 @@ function Warn([string]$t) { Write-Host "   ! $t" -ForegroundColor Yellow; $summa
 function Info([string]$t) { Write-Host "   $t" }
 function Stop-Build([string]$t) {
     Write-Host ''; Write-Host $t -ForegroundColor Red
-    Stop-Transcript | Out-Null; Read-Host 'Нажми Enter, чтобы закрыть'; exit 1
+    Drop-Tmp; Read-Host 'Нажми Enter, чтобы закрыть'; exit 1
 }
 
 function Get-Page([string]$url) {
@@ -473,9 +474,9 @@ Say 'ИТОГ'
 foreach ($r in $script:replaced) { $summary.Add("ЗАМЕНЁН битый файл: $r") }
 $summary | ForEach-Object { if ($_ -like 'OK*' -or $_ -like 'ЗАМЕН*') { Write-Host "   $_" -ForegroundColor Green } else { Write-Host "   $_" -ForegroundColor Yellow } }
 Write-Host ''
-Write-Host "Свободно на флешке: $(Get-FreeGB) ГБ. Журнал: $tmp\build-log.txt"
+Write-Host "Свободно на флешке: $(Get-FreeGB) ГБ. Итог записан на флешку: MASTER\Отчёт_сборки.txt"
 Write-Host 'Если что-то не скачалось, просто запусти сборку ещё раз: флешка не сотрётся, скачанное не потеряется.' -ForegroundColor White
 Write-Host 'Готово. Флешку можно вынимать (лучше через «Безопасное извлечение»).' -ForegroundColor Green
 $summary | Set-Content -Path (Join-Path $D 'MASTER\Отчёт_сборки.txt') -Encoding UTF8
-Stop-Transcript | Out-Null
+Drop-Tmp
 Read-Host 'Нажми Enter, чтобы закрыть'

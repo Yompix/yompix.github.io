@@ -634,7 +634,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmdLine, int show) {
     if (dw) { typedef HRESULT (WINAPI *DS)(HWND, DWORD, LPCVOID, DWORD); DS f = (DS)GetProcAddress(dw, "DwmSetWindowAttribute"); BOOL on = TRUE; if (f) { if (f(hwnd, 20, &on, sizeof on) != S_OK) f(hwnd, 19, &on, sizeof on); } }
     ShowWindow(hwnd, show); UpdateWindow(hwnd);
     int ok;
-    if (cmdLine && wcsstr(cmdLine, L"/ekran")) ok = startEngine(L"Ekran-Migaet.ps1", L"");
+    if (cmdLine && wcsstr(cmdLine, L"/ekranafter")) ok = startEngine(L"Ekran-Migaet.ps1", L"-After");
+    else if (cmdLine && wcsstr(cmdLine, L"/ekran")) ok = startEngine(L"Ekran-Migaet.ps1", L"");
+    else if (cmdLine && wcsstr(cmdLine, L"/zamer")) ok = startEngine(L"Uskorit-Perenesti.ps1", L"-Zamer");
     else ok = startEngine(L"Uskorit-Perenesti.ps1", L"-Check");
     if (!ok) {
         MessageBoxW(hwnd, L"Не нашёл файлы программы рядом с Master.exe. Запусти ПРОВЕРИТЬ_ПК.cmd с флешки.", L"Флешка мастера", MB_ICONWARNING);
