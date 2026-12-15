@@ -5,7 +5,7 @@
 # Отчётов и журналов на ПК клиента не оставляем.
 
 param([switch]$Undo, [switch]$After)
-$EkranVersion = '2026-12-15.3'
+$EkranVersion = '2026-12-15.4'
 $ErrorActionPreference = 'Continue'
 
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -212,12 +212,20 @@ function Set-Hz([int]$hz, [bool]$save) {
 function Get-HzInfo {
     if (-not (Init-Disp)) { return $null }
     $cur = Get-Mode -1; if (-not $cur) { return $null }
-    $has60 = $false
-    for ($i = 0; $i -lt 1000; $i++) {
+    $has60 = $false; $mw = 0; $mh = 0
+    for ($i = 0; $i -lt 3000; $i++) {
         $m = Get-Mode $i; if (-not $m) { break }
-        if ($m.PelsWidth -eq $cur.PelsWidth -and $m.PelsHeight -eq $cur.PelsHeight -and $m.Frequency -eq 60) { $has60 = $true; break }
+        if ($m.PelsWidth -eq $cur.PelsWidth -and $m.PelsHeight -eq $cur.PelsHeight -and $m.Frequency -eq 60) { $has60 = $true }
+        if ($m.BitsPerPel -ge 32 -and ($m.PelsWidth * $m.PelsHeight) -gt ($mw * $mh)) { $mw = $m.PelsWidth; $mh = $m.PelsHeight }
     }
-    return [pscustomobject]@{ Hz = $cur.Frequency; W = $cur.PelsWidth; H = $cur.PelsHeight; Has60 = $has60 }
+    return [pscustomobject]@{ Hz = $cur.Frequency; W = $cur.PelsWidth; H = $cur.PelsHeight; Has60 = $has60; MaxW = $mw; MaxH = $mh }
+}
+function Set-Res([int]$w, [int]$h, [int]$hz, [bool]$save) {
+    $dm = Get-Mode -1; if (-not $dm) { return $false }
+    $dm.PelsWidth = $w; $dm.PelsHeight = $h; $dm.Fields = 0x80000 -bor 0x100000
+    if ($hz -gt 0) { $dm.Frequency = $hz; $dm.Fields = $dm.Fields -bor 0x400000 }
+    $flags = 0; if ($save) { $flags = 1 }
+    return ([MKDisp.Api]::ChangeDisplaySettings([ref]$dm, $flags) -eq 0)
 }
 
 # ------------------------- Страховки -------------------------
@@ -323,7 +331,7 @@ function Test-NoDriver($intel) {
         if ((Dev-Status $intel.Id) -ne 'OK') { Start-Sleep -Seconds 3; Enable-PnpDevice -InstanceId $intel.Id -Confirm:$false -ErrorAction SilentlyContinue; Start-Sleep -Seconds 4 }
     }
     if ((Dev-Status $intel.Id) -eq 'OK') { Unregister-Safe; Good 'драйвер Intel снова включён' }
-    else { Bad 'Драйвер сам не включился. Перезагрузи ноутбук — он включится сам при запуске.' }
+    else { Bad 'Драйвер сам не включился. Перезагрузи компьютер — он включится сам при запуске.' }
     if (-not $ok) { return $null }
     return (Ask3 'Пока картинка была крупной (без драйвера), экран МИГАЛ?')
 }
@@ -366,6 +374,7 @@ function Undo-Ekran {
                     'reg' { if ($c.had) { Set-ItemProperty -LiteralPath $c.path -Name $c.name -Value ([int]$c.old) -Type DWord -ErrorAction Stop } else { Remove-ItemProperty -LiteralPath $c.path -Name $c.name -ErrorAction SilentlyContinue } }
                     'pw' { powercfg /setacvalueindex $c.scheme $c.sub $c.set ([int]$c.ac) 2>$null | Out-Null; powercfg /setdcvalueindex $c.scheme $c.sub $c.set ([int]$c.dc) 2>$null | Out-Null; powercfg /setactive (Get-Scheme) 2>$null | Out-Null }
                     'hz' { if (Init-Disp) { $null = Set-Hz ([int]$c.old) $true } }
+                    'res' { if (Init-Disp) { $null = Set-Res ([int]$c.w) ([int]$c.h) ([int]$c.hz) $true } }
                 }
                 Good "вернул: $($c.title)"
             } catch { Bad "Не вернулось: $($c.title) — $($_.Exception.Message)" }
@@ -373,7 +382,7 @@ function Undo-Ekran {
     }
     Save-Undo @($list | Where-Object { $_.type -ne 'ekran' })
     Unregister-After
-    Info 'Чтобы всё точно вернулось, перезагрузи ноутбук.'
+    Info 'Чтобы всё точно вернулось, перезагрузи компьютер.'
 }
 function Save-Changes {
     if (-not $script:changes.Count) { return }
@@ -413,7 +422,24 @@ function Bye {
 }
 
 # ------------------------- Вывод: железо -------------------------
+function Say-Cable {
+    Say 'Проверь монитор и кабель (5 минут)'
+    Info '1) Выключи ПК и монитор. Вытащи кабель монитора с двух сторон, вставь плотно, закрути винтики.'
+    Info '2) Другой кабель или другой вход: HDMI или DVI вместо VGA.'
+    Info '3) Этот монитор к другому ПК, или другой монитор сюда. Мигает этот монитор везде — дело в мониторе.'
+    Say 'Что делать'
+    Info 'С другим кабелем или входом не мигает — поменять кабель.'
+    Info 'Монитор мигает и на другом ПК — ремонт блока питания или подсветки монитора (часто вздутые конденсаторы) или другой монитор.'
+}
 function Say-Hardware([string]$why) {
+    if (-not $script:isLaptop) {
+        Big 'ПОХОЖЕ НА ЖЕЛЕЗО: МОНИТОР ИЛИ КАБЕЛЬ' 'DarkRed'
+        Info $why
+        Info 'Настройки Windows тут не помогут, поэтому я их не трогаю.'
+        Say-Cable
+        AddRep 'ВЫВОД: железо (монитор или кабель)'
+        return
+    }
     Big 'ПОХОЖЕ НА ЖЕЛЕЗО: ШЛЕЙФ ЭКРАНА ИЛИ МАТРИЦА' 'DarkRed'
     Info $why
     Info 'Настройки Windows тут не помогут, поэтому я их не трогаю.'
@@ -431,7 +457,7 @@ function Say-Hardware([string]$why) {
 if ($Undo) { Head 'вернуть как было'; Undo-Ekran; Bye }
 if ($After) {
     Head 'проверка после перезагрузки'
-    Say 'Я поменял настройки против мигания и ноутбук перезагрузился.'
+    Say 'Я поменял настройки против мигания, и компьютер перезагрузился.'
     $a = Ask3 'Экран сейчас МИГАЕТ?'
     Unregister-After
     if ($a -eq 'no') { Big 'ГОТОВО: МИГАНИЕ УШЛО' 'DarkGreen'; Info 'Если вернётся — запусти программу снова, там есть «Вернуть как было».'; AddRep 'После перезагрузки: мигания нет' }
@@ -457,11 +483,15 @@ if (@(Load-Undo | Where-Object { $_.type -eq 'ekran' }).Count) {
     if (Ask 'Вернуть их как было (и выйти)?') { Undo-Ekran; Bye }
 }
 
-Say 'Смотрю ноутбук, видеокарты и драйверы'
+Say 'Смотрю компьютер, видеокарту и драйвер'
 $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue
 $bios = Get-CimInstance Win32_BIOS -ErrorAction SilentlyContinue
 $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
 $script:model = (("$($cs.Manufacturer) $($cs.Model)") -replace '\s+', ' ').Trim()
+$script:isLaptop = $false
+try { foreach ($t in @((Get-CimInstance Win32_SystemEnclosure -ErrorAction Stop).ChassisTypes)) { if (@(8, 9, 10, 11, 12, 14, 18, 21, 30, 31, 32) -contains [int]$t) { $script:isLaptop = $true } } } catch {}
+if (-not $script:isLaptop -and @(Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue).Count) { $script:isLaptop = $true }
+$newOs = ([Environment]::OSVersion.Version -ge [version]'6.3')
 $gpus = @(Get-Gpus)
 $ev = Get-DispEvents
 $hz = $null; try { $hz = Get-HzInfo } catch {}
@@ -475,9 +505,9 @@ $abrOn = ($abr -and ($abr[0] -ne 0 -or $abr[1] -ne 0))
 $mpo = Get-RegDword $DwmKey 'OverlayTestMode'
 $mpoOn = ($mpo -ne 5)
 
-Info "Ноутбук: $($script:model)   BIOS: $($bios.SMBIOSBIOSVersion)"
+Info "Модель: $($script:model)   BIOS: $($bios.SMBIOSBIOSVersion)"
 Info "Windows: $($os.Caption -replace 'Microsoft ', '') ($($os.Version))"
-AddRep "Ноутбук: $($script:model); BIOS $($bios.SMBIOSBIOSVersion); $($os.Caption) $($os.Version)"
+AddRep "Модель: $($script:model); BIOS $($bios.SMBIOSBIOSVersion); $($os.Caption) $($os.Version)"
 foreach ($g in $gpus) {
     $st = 'работает'; if ($g.Err -eq 22) { $st = 'ВЫКЛЮЧЕНА' } elseif ($g.Err -ne 0) { $st = "ОШИБКА (код $($g.Err))" }
     $dd = ''; if ($g.Date) { $dd = $g.Date.ToString('dd.MM.yyyy') }
@@ -486,7 +516,16 @@ foreach ($g in $gpus) {
     if ($g.Err -ne 0) { Bad $line } else { Info $line }
     AddRep $line
 }
-if ($hz) { Info ("Экран: {0}×{1}, {2} Гц" -f $hz.W, $hz.H, $hz.Hz); AddRep ("Экран {0}x{1} {2} Гц, 60 Гц есть: {3}" -f $hz.W, $hz.H, $hz.Hz, $hz.Has60) }
+if ($script:isLaptop) { Info 'Тип: ноутбук' } else { Info 'Тип: обычный ПК с монитором' }
+if ($intel -and -not $intel.Basic -and $intel.Gen -like 'Sandy*') {
+    $oldDrv = $false; try { $oldDrv = ([version]$intel.Ver -lt [version]'9.17.10.4459') } catch {}
+    if ($oldDrv) { Bad 'Драйвер Intel старый. Последний для HD 2000/3000 — 9.17.10.4459.' } else { Good 'Драйвер Intel последний для этой видеокарты, новее Intel не выпускала.' }
+}
+if ($hz) {
+    $nat = ''; if ($hz.MaxW -gt 0 -and ($hz.MaxW * $hz.MaxH) -gt ($hz.W * $hz.H)) { $nat = " (монитор может $($hz.MaxW)×$($hz.MaxH))" }
+    Info ("Экран: {0}×{1}, {2} Гц{3}" -f $hz.W, $hz.H, $hz.Hz, $nat)
+}
+if ($hz) { AddRep ("Экран {0}x{1} {2} Гц, 60 Гц есть: {3}" -f $hz.W, $hz.H, $hz.Hz, $hz.Has60) }
 Info ("Сбои видеодрайвера за 2 недели: {0} (Intel {1}, NVIDIA {2}, сброс драйвера {3})" -f ($ev.tdr + $ev.nv + $ev.igfx), $ev.igfx, $ev.nv, $ev.tdr)
 AddRep ("Сбои видео 14 дней: tdr {0}, nvidia {1}, intel {2}" -f $ev.tdr, $ev.nv, $ev.igfx)
 AddRep ("Энергосбережение: адаптивная яркость {0}; DPST Intel {1}; MPO {2}" -f $abrOn, $dpstOn, $mpoOn)
@@ -494,12 +533,13 @@ AddRep ("Энергосбережение: адаптивная яркость {
 # ---------- Вопросы, которые отличают железо от драйвера ----------
 Say 'Три вопроса — они лучше всего отличают железо от драйвера'
 $q1 = Ask3 'Мигает ещё ДО Windows — на логотипе при включении или в BIOS?'
-$q2 = Ask3 'Мигание меняется, если наклонять крышку или чуть нажать на рамку под экраном?'
+if ($script:isLaptop) { $q2 = Ask3 'Мигание меняется, если наклонять крышку или чуть нажать на рамку под экраном?' }
+else { $q2 = Ask3 'Мигание меняется, если пошевелить кабель монитора у разъёма?' }
 $q3 = Ask3 'Есть полосы или линии, которые стоят на месте и не уходят?'
 AddRep "Ответы: до Windows=$q1, от наклона=$q2, полосы=$q3"
 
 if ($q1 -eq 'yes') { Say-Hardware 'Мигает ещё до загрузки Windows, когда драйверов нет вообще.'; Bye }
-if ($q2 -eq 'yes') { Say-Hardware 'Мигание зависит от наклона крышки — так бывает при плохом контакте шлейфа.'; Bye }
+if ($q2 -eq 'yes') { if ($script:isLaptop) { Say-Hardware 'Мигание зависит от наклона крышки — так бывает при плохом контакте шлейфа.' } else { Say-Hardware 'Мигание зависит от кабеля — плохой контакт или сам кабель.' }; Bye }
 
 # ---------- Нет драйвера / драйвер с ошибкой ----------
 $needDriver = $false
@@ -539,10 +579,12 @@ if ($q3 -eq 'yes') { Info 'Про полосы: настройки их не у�
 Say 'Что я исправлю (всё откатывается)'
 $plan = @()
 if ($needDriver) { $plan += 'driver'; Info 'Поставлю драйвер видеокарты из Центра обновления Windows.' }
-if ($dpstOn -and $keys.Count) { $plan += 'dpst'; Info 'Выключу «умную яркость» Intel (DPST) — она часто даёт мигание на таких ноутбуках.' }
+if ($oldDrv -and -not $needDriver) { $plan += 'driver'; Info 'Обновлю драйвер Intel из Центра обновления Windows.' }
+if ($script:isLaptop -and $dpstOn -and $keys.Count) { $plan += 'dpst'; Info 'Выключу «умную яркость» Intel (DPST) — она часто даёт мигание на таких ноутбуках.' }
 if ($abrOn) { $plan += 'abr'; Info 'Выключу адаптивную яркость Windows.' }
-if ($mpoOn) { $plan += 'mpo'; Info 'Выключу наложение слоёв (MPO) — известная причина мигания.' }
-if ($hz -and $hz.Hz -gt 0 -and $hz.Hz -lt 59 -and $hz.Has60) { $plan += 'hz'; Info "Частота экрана $($hz.Hz) Гц — попробую 60 Гц (проверишь сам, не понравится — вернётся через 15 сек)." }
+if ($newOs -and $mpoOn) { $plan += 'mpo'; Info 'Выключу наложение слоёв (MPO) — известная причина мигания.' }
+if ($hz -and $hz.MaxW -gt 0 -and ($hz.MaxW * $hz.MaxH) -gt ($hz.W * $hz.H)) { $plan += 'res'; Info "Разрешение $($hz.W)×$($hz.H) не родное — попробую $($hz.MaxW)×$($hz.MaxH) (не понравится — вернётся через 15 сек)." }
+if ($hz -and $hz.Hz -gt 0 -and $hz.Hz -ne 60 -and $hz.Has60) { $plan += 'hz'; Info "Частота экрана $($hz.Hz) Гц — попробую 60 Гц, самую надёжную (вернётся через 15 сек, если что)." }
 if (-not $plan.Count) {
     Good 'Все известные причины уже убраны, менять нечего.'
     Info 'Если мигает — переставь драйвер с флешки (MASTER\2_Установить_драйверы_и_программы.cmd), а если не поможет — проверь внешним монитором (Win+P): скорее всего шлейф или матрица.'
@@ -552,6 +594,49 @@ if (-not $plan.Count) {
 if (-not (Ask 'Исправить?')) { AddRep 'Отказался от исправлений'; Bye }
 if ((Make-RestorePoint) -eq $false) { Bye }
 $w = (Get-Date).ToString('s')
+
+# ---------- Сначала то, что видно сразу: разрешение и частота. После каждого шага спрашиваю. ----------
+$fixedNow = $false
+if ($plan -contains 'res') {
+    Say "Ставлю родное разрешение $($hz.MaxW)×$($hz.MaxH) на пробу"
+    if (Set-Res $hz.MaxW $hz.MaxH 0 $false) {
+        if (Ask-Timed 'Картинка чёткая и нормальная, оставить?' 15) {
+            $null = Set-Res $hz.MaxW $hz.MaxH 0 $true
+            $script:changes.Add([pscustomobject]@{ k = 'res'; title = "разрешение (было $($hz.W)×$($hz.H))"; w = $hz.W; h = $hz.H; hz = $hz.Hz })
+            Good 'оставил родное разрешение'
+            if ((Ask3 'Экран сейчас МИГАЕТ?') -eq 'no') { $fixedNow = $true }
+        } else { $null = Set-Res $hz.W $hz.H $hz.Hz $false; Info 'вернул как было' }
+    } else { Bad 'Разрешение поменять не получилось, оставил как было.' }
+    try { $hz = Get-HzInfo } catch {}
+    if ($hz -and $hz.Hz -gt 0 -and $hz.Hz -ne 60 -and $hz.Has60 -and -not ($plan -contains 'hz')) { $plan += 'hz' }
+}
+if (-not $fixedNow -and ($plan -contains 'hz') -and $hz -and $hz.Hz -ne 60) {
+    $oldHz = $hz.Hz
+    Say "Ставлю 60 Гц на пробу (сейчас $oldHz Гц)"
+    if (Set-Hz 60 $false) {
+        if (Ask-Timed 'Картинка нормальная, оставить 60 Гц?' 15) {
+            $null = Set-Hz 60 $true
+            $script:changes.Add([pscustomobject]@{ k = 'hz'; title = "частота экрана (было $oldHz Гц)"; old = $oldHz })
+            Good 'оставил 60 Гц'
+            if ((Ask3 'Экран сейчас МИГАЕТ?') -eq 'no') { $fixedNow = $true }
+        } else { $null = Set-Hz $oldHz $false; Info "вернул $oldHz Гц" }
+    } else { Bad '60 Гц поставить не получилось, оставил как было.' }
+}
+if ($fixedNow) {
+    Save-Changes
+    AddRep ('Изменено: ' + ((@($script:changes) | ForEach-Object { $_.title }) -join ', '))
+    Big 'ГОТОВО: МИГАНИЕ УШЛО' 'DarkGreen'
+    Info 'Остальное не трогаю — не нужно. Вернуть как было: запусти программу снова.'
+    AddRep 'Мигание ушло сразу'
+    Bye
+}
+if (-not @($plan | Where-Object { @('driver', 'dpst', 'abr', 'mpo') -contains $_ }).Count) {
+    Save-Changes
+    Bad 'Настройки экрана не убрали мигание, а других программных причин я не нашёл.'
+    if ($script:isLaptop) { Say-Hardware 'Драйвер и настройки в порядке.' } else { Say-Cable }
+    AddRep 'Настройки не помогли'
+    Bye
+}
 
 if ($plan -contains 'driver') {
     if (Install-DriverWU) {
@@ -588,22 +673,12 @@ if ($plan -contains 'mpo') {
         Good 'наложение слоёв (MPO) выключено'
     } catch { Bad "MPO не выключился: $($_.Exception.Message)" }
 }
-if ($plan -contains 'hz') {
-    Say 'Ставлю 60 Гц на пробу'
-    if (Set-Hz 60 $false) {
-        if (Ask-Timed 'Картинка нормальная, оставить 60 Гц?' 15) {
-            $null = Set-Hz 60 $true
-            $script:changes.Add([pscustomobject]@{ k = 'hz'; title = "частота экрана (было $($hz.Hz) Гц)"; old = $hz.Hz })
-            Good 'оставил 60 Гц'
-        } else { $null = Set-Hz $hz.Hz $false; Info "вернул $($hz.Hz) Гц" }
-    } else { Bad '60 Гц поставить не получилось, оставил как было.' }
-}
 Save-Changes
 AddRep ('Изменено: ' + ((@($script:changes) | ForEach-Object { $_.title }) -join ', '))
 
 if ($script:changes.Count -or ($plan -contains 'driver')) {
     $reg = Register-After
-    Big 'ГОТОВО. ТЕПЕРЬ ПЕРЕЗАГРУЗИ НОУТБУК' 'DarkGreen'
+    Big 'ГОТОВО. ТЕПЕРЬ ПЕРЕЗАГРУЗИ КОМПЬЮТЕР' 'DarkGreen'
     Info 'Часть настроек включается только после перезагрузки.'
     if ($reg) { Info 'После входа в Windows я сам спрошу, ушло ли мигание. Не ушло — верну всё как было одним «да».' }
     else { Info 'После перезагрузки запусти эту программу снова и скажи, ушло ли мигание.' }
