@@ -457,6 +457,7 @@ function Say-Hardware([string]$why) {
     AddRep 'ВЫВОД: железо (шлейф или матрица)'
 }
 
+if ($env:MK_GUI -eq '1') { . (Join-Path $PSScriptRoot 'Gui-Mode.ps1') }
 # ========================= ПОСЛЕ ПЕРЕЗАГРУЗКИ =========================
 if ($Undo) { Head 'вернуть как было'; Undo-Ekran; Bye }
 if ($After) {

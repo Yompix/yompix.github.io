@@ -3,6 +3,7 @@
 # Всё скачивается только с официальных сайтов. Без активаторов и взломов.
 # Внутренние диски компьютера не трогает: работает только с USB-флешкой, которую ты выберешь.
 
+param([string]$Target)   # -Target X:\ — только докачать недостающее на готовую флешку, без выбора диска и Ventoy
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -76,6 +77,7 @@ function Banner([string]$sub = '') {
 function Item([string]$k, [string]$t, [string]$c = 'White') {
     Write-Host '    ' -NoNewline; Write-Host " $k " -BackgroundColor DarkCyan -ForegroundColor White -NoNewline; Write-Host "  $t" -ForegroundColor $c
 }
+if ($env:MK_GUI -eq '1') { . (Join-Path $PSScriptRoot 'Gui-Mode.ps1') }
 $Host.UI.RawUI.WindowTitle = 'Сборка флешки мастера'
 Set-Look; Banner 'Сборка флешки'
 $kit = Split-Path $PSScriptRoot -Parent   # набор лежит уровнем выше папки MASTER (как на флешке)
@@ -153,7 +155,8 @@ function Get-File([string]$url, [string]$dest, [string]$sha = '') {
     $part = "$dest.part"
     $httpErr = 0
     for ($i = 1; $i -le 40; $i++) {
-        & curl.exe -L --fail -C - --retry 5 --retry-delay 5 --connect-timeout 30 -o $part $url
+        $cp = @(); if ($env:MK_GUI -eq '1') { $cp = @('-#') }
+        & curl.exe @cp -L --fail -C - --retry 5 --retry-delay 5 --connect-timeout 30 -o $part $url
         $rc = $LASTEXITCODE
         if ($rc -eq 0) { break }
         if ($rc -eq 33 -or $rc -eq 36) { Remove-Item $part -Force -ErrorAction SilentlyContinue }
@@ -189,6 +192,12 @@ if ($ans -eq '2') { $winLang = 'Ukrainian'; $lc = 'uk' } else { $winLang = 'Russ
 $ans = Read-Host 'Качать ещё и Windows 10 для старых ПК? (д/н) [д]'
 if ($ans -match '^(н|n)$') { $want10 = $false } else { $want10 = $true }
 
+if ($Target) {
+    $script:L = $Target.Substring(0, 1).ToUpper()
+    $disk = $null; try { $disk = Get-Disk -Number (Get-Partition -DriveLetter $script:L -ErrorAction Stop).DiskNumber -ErrorAction Stop } catch {}
+    Say 'Докачка недостающего'
+    Info 'Ничего не стираю и Ventoy не трогаю — только докачиваю то, чего нет.'
+} else {
 # ---------- 1. выбор флешки ----------
 Say 'Шаг 1. Выбери флешку'
 $usb = @(Get-Disk | Where-Object { $_.BusType -eq 'USB' -and -not $_.IsBoot -and -not $_.IsSystem })
@@ -263,6 +272,7 @@ for ($i = 0; $i -lt 30 -and -not $script:L; $i++) {
     }
 }
 if (-not $script:L) { Stop-Build 'Флешка записана, но Windows не дала ей букву. Вытащи и вставь флешку, потом запусти сборку снова (стирать уже не будет).' }
+}
 $D = "$($script:L):\"
 Info "Флешка: $D  свободно $(Get-FreeGB) ГБ"
 
@@ -330,7 +340,7 @@ function Get-WinIso([string]$ver, [string]$name, [double]$needGB) {
         if (-not (Get-File 'https://raw.githubusercontent.com/pbatard/Fido/master/Fido.ps1' $fido)) { Warn "Windows ${ver}: не скачался помощник Fido"; return }
     }
     Info 'Спрашиваю у Microsoft ссылку на официальный образ (через Fido)...'
-    $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $fido -Win $ver -Rel Latest -Ed Pro -Lang $winLang -Arch x64 -GetUrl 2>&1
+    $out = & (Join-Path $PSHOME 'powershell.exe') -NoProfile -ExecutionPolicy Bypass -File $fido -Win $ver -Rel Latest -Ed Pro -Lang $winLang -Arch x64 -GetUrl 2>&1
     $url = $out | ForEach-Object { "$_".Trim() } | Where-Object { $_ -match '^https://' } | Select-Object -Last 1
     if (-not $url) {
         Warn "Windows ${ver}: Microsoft не дал ссылку автоматически. Скачай ISO вручную с microsoft.com/software-download и положи в $isoWin"
@@ -435,7 +445,7 @@ if (Has-Space 1.7 'Rescuezilla') {
 
 # ---------- 10. паки драйверов (одно нажатие) ----------
 Say 'Паки драйверов для SDIO'
-if ($sdioExe) {
+if ($sdioExe -and (-not $Target -or ((Read-Host 'Открыть SDIO, чтобы скачать паки драйверов? (д/н)') -match '^(д|Д|l|L|y|Y)'))) {
     $free = Get-FreeGB
     Write-Host "   Свободно на флешке: $free ГБ." -ForegroundColor White
     Write-Host '   Сейчас откроется окно SDIO. В нём ТОЛЬКО скачиваем драйверы, на этот ПК ничего не ставим:' -ForegroundColor White

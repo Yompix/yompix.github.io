@@ -77,6 +77,7 @@ function Item([string]$k, [string]$t, [string]$c = 'White') {
     Write-Host '    ' -NoNewline; Write-Host " $k " -BackgroundColor DarkCyan -ForegroundColor White -NoNewline; Write-Host "  $t" -ForegroundColor $c
 }
 $Host.UI.RawUI.WindowTitle = 'Флешка мастера: облегчённая Windows'
+if ($env:MK_GUI -eq '1') { . (Join-Path $PSScriptRoot 'Gui-Mode.ps1') }
 if (-not $Auto) { Set-Look; Banner 'Убрать рекламу и лишние приложения' }
 
 # Что убираем (всё это ставится обратно из Microsoft Store)
@@ -164,8 +165,8 @@ if ($Undo) { Do-Undo }
 elseif ($Auto) { Do-Light }
 else {
     Write-Host 'ОБЛЕГЧЁННАЯ WINDOWS (из официальной Windows, без пиратских сборок)' -ForegroundColor White
-    Write-Host ' 1) Облегчить эту Windows'
-    Write-Host ' 2) Вернуть как было'
+    Item '1' 'Облегчить эту Windows'
+    Item '2' 'Вернуть как было'
     switch (Read-Host 'Выбор') { '1' { Do-Light } '2' { Do-Undo } }
     Read-Host 'Нажми Enter, чтобы закрыть' | Out-Null
 }

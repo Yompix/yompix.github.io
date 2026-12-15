@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer)
-$KitVersion = '2026-12-15.3'
+$KitVersion = '2026-12-15.4'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -1277,6 +1277,83 @@ function Get-Prices {
     return $null
 }
 # ========================= ЧТО ВНУТРИ ПК (вместо CPU-Z, AIDA и т.п.) =========================
+# ---- Проверка флешки: всё ли нужное докачано ----
+function Stick-Root {
+    if ($PSScriptRoot -like "$kitDir*") { return $null }
+    $r = Split-Path $PSScriptRoot -Parent
+    if (-not $r -or -not (Test-Path (Join-Path $r 'MASTER'))) { return $null }
+    return $r
+}
+function Stick-Items {
+    $root = Stick-Root; if (-not $root) { return ,@() }
+    $iso = Join-Path $root 'ISO'; $m = Join-Path $root 'MASTER'
+    $isoFiles = @(Get-ChildItem $iso -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notlike '*_Старое_можно_удалить*' })
+    $res = @()
+    $list = @(
+        @{ n = 'Windows 11'; p = 'Windows11_*.iso'; min = 3GB; need = $true },
+        @{ n = 'Windows 10 (для старых ПК)'; p = 'Windows10_*.iso'; min = 3GB; need = $false },
+        @{ n = "Hiren's BootCD (ремонт, спасение файлов)"; p = 'HBCD_PE_x64.iso'; min = 1GB; need = $true },
+        @{ n = 'Memtest86+ (проверка памяти)'; p = 'mt86plus_*.iso|Memtest86plus.iso'; min = 1MB; need = $true },
+        @{ n = 'SystemRescue (TestDisk, GParted)'; p = 'systemrescue-*.iso'; min = 500MB; need = $true },
+        @{ n = 'Rescuezilla (клон на новый SSD)'; p = 'rescuezilla-*.iso'; min = 500MB; need = $true }
+    )
+    foreach ($it in $list) {
+        $pats = $it.p -split '\|'
+        $f = @($isoFiles | Where-Object { $nm = $_.Name; @($pats | Where-Object { $nm -like $_ }).Count } | Sort-Object Length -Descending)
+        $part = @($f | Where-Object { $_.Extension -eq '.part' })
+        $full = @($f | Where-Object { $_.Extension -eq '.iso' -and $_.Length -ge $it.min })
+        if ($full.Count) { $st = 'ok'; $info = ('{0:N1} ГБ' -f ($full[0].Length / 1GB)) }
+        else {
+            $part = @($isoFiles | Where-Object { $nm = $_.Name; $_.Extension -eq '.part' -and @($pats | Where-Object { $nm -like "$_.part" }).Count })
+            if ($part.Count -or $f.Count) { $st = 'part'; $info = 'недокачан' } elseif ($it.need) { $st = 'miss'; $info = 'нет' } else { $st = 'opt'; $info = 'нет (не обязательно)' }
+        }
+        $res += [pscustomobject]@{ name = $it.n; state = $st; info = $info }
+    }
+    $sdio = @(Get-ChildItem (Join-Path $m 'SDIO') -Filter 'SDIO_x64*.exe' -File -ErrorAction SilentlyContinue | Where-Object { $_.Length -ge 500KB })
+    if ($sdio.Count) { $res += [pscustomobject]@{ name = 'Драйверы: программа SDIO'; state = 'ok'; info = 'есть' } } else { $res += [pscustomobject]@{ name = 'Драйверы: программа SDIO'; state = 'miss'; info = 'нет' } }
+    $packs = @(Get-ChildItem (Join-Path $m 'SDIO\drivers') -Filter '*.7z' -File -ErrorAction SilentlyContinue)
+    if ($packs.Count) { $res += [pscustomobject]@{ name = 'Драйверы: паки для SDIO'; state = 'ok'; info = "$($packs.Count) шт." } } else { $res += [pscustomobject]@{ name = 'Драйверы: паки для SDIO'; state = 'opt'; info = 'нет (SDIO докачает у клиента)' } }
+    $want = @(); try { $want = @(Get-Content (Join-Path $m 'programs.txt') -Encoding UTF8 -ErrorAction Stop | ForEach-Object { ($_ -split '#')[0].Trim() } | Where-Object { $_ }) } catch {}
+    if ($want.Count) {
+        $have = @($want | Where-Object { @(Get-ChildItem (Join-Path (Join-Path $m 'Soft') $_) -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.exe', '.msi', '.msix', '.msixbundle', '.appx', '.appxbundle' -and $_.Length -gt 0 }).Count })
+        $st = 'ok'; if ($have.Count -lt $want.Count) { $st = 'opt' }
+        $res += [pscustomobject]@{ name = 'Программы без интернета'; state = $st; info = "$($have.Count) из $($want.Count)" }
+    }
+    return ,$res
+}
+function Stick-Quick {
+    $items = @(Stick-Items); if (-not $items.Count) { return }
+    $bad = @($items | Where-Object { $_.state -in 'miss', 'part' })
+    if ($env:MK_GUI -eq '1') {
+        if ($bad.Count) { Stick-Status 'warn' ("Флешка: не хватает {0}" -f $bad.Count) } else { Stick-Status 'ok' 'Флешка: всё на месте' }
+    }
+    if ($bad.Count) { Bad ('На флешке не хватает: ' + (($bad | ForEach-Object { ($_.name -replace ' \(.*$', '') }) -join ', ') + '. Пункт 9 — докачать.') }
+}
+function Check-Stick {
+    Banner 'Флешка: всё ли скачано'
+    $root = Stick-Root
+    if (-not $root) { Bad 'Запусти программу с флешки — тогда проверю, что на ней есть.'; Pause-Key; return }
+    Say "Смотрю флешку $root"
+    $items = @(Stick-Items)
+    foreach ($it in $items) {
+        switch ($it.state) {
+            'ok'   { Good "$($it.name) — $($it.info)" }
+            'opt'  { Info "$($it.name) — $($it.info)" }
+            default { Bad "$($it.name) — $($it.info)" }
+        }
+    }
+    try { $vol = Get-Volume -DriveLetter $root[0] -ErrorAction Stop; if ($vol.FileSystem -eq 'FAT32') { Bad 'Флешка в FAT32: образ Windows больше 4 ГБ на неё не влезет. Нужна флешка с Ventoy (СОБРАТЬ_ФЛЕШКУ).' }; Info ('Свободно на флешке: {0:N1} ГБ' -f ($vol.SizeRemaining / 1GB)) } catch {}
+    $bad = @($items | Where-Object { $_.state -in 'miss', 'part' })
+    if ($env:MK_GUI -eq '1') { if ($bad.Count) { Stick-Status 'warn' ("Флешка: не хватает {0}" -f $bad.Count) } else { Stick-Status 'ok' 'Флешка: всё на месте' } }
+    if (-not $bad.Count) { Good 'Всё нужное на флешке есть.'; Pause-Key; return }
+    $bs = Join-Path $PSScriptRoot 'Build-Stick.ps1'
+    if (-not (Test-Path $bs)) { Bad 'Нет файла Build-Stick.ps1 — докачать не получится.'; Pause-Key; return }
+    if (Ask 'Докачать недостающее? Нужен интернет. Флешка не стирается, твои файлы не трогаю.') {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $bs -Target $root
+        Check-Stick; return
+    }
+    Pause-Key
+}
 function Hardware-Info {
     Banner 'Что внутри ПК'
     Info 'Смотрю, ничего не меняю...'
@@ -1991,7 +2068,7 @@ function Tidy-Stick {
         }
     }
     $rootCmd = Join-Path $root 'ПРОВЕРИТЬ_ПК.cmd'
-    $cmdText = "@echo off`r`nrem Fleshka mastera: check this PC and show what to fix`r`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%~dp0MASTER\Uskorit-Perenesti.ps1`" -Check`r`n"
+    $cmdText = "@echo off`r`nrem Fleshka mastera: check this PC and show what to fix`r`nif exist `"%~dp0MASTER\Master.exe`" start `"`" `"%~dp0MASTER\Master.exe`" && exit /b`r`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%~dp0MASTER\Uskorit-Perenesti.ps1`" -Check`r`n"
     if (-not (Test-Path $rootCmd) -or ((Get-Content $rootCmd -Raw) -ne $cmdText)) { [IO.File]::WriteAllText("$rootCmd.new", $cmdText, [Text.Encoding]::ASCII); if ((Get-Item "$rootCmd.new").Length -gt 0) { Move-Item "$rootCmd.new" $rootCmd -Force } else { Remove-Item "$rootCmd.new" -Force -ErrorAction SilentlyContinue } }
     # 2. Старые копии программы в других папках
     $copies = Get-ChildItem $root -Recurse -Filter 'Uskorit-Perenesti.ps1' -File -ErrorAction SilentlyContinue |
@@ -2038,7 +2115,7 @@ function Tidy-Stick {
 # ---- Самообновление: новый fleshka-mastera.zip в «Загрузках» или на Рабочем столе сам ставится на флешку ----
 function VerNum([string]$v) { if ($v -match '^(\d{4})-(\d{2})-(\d{2})\.(\d+)$') { return [int64]("$($Matches[1])$($Matches[2])$($Matches[3])") * 1000 + [int]$Matches[4] }; return 0 }
 function Self-Update {
-    if ($Zamer -or $PSScriptRoot -like "$kitDir*") { return }
+    if ($Zamer -or $PSScriptRoot -like "$kitDir*" -or $env:MK_GUI -eq '1') { return }
     $kit = Split-Path $PSScriptRoot -Parent
     if (-not (Test-Path (Join-Path $kit 'ПРОВЕРИТЬ_ПК.cmd'))) { return }
     $dirs = @("$env:USERPROFILE\Downloads", [Environment]::GetFolderPath('Desktop'))
@@ -2092,10 +2169,12 @@ function Self-Update {
     if (Test-Path "$env:SystemRoot\System32\conhost.exe") { Start-Process "$env:SystemRoot\System32\conhost.exe" -ArgumentList ("powershell.exe " + $arg) } else { Start-Process powershell.exe -ArgumentList $arg }
     exit
 }
+if ($env:MK_GUI -eq '1') { . (Join-Path $PSScriptRoot 'Gui-Mode.ps1') }
 if ($Zamer) { Show-Zamer; Finish-Run; exit }
 try { Self-Update } catch {}
 try { Tidy-Stick } catch { Bad 'Порядок на флешке навести не получилось, это не мешает работе.' }
 try { Fix-Desktop -Quiet } catch {}
+try { Stick-Quick } catch {}
 if ($Check) { Check-PC }
 while ($true) {
     Banner "версия $KitVersion"
@@ -2104,6 +2183,7 @@ while ($true) {
     Item '6' 'Замер: было / стало' 'White' 'насколько стал быстрее'
     Item '7' 'Что внутри ПК' 'White' 'память, плата, диски, батарея — без CPU-Z'
     Item '8' 'Мигает экран' 'White' 'сам найдёт причину и уберёт'
+    Item '9' 'Флешка: всё ли скачано' 'White' 'проверит и докачает'
     Section 'Ещё'
     Item '2' 'Апгрейд: что докупить' 'White' 'цены Hotline и OLX'
     Item '3' 'Диски' 'White' 'порядок, перенос, буквы, размер'
@@ -2122,6 +2202,7 @@ while ($true) {
         '6' { Show-Zamer }
         '7' { Hardware-Info }
         '8' { $ek = Join-Path $PSScriptRoot 'Ekran-Migaet.ps1'; if (Test-Path $ek) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ek } else { Bad 'Нет файла Ekran-Migaet.ps1 рядом с программой.'; Pause-Key } }
+        '9' { Check-Stick }
         '0' { Finish-Run; exit }
     }
 }
