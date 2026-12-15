@@ -5,7 +5,7 @@
 # Отчётов и журналов на ПК клиента не оставляем.
 
 param([switch]$Undo, [switch]$After)
-$EkranVersion = '2026-12-15.5'
+$EkranVersion = '2026-12-15.6'
 $ErrorActionPreference = 'Continue'
 
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -58,7 +58,7 @@ function Wrap([string]$t, [int]$ind) {
         if (($line.Length + $word.Length + 1) -gt $w -and $line) { $out += $line; $line = $word } else { if ($line) { $line += ' ' + $word } else { $line = $word } }
     }
     if ($line -or -not $out.Count) { $out += $line }
-    return $out
+    return ,$out   # запятая: иначе одна строка распадается на буквы
 }
 function Head([string]$t) {
     Clear-Host; $w = UiW
@@ -488,6 +488,7 @@ if (@(Load-Undo | Where-Object { $_.type -eq 'ekran' }).Count) {
 }
 
 Say 'Смотрю компьютер, видеокарту и драйвер'
+Info 'Подожди, это до минуты...'
 $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue
 $bios = Get-CimInstance Win32_BIOS -ErrorAction SilentlyContinue
 $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
