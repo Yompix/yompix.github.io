@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer)
-$KitVersion = '2026-12-14.22'
+$KitVersion = '2026-12-15.1'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -212,7 +212,9 @@ function SizeGB([string]$path) {
     if (-not $s) { $s = 0 }
     return [math]::Round($s / 1GB, 2)
 }
-function Load-Undo { if (Test-Path $undoFile) { return @(Get-Content $undoFile -Raw | ConvertFrom-Json) } else { return @() } }
+# Windows PowerShell 5.1 отдаёт массив из ConvertFrom-Json одним куском — раскладываем по одному (и чиним вложенность прошлых версий)
+function Flat($x) { if ($null -eq $x) { return }; if ($x -is [array]) { foreach ($y in $x) { Flat $y } } else { $x } }
+function Load-Undo { if (Test-Path $undoFile) { try { $j = Get-Content $undoFile -Raw -Encoding UTF8 | ConvertFrom-Json; return @(Flat $j) } catch {} }; return @() }
 function Save-Undo($list) { ConvertTo-Json -InputObject @($list) -Depth 4 | Set-Content -Path $undoFile -Encoding UTF8 }
 function Add-Undo($entry) { $l = @(Load-Undo) + $entry; Save-Undo $l }
 
@@ -554,6 +556,7 @@ function Undo-Menu {
         elseif ($e.type -eq 'letter') { Info ("{0}) Буква диска {1}: → {2}: , {3}" -f ($i + 1), $e.old, $e.new, $e.when) }
         elseif ($e.type -eq 'pagefile') { Info ("{0}) Файл подкачки (было: автоматически = {1}), {2}" -f ($i + 1), $e.old, $e.when) }
         elseif ($e.type -eq 'service') { Info ("{0}) Служба {1} (было {2}), {3}" -f ($i + 1), $e.name, $e.old, $e.when) }
+        elseif ($e.type -eq 'ekran') { Info ("{0}) Экран: настройки против мигания, {1}" -f ($i + 1), $e.when) }
         else { Info ("{0}) Перенос: {1} → {2}, {3}" -f ($i + 1), $e.src, $e.dst, $e.when) }
     }
     $n = Read-Host 'Номер (Enter — выход)'
@@ -632,6 +635,11 @@ function Undo-Menu {
     if ($e.type -eq 'service') {
         if (Ask "Вернуть службу $($e.name) как было?") { Set-Service -Name $e.name -StartupType $e.old -ErrorAction SilentlyContinue; Good 'вернул'; $list = @($list | Where-Object { $_ -ne $e }); Save-Undo $list }
         Pause-Key; return
+    }
+    if ($e.type -eq 'ekran') {
+        $ek = Join-Path $PSScriptRoot 'Ekran-Migaet.ps1'
+        if (Test-Path $ek) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ek -Undo } else { Bad 'Нет файла Ekran-Migaet.ps1 рядом с программой.'; Pause-Key }
+        return
     }
     if ($e.type -eq 'power') {
         if (Ask 'Вернуть прежнюю схему питания?') { powercfg /setactive $e.old; Good 'вернул'; $list = @($list | Where-Object { $_ -ne $e }); Save-Undo $list }
@@ -1966,7 +1974,7 @@ function Tidy-Stick {
         Where-Object { $_.DirectoryName -ne $mainDir -and $_.FullName -notlike "$old*" -and $_.FullName -ne $me }
     foreach ($c in $copies) {
         $top = $c.Directory; if ($top.Name -eq 'MASTER') { $top = $top.Parent }
-        $kitNames = 'MASTER', 'FLESHKA', 'ventoy', 'ISO', 'ПРОВЕРИТЬ_ПК.cmd', 'ПРОЧТИ.txt', 'Инструкция.txt', 'Build-Stick.ps1', 'СОБРАТЬ_ФЛЕШКУ.cmd'
+        $kitNames = 'MASTER', 'FLESHKA', 'ventoy', 'ISO', 'ПРОВЕРИТЬ_ПК.cmd', 'ПРОЧТИ.txt', 'Инструкция.txt', 'Build-Stick.ps1', 'СОБРАТЬ_ФЛЕШКУ.cmd', 'ЭКРАН_МИГАЕТ.cmd'
         $foreign = @(Get-ChildItem $top.FullName -Force -ErrorAction SilentlyContinue | Where-Object { $kitNames -notcontains $_.Name })
         if ($top.FullName.TrimEnd('\') -eq $drv -or $foreign.Count) {
             Park $c.FullName   # рядом есть чужие файлы — переношу только старую программу
@@ -2071,6 +2079,7 @@ while ($true) {
     Item '1' 'ПРОВЕРИТЬ И УСКОРИТЬ ПК' 'Green' 'всё сам, ты только жмёшь Enter'
     Item '6' 'Замер: было / стало' 'White' 'насколько стал быстрее'
     Item '7' 'Что внутри ПК' 'White' 'память, плата, диски, батарея — без CPU-Z'
+    Item '8' 'Мигает экран' 'White' 'сам найдёт причину и уберёт'
     Section 'Ещё'
     Item '2' 'Апгрейд: что докупить' 'White' 'цены Hotline и OLX'
     Item '3' 'Диски' 'White' 'порядок, перенос, буквы, размер'
@@ -2088,6 +2097,7 @@ while ($true) {
         '5' { Undo-Menu }
         '6' { Show-Zamer }
         '7' { Hardware-Info }
+        '8' { $ek = Join-Path $PSScriptRoot 'Ekran-Migaet.ps1'; if (Test-Path $ek) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ek } else { Bad 'Нет файла Ekran-Migaet.ps1 рядом с программой.'; Pause-Key } }
         '0' { Finish-Run; exit }
     }
 }
