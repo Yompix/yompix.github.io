@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer)
-$KitVersion = '2026-12-15.1'
+$KitVersion = '2026-12-15.2'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -225,10 +225,21 @@ function Make-RestorePoint {
     $srk = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'
     $oldFreq = $null; try { $oldFreq = (Get-ItemProperty $srk -Name SystemRestorePointCreationFrequency -ErrorAction Stop).SystemRestorePointCreationFrequency } catch {}
     $err = ''
+    # Свежая точка (меньше часа) уже есть — например, от прошлого запуска? Повторно не делаем.
+    $fr = $null; try { $fr = Get-ComputerRestorePoint -ErrorAction Stop | Sort-Object SequenceNumber | Select-Object -Last 1 } catch {}
+    $frT = $null; if ($fr) { try { $frT = [Management.ManagementDateTimeConverter]::ToDateTime($fr.CreationTime) } catch {} }
+    if ($frT -and $frT -gt (Get-Date).AddMinutes(-60)) { Good ("свежая точка восстановления уже есть ({0:HH:mm})" -f $frT); $script:restoreDone = $true; return $true }
     try {
         Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction Stop
         Set-ItemProperty $srk -Name SystemRestorePointCreationFrequency -Value 0 -Type DWord -ErrorAction SilentlyContinue
-        Checkpoint-Computer -Description 'Флешка мастера: перед изменениями' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop -WarningAction SilentlyContinue
+        # В фоне и не дольше 4 минут: на старых дисках Windows может «висеть на 99%» очень долго
+        $job = Start-Job -ScriptBlock { Checkpoint-Computer -Description 'Флешка мастера: перед изменениями' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop -WarningAction SilentlyContinue }
+        $end = (Get-Date).AddMinutes(4)
+        while ($job.State -eq 'Running' -and (Get-Date) -lt $end) { Write-Host ("`r       создаю, жди (не дольше {0} сек)  " -f [int]($end - (Get-Date)).TotalSeconds) -ForegroundColor DarkGray -NoNewline; Start-Sleep -Seconds 2 }
+        Write-Host ''
+        if ($job.State -eq 'Running') { $err = 'Windows делает точку слишком долго (больше 4 минут).'; Stop-Job $job -ErrorAction SilentlyContinue }
+        elseif ($job.State -eq 'Failed') { try { $err = "$($job.ChildJobs[0].JobStateInfo.Reason.Message)" } catch {} }
+        Remove-Job $job -Force -ErrorAction SilentlyContinue
     } catch { $err = $_.Exception.Message }
     if ($null -eq $oldFreq) { Remove-ItemProperty $srk -Name SystemRestorePointCreationFrequency -ErrorAction SilentlyContinue } else { Set-ItemProperty $srk -Name SystemRestorePointCreationFrequency -Value $oldFreq -Type DWord -ErrorAction SilentlyContinue }
     # Проверяем, что точка правда есть (сделана за последние 30 минут)
