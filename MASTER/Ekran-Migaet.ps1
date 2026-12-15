@@ -5,7 +5,7 @@
 # Отчётов и журналов на ПК клиента не оставляем.
 
 param([switch]$Undo, [switch]$After)
-$EkranVersion = '2026-12-15.2'
+$EkranVersion = '2026-12-15.3'
 $ErrorActionPreference = 'Continue'
 
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -21,6 +21,34 @@ if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
 
 # ------------------------- Вид -------------------------
 try { $Host.UI.RawUI.WindowTitle = "Флешка мастера — мигает экран ($EkranVersion)" } catch {}
+function Set-Font {
+    # Шрифт с русскими буквами. На старых ПК консоль бывает в точечном шрифте «Terminal» — в нём русский текст пропадает.
+    $size = 20
+    try { $vres = [int]((Get-CimInstance Win32_VideoController | Measure-Object CurrentVerticalResolution -Maximum).Maximum); if ($vres -ge 1000) { $size = 24 } elseif ($vres -gt 0 -and $vres -lt 800) { $size = 16 } } catch {}
+    try {
+        if (-not ('MKFont.Con' -as [type])) {
+            Add-Type -Namespace MKFont -Name Con -MemberDefinition @"
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+public struct FONTX { public int cbSize; public int nFont; public short X; public short Y; public int Family; public int Weight; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Face; }
+[DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr GetStdHandle(int h);
+[DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] public static extern bool SetCurrentConsoleFontEx(IntPtr h, bool max, ref FONTX f);
+[DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] public static extern bool GetCurrentConsoleFontEx(IntPtr h, bool max, ref FONTX f);
+"@
+        }
+        $h = [MKFont.Con]::GetStdHandle(-11)
+        foreach ($face in @('Consolas', 'Lucida Console')) {
+            $f = New-Object MKFont.Con+FONTX
+            $f.cbSize = [Runtime.InteropServices.Marshal]::SizeOf($f); $f.X = 0; $f.Y = $size; $f.Family = 54; $f.Weight = 400; $f.Face = $face
+            [MKFont.Con]::SetCurrentConsoleFontEx($h, $false, [ref]$f) | Out-Null
+            $g = New-Object MKFont.Con+FONTX; $g.cbSize = $f.cbSize
+            if ([MKFont.Con]::GetCurrentConsoleFontEx($h, $false, [ref]$g) -and $g.Face -eq $face) { return $true }
+        }
+    } catch {}
+    # Шрифт не сменился — включаю русскую кодовую страницу 866, её точечный шрифт тоже показывает кириллицу
+    try { [Console]::OutputEncoding = [Text.Encoding]::GetEncoding(866) } catch {}
+    return $false
+}
+Set-Font | Out-Null
 try { $Host.UI.RawUI.BackgroundColor = 'Black'; $Host.UI.RawUI.ForegroundColor = 'Gray' } catch {}
 function UiW { $w = 72; try { $w = [math]::Max(44, [math]::Min(90, $Host.UI.RawUI.WindowSize.Width - 8)) } catch {}; return $w }
 function Wrap([string]$t, [int]$ind) {
