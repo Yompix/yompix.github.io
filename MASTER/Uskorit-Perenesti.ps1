@@ -3,8 +3,8 @@
 # журналов на ПК нет (данные для «вернуть как было» — на флешке), оригиналы не удаляются,
 # пока ты сам не проверишь и не скажешь удалить.
 
-param([switch]$Check, [switch]$Zamer)
-$KitVersion = '2026-12-15.7'
+param([switch]$Check, [switch]$Zamer, [string]$Action = '')
+$KitVersion = '2026-12-15.8'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -1158,20 +1158,28 @@ function Check-PC {
     $up = (Get-Date) - $os.LastBootUpTime
     if ($up.TotalDays -gt 7) { Rep 1 ("Без перезагрузки {0:N0} дней." -f $up.TotalDays) }
 
-    Progress 15 15 'Готово'
+    Progress 15 15 'Проверка закончена'
     # ---- Отчёт ----
     $names = @{ 3 = 'КРИТИЧНО'; 2 = 'ВАЖНО'; 1 = 'СОВЕТ'; 0 = 'OK' }
     $colors = @{ 3 = 'Red'; 2 = 'Yellow'; 1 = 'Cyan'; 0 = 'Green' }
     $lines = New-Object System.Collections.Generic.List[string]
     $lines.Add("ПРОВЕРКА ПК $(Get-Date -Format 'dd.MM.yyyy HH:mm')  ($env:COMPUTERNAME)")
-    Write-Host ''; Write-Host '========== РЕЗУЛЬТАТ ==========' -ForegroundColor White
+    if ($env:MK_GUI -eq '1') { Section 'Что нашёл' } else { Write-Host ''; Write-Host '========== РЕЗУЛЬТАТ ==========' -ForegroundColor White }
     foreach ($r in ($found | Sort-Object L -Descending)) {
+        if ($env:MK_GUI -eq '1') { MkSend 'RESULT' @("$($r.L)", $r.T); $lines.Add(("[{0}] {1}" -f $names[$r.L], $r.T)); continue }
         $ls = Wrap ("[{0}] {1}" -f $names[$r.L], $r.T) 3; Write-Host ('  ' + $ls[0]) -ForegroundColor $colors[$r.L]; foreach ($x in ($ls | Select-Object -Skip 1)) { Write-Host ('     ' + $x) -ForegroundColor $colors[$r.L] }
         $lines.Add(("[{0}] {1}" -f $names[$r.L], $r.T))
     }
     RepAdd 'Проверка ПК' @($lines | Select-Object -Skip 1)
     Upgrade-PC -Short
 
+    if ($env:MK_GUI -eq '1') {
+        # окно: список с галочками, всё отмечено — сними, что не надо
+        Section 'Что исправлю'
+        for ($i = 0; $i -lt $fixes.Count; $i++) { $f = $fixes[$i]; if ($f.Id -eq 'light') { continue }; $note = ''; if ($f.Id -eq 'sysfiles') { $note = '15-30 минут' }; MkSend 'FIX' @("$($i + 1)", $f.T, $note) }
+        $ans = Checklist 'Сними галочки с ненужного. Перед изменениями сделаю точку восстановления.'
+        if ($ans -eq '0' -or -not $ans) { return }
+    } else {
     Write-Host ''; Write-Host '========== УСКОРЕНИЕ ==========' -ForegroundColor White
     Info 'Что сделаю:'
     foreach ($f in ($fixes | Where-Object { $_.Id -ne 'light' })) { $note = ''; if ($f.Id -eq 'sysfiles') { $note = ' (15-30 минут)' }; Info ("  - {0}{1}" -f $f.T, $note) }
@@ -1182,6 +1190,7 @@ function Check-PC {
     $ans = (Read-Host 'Выбор').Trim()
     if ($ans -eq '0') { Finish-Run; exit }
     if ($ans -imatch '^(м|m|v)$') { return }
+    }
     $sel = @()
     if (-not $ans -or $ans -imatch '^(все|всі|all|д|да)$') { $sel = @($fixes | Where-Object { $_.Id -ne 'light' }) } else { foreach ($n in ($ans -split '[,\s]+' | Where-Object { $_ -match '^\d+$' })) { if ([int]$n -ge 1 -and [int]$n -le $fixes.Count) { $sel += $fixes[[int]$n - 1] } } }
     if (-not $sel.Count) { return }
@@ -2243,11 +2252,28 @@ function Self-Update {
 }
 if ($env:MK_GUI -eq '1') { . (Join-Path $PSScriptRoot 'Gui-Mode.ps1') }
 if ($Zamer) { Show-Zamer; Finish-Run; exit }
-try { Self-Update } catch {}
+if ($Action -and $Action -ne 'init') {
+    # окно программы само показывает главный экран и меню; здесь — только одно выбранное действие
+    switch ($Action) {
+        'check'   { Check-PC }
+        'zamer'   { Show-Zamer }
+        'hw'      { Hardware-Info }
+        'ekran'   { $ek = Join-Path $PSScriptRoot 'Ekran-Migaet.ps1'; if (Test-Path $ek) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ek } }
+        'stick'   { Check-Stick }
+        'upgrade' { Upgrade-PC }
+        'disks'   { Disk-Menu }
+        'light'   { $lt = Join-Path $PSScriptRoot 'Light-Tweaks.ps1'; if (Test-Path $lt) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lt } }
+        'undo'    { Undo-Menu }
+        'install' { $ia = Join-Path $PSScriptRoot 'Install-All.ps1'; if (Test-Path $ia) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ia } }
+    }
+    Finish-Run; exit
+}
+if ($Action -ne 'init') { try { Self-Update } catch {} }
 try { Tidy-Stick } catch { Bad 'Порядок на флешке навести не получилось, это не мешает работе.' }
 try { Fix-Desktop -Quiet } catch {}
 try { Move-OldData } catch {}
 try { Stick-Quick } catch {}
+if ($Action -eq 'init') { exit }
 if ($Check -and $env:MK_GUI -ne '1') { Check-PC }
 while ($true) {
     Banner "версия $KitVersion"

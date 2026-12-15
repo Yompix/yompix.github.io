@@ -64,6 +64,7 @@ function Head([string]$t) { MkSend 'CLEAR' @(); MkSend 'BANNER' @($t, '') }
 function Section([string]$t) { MkSend 'SECTION' @($t) }
 function Progress([int]$v, [int]$max, [string]$t) { MkSend 'PROGRESS' @("$v", "$max", $t) }
 function Item([string]$k, [string]$t, [string]$c = 'White', [string]$hint = '') { MkSend 'ITEM' @($k, $t, $c, $hint) }
+function Checklist([string]$q) { MkSend 'CHECKLIST' @($q); return (MkRead) }
 function Choose([string]$q = 'Выбери цифру') { MkSend 'CHOOSE' @($q); return (MkRead) }
 function Say([string]$t)  { MkSend 'SAY' @($t) }
 function Info([string]$t) { MkSend 'INFO' @($t.Trim()) }
@@ -74,7 +75,7 @@ function Ask([string]$q)  { MkSend 'ASK' @($q.Trim()); return ((MkRead) -match '
 function Ask3([string]$q) { MkSend 'ASK3' @($q.Trim()); $a = MkRead; if ($a -eq '1') { return 'yes' }; if ($a -eq '2') { return 'no' }; return 'unk' }
 function Ask-Timed([string]$q, [int]$sec) { MkSend 'ASKT' @($q.Trim(), "$sec"); return ((MkRead -Soft) -match '^(д|Д)') }
 function Pause-Key {
-    $lbl = 'Дальше'; if ($PSCommandPath -like '*Uskorit-Perenesti.ps1') { $lbl = 'В меню' }
+    $lbl = 'Готово'
     MkSend 'PAUSE' @($lbl); MkRead | Out-Null
 }
 function Stick-Status([string]$state, [string]$text) { MkSend 'STICK' @($state, $text) }
