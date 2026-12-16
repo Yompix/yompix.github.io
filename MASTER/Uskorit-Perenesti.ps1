@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer, [string]$Action = '')
-$KitVersion = '2026-12-16.3'
+$KitVersion = '2026-12-16.4'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -217,6 +217,7 @@ function Send-Report {
     if (-not $script:Rep.Count -and -not $done.Count) { return }
     Write-Host ''
     if (-not (Ask 'Отправить отчёт мастеру? (без личных файлов клиента)')) { return }
+    Say 'Отправляю отчёт (до минуты)'
     $txt = New-Object System.Collections.Generic.List[string]
     $txt.Add("Tunevo $KitVersion, отчёт от $(Get-Date -Format 'dd.MM.yyyy HH:mm')")
     foreach ($l in $script:Rep) { $txt.Add((Clean $l)) }

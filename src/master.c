@@ -119,7 +119,7 @@ typedef struct { int type; wchar_t *a, *b, *c; COLORREF col; int flag; Seg *seg;
 static Block *blk; static int nblk, cblk;
 static int openText = -1, liveRaw = -1, progIdx = -1;
 static RECT *grp; static int ngrp, cgrp;          // карточки, в которые собраны строки текста
-static int progV, progM; static wchar_t progLabel[256], updNote[160];
+static int progV, progM; static wchar_t progLabel[256], updNote[160], busyLabel[256];   // busyLabel — что программа делает сейчас (последний заголовок)
 static int relayPending, startMode, haveIcons;
 // ---- своё окно: меню слева и главный экран рисует сама программа ----
 static int screen = 1, sideW, hoverNav = -1, activeNav = -1, initRunning, pendingNav = -1, hoverHot = -1;
@@ -171,7 +171,7 @@ static Block *addBlock(int type) {
     Block *b = &blk[nblk++]; memset(b, 0, sizeof(*b)); b->type = type; return b;
 }
 static void freeBlock(Block *b) { free(b->a); free(b->b); free(b->c); for (int i = 0; i < b->nseg; i++) free(b->seg[i].t); free(b->seg); }
-static void clearAll(void) { for (int i = 0; i < nblk; i++) freeBlock(&blk[i]); nblk = 0; openText = liveRaw = progIdx = -1; progM = 0; scrollY = 0; }
+static void clearAll(void) { busyLabel[0] = 0; for (int i = 0; i < nblk; i++) freeBlock(&blk[i]); nblk = 0; openText = liveRaw = progIdx = -1; progM = 0; scrollY = 0; }
 static void addSeg(Block *b, const wchar_t *t, COLORREF fg, COLORREF bg, int hasBg) {
     if (!*t) return;
     if (b->nseg == b->cseg) { b->cseg = b->cseg ? b->cseg * 2 : 4; b->seg = realloc(b->seg, b->cseg * sizeof(Seg)); }
@@ -265,7 +265,7 @@ static void handleProto(wchar_t *line) {
     if (!wcscmp(k, L"CLEAR")) clearAll();
     else if (!wcscmp(k, L"BANNER")) { lstrcpynW(subTitle, F(1), 512); if (*F(2)) lstrcpynW(pcLine, F(2), 512); }
     else if (!wcscmp(k, L"STICK")) { stickState = !wcscmp(F(1), L"ok") ? 1 : 2; lstrcpynW(stickText, F(2), 256); }
-    else if (!wcscmp(k, L"SECTION")) { Block *b = addBlock(T_SECTION); b->a = wdup(F(1)); }
+    else if (!wcscmp(k, L"SECTION")) { Block *b = addBlock(T_SECTION); b->a = wdup(F(1)); lstrcpynW(busyLabel, F(1), 256); }
     else if (!wcscmp(k, L"ITEM")) { Block *b = addBlock(T_ITEM); b->a = wdup(F(1)); b->b = wdup(F(2)); b->c = wdup(F(4)); b->flag = !wcscmp(F(3), L"Green") ? 1 : !wcscmp(F(3), L"DarkGray") ? 2 : 0; }
     else if (!wcscmp(k, L"PROGRESS")) {
         int v = _wtoi(F(1)), mx = _wtoi(F(2)); if (mx <= 0) mx = 1; if (v > mx) v = mx;
@@ -275,7 +275,7 @@ static void handleProto(wchar_t *line) {
         progV = v; progM = v < mx ? mx : 0; lstrcpynW(progLabel, F(3), 256);
         if (v >= mx) progIdx = -1;
     }
-    else if (!wcscmp(k, L"SAY")) { Block *b = addBlock(T_SAY); b->a = wdup(F(1)); }
+    else if (!wcscmp(k, L"SAY")) { Block *b = addBlock(T_SAY); b->a = wdup(F(1)); lstrcpynW(busyLabel, F(1), 256); }
     else if (!wcscmp(k, L"INFO")) {
         Block *b = addBlock(T_INFO); b->a = wdup(F(1));
         const wchar_t *c = wcsstr(b->a, L": ");   // «Память: 8 ГБ» — показываю строкой таблицы
@@ -302,7 +302,7 @@ static void handleProto(wchar_t *line) {
         else if (!wcscmp(k, L"CHECKLIST")) { m = M_CHECK; nbtn = 0; addBtn(L"Сделать отмеченное", "", 1); addBtn(L"Ничего не менять", "0", 0); }
         if (m < 0) return;
         mode = m;
-        if (m == M_CHOOSE) lstrcpynW(prompt, L"Выбери, что сделать", 2048); else if (m == M_PAUSE) lstrcpynW(prompt, F(2), 2048); else lstrcpynW(prompt, F(1), 2048);
+        if (m == M_CHOOSE) lstrcpynW(prompt, L"Выбери, что сделать", 2048); else if (m == M_PAUSE) lstrcpynW(prompt, *F(2) ? F(2) : L"Готово. Можно посмотреть результат выше.", 2048); else lstrcpynW(prompt, F(1), 2048);
         if (closeAsked) {
             if (m == M_ASKT) { sendReply("н"); setBusy(); return; }   // сначала вернуть экран как было
             CloseHandle(hInW); hInW = NULL; DestroyWindow(hwnd); return;
@@ -577,7 +577,7 @@ static void drawBlocks(HDC dc) {
 static void drawHeader(HDC dc) {
     RECT h = { sideW, 0, W, headH }; fillR(dc, h, C_BG);
     int pad = S(28), x = sideW + pad, pillW = 0;
-    if (stickState && screen == 1) {   // флешка — маленькая метка справа (на главной это уже в подсказках)
+    if (stickState && screen == 1 && activeNav >= 0 && activeNav < NNAV && nav[activeNav].action && !wcscmp(nav[activeNav].action, L"stick")) {   // состояние флешки — только на странице «Флешка»
         SIZE sz; SelectObject(dc, fSmall); GetTextExtentPoint32W(dc, stickText, lstrlenW(stickText), &sz);
         int maxW = (W - sideW) / 3; pillW = sz.cx + S(40); if (pillW > maxW) pillW = maxW;
         RECT pr = { W - pad - pillW, S(30), W - pad, S(30) + S(30) };
@@ -602,7 +602,11 @@ static void drawBar(HDC dc) {
     if (mode == M_BUSY) {
         int mid = sideW + (W - sideW) * 55 / 100;
         wchar_t s[320];
-        if (progM > 0) wsprintfW(s, L"%s  \x00B7  %d из %d", progLabel, progV, progM); else lstrcpyW(s, engineAlive ? L"Работаю\x2026" : L"Открываю\x2026");
+        if (progM > 0) wsprintfW(s, L"%s  \x00B7  %d из %d", progLabel, progV, progM);
+        else if (initRunning && pendingNav >= 0) wsprintfW(s, L"Навожу порядок на флешке, потом открою «%s»\x2026", pendingNav ? nav[pendingNav].label : L"Проверка ПК");
+        else if (!engineAlive) lstrcpyW(s, L"Открываю\x2026");
+        else if (*busyLabel) { lstrcpynW(s, busyLabel, 300); int n = lstrlenW(s); while (n && (s[n - 1] == L'.' || s[n - 1] == L':' || s[n - 1] == L' ' || s[n - 1] == 0x2026)) s[--n] = 0; lstrcatW(s, L"\x2026"); }
+        else lstrcpyW(s, L"Работаю\x2026");
         RECT tr = { pad, top, mid - S(20), H }; drawText(dc, fBold, C_TEXT, s, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
         RECT tk = { mid, top + barH / 2 - S(2), W - S(28), top + barH / 2 + S(2) }; fillRound(dc, tk, S(2), C_LINE);
         if (progM > 0) { RECT fl = tk; fl.right = tk.left + (int)((long long)(tk.right - tk.left) * progV / progM); if (fl.right > fl.left + S(4)) fillRound(dc, fl, S(2), C_ACC); }
