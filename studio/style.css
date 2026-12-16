@@ -954,3 +954,12 @@ a[href="#social"][data-n]:not([data-n=""])::after { content: attr(data-n); posit
   .sx-tabs button { padding: 9px 10px; font-size: 18px; }
   .sx-person { flex-wrap: wrap; } .sx-msgs { height: 55vh; }
 }
+/* 16 дек: администратор в «Друзьях» */
+.sx-adm{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;background:#f5c542;color:#1a1408;font-size:11px;font-weight:700;vertical-align:middle;white-space:nowrap}
+.sx-rep{padding:12px;margin:10px 0}
+.sx-rep header{font-size:13px;opacity:.85;margin-bottom:6px}
+.sx-rep blockquote{margin:8px 0;padding:8px 10px;border-left:3px solid #f5c542;background:rgba(255,255,255,.05);white-space:pre-wrap;word-break:break-word}
+.sx-rep .sx-row{gap:6px;margin-top:8px}
+.sx-rep .btn{font-size:12px;padding:6px 10px}
+.sx-modrow{margin-top:8px;gap:6px;align-items:center}
+.sx-admw{display:block;margin:14px auto 0}

@@ -28,7 +28,8 @@
     return new Date(ts).toLocaleDateString(L);
   };
   const ava = (u) => Y.avatar(u.seed || u.id, u.sup, u.eq);
-  const nick = (u) => esc((u && u.nick) || '—');
+  const nick = (u) => esc((u && u.nick) || '—') + (u && u.admin ? ' <span class="sx-adm" title="' + esc(t('adm_tip')) + '">★ ' + esc(t('adm_badge')) + '</span>' : '');   // значок ставит сервер, ником не подделать
+  const isAdm = () => !!(S.me && S.me.admin);
   const ready = () => { const a = Y.acct(); return !!(a && ek && ek.acc === a.id && S.me && S.me.pk === ek.pk && S.me.me && S.me.me.nick); };
 
   // ---------- вход ----------
@@ -58,6 +59,7 @@
     try { const pk = await C.pkOf(r.jwk); ek = { acc: r.id, jwk: r.jwk, pk, old: [] }; } catch (e) { S.err = t('sx_code_bad'); return draw(); }
     const j = await Y.api('me', 'GET', null, { id: r.id, key: r.key }).catch(() => ({}));
     if (!j || !j.ok) { S.err = t('sx_code_bad'); return draw(); }
+    if (j.data && typeof j.data === 'object') { Object.keys(j.data).forEach((k) => { Y.me[k] = j.data[k]; }); Y.save(); }   // профиль с сервера, чтобы новое устройство не затёрло его пустым
     saveEk(); Y.setAcct({ id: r.id, key: r.key }); location.reload();
   }
   async function loadMe() {
@@ -140,6 +142,7 @@
     document.querySelectorAll('a[href="#social"]').forEach((a) => { a.dataset.n = n > 0 ? (n > 99 ? '99+' : String(n)) : ''; });
     const m = $('[data-tab="msgs"] i'), f = $('[data-tab="friends"] i');
     if (m) m.textContent = S.unread || ''; if (f) f.textContent = S.reqs || '';
+    const r = $('[data-tab="adm"] i'); if (r) r.textContent = (S.me && S.me.reports) || '';
   }
 
   // ---------- вид ----------
@@ -147,13 +150,14 @@
     if (!S.on) return;
     if (!ready()) return drawJoin();
     if (S.showCode) return drawCode();
-    const tabs = ['feed', 'msgs', 'friends', 'find', 'set'].map((k) => '<button class="' + (S.tab === k && !S.user ? 'on' : '') + '" data-tab="' + k + '">' + t('t_' + k) + (k === 'msgs' || k === 'friends' ? '<i></i>' : '') + '</button>').join('');
+    const tabs = ['feed', 'msgs', 'friends', 'find', 'set'].concat(isAdm() ? ['adm'] : []).map((k) => '<button class="' + (S.tab === k && !S.user ? 'on' : '') + '" data-tab="' + k + '">' + t('t_' + k) + (k === 'msgs' || k === 'friends' || k === 'adm' ? '<i></i>' : '') + '</button>').join('');
     let body = '';
     if (S.user) body = userView();
     else if (S.tab === 'feed') body = feedView();
     else if (S.tab === 'msgs') body = S.chat ? chatView() : chatsView();
     else if (S.tab === 'friends') body = friendsView();
     else if (S.tab === 'find') body = findView();
+    else if (S.tab === 'adm') body = admView();
     else body = setView();
     root.innerHTML = '<div class="sx-lock">' + esc(t('m_lock')) + '</div><div class="chips sx-tabs">' + tabs + '</div>' + (S.err ? '<p class="sx-err">' + esc(S.err) + '</p>' : '') + '<div class="sx-body">' + body + '</div>';
     badge();
@@ -177,7 +181,7 @@
   }
   function postHtml(p) {
     return '<article class="sx-post pxc" data-post="' + p.id + '"><header><a data-user="' + p.by.id + '">' + ava(p.by) + '<b>' + nick(p.by) + '</b></a><time>' + esc(ago(p.ts)) + '</time>' +
-      '<span class="sx-menu">' + (p.mine ? '<button data-del="post" data-id="' + p.id + '">' + esc(t('f_del')) + '</button>' : '<button data-rep="post" data-id="' + p.id + '">' + esc(t('f_report')) + '</button>') + '</span></header>' +
+      '<span class="sx-menu">' + (isAdm() && !p.mine ? '<button data-mod="hide" data-kind="post" data-ref="' + p.id + '">' + esc(t('adm_hide')) + '</button>' : '') + (p.mine ? '<button data-del="post" data-id="' + p.id + '">' + esc(t('f_del')) + '</button>' : '<button data-rep="post" data-id="' + p.id + '">' + esc(t('f_report')) + '</button>') + '</span></header>' +
       '<p>' + esc(p.text) + '</p><footer><button class="' + (p.liked ? 'on' : '') + '" data-like="' + p.id + '">♥ ' + (p.likes || 0) + '</button><button data-coms="' + p.id + '">💬 ' + (p.comments || 0) + '</button></footer><div class="sx-coms" hidden></div></article>';
   }
   function feedView() {
@@ -192,8 +196,9 @@
   }
   function chatsView() {
     const norm = S.chats.filter((c) => !c.req), req = S.chats.filter((c) => c.req);
-    if (!S.chats.length) return '<p class="sx-empty">' + esc(t('m_empty')) + '</p>';
-    return norm.map(chatRow).join('') + (req.length ? '<h4 class="sx-h">' + esc(t('m_reqs')) + '</h4>' + req.map(chatRow).join('') : '');
+    const adm = isAdm() ? '' : '<button class="btn btn-o sx-admw" data-act="admin">✉ ' + esc(t('st_admin_write')) + '</button>';
+    if (!S.chats.length) return '<p class="sx-empty">' + esc(t('m_empty')) + '</p>' + adm;
+    return norm.map(chatRow).join('') + (req.length ? '<h4 class="sx-h">' + esc(t('m_reqs')) + '</h4>' + req.map(chatRow).join('') : '') + adm;
   }
   function msgHtml(m) {
     const mine = m.fr !== S.chat.id, txt = plain.get(m.id);
@@ -237,8 +242,9 @@
       (u.fr === 'ok' ? '<button class="btn btn-o" data-fr="remove" data-id="' + u.id + '">' + esc(t('u_remove')) + '</button>' : '') +
       (u.tg ? '<a class="btn btn-o" target="_blank" rel="noopener" href="https://t.me/' + encodeURIComponent(u.tg) + '">' + esc(t('g_tg')) + '</a>' : '') +
       '<button class="btn btn-o" data-rep="user" data-id="' + u.id + '">' + esc(t('f_report')) + '</button><button class="btn btn-o" data-blk="1" data-id="' + u.id + '">' + esc(t('u_block')) + '</button>';
+    const modb = isAdm() && !u.me && !u.admin ? '<div class="sx-row sx-wrap sx-modrow"><b>' + esc(t('adm_badge')) + ':</b>' + (j.banned ? '<button class="btn btn-o" data-mod="unban" data-id="' + u.id + '">' + esc(t('adm_unban')) + '</button>' : [1, 7, 0].map((d) => '<button class="btn btn-o" data-mod="ban" data-days="' + d + '" data-id="' + u.id + '">' + esc(t(d === 1 ? 'adm_ban1' : d === 7 ? 'adm_ban7' : 'adm_banf')) + '</button>').join('')) + '</div>' : '';
     return '<button class="sx-backl" data-act="unuser">‹ ' + esc(t('back')) + '</button><div class="sx-prof pxc">' + ava(u) + '<div><h3>' + nick(u) + '</h3><small>' + j.friends + ' ' + esc(t('u_friends')) + ' · XP ' + (u.xp || 0) + '</small>' +
-      (j.banned ? '<p class="sx-err">' + esc(t('u_banned')) + '</p>' : '') + (j.blocked ? '<p class="sx-small">' + esc(t('u_blocked')) + '</p>' : '') + '<div class="sx-row sx-wrap">' + acts + '</div></div></div>' +
+      (j.banned ? '<p class="sx-err">' + esc(t('u_banned')) + '</p>' : '') + (j.blocked ? '<p class="sx-small">' + esc(t('u_blocked')) + '</p>' : '') + '<div class="sx-row sx-wrap">' + acts + '</div>' + modb + '</div></div>' +
       (j.posts || []).map(postHtml).join('');
   }
   function setView() {
@@ -246,9 +252,51 @@
     const ck = (id, on, label) => '<label class="sx-ck"><input type="checkbox" data-set="' + id + '"' + (on ? ' checked' : '') + '> ' + esc(label) + '</label>';
     return '<div class="sx-set pxc">' + ck('friendsOnly', s.friendsOnly, t('st_friends')) +
       '<button class="btn btn-o" data-act="showcode">' + esc(t('st_code')) + '</button>' +
+      (isAdm() ? '' : '<button class="btn btn-o" data-act="admin">✉ ' + esc(t('st_admin_write')) + '</button>') +
+      '<p class="sx-small">' + esc(t('st_myid')) + ' <code>' + esc(S.me.me.id) + '</code></p>' +
       '<h4 class="sx-h">' + esc(t('st_tg_t')) + '</h4>' + (s.tg ? '<p class="sx-err">' + esc(t('st_tg_on')) + '</p>' + ck('notify', s.notify, t('st_notify')) + ck('showTg', s.showTg, t('st_showtg')) : '') +
       '<p class="sx-small">' + esc(t('st_tg_warn')) + '</p><p class="sx-small">' + esc(t('st_limits')) + '</p></div>';
   }
+  // ---------- администратор ----------
+  async function loadReports() { const j = await api('reports' + (S.admOld ? '?done=1' : '')); S.reports = j.ok ? j.list : []; if (!j.ok) S.err = errText(j); }
+  function admView() {
+    const L = S.reports || [];
+    const head = '<p class="sx-small">' + esc(t('adm_note')) + '</p><div class="chips sx-sub"><button class="' + (!S.admOld ? 'on' : '') + '" data-admold="0">' + esc(t('adm_new')) + '</button><button class="' + (S.admOld ? 'on' : '') + '" data-admold="1">' + esc(t('adm_old')) + '</button></div>';
+    if (!L.length) return head + '<p class="sx-empty">' + esc(t('adm_none')) + '</p>';
+    return head + L.map((r) => {
+      const canHide = r.kind !== 'user', b = (a, extra, label) => '<button class="btn btn-o" data-mod="' + a + '"' + extra + '>' + esc(label) + '</button>';
+      const ref = ' data-kind="' + r.kind + '" data-ref="' + esc(r.ref) + '"', who = ' data-id="' + r.who.id + '"';
+      return '<article class="sx-rep pxc"><header><b>' + esc(t('adm_k_' + r.kind)) + '</b> · ' + r.n + ' ' + esc(t('adm_n')) + ' · <time>' + esc(ago(r.ts)) + '</time></header>' +
+        '<p>' + esc(t('adm_author')) + ': <a data-user="' + r.who.id + '">' + nick(r.who) + '</a>' + (r.ban ? ' <span class="sx-err">' + esc(t('u_banned')) + '</span>' : '') + '</p>' +
+        (r.text ? '<blockquote>' + esc(r.text) + '</blockquote>' : r.kind === 'msg' ? '<p class="sx-small">' + esc(t('adm_notext')) + '</p>' : '') +
+        (r.why ? '<p class="sx-small">' + esc(t('adm_why')) + ': ' + esc(r.why) + '</p>' : '') +
+        '<div class="sx-row sx-wrap">' +
+        (canHide ? b(r.hidden ? 'show' : 'hide', ref, t(r.hidden ? 'adm_show' : 'adm_hide')) : '') +
+        (r.ban ? b('unban', who, t('adm_unban')) : b('ban', who + ' data-days="1"', t('adm_ban1')) + b('ban', who + ' data-days="7"', t('adm_ban7')) + b('ban', who + ' data-days="0"', t('adm_banf'))) +
+        '<button class="btn btn-o" data-chat="' + r.who.id + '">✉ ' + esc(t('adm_w_author')) + '</button>' +
+        (r.by && r.by.id !== r.who.id ? '<button class="btn btn-o" data-chat="' + r.by.id + '">✉ ' + esc(t('adm_w_by')) + '</button>' : '') +
+        b(S.admOld ? 'undone' : 'done', ref, t(S.admOld ? 'adm_undone' : 'adm_done')) + '</div></article>';
+    }).join('');
+  }
+  async function mod(el) {
+    const a = el.dataset.mod, body = { act: a };
+    if (a === 'ban' || a === 'unban') { body.id = el.dataset.id; if (a === 'ban') { body.days = +el.dataset.days || 0; if (!confirm(t('adm_sure'))) return; } }
+    else { body.kind = el.dataset.kind; body.ref = el.dataset.ref; }
+    const j = await api('mod', 'POST', body);
+    if (!j.ok) return Y.note(errText(j));
+    Y.note(t('adm_ok'));
+    if (a === 'hide' && body.kind === 'post') S.posts = S.posts.filter((p) => String(p.id) !== String(body.ref));
+    await loadMe();
+    if (S.user) return openUser(S.user.user.id);
+    if (S.tab === 'adm') await loadReports();
+    draw();
+  }
+  async function writeAdmin() {
+    const j = await api('admin');
+    if (!j.ok || !j.list.length) return Y.note(t('adm_noone'));
+    return openChat(j.list[0].id);
+  }
+
   const itemName = (k) => t('i_' + k) || k;
   async function giftBox() {
     const box = $('#sxgift'); if (!box) return;
@@ -297,10 +345,13 @@
       if (a === 'back') { S.chat = null; await loadChats(); return draw(); }
       if (a === 'unuser') { S.user = null; return draw(); }
       if (a === 'gift') return giftBox();
+      if (a === 'admin') return writeAdmin();
     }
     if ((el = g('[data-tab]'))) { S.tab = el.dataset.tab; S.user = null; S.chat = null; S.err = '';
-      if (S.tab === 'feed') await loadFeed(); else if (S.tab === 'msgs') await loadChats(); else if (S.tab === 'friends' || S.tab === 'set') await loadMe();
+      if (S.tab === 'feed') await loadFeed(); else if (S.tab === 'msgs') await loadChats(); else if (S.tab === 'friends' || S.tab === 'set') await loadMe(); else if (S.tab === 'adm') { await loadMe(); await loadReports(); }
       return draw(); }
+    if ((el = g('[data-mod]'))) return mod(el);
+    if ((el = g('[data-admold]'))) { S.admOld = el.dataset.admold === '1'; await loadReports(); return draw(); }
     if ((el = g('[data-ftab]'))) { S.ftab = el.dataset.ftab; await loadFeed(); return draw(); }
     if ((el = g('[data-chat]'))) { S.user = null; return openChat(el.dataset.chat); }
     if ((el = g('[data-user]'))) return openUser(el.dataset.user);
