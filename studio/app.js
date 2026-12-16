@@ -246,7 +246,7 @@
     nothingMsg(); langLine(); renderPromo();
   }
   /* 16 дек (владелец: «дать понять, что наш сервис умеет много чего, чего нет у других»): блок «Друзья» на главной.
-     Только то, что правда работает: шифр сообщений на устройстве, Strayvo без ника и IP, звонки (тест). */
+     Только то, что правда работает: шифр сообщений на устройстве, Gabbo без ника и IP, звонки (тест). */
   function renderEco() {
     const el = $('#eco'); if (!el) return;
     const card = (ic, k) => '<div class="eco-c pxc"><div class="eco-ic" aria-hidden="true">' + ic + '</div><h3>' + esc(t('eco_' + k)) + '</h3><p>' + esc(t('eco_' + k + '_d')) + '</p></div>';

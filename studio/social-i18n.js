@@ -230,8 +230,8 @@
     st_games: ['Показывать в профиле мои игры студии', 'Показувати в профілі мої ігри студії', 'Show my studio games on my profile'],
     sx_news: ['Новости студии', 'Новини студії', 'Studio news'],
     pass_social: ['Мой профиль в «Друзьях»', 'Мій профіль у «Друзях»', 'My profile in Friends'],
-    t_echo: ['🎧 Strayvo', '🎧 Strayvo', '🎧 Strayvo'],
-    e_title: ['Strayvo — разговор с незнакомцем', 'Strayvo — розмова з незнайомцем', 'Strayvo — talk to a stranger'],
+    t_echo: ['🎧 Gabbo', '🎧 Gabbo', '🎧 Gabbo'],
+    e_title: ['Gabbo — разговор с незнакомцем', 'Gabbo — розмова з незнайомцем', 'Gabbo — talk to a stranger'],
     e_lead: ['Голосом, со случайным человеком. Не понравилось — «Дальше».', 'Голосом, з випадковою людиною. Не сподобалось — «Далі».', 'By voice, with a random person. Not your vibe? Tap Next.'],
     e_r1: ['Только 18+. Если тебе меньше — сюда нельзя.', 'Тільки 18+. Якщо тобі менше — сюди не можна.', '18+ only. If you are younger, this is not for you.'],
     e_r2: ['Собеседник не видит твой ник, профиль и IP. Ник откроется, только если вы оба нажмёте «Добавить в друзья».', 'Співрозмовник не бачить твій нік, профіль та IP. Нік відкриється, лише якщо ви обоє натиснете «Додати в друзі».', 'The other person does not see your nickname, profile or IP. Nicknames show only if you both tap Add friend.'],
@@ -275,7 +275,7 @@
     e_exit: ['Выйти', 'Вийти', 'Leave'],
     e_txt_ph: ['Сообщение (без ссылок и номеров)', 'Повідомлення (без посилань і номерів)', 'Message (no links or numbers)'],
     e_none: ['Сейчас никого нет. Попробуй ещё раз чуть позже или выбери «Любой» язык.', 'Зараз нікого немає. Спробуй ще раз трохи пізніше або обери «Будь-яка» мова.', 'Nobody is around right now. Try again a bit later or pick Any language.'],
-    e_elsewhere: ['Strayvo открыли в другой вкладке или на другом устройстве.', 'Strayvo відкрили в іншій вкладці чи на іншому пристрої.', 'Strayvo was opened in another tab or device.'],
+    e_elsewhere: ['Gabbo открыли в другой вкладке или на другом устройстве.', 'Gabbo відкрили в іншій вкладці чи на іншому пристрої.', 'Gabbo was opened in another tab or device.'],
     e_limit: ['Разговор длится до 20 минут. Можно найти нового собеседника.', 'Розмова триває до 20 хвилин. Можна знайти нового співрозмовника.', 'Talks last up to 20 minutes. You can find someone new.'],
     e_gone: ['Собеседник ушёл', 'Співрозмовник пішов', 'They left'],
     e_rep_late: ['Жаловаться можно в течение 2 минут после разговора.', 'Скаржитися можна протягом 2 хвилин після розмови.', 'You can report within 2 minutes after a talk.'],
@@ -288,19 +288,19 @@
     e_no_slow: ['Слишком быстро, подожди немного.', 'Занадто швидко, зачекай трохи.', 'Too fast, wait a moment.'],
     e_no_early: ['Сначала поговорите хотя бы 15 секунд.', 'Спершу поговоріть хоча б 15 секунд.', 'Talk for at least 15 seconds first.'],
     e_no_nofriend: ['Сейчас добавить в друзья не получилось.', 'Зараз додати в друзі не вдалося.', 'Could not add as friend right now.'],
-    e_f_adult: ['Strayvo только для 18+.', 'Strayvo тільки для 18+.', 'Strayvo is 18+ only.'],
+    e_f_adult: ['Gabbo только для 18+.', 'Gabbo тільки для 18+.', 'Gabbo is 18+ only.'],
     e_f_bad: ['Что-то пошло не так, попробуй ещё раз.', 'Щось пішло не так, спробуй ще раз.', 'Something went wrong, try again.'],
     e_f_banned: ['Твой аккаунт заблокирован администрацией.', 'Твій акаунт заблоковано адміністрацією.', 'Your account is blocked by the admins.'],
     e_f_key: ['Сначала войди в «Друзья» и придумай ник.', 'Спершу увійди в «Друзі» й придумай нік.', 'Join Friends and pick a nickname first.'],
-    e_f_banned_e: ['На тебя много жалоб, Strayvo закрыто на время.', 'На тебе багато скарг, Strayvo закрито на час.', 'Too many reports, Strayvo is closed for you for a while.'],
-    e_f_banned_f: ['Strayvo для тебя закрыто из-за жалоб. Можно написать администрации.', 'Strayvo для тебе закрито через скарги. Можна написати адміністрації.', 'Strayvo is closed for you because of reports. You can write to the admins.'],
-    e_f_minor: ['Strayvo закрыто до проверки: были жалобы, что тебе меньше 18. Можно написать администрации.', 'Strayvo закрито до перевірки: були скарги, що тобі менше 18. Можна написати адміністрації.', 'Strayvo is closed until review: people reported you may be under 18. You can write to the admins.'],
+    e_f_banned_e: ['На тебя много жалоб, Gabbo закрыто на время.', 'На тебе багато скарг, Gabbo закрито на час.', 'Too many reports, Gabbo is closed for you for a while.'],
+    e_f_banned_f: ['Gabbo для тебя закрыто из-за жалоб. Можно написать администрации.', 'Gabbo для тебе закрито через скарги. Можна написати адміністрації.', 'Gabbo is closed for you because of reports. You can write to the admins.'],
+    e_f_minor: ['Gabbo закрыто до проверки: были жалобы, что тебе меньше 18. Можно написать администрации.', 'Gabbo закрито до перевірки: були скарги, що тобі менше 18. Можна написати адміністрації.', 'Gabbo is closed until review: people reported you may be under 18. You can write to the admins.'],
     e_f_slow: ['Слишком часто. Подожди пару минут.', 'Занадто часто. Зачекай кілька хвилин.', 'Too often. Wait a couple of minutes.'],
     e_f_call: ['Сначала закончи звонок.', 'Спершу заверши дзвінок.', 'Finish your call first.'],
     e_f_day: ['На сегодня минуты разговоров закончились (2 часа в сутки).', 'На сьогодні хвилини розмов закінчилися (2 години на добу).', 'You have used today’s talk time (2 hours a day).'],
     e_f_none: ['Сначала войди в «Друзья».', 'Спершу увійди в «Друзі».', 'Join Friends first.'],
-    adm_k_echo: ['Strayvo (разговор)', 'Strayvo (розмова)', 'Strayvo (talk)'],
-    adm_eunban: ['Вернуть в Strayvo', 'Повернути в Strayvo', 'Allow Strayvo again'],
+    adm_k_echo: ['Gabbo (разговор)', 'Gabbo (розмова)', 'Gabbo (talk)'],
+    adm_eunban: ['Вернуть в Gabbo', 'Повернути в Gabbo', 'Allow Gabbo again'],
     // 16 дек: главная — фильтры и блок «Друзья»
     pl_web: ['Браузер', 'Браузер', 'Browser'],
     f_plat_l: ['Платформа', 'Платформа', 'Platform'],
@@ -319,7 +319,7 @@
     eco_go: ['Открыть Друзья', 'Відкрити Друзі', 'Open Friends'],
     eco_msg: ['Анонимные сообщения', 'Анонімні повідомлення', 'Anonymous messages'],
     eco_msg_d: ['Шифруются на твоём устройстве. На сервере лежит только шифр, прочитать его можете только вы двое.', 'Шифруються на твоєму пристрої. На сервері лише шифр, прочитати його можете тільки ви двоє.', 'Encrypted on your device. The server only keeps ciphertext that just the two of you can read.'],
-    eco_stray: ['Strayvo: голос с незнакомцем', 'Strayvo: голос із незнайомцем', 'Strayvo: voice with a stranger'],
+    eco_stray: ['Gabbo: голос с незнакомцем', 'Gabbo: голос із незнайомцем', 'Gabbo: voice with a stranger'],
     eco_stray_d: ['Случайный собеседник по языку и теме. Ник и IP скрыты, разговор не записываем. 18+, «Дальше» и жалоба в одно касание.', 'Випадковий співрозмовник за мовою й темою. Нік і IP приховані, розмову не записуємо. 18+, «Далі» й скарга в один дотик.', 'A random person by language and topic. Your nickname and IP stay hidden, nothing is recorded. 18+, Next and Report in one tap.'],
     eco_call: ['Звонки друзьям', 'Дзвінки друзям', 'Calls with friends'],
     eco_call_d: ['Голосом прямо в браузере, звук шифруется между вами. Пока в тесте.', 'Голосом просто в браузері, звук шифрується між вами. Поки в тесті.', 'Voice right in the browser, the audio is encrypted between you. Still in testing.'],
@@ -333,5 +333,5 @@
   var have = /^(es|pt|de|fr|pl|tr|it)$/, q = (/[?&]lang=([a-z]{2})/.exec(location.search) || [])[1], s = null, seen = {};
   try { s = localStorage.getItem('yg_lang'); } catch (e) {}
   [q, s].concat((navigator.languages || [navigator.language || '']).map(function (x) { return String(x).slice(0, 2).toLowerCase(); }))
-    .forEach(function (c) { if (c && have.test(c) && !seen[c]) { seen[c] = 1; document.write('<script src="i18n-social-' + c + '.js?v=2"><\/script>'); } });
+    .forEach(function (c) { if (c && have.test(c) && !seen[c]) { seen[c] = 1; document.write('<script src="i18n-social-' + c + '.js?v=3"><\/script>'); } });
 })();
