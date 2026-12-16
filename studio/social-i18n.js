@@ -172,7 +172,7 @@
     pin_forgot: ['Забыл PIN', 'Забув PIN', 'Forgot the PIN'],
     pin_forgot_t: ['Вставь код восстановления — PIN снимется, переписка останется.', 'Встав код відновлення — PIN зніметься, листування залишиться.', 'Paste your recovery code: the PIN is removed and your chats stay.'],
     e_wait: ['Пока человек не ответит, можно отправить только 3 сообщения.', 'Поки людина не відповість, можна надіслати лише 3 повідомлення.', 'You can send only 3 messages until they reply.'],
-    e_nick_bad: ['Такой ник нельзя: он похож на администрацию, студию или Telegram, или в одном слове смешаны русские и латинские буквы.', 'Такий нік не можна: він схожий на адміністрацію, студію чи Telegram, або в одному слові змішані кириличні й латинські літери.', 'This nickname isn’t allowed: it looks like staff, the studio or Telegram, or it mixes Latin and Cyrillic letters in one word.'],
+    e_nick_bad: ['Такой ник нельзя: он похож на администрацию, студию или Telegram. Придумай другой.', 'Такий нік не можна: він схожий на адміністрацію, студію чи Telegram. Придумай інший.', 'This nickname isn’t allowed: it looks like staff, the studio or Telegram. Pick another one.'],
   };
   Object.keys(S).forEach((k) => { const v = S[k]; UI[k] = Object.assign(UI[k] || {}, { ru: v[0], uk: v[1], en: v[2] }); });
 })();
