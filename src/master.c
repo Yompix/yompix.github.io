@@ -668,6 +668,7 @@ static void drawSidebar(HDC dc) {
     drawLogo(dc, S(20), S(24));
     int y = S(84), ih = S(36);
     for (int i = 0; i < NNAV; i++) {
+        if (tempHome && !wcscmp(nav[i].action, L"stick")) { SetRectEmpty(&navR[i]); continue; }   // чужой ПК без флешки мастера — раздела нет
         if (i == NAV_UNDO) {   // отмена — отдельно, внизу
             int by = H - S(92); if (by < y + S(16)) by = y + S(16);
             hline(dc, S(20), sideW - S(20), by - S(10), C_LINE); y = by;
@@ -725,8 +726,7 @@ static void drawHome(HDC dc) {
     if (pcDiskTot > 0 && pcDiskPct >= 85) { hint[nh].lv = pcDiskPct >= 93 ? 3 : 2; wsprintfW(hint[nh].t, L"Диск %c: почти заполнен (%d%%)", pcSysDrive ? pcSysDrive : L'C', pcDiskPct); lstrcpyW(hint[nh].s, L"Перенеси игры и большие папки на другой диск — Windows станет быстрее"); hint[nh].to = navOf(L"disks"); nh++; }
     if (pcRamGb > 0 && pcRamGb <= 4) { hint[nh].lv = 2; wsprintfW(hint[nh].t, L"Мало памяти: %d ГБ", pcRamGb); lstrcpyW(hint[nh].s, L"Для Windows 10/11 и игр лучше 8–16 ГБ. Посмотри, что можно докупить"); hint[nh].to = navOf(L"upgrade"); nh++; }
     else if (pcRamPct >= 85) { hint[nh].lv = 2; wsprintfW(hint[nh].t, L"Память занята на %d%%", pcRamPct); lstrcpyW(hint[nh].s, L"Проверка покажет, что её занимает, и предложит убрать лишнее"); hint[nh].to = -1; nh++; }
-    if (tempHome) { hint[nh].lv = 1; lstrcpyW(hint[nh].t, L"Работаю без флешки"); lstrcpyW(hint[nh].s, L"Всё во временной папке, после закрытия удалю. Флешка нужна для отмены исправлений"); hint[nh].to = navOf(L"stick"); nh++; }
-    else if (stickState == 2) { hint[nh].lv = 2; lstrcpyW(hint[nh].t, L"На флешке не всё скачано"); lstrcpynW(hint[nh].s, *stickText ? stickText : L"Докачаю недостающее", 200); hint[nh].to = navOf(L"stick"); nh++; }
+    if (!tempHome && stickState == 2) { hint[nh].lv = 2; lstrcpyW(hint[nh].t, L"На флешке не всё скачано"); lstrcpynW(hint[nh].s, *stickText ? stickText : L"Докачаю недостающее", 200); hint[nh].to = navOf(L"stick"); nh++; }
     if (!nh) { hint[0].lv = 0; lstrcpyW(hint[0].t, L"Пока всё спокойно"); lstrcpyW(hint[0].s, L"Остальное, что тормозит, найдёт проверка"); hint[0].to = -2; nh = 1; }
     int rh = S(64); RECT lst = { x0, y, x0 + w, y + rh * nh }; card(dc, lst, C_CARD, C_LINE);
     for (int i = 0; i < nh; i++) {
@@ -1022,27 +1022,45 @@ static void say8(const char *kind, const wchar_t *text) {   // строка пр
     WideCharToMultiByte(CP_UTF8, 0, w, -1, s, n, NULL, NULL);
     PostMessageW(hwnd, WM_APP_LINE, 0, (LPARAM)s);
 }
-// Где флешка: сама программа на флешке, или ищем флешку с набором, или (флешки нет) временная папка
+// Флешка мастера = флешка с ключом MASTER\_owner.key. Чужие флешки программа не трогает:
+// у человека, скачавшего Tunevo с сайта, ключа нет — программа работает во временной папке.
+static int isOwner(const wchar_t *d) {
+    wchar_t p[MAX_PATH]; char b[32] = ""; DWORD n = 0; wsprintfW(p, L"%s\\MASTER\\_owner.key", d);
+    HANDLE f = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    ReadFile(f, b, 12, &n, NULL); CloseHandle(f); return n == 12 && !memcmp(b, "tunevo-owner", 12);
+}
+static int ownerStick(const wchar_t *d) {
+    if (!hasKit(d)) return 0;
+    if (isOwner(d)) return 1;
+    // набор на флешке уже есть, а ключа нет — это твоя флешка со старой версии: выдаю ключ один раз.
+    // Новая Tunevo сама кладёт набор только на флешку с ключом, так что чужая флешка сюда не попадёт.
+    wchar_t p[MAX_PATH];
+    wsprintfW(p, L"%s\\MASTER\\_owner.key", d);
+    HANDLE f = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f != INVALID_HANDLE_VALUE) {
+        static const char k[] = "tunevo-owner\r\nКлюч флешки мастера: с ним Tunevo докачивает и обновляет эту флешку. Не удаляй.\r\n";
+        DWORD n; WriteFile(f, k, (DWORD)(sizeof k - 1), &n, NULL); CloseHandle(f);
+    }
+    return isOwner(d);
+}
+// Где флешка: сама программа на флешке мастера, или ищем флешку мастера, или (флешки нет) временная папка
 static void findHome(const wchar_t *me, int copySelf) {
     wchar_t dir[MAX_PATH], win[MAX_PATH], root[8], p[MAX_PATH];
     lstrcpynW(dir, me, MAX_PATH); wchar_t *sl = wcsrchr(dir, L'\\'); if (sl) *sl = 0;
     GetWindowsDirectoryW(win, MAX_PATH);
     // старый Master.exe внутри MASTER
     sl = wcsrchr(dir, L'\\');
-    if (sl && !lstrcmpiW(sl + 1, L"MASTER")) { wchar_t up[MAX_PATH]; lstrcpynW(up, dir, (int)(sl - dir) + 1); if (hasKit(up)) { lstrcpynW(home, up, MAX_PATH); return; } }
+    if (sl && !lstrcmpiW(sl + 1, L"MASTER")) { wchar_t up[MAX_PATH]; lstrcpynW(up, dir, (int)(sl - dir) + 1); if (ownerStick(up)) { lstrcpynW(home, up, MAX_PATH); return; } }
     wsprintfW(root, L"%c:\\", dir[0]);
     if (dir[1] == L':' && towupper(dir[0]) != towupper(win[0])) {
-        if (hasKit(dir)) { lstrcpynW(home, dir, MAX_PATH); return; }
-        wchar_t r2[4] = { dir[0], L':', 0, 0 };
-        if (GetDriveTypeW(root) == DRIVE_REMOVABLE) { lstrcpynW(home, r2, MAX_PATH); return; }
+        if (ownerStick(dir)) { lstrcpynW(home, dir, MAX_PATH); return; }
     }
     for (wchar_t c = L'D'; c <= L'Z'; c++) {
         if (towupper(c) == towupper(win[0])) continue;
-        wchar_t r2[4] = { c, L':', 0, 0 }, rr[4] = { c, L':', L'\\', 0 }, lab[64] = L"";
+        wchar_t r2[4] = { c, L':', 0, 0 }, rr[4] = { c, L':', L'\\', 0 };
         UINT dt = GetDriveTypeW(rr); if (dt != DRIVE_REMOVABLE && dt != DRIVE_FIXED) continue;
-        int ok = hasKit(r2);
-        if (!ok && dt == DRIVE_REMOVABLE && GetVolumeInformationW(rr, lab, 64, NULL, NULL, NULL, NULL, 0) && !lstrcmpiW(lab, L"Ventoy")) ok = 1;
-        if (!ok) continue;
+        if (!ownerStick(r2)) continue;
         lstrcpynW(home, r2, MAX_PATH);
         if (copySelf) { wsprintfW(p, L"%s\\Fleshka-Mastera.exe", home); if (lstrcmpiW(p, me) && !sameFile(p, me)) CopyFileW(me, p, FALSE); }
         return;

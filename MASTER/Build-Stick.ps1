@@ -3,7 +3,7 @@
 # Всё скачивается только с официальных сайтов. Без активаторов и взломов.
 # Внутренние диски компьютера не трогает: работает только с USB-флешкой, которую ты выберешь.
 
-param([string]$Target)   # -Target X:\ — только докачать недостающее на готовую флешку, без выбора диска и Ventoy
+param([string]$Target, [switch]$Refresh)   # -Target X:\ — докачать недостающее на готовую флешку, без выбора диска и Ventoy; -Refresh — ещё и обновить то, что устарело
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -12,6 +12,7 @@ $ProgressPreference = 'SilentlyContinue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     $arg = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+    if ($Target) { $arg += " -Target `"$Target`"" }; if ($Refresh) { $arg += ' -Refresh' }
     if ([Environment]::OSVersion.Version.Major -ge 10 -and (Test-Path "$env:SystemRoot\System32\conhost.exe")) {
         try { Start-Process "$env:SystemRoot\System32\conhost.exe" -Verb RunAs -ArgumentList ("powershell.exe " + $arg) -ErrorAction Stop }
         catch { Start-Process powershell.exe -Verb RunAs -ArgumentList $arg }
@@ -81,6 +82,8 @@ if ($env:MK_GUI -eq '1') { . (Join-Path $PSScriptRoot 'Gui-Mode.ps1') }
 $Host.UI.RawUI.WindowTitle = 'Сборка флешки мастера'
 Set-Look; Banner 'Сборка флешки'
 $kit = Split-Path $PSScriptRoot -Parent   # набор лежит уровнем выше папки MASTER (как на флешке)
+# Собирать и обновлять можно только с флешки мастера (на ней лежит ключ MASTER\_owner.key). Чужие флешки не трогаю.
+if (-not (Test-Path (Join-Path $PSScriptRoot '_owner.key'))) { Write-Host ''; Write-Host 'Сборка и обновление работают только с флешки мастера. Ничего не тронуто.' -ForegroundColor Red; Read-Host 'Нажми Enter, чтобы закрыть'; exit 1 }
 # Временные файлы: при докачке с ПК клиента — на флешке; в конце папка удаляется, журналов на ПК нет
 if ($Target) { $tmp = Join-Path $Target 'MASTER\_temp' } else { $tmp = Join-Path $env:TEMP 'MasterUSB' }
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
@@ -92,7 +95,14 @@ function Replaced([string]$name, [string]$why) {
     $script:replaced.Add("$name ($why)")
 }
 
-function Say([string]$t)  { Write-Host ''; Write-Host "== $t" -ForegroundColor Cyan }
+$script:stepN = 0; $script:stepMax = 11
+function Say([string]$t)  {
+    Write-Host ''; Write-Host "== $t" -ForegroundColor Cyan
+    if ($env:MK_GUI -eq '1') {   # полоска в окне Tunevo: какой шаг из скольких
+        if ($t -eq 'ИТОГ') { Progress $script:stepMax $script:stepMax 'Готово' }
+        else { $script:stepN++; if ($script:stepN -gt $script:stepMax) { $script:stepMax = $script:stepN }; Progress $script:stepN $script:stepMax $t }
+    }
+}
 function Ok([string]$t)   { Write-Host "   OK: $t" -ForegroundColor Green; $summary.Add("OK: $t") }
 function Warn([string]$t) { Write-Host "   ! $t" -ForegroundColor Yellow; $summary.Add("НЕ ВЫШЛО: $t") }
 function Info([string]$t) { Write-Host "   $t" }
@@ -120,6 +130,7 @@ function Test-Sha([string]$file, [string]$sha) {
 function Remove-Old([string]$dir, [string[]]$patterns, [string]$keepPath) {
     $old = @(foreach ($pt in $patterns) { Get-ChildItem $dir -Filter $pt -File -ErrorAction SilentlyContinue }) | Where-Object { $_.FullName -ne $keepPath }
     if (-not $old.Count) { return }
+    if ($Refresh) { $old | Remove-Item -Force -ErrorAction SilentlyContinue; Info ('Убрал старые версии (новая уже скачана): ' + (($old | ForEach-Object { $_.Name }) -join ', ')); return }
     Info ('Старые версии на флешке: ' + (($old | ForEach-Object { $_.Name }) -join ', '))
     $a = Read-Host 'Удалить старые версии, чтобы освободить место? (д/н)'
     if ($a -match '^(д|Д|l|L|y|Y)') { $old | Remove-Item -Force; Info 'Старые версии удалены.' }
@@ -188,16 +199,24 @@ if (-not (Test-Path (Join-Path $kit 'ventoy')) -or -not (Test-Path (Join-Path $k
 if (-not (Get-Command curl.exe -ErrorAction SilentlyContinue)) { Stop-Build 'В этой Windows нет curl.exe. Нужна Windows 10 (версия 1803 или новее) или Windows 11.' }
 if (-not (Get-Page 'http://www.msftconnecttest.com/connecttest.txt')) { Stop-Build 'Нет интернета. Подключи интернет и запусти снова.' }
 
-$ans = Read-Host 'Язык Windows на флешке: 1 — русский, 2 — украинский [1]'
-if ($ans -eq '2') { $winLang = 'Ukrainian'; $lc = 'uk' } else { $winLang = 'Russian'; $lc = 'ru' }
-$ans = Read-Host 'Качать ещё и Windows 10 для старых ПК? (д/н) [д]'
-if ($ans -match '^(н|n)$') { $want10 = $false } else { $want10 = $true }
+# на готовой флешке язык и Windows 10 видно по уже скачанным образам — лишний раз не спрашиваю
+$hw = @(); if ($Target) { $hw = @(Get-ChildItem (Join-Path $Target 'ISO\Windows') -Filter 'Windows1*_x64_*.iso' -File -ErrorAction SilentlyContinue) }
+if ($hw.Count) { if ($hw[0].Name -match '_uk\.iso$') { $winLang = 'Ukrainian'; $lc = 'uk' } else { $winLang = 'Russian'; $lc = 'ru' } }
+else {
+    $ans = Read-Host 'Язык Windows на флешке: 1 — русский, 2 — украинский [1]'
+    if ($ans -eq '2') { $winLang = 'Ukrainian'; $lc = 'uk' } else { $winLang = 'Russian'; $lc = 'ru' }
+}
+if (@($hw | Where-Object { $_.Name -like 'Windows10_*' }).Count) { $want10 = $true }
+else {
+    $ans = Read-Host 'Качать ещё и Windows 10 для старых ПК? (д/н) [д]'
+    if ($ans -match '^(н|n)$') { $want10 = $false } else { $want10 = $true }
+}
 
 if ($Target) {
     $script:L = $Target.Substring(0, 1).ToUpper()
     $disk = $null; try { $disk = Get-Disk -Number (Get-Partition -DriveLetter $script:L -ErrorAction Stop).DiskNumber -ErrorAction Stop } catch {}
-    Say 'Докачка недостающего'
-    Info 'Ничего не стираю и Ventoy не трогаю — только докачиваю то, чего нет.'
+    if ($Refresh) { Say 'Обновление флешки'; Info 'Ничего не стираю и Ventoy не трогаю. Докачиваю, чего нет, и меняю устаревшее: старое убираю только когда новое скачано и проверено.' }
+    else { Say 'Докачка недостающего'; Info 'Ничего не стираю и Ventoy не трогаю — только докачиваю то, чего нет.' }
 } else {
 # ---------- 1. выбор флешки ----------
 Say 'Шаг 1. Выбери флешку'
@@ -284,7 +303,7 @@ Say 'Шаг 3. Файлы набора (меню, автоустановка, с
 $keep = 'programs.txt', 'ventoy.json', 'windows-auto.xml', 'windows-light.xml'
 $sameKit = ($kit.TrimEnd('\') -eq $D.TrimEnd('\'))
 if ($sameKit) { $rcOut = @(); $rc = 0; Info 'Сборка запущена с самой флешки — файлы набора уже на месте.' }
-else { $rcOut = robocopy "$kit" "$D" /E /XF $keep /XD '_Старое_можно_удалить' /R:2 /W:2 /NDL /NJH /NJS /NP /NS /NC; $rc = $LASTEXITCODE }
+else { $rcOut = robocopy "$kit" "$D" /E /XF $keep /XD '_Старое_можно_удалить' '_Данные_ПК' '_temp' /R:2 /W:2 /NDL /NJH /NJS /NP /NS /NC; $rc = $LASTEXITCODE }
 $changed = @($rcOut | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
 foreach ($k in Get-ChildItem $kit -Recurse -File | Where-Object { -not $sameKit -and $keep -contains $_.Name }) {
     $target = Join-Path $D $k.FullName.Substring($kit.TrimEnd('\').Length + 1)
@@ -330,13 +349,13 @@ function Test-WinIso([string]$file) {
 function Get-WinIso([string]$ver, [string]$name, [double]$needGB) {
     Say "Windows $ver ($winLang)"
     $dest = Join-Path $isoWin $name
+    $upd = $false
     if (Test-Path $dest) {
         Info 'Уже есть на флешке, проверяю образ...'
-        if (Test-WinIso $dest) { Ok "Windows $ver (проверен)"; return }
-        Replaced $name 'образ битый или недокачан'
-        Remove-Item $dest -Force
+        if (Test-WinIso $dest) { if (-not $Refresh) { Ok "Windows $ver (проверен)"; return }; $upd = $true }
+        else { Replaced $name 'образ битый или недокачан'; Remove-Item $dest -Force }
     }
-    if (-not (Has-Space $needGB "Windows $ver")) { return }
+    if (-not $upd -and -not (Has-Space $needGB "Windows $ver")) { return }
     if (-not (Test-Path $fido)) {
         if (-not (Get-File 'https://raw.githubusercontent.com/pbatard/Fido/master/Fido.ps1' $fido)) { Warn "Windows ${ver}: не скачался помощник Fido"; return }
     }
@@ -346,6 +365,18 @@ function Get-WinIso([string]$ver, [string]$name, [double]$needGB) {
     if (-not $url) {
         Warn "Windows ${ver}: Microsoft не дал ссылку автоматически. Скачай ISO вручную с microsoft.com/software-download и положи в $isoWin"
         Info ($out -join ' ')
+        return
+    }
+    if ($upd) {   # обновить: новую качаю рядом, старую убираю только после проверки новой
+        $rs = Get-RemoteSize $url
+        if ($rs -le 0 -or $rs -eq (Get-Item $dest).Length) { Ok "Windows $ver (уже свежая)"; return }
+        Info "У Microsoft есть новее. Качаю рядом ($([math]::Round($rs / 1GB, 1)) ГБ), старая пока остаётся."
+        $nw = Join-Path $isoWin ('new_' + $name)
+        if (-not (Test-Path "$nw.part") -and -not (Has-Space ($rs / 1GB) "Новая Windows $ver")) { Info 'Старая версия осталась на флешке.'; return }
+        if (Get-File $url $nw) {
+            if (Test-WinIso $nw) { Remove-Item $dest -Force; Move-Item $nw $dest -Force; Ok "Windows $ver обновлена" }
+            else { Remove-Item $nw -Force; Warn "Windows ${ver}: новый образ оказался битым, оставил старый" }
+        } else { Warn "Windows ${ver}: новая не докачалась, старая на месте. Нажми «Обновить всё» ещё раз — продолжит с места обрыва." }
         return
     }
     if (Get-File $url $dest) {
@@ -391,12 +422,18 @@ if (Has-Space 0.1 'Memtest86+') {
 # ---------- 7. Драйверы: Snappy Driver Installer Origin ----------
 Say 'Snappy Driver Installer Origin (драйверы)'
 $sdioDir = Join-Path $D 'MASTER\SDIO'
-$sdioExe = Get-ChildItem $sdioDir -Filter 'SDIO_x64*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+$sdioExe = Get-ChildItem $sdioDir -Filter 'SDIO_x64*.exe' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
 if ($sdioExe -and ($sdioExe.Length -lt 500KB -or (Get-AuthenticodeSignature $sdioExe.FullName).Status -eq 'HashMismatch')) {
     Replaced $sdioExe.Name 'программа повреждена'; Remove-Item $sdioExe.FullName -Force; $sdioExe = $null
 }
-if (-not $sdioExe) {
+$sdioMark = Join-Path $sdioDir '_version.txt'; $getSdio = -not $sdioExe; $pg = ''
+if ($sdioExe -and $Refresh) {   # обновить: есть ли новее (паки драйверов не трогаю)
     $pg = Get-Page 'https://www.glenn.delahoy.com/snappy-driver-installer-origin/'
+    $cur = ''; if (Test-Path $sdioMark) { $cur = (Get-Content $sdioMark -Raw).Trim() }
+    if ($pg -match '(downloads/sdio/(SDIO_[0-9.]+\.zip))' -and $cur -ne $Matches[2]) { $getSdio = $true; Info 'Есть новая версия SDIO, обновляю. Паки драйверов остаются.' }
+}
+if ($getSdio) {
+    if (-not $pg) { $pg = Get-Page 'https://www.glenn.delahoy.com/snappy-driver-installer-origin/' }
     if ($pg -match '(downloads/sdio/SDIO_[0-9.]+\.zip)') {
         $z = Join-Path $tmp (Split-Path $Matches[1] -Leaf)
         if (Get-File ('https://www.glenn.delahoy.com/' + $Matches[1]) $z) {
@@ -406,7 +443,8 @@ if (-not $sdioExe) {
             $top = @(Get-ChildItem $x)
             if ($top.Count -eq 1 -and $top[0].PSIsContainer) { $src = $top[0].FullName }
             robocopy "$src" "$sdioDir" /E /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
-            $sdioExe = Get-ChildItem $sdioDir -Filter 'SDIO_x64*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+            $sdioExe = Get-ChildItem $sdioDir -Filter 'SDIO_x64*.exe' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
+            try { Set-Content -Path $sdioMark -Value (Split-Path $z -Leaf) -Encoding ASCII } catch {}
             if ($sdioExe) { Ok 'SDIO (программа)' } else { Warn 'SDIO распакован, но SDIO_x64 не найден' }
         } else { Warn 'SDIO не скачался' }
     } else { Warn 'SDIO: не нашёл ссылку на сайте glenn.delahoy.com' }

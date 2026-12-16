@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer, [string]$Action = '')
-$KitVersion = '2026-12-16.2'
+$KitVersion = '2026-12-16.3'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -1392,6 +1392,7 @@ function Stick-Root {
     if ($PSScriptRoot -like 'C:\MasterKit*' -or ($env:TEMP -and $PSScriptRoot -like "$env:TEMP*")) { return $null }
     $r = Split-Path $PSScriptRoot -Parent
     if (-not $r -or -not (Test-Path (Join-Path $r 'MASTER'))) { return $null }
+    if (-not (Test-Path (Join-Path $r 'MASTER\_owner.key'))) { return $null }   # только флешка мастера (с ключом)
     return $r
 }
 function Stick-Items {
@@ -1443,7 +1444,8 @@ function Check-Stick {
     Banner 'Флешка: всё ли скачано'
     $root = Stick-Root
     if (-not $root) {
-        Bad 'Флешки с программой не вижу.'
+        Bad 'Флешки мастера не вижу.'
+        if (-not (Test-Path (Join-Path $PSScriptRoot '_owner.key'))) { Info 'Этот раздел работает только с флешкой мастера. Другие флешки программа не трогает.'; Pause-Key; return }
         Info 'Могу собрать флешку: Windows 10/11, драйверы, программы, спасательные диски. Нужен интернет и флешка 64–128 ГБ.'
         Info 'Новую флешку один раз сотру (спрошу номер флешки и слово ДА). Потом она больше не стирается.'
         $bs0 = Join-Path $PSScriptRoot 'Build-Stick.ps1'
@@ -1462,14 +1464,44 @@ function Check-Stick {
     try { $vol = Get-Volume -DriveLetter $root[0] -ErrorAction Stop; if ($vol.FileSystem -eq 'FAT32') { Bad 'Флешка в FAT32: образ Windows больше 4 ГБ на неё не влезет. Нужна флешка с Ventoy (СОБРАТЬ_ФЛЕШКУ).' }; Info ('Свободно на флешке: {0:N1} ГБ' -f ($vol.SizeRemaining / 1GB)) } catch {}
     $bad = @($items | Where-Object { $_.state -in 'miss', 'part' })
     if ($env:MK_GUI -eq '1') { if ($bad.Count) { Stick-Status 'warn' ("Флешка: не хватает {0}" -f $bad.Count) } else { Stick-Status 'ok' 'Флешка: всё на месте' } }
-    if (-not $bad.Count) { Good 'Всё нужное на флешке есть.'; Pause-Key; return }
+    if ($bad.Count) { Bad ("Не хватает: {0}" -f $bad.Count) } else { Good 'Всё нужное на флешке есть.' }
+    $free = 0.0; try { $free = (Get-Volume -DriveLetter $root[0] -ErrorAction Stop).SizeRemaining / 1GB } catch {}
     $bs = Join-Path $PSScriptRoot 'Build-Stick.ps1'
-    if (-not (Test-Path $bs)) { Bad 'Нет файла Build-Stick.ps1 — докачать не получится.'; Pause-Key; return }
-    if (Ask 'Докачать недостающее? Нужен интернет. Флешка не стирается, твои файлы не трогаю.') {
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $bs -Target $root
+    if (-not (Test-Path $bs)) { Bad 'Нет файла Build-Stick.ps1 — докачать не получится. Открой Tunevo с интернетом, она докачает.'; Pause-Key; return }
+    # примерный объём каждой части, ГБ (точный станет известен при скачивании)
+    function Stick-Gb([string]$n) {
+        switch -Wildcard ($n) { 'Windows 11*' { 6.5 } 'Windows 10*' { 5.8 } 'Hiren*' { 3.1 } 'Memtest*' { 0.1 } 'SystemRescue*' { 1.2 } 'Rescuezilla*' { 1.4 } '*SDIO' { 0.1 } 'Программы*' { 1.5 } default { 0.1 } }
+    }
+    $missGb = 0.0; foreach ($it in $bad) { $missGb += Stick-Gb $it.name }
+    $have = @($items | Where-Object { $_.state -eq 'ok' -and $_.name -notlike '*паки*' })
+    $allGb = 0.0; foreach ($it in $have) { $allGb += Stick-Gb $it.name }
+    Section 'Что сделать с флешкой'
+    if ($bad.Count) { Item '1' 'Докачать недостающее' 'Green' ("{0} шт., около {1:N1} ГБ. Уже скачанное не трогаю" -f $bad.Count, $missGb) }
+    Item '2' 'Обновить всё' 'Cyan' 'Проверю новые версии Windows и программ, заменю старые. Старое убираю, только когда новое скачано и проверено'
+    Item '0' 'Назад' 'DarkGray'
+    $c = Choose 'Что сделать?'
+    if ($c -ne '2' -and -not ($c -eq '1' -and $bad.Count)) { return }
+    $refresh = ($c -eq '2')
+    Clear-Host
+    Banner $(if ($refresh) { 'Обновить всё' } else { 'Докачать недостающее' })
+    Section 'Что будет скачано'
+    $sum = 0.0
+    foreach ($it in $bad) { $g = Stick-Gb $it.name; $sum += $g; Info ("{0} — около {1:N1} ГБ" -f ($it.name -replace ' \(.*$', ''), $g) }
+    if ($refresh) {
+        foreach ($it in $have) { Info ("{0} — только если вышла новая версия (до {1:N1} ГБ)" -f ($it.name -replace ' \(.*$', ''), (Stick-Gb $it.name)) }
+        Info 'Программы для установки без интернета — обновлю до последних версий'
+    }
+    if ($refresh) { Info ("Всего: от {0:N1} до {1:N1} ГБ — зависит от того, что обновилось." -f $sum, ($sum + $allGb)) } else { Info ("Всего: около {0:N1} ГБ." -f $sum) }
+    Info ("Свободно на флешке: {0:N1} ГБ." -f $free)
+    if ($sum -gt $free) { Bad 'Места может не хватить. Что не влезет — пропущу и скажу в конце.' }
+    Good 'Флешка не стирается. Твои файлы и Ventoy не трогаю.'
+    Info 'Если связь оборвётся — нажми ещё раз, продолжит с того же места.'
+    if (Ask 'Начать? Нужен интернет.') {
+        $args2 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $bs, '-Target', $root)
+        if ($refresh) { $args2 += '-Refresh' }
+        & powershell.exe @args2
         Check-Stick; return
     }
-    Pause-Key
 }
 function Hardware-Info {
     Banner 'Что внутри ПК'
