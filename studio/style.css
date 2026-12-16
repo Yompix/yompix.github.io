@@ -474,6 +474,7 @@ html { scroll-padding-top: 84px; }
 .bdg.on b { color: #fff; }
 .bdg.on small { color: #a8a8a2; }
 .pass-hint { margin: 16px 0 0; font-size: 13px; color: var(--mute); }
+.nick-msg { margin: 6px 0 0; font-size: 13px; color: #ff9a6b; max-width: 34ch; }
 .shelf .chips { margin-bottom: 18px; }
 .chips button small { opacity: .6; margin-left: 4px; }
 .lib-empty { margin: 0; padding: 34px 10px; text-align: center; color: var(--mute); border: 1px dashed var(--line2); }
@@ -976,3 +977,21 @@ a[href="#social"][data-n]:not([data-n=""])::after { content: attr(data-n); posit
 .sx-kw{color:#ff8f8f}
 .sx-ttl{margin:4px 0}
 .sx-pinf{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.sx-pinf input{margin:0;flex:1 1 140px;min-width:0}
+/* 16 дек: «Друзья» — новости студии, новые посты, игры в профиле */
+.sx-news { display: block; margin: 0 0 12px; padding: 12px 14px; text-decoration: none; color: inherit; border-left: 3px solid #ffcf4a; }
+.sx-news small { display: block; opacity: .7; font-size: 12px; margin-bottom: 4px; }
+.sx-news b { display: block; margin-bottom: 2px; }
+.sx-news span { display: block; font-size: 14px; opacity: .9; }
+.sx-news:hover, .sx-news:focus-visible { outline: 2px solid #ffcf4a; outline-offset: 2px; }
+.sx-fresh { display: block; width: 100%; margin: 0 0 12px; }
+.sx-lib { margin-top: 12px; padding: 12px 14px; }
+.sx-lib .minis { margin-top: 8px; }
+/* 16 дек: окошко голосового звонка (тест) — поверх любой страницы */
+.yc-box { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: min(340px, calc(100vw - 32px)); padding: 14px 16px; background: #15121c; color: #fff; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+.yc-box[hidden] { display: none; }
+.yc-box b { font-size: 16px; }
+.yc-test { display: inline-block; margin-left: 6px; padding: 1px 6px; font-size: 11px; border: 1px solid #ffcf4a; color: #ffcf4a; text-transform: uppercase; letter-spacing: .05em; }
+.yc-small { margin: 8px 0 0; font-size: 13px; opacity: .8; }
+.yc-time { font-variant-numeric: tabular-nums; opacity: .85; margin-left: 6px; }
+.yc-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.yc-red { background: #e0473f; border-color: #e0473f; color: #fff; }

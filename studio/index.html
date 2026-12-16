@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 16 дек (защита «Друзей»): браузер запускает только наши скрипты и вход Google. Встроенные скрипты разрешены по отпечатку (sha256):
      поменял текст встроенного скрипта — пересчитай отпечаток здесь, иначе браузер его не выполнит. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-57gwA9gSkh5W/e4oSw2X7tATOWbnNC7MbQri+iSE3Uc=' 'sha256-DcklcfVSOOM+fozz0YZW0yZkXOV5HPEDwQuqqEaYzmI=' 'sha256-siDhM7SHoA/YmTbbcpE5jispQBfaCZM35X/CtQ3E/Ps=' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://office-dreams-production.up.railway.app https://api.country.is https://ipapi.co https://open.er-api.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-57gwA9gSkh5W/e4oSw2X7tATOWbnNC7MbQri+iSE3Uc=' 'sha256-DcklcfVSOOM+fozz0YZW0yZkXOV5HPEDwQuqqEaYzmI=' 'sha256-siDhM7SHoA/YmTbbcpE5jispQBfaCZM35X/CtQ3E/Ps=' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://office-dreams-production.up.railway.app wss://office-dreams-production.up.railway.app https://api.country.is https://ipapi.co https://open.er-api.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -21,7 +21,7 @@
 (function () { var s = (window.devicePixelRatio || 1) < 2 ? 'Solid' : '', h = '', L = '';
   [['Arcade', 'YompixDisplay'], ['Pixel', 'YompixPixel', 'font-weight:100 900;']].forEach(function (f) { var u = 'fonts/' + f[1] + s + '.woff2?v=2'; h += '@font-face{font-family:' + f[0] + ';src:url(' + u + ') format("woff2");' + (f[2] || '') + 'font-display:swap}'; L += '<link rel="preload" href="' + u + '" as="font" type="font/woff2" crossorigin>'; });
   document.write(L + '<style>' + h + '</style>'); })();</script>
-<link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" href="style.css?v=43">
 </head>
 <body>
 
@@ -172,9 +172,10 @@
 <script src="wallet-i18n.js?v=1"></script>
 <script src="publish-i18n.js?v=1"></script>
 <script src="market-i18n.js?v=6"></script>
-<script src="social-i18n.js?v=4"></script>
-<script src="app.js?v=42"></script>
-<script src="social-crypto.js?v=2"></script>
-<script src="social.js?v=3"></script>
+<script src="social-i18n.js?v=5"></script>
+<script src="app.js?v=43"></script>
+<script src="social-crypto.js?v=3"></script>
+<script src="social.js?v=4"></script>
+<script src="call.js?v=1"></script>
 </body>
 </html>

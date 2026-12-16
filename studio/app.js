@@ -1010,12 +1010,13 @@
     [...box.classList].filter((c) => c.indexOf('bg-') === 0).forEach((c) => box.classList.remove(c));
     if (wal.equip.bg) box.classList.add('bg-' + wal.equip.bg);
     box.innerHTML = '<div class="pass-top"><span class="ava-w">' + avatar(me.nick, sup > 0, wal.equip) + petOf(wal.equip) + '</span><div><div class="kicker">' + esc(t('pass_title')) + '</div>' +
-      '<label class="nick"><span class="sr">' + esc(t('pass_name')) + '</span><input id="nick"' + (nickCls(wal.equip) ? ' class="' + nickCls(wal.equip) + '"' : '') + ' maxlength="20" autocomplete="off" spellcheck="false" placeholder="' + esc(t('pass_name')) + '" value="' + esc(me.nick) + '"></label>' + titleOf(wal.equip) + '</div>' +
+      '<label class="nick"><span class="sr">' + esc(t('pass_name')) + '</span><input id="nick"' + (nickCls(wal.equip) ? ' class="' + nickCls(wal.equip) + '"' : '') + ' maxlength="20" autocomplete="off" spellcheck="false" placeholder="' + esc(t('pass_name')) + '" value="' + esc(me.nick) + '"></label>' + titleOf(wal.equip) + '<p class="nick-msg" id="nickmsg" role="status"' + (nickText() ? '' : ' hidden') + '>' + esc(nickText()) + '</p></div>' +
       '<div class="lvl"><small>' + esc(t('pass_lvl')) + '</small><b>' + l + '</b></div></div>' +
       '<div class="xpbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i><span>' + esc(t('pass_xp')) + ' ' + me.xp + ' / ' + b + '</span></div>' +
       '<div class="badges">' + BADGES.map((x) => { const on = me.badges.indexOf(x[0]) >= 0;
         return '<div class="bdg' + (on ? ' on' : '') + '" title="' + esc(t('b_' + x[0] + '_d')) + '">' + spr(x[2]) + '<b>' + esc(t('b_' + x[0])) + '</b><small>' + esc(t('b_' + x[0] + '_d')) + '</small></div>'; }).join('') + '</div>' +
       (cloud === 'ok' ? '' : '<p class="pass-hint">' + esc(t('pass_hint')) + '</p>') + '<p class="syncline" id="syncline"></p>' +
+      (SUPPORT.api ? '<button class="btn btn-o" type="button" data-myprof>👥 ' + esc(t('pass_social')) + '</button> ' : '') +
       (sup > 0 ? '<p class="sup-you">' + esc(t('sup_you')) + '</p>' : '<button class="btn btn-o sup-be" type="button" data-sponsor>' + esc(t('sup_be')) + '</button>') +
       '<div class="login-box">' + (wal.tg || wal.mail || wal.google ? (wal.tg ? '<p class="lg-on">✓ ' + esc(t('lg_on')) + '</p>' : '') + (wal.mail ? '<p class="lg-on">✓ ' + esc(t('lg_mail_on').replace('%e', wal.mail)) + '</p>' : '') + (wal.google ? '<p class="lg-on">✓ ' + esc(t('lg_google_on').replace('%e', wal.google)) + '</p>' : '') +
           '<div class="lg-acts">' + (!wal.google && googleId ? '<button class="btn btn-o" type="button" data-login>G ' + esc(t('lg_add_google')) + '</button>' : '') + (!wal.mail && !wal.google && mailOn ? '<button class="btn btn-o" type="button" data-mailadd>✉ ' + esc(t('lg_add_mail')) + '</button>' : '') + (!wal.tg ? '<button class="btn btn-o" type="button" data-sponsor>✈ ' + esc(t('pb_link_tg')) + '</button>' : '') + '<button class="btn btn-o" type="button" data-logout>' + esc(t('lg_out')) + '</button></div>' :
@@ -1023,7 +1024,8 @@
       '';
     syncLine(); renderWallet();
     const n = $('#nick');
-    n.addEventListener('input', () => { me.nick = n.value.slice(0, 20); save(); const av = box.querySelector('.pass-top .ava'); if (av) av.outerHTML = avatar(me.nick, sup > 0, wal.equip); passChip(); });
+    n.addEventListener('blur', () => { if (n.value !== me.nick) n.value = me.nick; });   // сервер не принял — в поле снова настоящий ник
+    n.addEventListener('input', () => { me.nick = n.value.slice(0, 20); nickMsg = ''; save(); const av = box.querySelector('.pass-top .ava'); if (av) av.outerHTML = avatar(me.nick, sup > 0, wal.equip); passChip(); });
     const tabs = [['mine', 'lib_mine', me.own], ['wish', 'lib_wish', me.wish], ['recent', 'lib_recent', me.recent]];
     $('#libtabs').innerHTML = tabs.map((x) => '<button class="' + (x[0] === libTab ? 'on' : '') + '" data-libtab="' + x[0] + '">' + esc(t(x[1])) + ' <small>' + x[2].length + '</small></button>').join('');
     const list = tabs.filter((x) => x[0] === libTab)[0][2].map(P).filter(Boolean);
@@ -1129,6 +1131,22 @@
     } finally { if (tm) clearTimeout(tm); }
   }
   const uniq = (a, b, n) => [...new Set((a || []).concat(b || []))].filter((id) => P(id) || /^u-[a-z0-9]{8}$/.test(id)).slice(0, n || 60);   // игры авторов могут ещё не загрузиться
+  /* 16 дек: ник у каждого свой — сервер может не принять новый (занят, похож на администрацию, набор букв, грубое слово)
+     или попросить сменить старый (его раньше взял другой человек). Тогда здесь — понятная причина, а ник остаётся прежним. */
+  let nickMsg = '', nickNeed = null;
+  function nickText() {
+    if (nickMsg) return t({ taken: 'nick_taken', bad: 'e_nick_bad', junk: 'nick_junk', rude: 'nick_rude', short: 'sx_nick_need' }[nickMsg] || 'e_nick_bad');
+    if (nickNeed && !me.nick) return t(nickNeed.why === 'rude' ? 'nick_need_r' : 'nick_need_t').replace('%n', nickNeed.old || '');
+    return '';
+  }
+  function nickFrom(j) {   // ответ сервера: его ник — главный (одинаково на всех устройствах)
+    if (!j || typeof j.nick !== 'string') return;
+    nickMsg = j.nickErr || ''; nickNeed = j.nickNeed || null;
+    const typing = document.activeElement && document.activeElement.id === 'nick';
+    if (j.nick !== me.nick && (nickMsg || !typing)) { me.nick = j.nick; save(); if (!typing) { const n = $('#nick'); if (n) n.value = me.nick; } }
+    const m = $('#nickmsg'); if (m) { m.textContent = nickText(); m.hidden = !m.textContent; }
+    passChip();
+  }
   function merge(d) {
     if (!d || typeof d !== 'object') return;
     me.xp = Math.max(me.xp, +d.xp || 0);
@@ -1144,14 +1162,14 @@
   function pushSoon(ms) { if (!API) return; clearTimeout(pushT); pushT = setTimeout(push, ms === undefined ? 1500 : ms); }
   async function ensureAcct() {
     if (acct) return acct;
-    if (!creating) creating = api('acc', 'POST', { data: me }).then((j) => { if (!j.ok) throw new Error(j.err || 'acc'); setAcct({ id: j.id, key: j.key }); cloud = 'ok'; return acct; }).finally(() => { creating = null; });
+    if (!creating) creating = api('acc', 'POST', { data: me }).then((j) => { if (!j.ok) throw new Error(j.err || 'acc'); setAcct({ id: j.id, key: j.key }); cloud = 'ok'; nickFrom({ nick: (j.data && j.data.nick) || '', nickErr: j.nickErr }); return acct; }).finally(() => { creating = null; });
     return creating;
   }
   async function push() {
     if (!acct && !active()) return;
     try {
       if (!acct) { await ensureAcct(); }
-      else { const j = await api('me', 'PUT', { data: me }); if (j._st === 401) { acct = null; wal = { bal: 0, items: [], equip: {}, tg: false }; try { localStorage.removeItem('yg_acc'); localStorage.removeItem('yg_wal'); } catch (e) {} return pushSoon(0); } if (!j.ok) throw new Error('put'); setWal(j); }
+      else { const j = await api('me', 'PUT', { data: me }); if (j._st === 401) { acct = null; wal = { bal: 0, items: [], equip: {}, tg: false }; try { localStorage.removeItem('yg_acc'); localStorage.removeItem('yg_wal'); } catch (e) {} return pushSoon(0); } if (!j.ok) throw new Error('put'); setWal(j); nickFrom(j); }
       cloud = 'ok';
     } catch (e) { cloud = 'off'; pushSoon(30000); }
     syncLine();
@@ -1167,7 +1185,7 @@
       const j = await api('me');
       if (j._st === 401) { acct = null; wal = { bal: 0, items: [], equip: {}, tg: false }; try { localStorage.removeItem('yg_acc'); localStorage.removeItem('yg_wal'); } catch (e) {} cloud = 'local'; pushSoon(0); return; }
       if (!j.ok) throw new Error('get');
-      merge(j.data); cloud = 'ok'; save(); setWal(j); renderLib(); passChip(); pushSoon(500);
+      merge(j.data); cloud = 'ok'; save(); setWal(j); nickFrom(j); renderLib(); passChip(); pushSoon(500);
       if (view === 'publish' && !pb.edit && !pb.dev && !$('#dvform')) renderPublish();
     } catch (e) { cloud = 'off'; pushSoon(30000); }
     syncLine();
@@ -1231,6 +1249,7 @@
       else j = await api('mail/' + kind, 'POST', { email: ml.email, pass: ml.pass, lang, data: me }, kind === 'reg' ? acct : null);
     } catch (e) { return mlMsg('lg_err'); }
     if (j._st === 429) return mlMsg('lg_e_slow');
+    if (!j.ok && j.err === 'email' && j.why) return mlMsg({ temp: 'lg_e_temp', junk: 'lg_e_junk', nomx: 'lg_e_nomx' }[j.why] || 'lg_e_email');
     if (!j.ok) return mlMsg({ email: 'lg_e_email', pass: 'lg_e_pass', wrong: 'lg_e_wrong', taken: 'lg_e_taken', code: 'lg_e_code', gone: 'lg_e_gone', send: 'lg_e_send', has: 'lg_e_has', off: 'lg_err', nosend: 'lg_nocode' }[j.err] || 'lg_err', j.left);
     if (j.id && j.key) { ml = { step: 'in', email: '', pass: '' }; return finishLogin({ id: j.id, key: j.key }, j.data); }
     ml.kind = kind; mailStep('code'); if (act === 'again') mlMsg('lg_sent');
@@ -1442,6 +1461,7 @@
     if (g('[data-login]') || g('#loginchip')) { e.preventDefault(); openLogin(); return; }
     if (g('[data-lgok]')) { lgOk(g('[data-lgok]').dataset.lgok, g('[data-lgok]')); return; }
     if (g('[data-logout]')) { logout(g('[data-logout]')); return; }
+    if (g('[data-myprof]')) { location.hash = '#social'; setTimeout(() => { if (window.YSocial && window.YSocial.openMe) window.YSocial.openMe(); }, 60); return; }
     if (g('[data-walref]')) { pulledAt = Date.now(); if (acct) pull(); else renderWallet(); return; }
     if (g('[data-buy]')) { buy(g('[data-buy]').dataset.buy, g('[data-buy]')); return; }
     if (g('[data-wear]')) { const b = g('[data-wear]'); wear(b.dataset.wear, b.dataset.item, b); return; }
@@ -1476,6 +1496,7 @@
       if (navigator.clipboard) navigator.clipboard.writeText(v).then(() => toast(t('copied')), fallback); else fallback();
       return;
     }
+    if (g('.sx-news[data-open]')) { e.preventDefault(); openSheet(g('.sx-news[data-open]').dataset.open); return; }
     if (g('[data-open]') && !g('a')) openSheet(g('[data-open]').dataset.open);
   });
   document.addEventListener('keydown', (e) => {
@@ -1488,7 +1509,14 @@
      Адрес: #workshop, #news, #library, #support; магазин — без адреса или #projects. Кнопка «назад» в браузере работает. */
   const VIEWS = ['projects', 'workshop', 'news', 'library', 'support', 'publish', 'social'];
   // 16 дек: мост для раздела «Друзья» (social.js) — аккаунт, запросы к серверу, аватар, переводы
-  window.YOMP = { api, ensureAcct, acct: () => acct, setAcct, avatar, esc, t, note, me, save, lang: () => lang };
+  // 16 дек: «Друзья» показывают те же карточки игр и новости студии, что и магазин — одна система, а не отдельный сайт
+  const yMini = (id) => { const p = typeof id === 'string' && id.indexOf('u-') !== 0 && P(id); return p && !p.preview ? mini(p) : ''; };
+  function newsCard() {
+    const n = NEWS_L[0]; if (!n) return '';
+    const p = n.id && P(n.id);
+    return '<a class="sx-news pxc" href="#news"' + (p ? ' data-open="' + p.id + '"' : '') + '><small>📰 ' + esc(t('sx_news')) + ' · ' + esc(fmtDate(n.d)) + '</small><b' + (p ? nl(p) : '') + '>' + esc(p ? T(p.name) : t('site_news')) + '</b><span>' + esc(T(n.t)) + '</span></a>';
+  }
+  window.YOMP = { api, ensureAcct, acct: () => acct, setAcct, avatar, esc, t, note, me, save, lang: () => lang, nickFrom, nickText, mini: yMini, newsCard };
   let view = 'projects';
   function setView(v, keepScroll) {
     if (VIEWS.indexOf(v) < 0) v = 'projects';

@@ -92,12 +92,12 @@
     S.busy = true; S.err = ''; draw();
     try {
       const a = await Y.ensureAcct();
-      if (Y.me.nick !== n) { Y.me.nick = n; Y.save(); const r = await Y.api('me', 'PUT', { data: Y.me }); if (r && r.nickBad) { S.busy = false; S.err = t('e_nick_bad'); return draw(); } }
+      if (Y.me.nick !== n || !(S.me && S.me.me && S.me.me.nick)) { Y.me.nick = n; Y.save(); const r = await Y.api('me', 'PUT', { data: Y.me }); if (Y.nickFrom) Y.nickFrom(r); if (r && r.nickErr) { S.busy = false; S.err = Y.nickText ? Y.nickText() : t('e_nick_bad'); return draw(); } }
       if (!ek || ek.acc !== a.id) { const k = await C.newKey(); ek = { acc: a.id, jwk: k.jwk, pk: k.pk, old: [] }; saveEk(); }
       await sendKey(true);
     } catch (e) { S.err = t('e_net'); }
     S.busy = false; await loadMe();
-    if (!S.err && S.me && S.me.me && !S.me.me.nick) S.err = t('e_nick_bad');   // сервер не принял ник (похож на администрацию)
+    if (!S.err && S.me && S.me.me && !S.me.me.nick) S.err = (Y.nickText && Y.nickText()) || t('e_nick_bad');   // сервер не принял ник — объясняем почему
     draw();
   }
   async function sendKey(fresh) {
@@ -154,7 +154,7 @@
     const before = more && S.posts.length ? S.posts[S.posts.length - 1].id : '';
     const j = await api('feed?tab=' + S.ftab + (before ? '&before=' + before : ''));
     if (!j.ok) { S.err = t('e_net'); return; }
-    S.posts = more ? S.posts.concat(j.posts) : j.posts; S.more = j.more; S.err = '';
+    S.posts = more ? S.posts.concat(j.posts) : j.posts; S.more = j.more; S.err = ''; if (!more) S.newPosts = false;
   }
   async function loadChats() { const j = await api('chats'); if (!j.ok) return; S.chats = j.list; for (const c of S.chats) if (c.last && c.last.box) await openMsg(c.last); }
   async function openChat(id) {
@@ -174,13 +174,18 @@
   }
   async function poll(now) {
     clearTimeout(pollT);
-    if (!S.on || document.hidden || !ready()) return;
+    if (!S.on || document.hidden) return;
+    if (!ready()) { pollT = setTimeout(() => poll(), 5000); return; }   // 16 дек: раньше после первого входа опрос не запускался до перезагрузки страницы
     if (!now) {
       const j = await api('poll?after=' + S.last);
       if (j.ok) {
         const firstRun = !S.last;
         S.last = Math.max(S.last, ...j.msgs.map((m) => m.id), firstRun ? j.last || 0 : 0);
+        const reqsChanged = S.reqs !== j.reqs && S.me;
         S.unread = j.unread; S.reqs = j.reqs;
+        // 16 дек: новые посты и заявки — без перезагрузки (и с другого своего устройства)
+        if (j.top && S.posts.length && j.top > S.posts[0].id && !S.newPosts) { S.newPosts = true; if (S.tab === 'feed' && !S.user && !S.chat) draw(); }
+        if (reqsChanged) { await loadMe(); if (S.tab === 'friends' && !S.user && !S.chat) draw(); }
         let fresh = false;
         for (const m of j.msgs) {
           if (S.chat && (m.fr === S.chat.id || m.to === S.chat.id) && !S.msgs.some((x) => x.id === m.id)) { await openMsg(m); S.msgs.push(m); fresh = true; }
@@ -191,7 +196,7 @@
       }
     }
     if (S.chat && S.msgs.some(gone)) { S.msgs = S.msgs.filter((m) => !gone(m)); drawChat(); }   // исчезающие — убрать с экрана в срок
-    pollT = setTimeout(() => poll(), S.chat ? 4000 : 20000);
+    pollT = setTimeout(() => poll(), S.chat ? 4000 : S.tab === 'feed' || S.tab === 'msgs' || S.tab === 'friends' ? 10000 : 20000);
   }
   const gone = (m) => m.exp && m.exp <= Date.now();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ek && ek.lock && ek.jwk && Date.now() - lastAct > (ek.auto || 15) * 60e3) lockNow(); if (!document.hidden && S.on) poll(); });
@@ -228,7 +233,7 @@
       (S.busy ? '<p class="sx-prog">' + esc(t('sx_working')) + '</p>' :
         '<label class="sx-l">' + esc(t('sx_nick')) + '<input id="sxnick" maxlength="20" autocomplete="off" value="' + esc(Y.me.nick || '') + '"></label>' +
         '<button class="btn btn-w" data-act="join">' + esc(t('sx_start')) + '</button>' +
-        (S.err ? '<p class="sx-err">' + esc(S.err) + '</p>' : '') +
+        (S.err ? '<p class="sx-err">' + esc(S.err) + '</p>' : Y.nickText && Y.nickText() ? '<p class="sx-err">' + esc(Y.nickText()) + '</p>' : '') +
         '<details class="sx-rest"><summary>' + esc(t('sx_have_code')) + '</summary><textarea id="sxcode" rows="3" placeholder="' + esc(t('sx_code_ph')) + '"></textarea><button class="btn btn-o" data-act="restore">' + esc(t('sx_restore')) + '</button></details>') +
       '<p class="sx-small">' + esc(t('st_limits')) + '</p></div>';
   }
@@ -254,6 +259,8 @@
   function feedView() {
     return '<div class="sx-compose pxc"><textarea id="sxpost" maxlength="2000" rows="2" placeholder="' + esc(t('f_ph')) + '"></textarea><div class="sx-row"><small>' + esc(t('f_public')) + '</small><button class="btn btn-w" data-act="post">' + esc(t('f_post')) + '</button></div></div>' +
       '<div class="chips sx-sub"><button class="' + (S.ftab === 'all' ? 'on' : '') + '" data-ftab="all">' + esc(t('f_all')) + '</button><button class="' + (S.ftab === 'friends' ? 'on' : '') + '" data-ftab="friends">' + esc(t('f_fr')) + '</button></div>' +
+      (S.newPosts ? '<button class="btn btn-w sx-fresh" data-act="fresh">↑ ' + esc(t('f_fresh')) + '</button>' : '') +
+      (Y.newsCard ? Y.newsCard() : '') +
       (S.posts.length ? S.posts.map(postHtml).join('') : '<p class="sx-empty">' + esc(t('f_empty')) + '</p>') +
       (S.more ? '<button class="btn btn-o sx-more" data-act="more">' + esc(t('f_more')) + '</button>' : '');
   }
@@ -283,7 +290,8 @@
       (S.keySt === 'verified' ? '<p class="sx-small">✓ ' + esc(t('k_verified')) + '</p>' : S.keySt !== 'changed' ? '<button class="btn btn-o" data-act="verify">' + esc(t('k_mark')) + '</button>' : '') + '</div>' : '';
     const ttlNote = S.ttl ? '<p class="sx-small sx-ttl">⏱ ' + esc(t('ttl_on').replace('%s', t('ttl_' + S.ttl))) + (S.ttlBy && S.ttlBy === u.id ? ' · ' + esc(t('ttl_by_them')) : '') + '</p>' : '';
     return '<div class="sx-chathead"><button data-act="back">‹ ' + esc(t('back')) + '</button><a data-user="' + u.id + '">' + ava(u) + '<b>' + nick(u) + '</b>' + tag(u) + '</a>' +
-      (u.gift ? '<button data-act="gift">🎁 ' + esc(t('m_gift')) + '</button>' : '') + '</div>' +
+      (u.gift ? '<button data-act="gift">🎁 ' + esc(t('m_gift')) + '</button>' : '') +
+      (u.fr === 'ok' && !S.chatBlocked && S.keySt !== 'changed' && window.YCall && YCall.can() ? '<button data-act="call">📞 ' + esc(t('c_call')) + ' <small>' + esc(t('c_test')) + '</small></button>' : '') + '</div>' +
       '<div class="sx-row sx-wrap sx-chattools">' + kbtn + ttlSel + '</div>' + warn + safe + ttlNote +
       '<div class="sx-msgs" id="sxmsgs">' + S.msgs.filter((m) => !gone(m)).map(msgHtml).join('') + '</div>' +
       (S.chatBlocked ? '<p class="sx-empty">' + esc(t('e_blocked')) + '</p>' : S.keySt === 'changed' ? '<p class="sx-empty">' + esc(t('k_need_ok')) + '</p>' :
@@ -320,13 +328,21 @@
       '<button class="btn btn-o" data-rep="user" data-id="' + u.id + '">' + esc(t('f_report')) + '</button><button class="btn btn-o" data-blk="1" data-id="' + u.id + '">' + esc(t('u_block')) + '</button>';
     const modb = isAdm() && !u.me && !u.admin ? '<div class="sx-row sx-wrap sx-modrow"><b>' + esc(t('adm_badge')) + ':</b>' + (j.banned ? '<button class="btn btn-o" data-mod="unban" data-id="' + u.id + '">' + esc(t('adm_unban')) + '</button>' : [1, 7, 0].map((d) => '<button class="btn btn-o" data-mod="ban" data-days="' + d + '" data-id="' + u.id + '">' + esc(t(d === 1 ? 'adm_ban1' : d === 7 ? 'adm_ban7' : 'adm_banf')) + '</button>').join('')) + '</div>' : '';
     return '<button class="sx-backl" data-act="unuser">‹ ' + esc(t('back')) + '</button><div class="sx-prof pxc">' + ava(u) + '<div><h3>' + nick(u) + tag(u) + '</h3><small>' + j.friends + ' ' + esc(t('u_friends')) + ' · XP ' + (u.xp || 0) + '</small>' +
-      (j.banned ? '<p class="sx-err">' + esc(t('u_banned')) + '</p>' : '') + (j.blocked ? '<p class="sx-small">' + esc(t('u_blocked')) + '</p>' : '') + '<div class="sx-row sx-wrap">' + acts + '</div>' + modb + '</div></div>' +
+      (j.banned ? '<p class="sx-err">' + esc(t('u_banned')) + '</p>' : '') + (j.blocked ? '<p class="sx-small">' + esc(t('u_blocked')) + '</p>' : '') + '<div class="sx-row sx-wrap">' + acts +
+      (u.me ? '<a class="btn btn-o" href="#library">' + esc(t('u_edit_lib')) + '</a>' : '') + '</div>' + modb + '</div></div>' + libView(j.lib) +
       (j.posts || []).map(postHtml).join('');
+  }
+  // 16 дек: игры и программы студии из «Библиотеки» этого человека — карточки те же, что в магазине (нажал — открылась игра)
+  function libView(lib) {
+    if (!lib || !Y.mini) return '';
+    const cards = (lib.own || []).map((id) => Y.mini(id)).filter(Boolean);
+    if (!cards.length) return '';
+    return '<div class="sx-lib pxc"><h4 class="sx-h">' + esc(t('u_games')) + '</h4><div class="minis lib-list">' + cards.join('') + '</div></div>';
   }
   function setView() {
     const s = S.me.set;
     const ck = (id, on, label) => '<label class="sx-ck"><input type="checkbox" data-set="' + id + '"' + (on ? ' checked' : '') + '> ' + esc(label) + '</label>';
-    return '<div class="sx-set pxc">' + ck('friendsOnly', s.friendsOnly, t('st_friends')) +
+    return '<div class="sx-set pxc">' + ck('friendsOnly', s.friendsOnly, t('st_friends')) + ck('showGames', s.showGames !== false, t('st_games')) +
       '<button class="btn btn-o" data-act="showcode">' + esc(t('st_code')) + '</button>' +
       '<h4 class="sx-h">🔒 ' + esc(t('pin_h')) + '</h4>' + (ek.lock ?
         '<p class="sx-small">✓ ' + esc(t('pin_on')) + '</p><label class="sx-ck">' + esc(t('pin_auto')) + ' <select data-auto>' + [5, 15, 60].map((v) => '<option value="' + v + '"' + ((ek.auto || 15) === v ? ' selected' : '') + '>' + v + ' ' + esc(t('pin_min')) + '</option>').join('') + '</select></label>' +
@@ -427,6 +443,8 @@
         S.posts.unshift(j.post); return draw();
       }
       if (a === 'more') { await loadFeed(true); return draw(); }
+      if (a === 'call') { if (window.YCall && S.chat) YCall.start(S.chat); return; }
+      if (a === 'fresh') { S.newPosts = false; await loadFeed(); draw(); return root.scrollIntoView({ behavior: 'smooth' }); }
       if (a === 'back') { S.chat = null; await loadChats(); return draw(); }
       if (a === 'unuser') { S.user = null; return draw(); }
       if (a === 'gift') return giftBox();
@@ -519,7 +537,9 @@
     if (ready() && !S.posts.length && S.tab === 'feed') await loadFeed();
     draw(); poll();
   }
-  window.YSocial = { show };
+  // 16 дек: для звонков (call.js) — готов ли ключ, тот ли ключ у собеседника
+  const callCtx = () => ({ ready: ready(), jwk: ek && ek.jwk, keyOk: (u) => keyState(u) !== 'changed', peer: async (id) => { const j = await api('u/' + id); return j.ok ? j.user : null; } });
+  window.YSocial = { show, callCtx, openMe: async () => { if (!S.me) await loadMe(); if (S.me && S.me.me && ready()) openUser(S.me.me.id); } };
   // счётчик непрочитанных на вкладке — и вне раздела, но редко (раз в минуту) и только если человек уже в «Друзьях»
   setInterval(async () => { if (S.on || document.hidden || !ek || !Y.acct() || ek.acc !== Y.acct().id) return; const j = await api('poll?after=' + (S.last || '999999999999')); if (j.ok) { S.unread = j.unread; S.reqs = j.reqs; badge(); } }, 60000);
 })();

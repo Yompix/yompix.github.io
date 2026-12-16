@@ -144,7 +144,15 @@
     } catch (e) { return null; }
   }
   const pinReseal = (key, lock, obj) => lockWith(key, unb64(lock.s), lock.n || PIN_ITER, obj);
+  // 16 дек: ключ голосового звонка — из тех же ключей, что и переписка, плюс случайные числа обеих сторон (свой ключ на каждый звонок)
+  async function callKey(jwk, otherPk, na, nb) {
+    const mine = await S.importKey('jwk', jwk, EC, false, ['deriveBits']);
+    const theirs = await S.importKey('raw', unb64(otherPk), EC, false, []);
+    const bits = await S.deriveBits({ name: 'ECDH', public: theirs }, mine, 256);
+    const hk = await S.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
+    return S.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: te.encode(String(na) + '.' + String(nb)), info: te.encode('yomp-call-v1') }, hk, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
   const forget = () => pairCache.clear();   // при блокировке — забыть ключи пар из памяти
-  const api = { newKey, pkOf, seal, open, msgKey, pow, backup, restore, safety, pinLock, pinOpen, pinReseal, forget };
+  const api = { newKey, pkOf, seal, open, msgKey, pow, backup, restore, safety, pinLock, pinOpen, pinReseal, forget, callKey };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.YCrypt = api;
 })(typeof self !== 'undefined' ? self : this);
