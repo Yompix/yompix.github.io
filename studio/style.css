@@ -63,6 +63,13 @@ button { font: inherit; color: inherit; }
 .nav .nav-cta:hover { color: #000; transform: translateY(-2px); }
 .langs { display: flex; gap: 4px; }
 .langs[hidden] { display: none; }
+.langs { position: relative; z-index: 50; }
+.langs [data-lt]::after { content: ' ▾'; font-size: 13px; }
+.langs-menu { position: absolute; right: 0; top: calc(100% + 6px); background: #111; box-shadow: inset 0 0 0 1px var(--line2); padding: 6px; display: grid; grid-template-columns: repeat(2, minmax(118px, 1fr)); gap: 4px; max-height: 70vh; overflow-y: auto; width: max-content; max-width: 92vw; }
+.langs-menu[hidden] { display: none; }
+.langs .langs-menu button { font: 600 15px/1.25 Inter, sans-serif; text-align: left; padding: 8px 10px; white-space: nowrap; color: #fff; background: rgba(255, 255, 255, .06); }
+.langs .langs-menu button.on { background: #fff; color: #000; }
+.langs-menu hr { grid-column: 1 / -1; border: 0; border-top: 1px solid var(--line2); margin: 2px 0; }
 .langs button { --px: 3px; border: 0; background: rgba(255, 255, 255, .08); cursor: pointer; padding: 7px 10px; font: 600 21px/1 Pixel, Inter, sans-serif; color: var(--mute); }
 .langs button.on { background: #fff; color: #000; }
 
@@ -818,12 +825,7 @@ input.fx-x_rainbow { background: rgba(0, 0, 0, .3); -webkit-background-clip: bor
 @media (max-width: 760px) {
   .top { gap: 8px; padding: 0 12px; }
   .pass-chip .wbal { display: none; }
-  .langs { flex: none; flex-direction: column; height: 35px; align-self: center; position: relative; z-index: 50; }
-  .langs button { white-space: nowrap; }
-  .langs button.on { order: -1; }
-  .langs button.on::after { content: ' ▾'; font-size: 13px; }
-  .langs button:not(.on) { display: none; }
-  .langs.open button:not(.on) { display: block; background: #111; color: #fff; box-shadow: inset 0 0 0 1px var(--line2); }
+  .langs { flex: none; align-self: center; }
   .nav .nav-cta { padding: 9px 10px; font-size: 21px; white-space: nowrap; }
   .login-chip { padding: 7px 9px; font-size: 18px; }
 }
@@ -995,3 +997,54 @@ a[href="#social"][data-n]:not([data-n=""])::after { content: attr(data-n); posit
 .yc-time { font-variant-numeric: tabular-nums; opacity: .85; margin-left: 6px; }
 .yc-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .yc-red { background: #e0473f; border-color: #e0473f; color: #fff; }
+
+/* 16 дек: «Эхо» — случайный собеседник (тест) */
+.ye-card { padding: 16px; display: grid; gap: 10px; }
+.ye-card h3 { margin: 0; overflow-wrap: anywhere; }
+.ye-rules { margin: 0; padding-left: 18px; display: grid; gap: 6px; font: 400 14px/1.45 Inter, sans-serif; }
+.ye-chk { display: flex; gap: 8px; align-items: flex-start; font: 500 15px/1.4 Inter, sans-serif; }
+.ye-chk input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+.ye-topics { margin: 0; }
+.ye-big { font-size: 20px; padding: 12px 18px; }
+.ye-btns, .ye-frow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ye-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.ye-wait { text-align: center; justify-items: center; }
+.ye-pulse { width: 54px; height: 54px; border: 3px solid #fff; animation: yepulse 1.4s ease-in-out infinite; }
+@keyframes yepulse { 0%, 100% { transform: scale(.7); opacity: .4; } 50% { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ye-pulse { animation: none; } }
+.ye-msgs { max-height: 220px; overflow-y: auto; display: grid; gap: 6px; padding: 6px 0; }
+.ye-msgs p { margin: 0; padding: 6px 10px; max-width: 85%; justify-self: start; background: rgba(255,255,255,.1); font: 400 15px/1.4 Inter, sans-serif; overflow-wrap: anywhere; }
+.ye-msgs p.me { justify-self: end; background: #fff; color: #000; }
+.ye-msgs:empty { display: none; }
+.ye-note { margin: 0; min-height: 0; font: 400 13px/1.4 Inter, sans-serif; opacity: .8; }
+.ye-note:empty { display: none; }
+.ye-rep summary { cursor: pointer; font: 500 14px/1.4 Inter, sans-serif; opacity: .85; }
+.ye-rep .sx-row { margin-top: 8px; }
+.ye-fwant { font: 600 14px/1.4 Inter, sans-serif; }
+.ye-friend { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; overflow-wrap: anywhere; }
+
+/* 16 дек: главная — одна главная игра, блок «Друзья», фильтры, платформы и языки в карточках */
+#hero.solo .thumbs, #hero.solo .dots { display: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.store-bar { flex-wrap: wrap; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.fsel select { height: 100%; min-height: 48px; max-width: 220px; background: rgba(0, 0, 0, .7); color: #f0eee6; border: 0; box-shadow: inset 0 0 0 2px var(--line2); padding: 0 12px; font: 500 15px/1.2 Inter, sans-serif; border-radius: 0; cursor: pointer; }
+.fsel select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.tile-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.tile-meta span { font: 500 13px/1.3 Inter, sans-serif; padding: 4px 8px; box-shadow: inset 0 0 0 1px var(--line2); color: #d8d8d4; overflow-wrap: anywhere; }
+.tile-meta .ln { color: var(--mute); box-shadow: none; padding-left: 0; }
+.eco-lead { max-width: 640px; color: var(--mute); margin: 10px 0 0; line-height: 1.5; }
+.eco .block-head { gap: 20px; flex-wrap: wrap; }
+.eco-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.eco-c { --px: 8px; padding: 22px 20px; background: rgba(14, 14, 14, .88); box-shadow: inset 0 0 0 1px var(--line2); min-width: 0; }
+.eco-c h3 { margin: 12px 0 8px; font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
+.eco-c p { margin: 0; color: var(--mute); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; hyphens: auto; }
+.eco-ic { width: 44px; height: 44px; display: grid; place-items: center; font-size: 24px; box-shadow: inset 0 0 0 1px var(--line2); }
+.eco h2, .tile h3 { overflow-wrap: anywhere; hyphens: auto; }
+@media (max-width: 980px) { .eco-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) {
+  .eco-grid { grid-template-columns: 1fr; }
+  .filters { width: 100%; }
+  .fsel { flex: 1 1 0; min-width: 0; }
+  .fsel select { width: 100%; max-width: none; font-size: 14px; padding: 0 8px; }
+}

@@ -11,7 +11,7 @@
   const X = () => (window.YSocial && window.YSocial.callCtx ? window.YSocial.callCtx() : null);
   const rnd = () => { const b = crypto.getRandomValues(new Uint8Array(16)); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const base = () => (typeof SUPPORT !== 'undefined' && SUPPORT.api ? SUPPORT.api.replace(/^http/, 'ws').replace(/\/api\/site\/?$/, '') : '');
-  const C = { ws: null, opening: false, fails: 0, hiddenAt: 0, call: null, pingT: 0 };
+  const C = { ws: null, opening: false, fails: 0, hiddenAt: 0, call: null, pingT: 0, media: null, subs: [] };   // media — чей сейчас звук (звонок или «Эхо»)
 
   // ---------- связь с сервером (чтобы входящий звонок дошёл сразу) ----------
   async function connect() {
@@ -26,7 +26,7 @@
       await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; setTimeout(rej, 10000); });
       C.ws = ws; C.fails = 0;
       ws.onmessage = (e) => (typeof e.data === 'string' ? onJson(e.data) : onFrame(e.data));
-      ws.onclose = () => { if (C.ws === ws) C.ws = null; clearInterval(C.pingT); if (C.call) finish('lost', true); };
+      ws.onclose = () => { if (C.ws === ws) C.ws = null; clearInterval(C.pingT); if (C.call) finish('lost', true); emit({ t: 'e_lost' }); };
       clearInterval(C.pingT); C.pingT = setInterval(() => send({ t: 'ping' }), 25000);
       return true;
     } catch (e) { C.fails++; return false; } finally { C.opening = false; }
@@ -35,7 +35,7 @@
   setInterval(() => {
     if (document.hidden) {   // вкладка скрыта больше 3 минут и звонка нет — отключаемся, чтобы не держать сервер
       if (!C.hiddenAt) C.hiddenAt = Date.now();
-      if (C.ws && !C.call && Date.now() - C.hiddenAt > 180000) { const w = C.ws; C.ws = null; try { w.close(); } catch (e) {} }
+      if (C.ws && !C.call && !C.media && Date.now() - C.hiddenAt > 180000) { const w = C.ws; C.ws = null; try { w.close(); } catch (e) {} }
       return;
     }
     C.hiddenAt = 0;
@@ -92,7 +92,7 @@
   }
   async function start(u) {
     if (!can()) return Y.note(t('c_nobrowser'));
-    if (C.call) return Y.note(t('c_f_busy_me'));
+    if (C.call || C.media) return Y.note(t('c_f_busy_me'));
     const x = X(); if (!x || !x.ready || !u || !u.id || !u.pk) return Y.note(t('e_net'));
     if (!x.keyOk(u)) return Y.note(t('c_key'));
     if (!C.ws && !(await connect())) return Y.note(t('e_net'));
@@ -104,6 +104,7 @@
   }
   async function onJson(raw) {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    if (typeof m.t === 'string' && m.t.indexOf('e_') === 0) return emit(m);   // «Эхо» (echo.js)
     const c = C.call;
     if (m.t === 'ringing') {
       if (c && c.role === 1 && !c.id) c.id = m.id;
@@ -112,7 +113,7 @@
     }
     if (m.t === 'fail') { if (c && c.role === 1 && !c.id) { Y.note(t('c_f_' + m.why) || t('e_net')); finish('', true); } return; }
     if (m.t === 'ring') {
-      if (c) return;   // уже разговариваем — сервер сам скажет звонящему «занято» в следующий раз
+      if (c || C.media) return;   // уже разговариваем — сервер сам скажет звонящему «занято» в следующий раз
       const x = X(); if (!x || !x.ready) return;
       C.call = { peer: m.from, id: m.id, role: 2, theirs: m.n, state: 'in' };
       drawIn(); ringTone(true);
@@ -125,7 +126,7 @@
       ringTone(false);
       if (c.role === 1) c.theirs = m.n;
       c.liveAt = Date.now(); c.state = 'live';
-      try { await audio(c); } catch (e) { send({ t: 'end', id: c.id }); Y.note(t('c_nobrowser')); return finish('', true); }
+      try { c.key = await YCrypt.callKey(X().jwk, c.peer.pk, c.role === 1 ? c.mine : c.theirs, c.role === 1 ? c.theirs : c.mine); await audio(c); } catch (e) { send({ t: 'end', id: c.id }); Y.note(t('c_nobrowser')); return finish('', true); }
       return drawLive();
     }
     if (m.t === 'end') {
@@ -135,6 +136,7 @@
     }
   }
   function stopAll(c) {
+    if (C.media === c) C.media = null;
     try { if (c.stream) c.stream.getTracks().forEach((tr) => tr.stop()); } catch (e) {}
     try { if (c.enc && c.enc.state !== 'closed') c.enc.close(); } catch (e) {}
     try { if (c.dec && c.dec.state !== 'closed') c.dec.close(); } catch (e) {}
@@ -148,9 +150,8 @@
   }
 
   // ---------- звук: микрофон → Opus → шифр → сервер → шифр → Opus → динамик ----------
-  async function audio(c) {
-    const x = X();
-    c.key = await YCrypt.callKey(x.jwk, c.peer.pk, c.role === 1 ? c.mine : c.theirs, c.role === 1 ? c.theirs : c.mine);
+  async function audio(c) {   // c.key, c.role (1 или 2), c.stream уже есть
+    C.media = c;
     c.ctr = 0; c.rctr = -1; c.rts = 0;
     const ac = c.ac = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
     if (ac.state === 'suspended') try { await ac.resume(); } catch (e) {}
@@ -172,7 +173,7 @@
     src.connect(micN); micN.connect(sink); sink.connect(ac.destination);
     let buf = new Float32Array(960), n = 0, ts = 0;   // кусками по 20 мс
     micN.port.onmessage = (e) => {
-      if (!c.enc || c.enc.state !== 'configured' || C.call !== c) return;
+      if (!c.enc || c.enc.state !== 'configured' || C.media !== c) return;
       const d = e.data; let i = 0;
       while (i < d.length) {
         const k = Math.min(buf.length - n, d.length - i); buf.set(d.subarray(i, i + k), n); n += k; i += k;
@@ -184,7 +185,7 @@
     };
   }
   async function seal(c, chunk) {
-    if (!c.key || !C.ws || C.call !== c) return;
+    if (!c.key || !C.ws || C.media !== c) return;
     const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data);
     const iv = new Uint8Array(12); iv[0] = c.role; new DataView(iv.buffer).setUint32(8, ++c.ctr); new DataView(iv.buffer).setUint32(4, Math.floor(c.ctr / 4294967296));
     try {
@@ -194,7 +195,7 @@
     } catch (e) {}
   }
   async function onFrame(ab) {
-    const c = C.call; if (!c || !c.key || !c.dec) return;
+    const c = C.media; if (!c || !c.key || !c.dec) return;
     const b = new Uint8Array(ab); if (b.length < 29 || b[0] !== 3 - c.role) return;   // кадр не от собеседника — мимо
     const dv = new DataView(b.buffer, b.byteOffset), ctr = dv.getUint32(4) * 4294967296 + dv.getUint32(8);
     if (ctr <= c.rctr) return;   // повтор старого кадра — мимо
@@ -206,5 +207,8 @@
   }
   addEventListener('pagehide', () => { if (C.call) send({ t: 'end', id: C.call.id }); });
 
-  window.YCall = { can, start, connect, active: () => !!C.call };
+  function emit(m) { C.subs.forEach((f) => { try { f(m); } catch (e) {} }); }
+  // для «Эха»: та же связь с сервером и тот же звук (Opus 16 кбит/с, шифр на устройстве)
+  const engine = { connect, send, on: (f) => C.subs.push(f), mic, audio, stop: stopAll, open: () => !!(C.ws && C.ws.readyState === 1), busy: () => !!C.call };
+  window.YCall = { can, start, connect, active: () => !!C.call || !!C.media, engine };
 })();

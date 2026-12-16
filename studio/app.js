@@ -28,14 +28,18 @@
   const REGION = region();
   // 8 дек (владелец: «сайт под разные страны»): вне СНГ — язык телефона/браузера посетителя (13 языков, i18n-world*.js) + кнопка EN
   const WORLD_L = { de: 'DE', es: 'ES', fr: 'FR', it: 'IT', pl: 'PL', pt: 'PT', tr: 'TR', zh: '中文', ja: '日本語', ko: '한국어' };
-  const navWorld = (navigator.languages || [navigator.language || '']).map((x) => String(x).slice(0, 2).toLowerCase()).find((c) => WORLD_L[c] && window.WORLD && window.WORLD[c]);
+  // 16 дек: язык — сначала выбранный вручную, потом язык браузера (любой из поддерживаемых), и только потом страна по часовому поясу
+  const L_NAME = { ru: 'Русский', uk: 'Українська', en: 'English', de: 'Deutsch', es: 'Español', fr: 'Français', it: 'Italiano', pt: 'Português', pl: 'Polski', tr: 'Türkçe',
+    zh: '中文', ja: '日本語', ko: '한국어', kk: 'Қазақша', be: 'Беларуская', ky: 'Кыргызча', uz: 'Oʻzbekcha', tg: 'Тоҷикӣ', tk: 'Türkmençe', hy: 'Հայերեն', az: 'Azərbaycanca', ro: 'Română' };
+  const L_SHORT = { ru: 'RU', uk: 'UA', en: 'EN', kk: 'KZ', be: 'BY', ky: 'KG', uz: 'UZ', tg: 'TJ', tk: 'TM', hy: 'AM', az: 'AZ', ro: 'MD', ...WORLD_L };
+  const loaded = (c) => c === 'ru' || c === 'uk' || c === 'en' || !!(window.WORLD && window.WORLD[c]) || !!(UI.nav_projects && UI.nav_projects[c]);
   const qLang = new URLSearchParams(location.search).get('lang');
-  const LANGS = qLang && WORLD_L[qLang] ? [[qLang, WORLD_L[qLang]], ['en', 'EN']] : REGION === 'ru' ? [['ru', 'RU']] : NATIVE[REGION] ? [NATIVE[REGION], ['ru', 'RU']] : navWorld ? [[navWorld, WORLD_L[navWorld]], ['en', 'EN']] : [['en', 'EN']];
   let saved = null; try { saved = localStorage.getItem('yg_lang'); } catch (e) { /* хранилище запрещено — сайт всё равно работает */ }
-  // между своим языком и русским выбирает язык браузера; если браузер ни на одном из них — свой язык страны
-  const navLangs = (navigator.languages || [navigator.language || '']).map((x) => String(x).slice(0, 2));
-  const navPick = LANGS.filter((x) => navLangs.indexOf(x[0]) >= 0).map((x) => x[0])[0];
-  let lang = LANGS.some((x) => x[0] === saved) ? saved : navPick || LANGS[0][0];
+  const navLangs = (navigator.languages || [navigator.language || '']).map((x) => String(x).slice(0, 2).toLowerCase());
+  const regLang = REGION === 'ru' ? 'ru' : NATIVE[REGION] ? NATIVE[REGION][0] : 'en';
+  let lang = [qLang, saved].concat(navLangs, [regLang, 'en']).find((c) => c && L_NAME[c] && loaded(c)) || 'en';
+  // на переключателе: свой язык, языки браузера, язык страны, EN и RU; остальные — в списке «все языки»
+  const LANGS = [...new Set([lang].concat(navLangs.filter((c) => L_NAME[c]), [regLang, 'en', 'ru']))].map((c) => [c, L_SHORT[c] || c.toUpperCase()]);
 
   if (UI.foot_fonts) UI.foot_fonts = 'Yompix Display · Yompix Pixel · Inter (SIL OFL)';
   const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -91,7 +95,8 @@
 
   /* ---------- витрина ---------- */
   function renderHero() {
-    FEAT = PROJECTS.filter((p) => p.featured && speaks(p)); if (!FEAT.length) FEAT = PROJECTS.filter((p) => p.featured);
+    // 16 дек (владелец: «самое главное — нашу игру показывать на главном»): сверху крупно только главная игра
+    FEAT = PROJECTS.filter((p) => p.main); if (!FEAT.length) FEAT = PROJECTS.filter((p) => p.featured && speaks(p)); if (!FEAT.length) FEAT = PROJECTS.filter((p) => p.featured);
     if (slide >= FEAT.length) slide = 0;
     $('#slides').innerHTML = FEAT.map((p, i) =>
       '<div class="slide' + (i === slide ? ' on' : '') + '">' +
@@ -105,9 +110,10 @@
     $('#thumbs').innerHTML = FEAT.map((p, i) =>
       '<button class="thumb' + (i === slide ? ' on' : '') + '" data-slide="' + i + '"><div class="tmini">' + (keyOf(p) ? '<img src="' + keyOf(p) + '" alt="">' : '<div class="art art-' + p.art + '"></div>') + '</div>' +
       '<div><b' + nl(p) + '>' + esc(T(p.name)) + '</b><span>' + esc(T(p.type)).split(' · ')[0] + '</span></div><i class="bar"></i></button>').join('');
-    schedule();
+    $('#thumbs').hidden = FEAT.length < 2; $('#hero').classList.toggle('solo', FEAT.length < 2);
+    if (FEAT.length > 1) schedule(); else clearTimeout(timer);
   }
-  function schedule() { clearTimeout(timer); timer = setTimeout(() => go(slide + 1), 7000); }
+  function schedule() { clearTimeout(timer); if (FEAT.length > 1) timer = setTimeout(() => go(slide + 1), 7000); }
   function setSlide(i) {
     slide = (i + FEAT.length) % FEAT.length;
     document.querySelectorAll('.slide').forEach((s, k) => s.classList.toggle('on', k === slide));
@@ -172,10 +178,32 @@
   let allLangs = false;
   const speaks = (p) => { const l = p.ll; if (!Array.isArray(l) || !l.length) return true;
     return l.indexOf('all') >= 0 || l.indexOf('none') >= 0 || l.indexOf(lang) >= 0 || (RU_OK.indexOf(lang) >= 0 && l.indexOf('ru') >= 0); };
-  const shown = (p) => !p.preview && (allLangs || speaks(p)) && inCat(p) && match(p);
+  /* 16 дек (владелец: «чтоб на главном можно было сортировать»): фильтр по платформе и языку, сортировка */
+  let fPlat = '', fLang = '', fSort = 'pop';
+  const platsOf = (p) => (Array.isArray(p.pl) ? p.pl : p.ugc && Array.isArray(p._plat) ? p._plat : []);
+  const platOk = (p) => !fPlat || platsOf(p).indexOf(fPlat) >= 0;
+  const langOk = (p) => (fLang === 'all' ? true : fLang ? (!Array.isArray(p.ll) || !p.ll.length || p.ll.indexOf('all') >= 0 || p.ll.indexOf('none') >= 0 || p.ll.indexOf(fLang) >= 0) : allLangs || speaks(p));
+  const dateOf = (p) => p.ts || Math.max(0, ...NEWS_L.filter((n) => n.id === p.id).map((n) => Date.parse(n.d) || 0));
+  const sorted = (list) => (fSort === 'new' ? list.slice().sort((a, b) => dateOf(b) - dateOf(a)) : fSort === 'name' ? list.slice().sort((a, b) => String(T(a.name)).localeCompare(String(T(b.name)), lang)) : list);
+  const PL_ALL = ['web', 'android', 'ios', 'windows', 'mac', 'linux', 'telegram', 'minecraft'];
+  const plName = (x) => (x === 'web' ? t('pl_web') : x === 'telegram' ? 'Telegram' : PLAT_N[x] || x);
+  function renderFilters() {
+    const el = $('#filters'); if (!el) return;
+    const plats = PL_ALL.filter((x) => PROJECTS.some((p) => !p.preview && platsOf(p).indexOf(x) >= 0));
+    const langs = Object.keys(LANG_N).filter((c) => PROJECTS.some((p) => !p.preview && Array.isArray(p.ll) && p.ll.indexOf(c) >= 0));
+    const sel = (id, lab, v, opts) => '<label class="fsel"><span class="sr">' + esc(lab) + '</span><select id="' + id + '" aria-label="' + esc(lab) + '">' + opts.map((o) => '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></label>';
+    el.innerHTML = sel('fplat', t('f_plat_l'), fPlat, [['', t('f_plat_any')]].concat(plats.map((x) => [x, plName(x)]))) +
+      sel('flang', t('f_lang_l'), fLang, [['', t('f_lang_mine')], ['all', t('f_lang_all')]].concat(langs.map((c) => [c, LANG_N[c]]))) +
+      sel('fsort', t('f_sort_l'), fSort, [['pop', t('f_sort_pop')], ['new', t('f_sort_new')], ['name', t('f_sort_name')]]);
+  }
+  // в карточке: на каких платформах и на каких языках
+  const tileMeta = (p) => { const pl = platsOf(p), l = Array.isArray(p.ll) ? p.ll : null;
+    const lt = !l || !l.length ? '' : l.indexOf('all') >= 0 || l.indexOf('none') >= 0 ? t('f_lang_any') : l.length > 4 ? t('langs_n').replace('%n', l.length) : l.map((c) => (L_SHORT[c] || c.toUpperCase())).join(' · ');
+    return pl.length || lt ? '<div class="tile-meta">' + pl.map((x) => '<span class="pl">' + esc(plName(x)) + '</span>').join('') + (lt ? '<span class="ln" title="' + esc(l.filter((c) => LANG_N[c]).map((c) => LANG_N[c]).join(', ')) + '">🌐 ' + esc(lt) + '</span>' : '') + '</div>' : ''; };
+  const shown = (p) => !p.preview && langOk(p) && platOk(p) && inCat(p) && match(p);
   function langLine() {
     const el = $('#langhide'); if (!el) return;
-    const n = PROJECTS.filter((p) => !p.preview && inCat(p) && match(p) && !speaks(p)).length;
+    const n = fLang ? 0 : PROJECTS.filter((p) => !p.preview && inCat(p) && platOk(p) && match(p) && !speaks(p)).length;
     el.hidden = !n;
     if (n) el.innerHTML = '<span>' + esc(t(allLangs ? 'lf_all' : 'lf_hid').replace('%n', n)) + '</span><button type="button" class="linkbtn" data-alllangs>' + esc(t(allLangs ? 'lf_hide' : 'lf_show')) + '</button>';
   }
@@ -192,7 +220,7 @@
   const tile = (p, hide) =>
       '<article class="tile reveal' + (hide ? ' hide' : '') + (p.age18 && !adultOk() ? ' adult' : '') + '" data-open="' + p.id + '" data-cat="' + p.cat + '" data-g="' + esc(p.game || '') + '" tabindex="0">' +
         '<div class="tile-media">' + media(p, true) + '<div class="tags">' + status(p) + (isUpd(p.id) ? '<span class="tag upd">' + esc(t('upd')) + '</span>' : '') + '</div>' + heart(p.id) + '</div>' +
-        '<div class="tile-body"><div class="tile-type">' + esc(T(p.type)) + '</div><h3' + nl(p) + '>' + esc(T(p.name)) + '</h3><p>' + esc(T(p.hook)) + '</p>' +
+        '<div class="tile-body"><div class="tile-type">' + esc(T(p.type)) + '</div><h3' + nl(p) + '>' + esc(T(p.name)) + '</h3><p>' + esc(T(p.hook)) + '</p>' + tileMeta(p) +
         '<div class="tile-foot"><span>' + (p.version ? t('version') + ' <b>' + esc(p.version) + '</b> ' : '') + '<span class="sc" data-sc="' + p.id + '"></span></span><span class="go">' + t('more') + ' →</span></div></div>' +
       '</article>';
   const subTile = (hide) => '<article class="tile submit reveal' + (hide ? ' hide' : '') + '" data-submit tabindex="0"><div class="tile-body"><div class="tile-type">' + esc(t('pb_tile_k')) + '</div><h3>' + esc(t('pb_tile_t')) + '</h3><p>' + esc(t('pb_tile_d')) + '</p>' +
@@ -202,8 +230,8 @@
     g.innerHTML = ['all'].concat(GAMES()).map((x) => '<button class="' + (x === game ? 'on' : '') + '" data-game="' + esc(x) + '">' + (x === 'all' ? t('mods_all') : esc(x)) + '</button>').join(''); }
   function renderGrid() {
     $('#chips').innerHTML = CATS.map((c) => '<button class="' + (c === cat ? 'on' : '') + '" data-cat="' + c + '">' + t('cat_' + c) + '</button>').join('');
-    renderGames();
-    $('#grid').innerHTML = PROJECTS.map((p) => tile(p, !shown(p))).join('') + subTile(!subShown());
+    renderGames(); renderFilters();
+    $('#grid').innerHTML = sorted(PROJECTS).map((p) => tile(p, !shown(p))).join('') + subTile(!subShown());
     nothingMsg(); langLine(); renderPromo();
   }
   function nothingMsg() { const n = $('#nothing'); if (n) n.hidden = PROJECTS.some(shown) || subShown(); }
@@ -217,6 +245,20 @@
     });
     nothingMsg(); langLine(); renderPromo();
   }
+  /* 16 дек (владелец: «дать понять, что наш сервис умеет много чего, чего нет у других»): блок «Друзья» на главной.
+     Только то, что правда работает: шифр сообщений на устройстве, Strayvo без ника и IP, звонки (тест). */
+  function renderEco() {
+    const el = $('#eco'); if (!el) return;
+    const card = (ic, k) => '<div class="eco-c pxc"><div class="eco-ic" aria-hidden="true">' + ic + '</div><h3>' + esc(t('eco_' + k)) + '</h3><p>' + esc(t('eco_' + k + '_d')) + '</p></div>';
+    el.innerHTML = '<div class="block-head reveal in"><div><span class="kicker">' + esc(t('eco_k')) + '</span><h2>' + esc(t('eco_t')) + '</h2><p class="eco-lead">' + esc(t('eco_lead')) + '</p></div>' +
+      '<a class="btn btn-w" href="#social">' + esc(t('eco_go')) + ' →</a></div>' +
+      '<div class="eco-grid">' + card('✉', 'msg') + card('🎧', 'stray') + card('📞', 'call') + card('🙈', 'anon') + '</div>';
+  }
+  document.addEventListener('change', (e) => {
+    const id = e.target && e.target.id; if (id !== 'fplat' && id !== 'flang' && id !== 'fsort') return;
+    if (id === 'fplat') fPlat = e.target.value; if (id === 'flang') fLang = e.target.value; if (id === 'fsort') fSort = e.target.value;
+    if (id === 'fsort') renderGrid(); else applyFilter();
+  });
   const SUB_API = 'https://office-dreams-production.up.railway.app/api/studio/mod-submit';
   function openSubmit() {
     const card = $('#sheetcard'), f = (k, type, req) => '<label class="sf"><span>' + esc(t(k)) + (req ? ' *' : '') + '</span>' + (type === 'area' ? '<textarea name="' + k.slice(2) + '" rows="3" maxlength="1500"></textarea>' : '<input name="' + k.slice(2) + '" maxlength="300"' + (req ? ' required' : '') + (k === 'f_game' ? ' value="Minecraft"' : '') + '>') + '</label>';
@@ -257,7 +299,7 @@
     return { id: g.id, ugc: true, preview: !!g.preview, cat: g.kind || 'games', game: g.kind === 'mods' ? g.forGame || undefined : undefined, web: !!g.play, accent: '#9fe870',
       name: g.title || '…', version: g.version || '', status: 'st_ugc', age16: !!g.age16, age18: !!g.age18, key: imgUrl(g.cover), shots: [g.cover].concat(g.shots || []).filter(Boolean).map(imgUrl),
       type: (g.genres && g.genres.length ? g.genres.map((x) => t('g_' + x)).join(' · ') : t('cat_' + (g.kind || 'games'))), hook: g.short || '', about: g.about || '',
-      features: g.feats || [], platforms: (g.plat || []).map((x) => PLAT_N[x] || t('pb_pl_web')).join(' · ') || '—', how: g.how || '', links,
+      features: g.feats || [], platforms: (g.plat || []).map((x) => PLAT_N[x] || t('pb_pl_web')).join(' · ') || '—', _plat: (g.plat || []).filter((x) => PLATS.indexOf(x) >= 0), how: g.how || '', links,
       dev: g.dev || 'Indie', devSeed: g.devSeed || '', langsTxt: langNames(g.langs), ll: Array.isArray(g.langs) ? g.langs : null, ts: g.ts,
       price: g.price || 0, locked: !!g.locked && !u, owned: !!u, promo: !!g.promo };
   }
@@ -1403,12 +1445,15 @@
     applyUgc();
     document.documentElement.lang = lang;
     document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
-    $('#langs').innerHTML = LANGS.length > 1 ? LANGS.map((x) => '<button class="' + (x[0] === lang ? 'on' : '') + '" data-l="' + x[0] + '">' + x[1] + '</button>').join('') : '';
-    $('#langs').hidden = LANGS.length < 2;
+    $('#langs').innerHTML = '<button class="on" data-lt aria-haspopup="true" title="' + esc(L_NAME[lang]) + '">' + esc(L_SHORT[lang] || lang.toUpperCase()) + '</button>' +
+      '<div class="langs-menu" hidden>' + LANGS.map((x) => x[0]).concat(Object.keys(L_NAME).filter((c) => !LANGS.some((x) => x[0] === c))).map((c, i) =>
+        (i === LANGS.length ? '<hr>' : '') + '<button class="' + (c === lang ? 'on' : '') + '" data-l="' + c + '" lang="' + c + '">' + esc(L_NAME[c]) + '</button>').join('') + '</div>';
+    $('#langs').hidden = false;
     if ($('#q')) $('#q').placeholder = t('search_ph');
     document.querySelectorAll('[data-tt]').forEach((el) => { el.title = t(el.dataset.tt); el.setAttribute('aria-label', t(el.dataset.tt)); });
     if ($('#q')) $('#q').setAttribute('aria-label', t('search_ph'));
     renderHero();
+    renderEco();
     renderGrid();
     renderWs();
     renderNews();
@@ -1442,9 +1487,13 @@
       if (v !== view || location.hash) history.pushState(null, '', v === 'projects' ? location.pathname + location.search : '#' + v);
       setView(v); return;
     }
-    if (g('[data-l]') && g('[data-l]').classList.contains('on') && matchMedia('(max-width: 760px)').matches) { const L = $('#langs'); L.classList.toggle('open'); return; }
-    if (!g('#langs') && $('#langs')) $('#langs').classList.remove('open');
-    if (g('[data-l]')) { $('#langs').classList.remove('open'); lang = g('[data-l]').dataset.l; try { localStorage.setItem('yg_lang', lang); } catch (e) {} render(); return; }
+    if (g('[data-lt]')) { const m = $('#langs .langs-menu'); if (m) m.hidden = !m.hidden; return; }
+    if (!g('#langs') && $('#langs .langs-menu')) $('#langs .langs-menu').hidden = true;
+    if (g('[data-l]')) {
+      const c = g('[data-l]').dataset.l; try { localStorage.setItem('yg_lang', c); } catch (e) {}
+      if (!loaded(c) || (qLang && qLang !== c)) { const u = new URL(location.href); u.searchParams.delete('lang'); location.href = u.href; return; }   // перевод ещё не скачан — перезагрузить с ним
+      lang = c; render(); document.dispatchEvent(new CustomEvent('ylang', { detail: c })); return;
+    }
     if (g('[data-slide]')) { const i = +g('[data-slide]').dataset.slide; if (i !== slide) go(i); return; }
     if (g('[data-submit]')) { const ws = view === 'workshop'; if (!$('#sheet').hidden) closeSheet(); history.pushState(null, '', '#publish'); setView('publish'); if (ws && !pb.edit) editGame(null, 'mods'); return; }
     if (pbClick(g)) return;
@@ -1548,6 +1597,14 @@
   $('#year').textContent = new Date().getFullYear();
   if ($('#dcnick')) $('#dcnick').textContent = SUPPORT.discord;
   render();   /* сначала текст и карточки, фон — следующим кадром (на слабом ПК страница видна раньше) */
+  /* 16 дек: перевод мог догрузиться уже после первой отрисовки (медленная сеть) — тогда один раз пересобираем страницу на нужном языке */
+  window.addEventListener('load', () => {
+    let s2 = saved; try { s2 = localStorage.getItem('yg_lang') || saved; } catch (e) { /* без хранилища */ }
+    const best = [qLang, s2].concat(navLangs, [regLang, 'en']).find((c) => c && L_NAME[c] && loaded(c)) || 'en';
+    const eco = $('#eco'), et = UI.eco_t && UI.eco_t[best];
+    if (best === lang && !(et && eco && eco.textContent.indexOf(et) < 0)) return;
+    lang = best; render(); document.dispatchEvent(new CustomEvent('ylang', { detail: lang }));
+  }, { once: true });
   requestAnimationFrame(() => setTimeout(() => { buildBg(); requestAnimationFrame(drawBg); }, 0));
   loader();
   loadSponsors();

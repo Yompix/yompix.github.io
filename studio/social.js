@@ -177,7 +177,7 @@
     if (!S.on || document.hidden) return;
     if (!ready()) { pollT = setTimeout(() => poll(), 5000); return; }   // 16 дек: раньше после первого входа опрос не запускался до перезагрузки страницы
     if (!now) {
-      const j = await api('poll?after=' + S.last);
+      const j = await api('poll?after=' + S.last + '&lang=' + encodeURIComponent(Y.lang ? Y.lang() : ''));
       if (j.ok) {
         const firstRun = !S.last;
         S.last = Math.max(S.last, ...j.msgs.map((m) => m.id), firstRun ? j.last || 0 : 0);
@@ -214,7 +214,7 @@
     if (locked() && Y.acct() && ek.acc === Y.acct().id) return drawLock();
     if (!ready()) return drawJoin();
     if (S.showCode) return drawCode();
-    const tabs = ['feed', 'msgs', 'friends', 'find', 'set'].concat(isAdm() ? ['adm'] : []).map((k) => '<button class="' + (S.tab === k && !S.user ? 'on' : '') + '" data-tab="' + k + '">' + t('t_' + k) + (k === 'msgs' || k === 'friends' || k === 'adm' ? '<i></i>' : '') + '</button>').join('');
+    const tabs = ['feed', 'msgs', 'friends'].concat(window.YEcho && window.YCall && YCall.can() ? ['echo'] : []).concat(['find', 'set']).concat(isAdm() ? ['adm'] : []).map((k) => '<button class="' + (S.tab === k && !S.user ? 'on' : '') + '" data-tab="' + k + '">' + t('t_' + k) + (k === 'msgs' || k === 'friends' || k === 'adm' ? '<i></i>' : '') + '</button>').join('');
     let body = '';
     if (S.user) body = userView();
     else if (S.tab === 'feed') body = feedView();
@@ -222,9 +222,11 @@
     else if (S.tab === 'friends') body = friendsView();
     else if (S.tab === 'find') body = findView();
     else if (S.tab === 'adm') body = admView();
+    else if (S.tab === 'echo') body = '<div id="yecho"></div>';
     else body = setView();
     root.innerHTML = '<div class="sx-lock">' + esc(t('m_lock')) + '</div><div class="chips sx-tabs">' + tabs + '</div>' + (S.err ? '<p class="sx-err">' + esc(S.err) + '</p>' : '') + '<div class="sx-body">' + body + '</div>';
     badge();
+    if (S.tab === 'echo' && !S.user && window.YEcho) { const el = $('#yecho'); if (el) YEcho.mount(el); }
     if (S.tab === 'msgs' && S.chat && !S.user) scrollChat();
   }
   function drawJoin() {
@@ -368,6 +370,7 @@
         (r.why ? '<p class="sx-small">' + esc(t('adm_why')) + ': ' + esc(r.why) + '</p>' : '') +
         '<div class="sx-row sx-wrap">' +
         (canHide ? b(r.hidden ? 'show' : 'hide', ref, t(r.hidden ? 'adm_show' : 'adm_hide')) : '') +
+        (r.kind === 'echo' && r.eban ? b('eunban', who, t('adm_eunban')) : '') +
         (r.ban ? b('unban', who, t('adm_unban')) : b('ban', who + ' data-days="1"', t('adm_ban1')) + b('ban', who + ' data-days="7"', t('adm_ban7')) + b('ban', who + ' data-days="0"', t('adm_banf'))) +
         '<button class="btn btn-o" data-chat="' + r.who.id + '">✉ ' + esc(t('adm_w_author')) + '</button>' +
         (r.by && r.by.id !== r.who.id ? '<button class="btn btn-o" data-chat="' + r.by.id + '">✉ ' + esc(t('adm_w_by')) + '</button>' : '') +
@@ -376,7 +379,7 @@
   }
   async function mod(el) {
     const a = el.dataset.mod, body = { act: a };
-    if (a === 'ban' || a === 'unban') { body.id = el.dataset.id; if (a === 'ban') { body.days = +el.dataset.days || 0; if (!confirm(t('adm_sure'))) return; } }
+    if (a === 'ban' || a === 'unban' || a === 'eunban') { body.id = el.dataset.id; if (a === 'ban') { body.days = +el.dataset.days || 0; if (!confirm(t('adm_sure'))) return; } }
     else { body.kind = el.dataset.kind; body.ref = el.dataset.ref; }
     const j = await api('mod', 'POST', body);
     if (!j.ok) return Y.note(errText(j));
@@ -455,7 +458,7 @@
       if (a === 'locknow') return lockNow();
       if (a === 'unpin') { if (!confirm(t('pin_off_sure'))) return; delete ek.lock; delete ek.auto; pinK = null; await saveEk(); Y.note(t('pin_off_done')); return draw(); }
     }
-    if ((el = g('[data-tab]'))) { S.tab = el.dataset.tab; S.user = null; S.chat = null; S.err = '';
+    if ((el = g('[data-tab]'))) { if (el.dataset.tab !== 'echo' && window.YEcho && YEcho.active()) YEcho.leave(); S.tab = el.dataset.tab; S.user = null; S.chat = null; S.err = '';
       if (S.tab === 'feed') await loadFeed(); else if (S.tab === 'msgs') await loadChats(); else if (S.tab === 'friends' || S.tab === 'set') await loadMe(); else if (S.tab === 'adm') { await loadMe(); await loadReports(); }
       return draw(); }
     if ((el = g('[data-mod]'))) return mod(el);
@@ -530,7 +533,7 @@
   // ---------- вход в раздел ----------
   async function show(on) {
     S.on = on;
-    if (!on) { clearTimeout(pollT); return; }
+    if (!on) { clearTimeout(pollT); if (window.YEcho && YEcho.active()) YEcho.leave(); return; }   // ушли из «Друзей» — «Эхо» и микрофон выключаются
     if (ek && ek.lock && ek.jwk && Date.now() - lastAct > (ek.auto || 15) * 60e3) lockNow();
     if (!locked()) touch();
     if (!S.me) { root.innerHTML = '<p class="sx-small">…</p>'; await loadMe(); }
@@ -539,9 +542,9 @@
   }
   // 16 дек: для звонков (call.js) — готов ли ключ, тот ли ключ у собеседника
   const callCtx = () => ({ ready: ready(), jwk: ek && ek.jwk, keyOk: (u) => keyState(u) !== 'changed', peer: async (id) => { const j = await api('u/' + id); return j.ok ? j.user : null; } });
-  window.YSocial = { show, callCtx, openMe: async () => { if (!S.me) await loadMe(); if (S.me && S.me.me && ready()) openUser(S.me.me.id); } };
+  window.YSocial = { show, callCtx, openChatWith: (id) => { S.user = null; return openChat(id); }, openMe: async () => { if (!S.me) await loadMe(); if (S.me && S.me.me && ready()) openUser(S.me.me.id); } };
   // счётчик непрочитанных на вкладке — и вне раздела, но редко (раз в минуту) и только если человек уже в «Друзьях»
-  setInterval(async () => { if (S.on || document.hidden || !ek || !Y.acct() || ek.acc !== Y.acct().id) return; const j = await api('poll?after=' + (S.last || '999999999999')); if (j.ok) { S.unread = j.unread; S.reqs = j.reqs; badge(); } }, 60000);
+  setInterval(async () => { if (S.on || document.hidden || !ek || !Y.acct() || ek.acc !== Y.acct().id) return; const j = await api('poll?after=' + (S.last || '999999999999') + '&lang=' + encodeURIComponent(Y.lang ? Y.lang() : '')); if (j.ok) { S.unread = j.unread; S.reqs = j.reqs; badge(); } }, 60000);
 })();
 // app.js уже открыл раздел до загрузки этого файла (#social в адресе) — показать
 if (location.hash === '#social' && window.YSocial) window.YSocial.show(true);
