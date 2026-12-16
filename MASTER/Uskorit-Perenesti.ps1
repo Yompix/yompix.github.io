@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer, [string]$Action = '')
-$KitVersion = '2026-12-16.4'
+$KitVersion = '2026-12-16.5'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -269,8 +269,41 @@ function SizeGB([string]$path) {
 }
 # Windows PowerShell 5.1 отдаёт массив из ConvertFrom-Json одним куском — раскладываем по одному (и чиним вложенность прошлых версий)
 function Flat($x) { if ($null -eq $x) { return }; if ($x -is [array]) { foreach ($y in $x) { Flat $y } } else { $x } }
-function Load-Undo { if (Test-Path $undoFile) { try { $j = Get-Content $undoFile -Raw -Encoding UTF8 | ConvertFrom-Json; return @(Flat $j) } catch {} }; return @() }
-function Save-Undo($list) { ConvertTo-Json -InputObject @($list) -Depth 4 | Set-Content -Path $undoFile -Encoding UTF8 }
+function Load-Undo {
+    foreach ($p in $undoFile, "$undoFile.bak") { if (Test-Path -LiteralPath $p) { try { $j = Get-Content -LiteralPath $p -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop; return @(Flat $j) } catch {} } }
+    return @()
+}
+# Список отката пишу через временный файл: если флешку выдернут посреди записи, старый список останется целым (и копия .bak).
+function Save-Undo($list) {
+    try {
+        ConvertTo-Json -InputObject @($list) -Depth 6 | Set-Content -LiteralPath "$undoFile.new" -Encoding UTF8 -ErrorAction Stop
+        if (Test-Path -LiteralPath $undoFile) { Copy-Item -LiteralPath $undoFile -Destination "$undoFile.bak" -Force -ErrorAction SilentlyContinue }
+        Move-Item -LiteralPath "$undoFile.new" -Destination $undoFile -Force -ErrorAction Stop
+    } catch { Bad 'Не смог записать список отката на флешку (её вынули?). Вставь флешку обратно, прежде чем что-то менять дальше.' }
+}
+# Файлы в папке без захода по ссылкам (junction): чистка TEMP никогда не уйдёт в чужую папку по ссылке
+function Get-RealFiles([string]$dir) {
+    $st = New-Object System.Collections.Generic.Stack[string]; $st.Push($dir)
+    while ($st.Count) {
+        $d = $st.Pop(); $items = @()
+        try { $items = [IO.Directory]::GetFileSystemEntries($d) } catch { continue }
+        foreach ($p in $items) {
+            try { $a = [IO.File]::GetAttributes($p) } catch { continue }
+            if ($a -band [IO.FileAttributes]::ReparsePoint) { continue }
+            if ($a -band [IO.FileAttributes]::Directory) { $st.Push($p) } else { $p }
+        }
+    }
+}
+function Clean-Temp {
+    $cut = (Get-Date).AddDays(-1)
+    foreach ($t in @($env:TEMP, "$env:SystemRoot\Temp")) {
+        if (-not $t -or -not (Test-Path -LiteralPath $t)) { continue }
+        foreach ($p in Get-RealFiles $t) { try { $fi = New-Object IO.FileInfo($p); if ($fi.LastWriteTime -lt $cut) { $fi.Delete() } } catch {} }
+    }
+}
+# Диск, на котором сама флешка мастера: его разделы программа никогда не трогает
+$script:stickDisk = -1
+try { $q = Split-Path $PSScriptRoot -Qualifier; if ($q -and $q -ne $env:SystemDrive) { $script:stickDisk = (Get-Partition -DriveLetter $q[0] -ErrorAction Stop).DiskNumber } } catch {}
 function Add-Undo($entry) { $l = @(Load-Undo) + $entry; Save-Undo $l }
 
 $script:restoreDone = $false
@@ -345,12 +378,8 @@ function Speed-Up {
     $sz = 0; foreach ($t in $temps) { $sz += SizeGB $t }
     Info "Временных файлов: ~$sz ГБ (старше 1 дня)"
     if (Ask 'Удалить временные файлы?') {
-        foreach ($t in $temps) {
-            Get-ChildItem -LiteralPath $t -Recurse -Force -File -ErrorAction SilentlyContinue |
-                Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-1) } |
-                Remove-Item -Force -ErrorAction SilentlyContinue
-        }
-        Good 'временные файлы почищены'
+        Clean-Temp
+        Good 'временные файлы почищены (только старше суток, занятые пропущены)'
     }
     if (Ask 'Очистить старые файлы обновлений Windows (безопасно, через DISM)?') {
         Dism.exe /Online /Cleanup-Image /StartComponentCleanup
@@ -722,13 +751,17 @@ function Undo-Menu {
     $c = Read-Host 'Выбор'
     if ($c -eq '1') {
         if (-not (Test-Path -LiteralPath $e.bak)) { Bad 'Копии уже нет — верни папку вручную.'; Pause-Key; return }
-        cmd.exe /c rmdir "$($e.src)"
+        $si = Get-Item -LiteralPath $e.src -Force -ErrorAction SilentlyContinue
+        if ($si -and -not ($si.Attributes -band [IO.FileAttributes]::ReparsePoint)) { Bad "$($e.src) уже обычная папка, не ссылка. Ничего не трогаю — разберись вручную."; Pause-Key; return }
+        if ($si) { cmd.exe /c rmdir "$($e.src)" }   # убирается только ссылка, файлы на новом диске целы
         Rename-Item -LiteralPath $e.bak -NewName (Split-Path $e.src -Leaf)
         Good "вернул $($e.src). Копия осталась: $($e.dst)"
         $list = @($list | Where-Object { $_.src -ne $e.src }); Save-Undo $list
     } elseif ($c -eq '2') {
+        $si = Get-Item -LiteralPath $e.src -Force -ErrorAction SilentlyContinue
+        if (-not $si -or -not ($si.Attributes -band [IO.FileAttributes]::ReparsePoint) -or -not (Test-Path -LiteralPath $e.dst)) { Bad 'Ссылка или папка на новом диске не на месте — копию не удаляю.'; Pause-Key; return }
         if (Ask "Точно удалить $($e.bak)? Программа работает с нового диска?") {
-            Remove-Item -LiteralPath $e.bak -Recurse -Force
+            cmd.exe /c rd /s /q "$($e.bak)"   # rd не ходит по ссылкам внутри папки
             Good 'резервная копия удалена, место освобождено'
             $list = @($list | Where-Object { $_.src -ne $e.src }); Save-Undo $list
         }
@@ -1011,7 +1044,7 @@ function Check-PC {
         $th = 0; if ($m -and $m.AntivirusEnabled) { $th = @(Get-MpThreatDetection -ErrorAction SilentlyContinue).Count }
         [pscustomobject]@{ Mp = $m; Th = $th; Av = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction SilentlyContinue | ForEach-Object { $_.displayName }) }
     }
-    BgStart 'appx' { @(Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'BingNews|BingWeather|Solitaire|CandyCrush|king\.com|Clipchamp|MicrosoftTeams|MSTeams|SkypeApp|ZuneVideo|ZuneMusic|GetHelp|Getstarted|Spotify|Disney|TikTok' }).Count }
+    BgStart 'appx' { @(Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'BingNews|BingWeather|Solitaire|CandyCrush|king\.com|Clipchamp|^MicrosoftTeams$|SkypeApp|GetHelp|Getstarted|FeedbackHub|OfficeHub' }).Count }
     BgStart 'boot' {
         try {
             $ev = Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = 100 } -MaxEvents 1 -ErrorAction Stop
@@ -1243,7 +1276,7 @@ function Check-PC {
         Say $f.T
         switch ($f.Id) {
             'clean' {
-                foreach ($t in @($env:TEMP, "$env:SystemRoot\Temp")) { Get-ChildItem -LiteralPath $t -Recurse -Force -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-1) } | Remove-Item -Force -ErrorAction SilentlyContinue }
+                Clean-Temp
                 Dism.exe /Online /Cleanup-Image /StartComponentCleanup | Out-Null
                 Good ("готово, свободно на {0}: {1:N1} ГБ" -f $env:SystemDrive, ((Get-Volume -DriveLetter $env:SystemDrive[0]).SizeRemaining / 1GB))
             }
@@ -1496,6 +1529,7 @@ function Check-Stick {
     Info ("Свободно на флешке: {0:N1} ГБ." -f $free)
     if ($sum -gt $free) { Bad 'Места может не хватить. Что не влезет — пропущу и скажу в конце.' }
     Good 'Флешка не стирается. Твои файлы и Ventoy не трогаю.'
+    Info 'Старые версии не удаляю: переложу в «_Старое_можно_удалить», удалишь сам, когда нужно место.'
     Info 'Если связь оборвётся — нажми ещё раз, продолжит с того же места.'
     if (Ask 'Начать? Нужен интернет.') {
         $args2 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $bs, '-Target', $root)
@@ -1879,6 +1913,7 @@ function Change-Letter {
     $v = $vols | Where-Object { $_.L -eq $old }
     if (-not $v) { Bad 'Нет такого диска.'; Pause-Key; return }
     if ("${old}:" -eq $env:SystemDrive) { Bad 'Это диск с Windows, его букву менять нельзя.'; Pause-Key; return }
+    if ($v.Disk -eq $script:stickDisk) { Bad 'Это флешка мастера — её букву не трогаю, иначе программа потеряет себя.'; Pause-Key; return }
     $used = @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Name.ToUpper() })
     $freeL = @([char[]](68..90) | ForEach-Object { "$_" } | Where-Object { $used -notcontains $_ })
     Info ('Свободные буквы: ' + ($freeL -join ' '))
@@ -1907,6 +1942,7 @@ function Resize-Disk {
             $l = (Read-Host 'Какой диск (буква)').Trim().TrimEnd(':').ToUpper()
             $p = Get-Partition -DriveLetter $l -ErrorAction SilentlyContinue
             if (-not $p) { Bad 'Нет такого диска.'; Pause-Key; return }
+            if ($p.DiskNumber -eq $script:stickDisk) { Bad 'Это флешка мастера — её разделы не трогаю.'; Pause-Key; return }
             $bl = Get-BitLockerVolume -MountPoint "${l}:" -ErrorAction SilentlyContinue
             if ($bl -and $bl.ProtectionStatus -eq 'On') { Bad 'Диск зашифрован BitLocker. Сначала приостанови защиту.'; Pause-Key; return }
             $sz = Get-PartitionSupportedSize -DriveLetter $l
@@ -1924,7 +1960,7 @@ function Resize-Disk {
             if ($w -lt $curGB) { Info 'Место свободно. Новый диск — вариант 2.' }
         }
         '2' {
-            $d = @(Get-Disk | Where-Object { $_.LargestFreeExtent -gt 1GB })
+            $d = @(Get-Disk | Where-Object { $_.LargestFreeExtent -gt 1GB -and $_.Number -ne $script:stickDisk -and $_.BusType -ne 'USB' })
             if (-not $d.Count) { Bad 'Свободного места нет. Сначала вариант 1.'; Pause-Key; return }
             foreach ($x in $d) { Info ("диск №{0} {1}: свободно {2:N1} ГБ" -f $x.Number, $x.FriendlyName, ($x.LargestFreeExtent / 1GB)) }
             $num = (Read-Host 'Номер диска').Trim()
@@ -1932,6 +1968,11 @@ function Resize-Disk {
             if (-not $disk) { Bad 'Нет такого.'; Pause-Key; return }
             $label = (Read-Host 'Название нового диска (например Игры)').Trim(); if (-not $label) { $label = 'Новый' }
             Info 'Новый диск — только на пустом месте.'
+            if (-not @(Get-Partition -DiskNumber $disk.Number -ErrorAction SilentlyContinue | Where-Object { $_.Type -in 'Basic', 'IFS' }).Count) {
+                Bad 'На этом диске сейчас нет ни одного раздела. Если на нём раньше были файлы (диск «пропал»), НЕ создавай новый — так их уже не вернуть.'
+                Info 'Сначала попробуй вернуть раздел: SystemRescue на флешке → TestDisk.'
+                if (-not (Ask 'Файлов там точно не было, диск новый?')) { return }
+            }
             if (-not (Ask ("Создать новый диск {0:N1} ГБ на диске №{1}?" -f ($disk.LargestFreeExtent / 1GB), $disk.Number))) { return }
             try {
                 $np = New-Partition -DiskNumber $disk.Number -UseMaximumSize -AssignDriveLetter -ErrorAction Stop
@@ -1948,7 +1989,7 @@ function Get-FixedVols {
     @(Get-Partition -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter -and $_.DriveLetter -ne [char]0 } | ForEach-Object {
         $v = Get-Volume -Partition $_ -ErrorAction SilentlyContinue
         $dk = Get-Disk -Number $_.DiskNumber -ErrorAction SilentlyContinue
-        if ($v -and $v.DriveType -eq 'Fixed' -and $dk -and $dk.BusType -ne 'USB') {
+        if ($v -and $v.DriveType -eq 'Fixed' -and $dk -and $dk.BusType -ne 'USB' -and $_.DiskNumber -ne $script:stickDisk) {
             [pscustomobject]@{ L = "$($_.DriveLetter)"; Disk = $_.DiskNumber; Part = $_.PartitionNumber; Off = $_.Offset; Size = $_.Size; Label = $v.FileSystemLabel; Free = $v.SizeRemaining; Used = ($_.Size - $v.SizeRemaining); FS = $v.FileSystem }
         }
     })
@@ -2017,7 +2058,8 @@ function Disk-Tidy {
     $vols = Get-FixedVols
     $sysDisk = ($vols | Where-Object { $_.L -eq $sysL }).Disk
     # 1. служебный раздел с буквой
-    $resv = @($vols | Where-Object { $_.L -ne $sysL -and ($_.Label -match 'Зарезерв|System Reserved|Резерв|Восстанов|Recovery' -or $_.Size -lt 1.5GB) })
+    $sysNames = '$RECYCLE.BIN', 'System Volume Information', 'Recovery', 'EFI', 'Boot', 'bootmgr', 'BOOTNXT', 'BOOTSECT.BAK', 'boot.sdi'
+    $resv = @($vols | Where-Object { $_.L -ne $sysL -and ($_.Label -match 'Зарезерв|System Reserved|Резерв|Восстанов|Recovery' -or ($_.Size -lt 1.5GB -and -not @(Get-ChildItem -LiteralPath "$($_.L):\" -Force -ErrorAction SilentlyContinue | Where-Object { $sysNames -notcontains $_.Name }).Count)) })
     # 2. кто будет D
     $dataCand = @($vols | Where-Object { $_.L -ne $sysL -and $resv.L -notcontains $_.L -and $_.Size -ge 20GB } | Sort-Object @{ e = { $_.Disk -ne $sysDisk } }, @{ e = { $_.Size }; Descending = $true })
     $dOwner = $vols | Where-Object { $_.L -eq 'D' }
@@ -2121,14 +2163,20 @@ function Disk-Tidy {
         $pg = Has-Programs $x.L
         if ($pg) { Bad "На $($x.L): программы — их придётся переустановить." }
         Bad "Удаление раздела не отменить. Файлы сначала копирую."
-        if (Ask ("   Перенести файлы и присоединить {0}: к {1}:?" -f $x.L, $y.L)) {
+        $xv = Get-Volume -DriveLetter $x.L -ErrorAction SilentlyContinue
+        $xbl = Get-BitLockerVolume -MountPoint "$($x.L):" -ErrorAction SilentlyContinue
+        if (-not $xv -or $xv.FileSystem -notin 'NTFS', 'FAT32', 'exFAT', 'FAT', 'ReFS' -or ($xbl -and $xbl.LockStatus -eq 'Locked')) {
+            Bad "$($x.L): не читается (зашифрован или повреждён). Его не трогаю."
+        } elseif (Ask ("   Перенести файлы и присоединить {0}: к {1}:?" -f $x.L, $y.L)) {
             $dst = "$($y.L):\С_диска_$($x.L)"
             New-Item -ItemType Directory -Force -Path $dst | Out-Null
             robocopy "$($x.L):\" "$dst" /E /COPY:DAT /DCOPY:DAT /XJ /R:1 /W:1 /XD '$RECYCLE.BIN' 'System Volume Information' /NFL /NDL /NP /NJH /NJS | Out-Null
             $rc = $LASTEXITCODE
-            $a1 = Get-ChildItem -LiteralPath "$($x.L):\" -Recurse -Force -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(\$RECYCLE\.BIN|System Volume Information)\\' } | Measure-Object Length -Sum
+            $gciErr = $null
+            $a1 = Get-ChildItem -LiteralPath "$($x.L):\" -Recurse -Force -File -ErrorAction SilentlyContinue -ErrorVariable gciErr | Where-Object { $_.FullName -notmatch '\\(\$RECYCLE\.BIN|System Volume Information)\\' } | Measure-Object Length -Sum
             $b1 = Get-ChildItem -LiteralPath $dst -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum
-            if ($rc -ge 8 -or $b1.Count -lt $a1.Count -or $b1.Sum -lt $a1.Sum) { Bad "Копия не совпала. $($x.L): НЕ удаляю." }
+            $denied = @($gciErr | Where-Object { "$($_.TargetObject)" -notmatch '\\(\$RECYCLE\.BIN|System Volume Information)' })
+            if ($rc -ge 8 -or $denied.Count -or $b1.Count -lt $a1.Count -or $b1.Sum -lt $a1.Sum) { Bad "Копия не совпала или часть файлов не прочиталась. $($x.L): НЕ удаляю." }
             else {
                 Good "файлы перенесены и проверены: $($b1.Count) шт. → $dst"
                 try {

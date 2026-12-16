@@ -17,6 +17,15 @@ $list = Get-Content -Path (Join-Path $root 'programs.txt') -Encoding UTF8 |
         ForEach-Object { ($_ -split '#')[0].Trim() } | Where-Object { $_ }
 
 $bad = @(); $skipped = 0; $fixed = @()
+# Старые и битые установщики не удаляю: переношу в «_Старое_можно_удалить» в корне флешки.
+function Park-Old([string]$path) {
+    if (-not (Test-Path -LiteralPath $path)) { return }
+    $old = Join-Path (Split-Path $root -Parent) '_Старое_можно_удалить'
+    New-Item -ItemType Directory -Force -Path $old | Out-Null
+    $name = 'Soft_' + (Split-Path $path -Leaf); $dest = Join-Path $old $name; $n = 1
+    while (Test-Path -LiteralPath $dest) { $dest = Join-Path $old ("{0}_{1}" -f $n, $name); $n++ }
+    Move-Item -LiteralPath $path -Destination $dest -ErrorAction Stop
+}
 # Проверка: совпадает ли установщик с контрольной суммой из каталога winget
 function Test-Installer([string]$dir) {
     $inst = Get-ChildItem -Path $dir -File -ErrorAction SilentlyContinue | Where-Object { $exts -contains $_.Extension } | Select-Object -First 1
@@ -40,8 +49,8 @@ foreach ($id in $list) {
     if ($show -match '(?m)^\s*(Version|Версия|Версія)\s*:\s*(\S+)') { $latest = $Matches[2] }
     $old = ''; if (Test-Path $verFile) { $old = (Get-Content $verFile -Raw).Trim() }
     if ($have.Count -and -not (Test-Installer $dir)) {
-        Write-Host "   Установщик битый или недокачан ($($have[0].Name)). Удаляю и качаю заново." -ForegroundColor Yellow
-        Remove-Item -Path $dir -Recurse -Force; $have = @(); $fixed += $id
+        Write-Host "   Установщик битый или недокачан ($($have[0].Name)). Качаю заново, старый пока не трогаю." -ForegroundColor Yellow
+        $have = @(); $fixed += $id
     }
     if ($have.Count -and ((-not $latest) -or ($latest -eq $old))) {
         Write-Host "   Уже на флешке ($($have[0].Name)), качать заново не нужно." -ForegroundColor Green
@@ -61,7 +70,9 @@ foreach ($id in $list) {
         $got = @()
     }
     if ($got.Count) {
-        if (Test-Path $dir) { Remove-Item -Path $dir -Recurse -Force }
+        if (Test-Path $dir) {
+            try { Park-Old $dir } catch { Write-Host "   Старую папку убрать не смог, новая осталась в $new" -ForegroundColor Yellow; continue }
+        }
         Rename-Item -Path $new -NewName (Split-Path $dir -Leaf)
         if ($latest) { Set-Content -Path $verFile -Value $latest -Encoding UTF8 }
         Write-Host "   OK: $($got[0].Name)" -ForegroundColor Green

@@ -930,7 +930,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (mode == M_ASKT) { closeAsked = 1; addAnswer(prompt, L"Окно закрывают — вернул как было"); sendReply("н"); setBusy(); relayout(1); return 0; }
         CloseHandle(hInW); hInW = NULL; DestroyWindow(h); return 0;
     case WM_DESTROY:
-        if (tempHome && home[0]) {   // запуск без флешки: временную папку убираем за собой
+        if (tempHome && home[0] && wcsstr(home, L"fleshka-mastera-run")) {   // запуск без флешки: только своя временная папка: временную папку убираем за собой
             wchar_t c[1024]; STARTUPINFOW si; PROCESS_INFORMATION pi; memset(&si, 0, sizeof si); si.cb = sizeof si;
             wsprintfW(c, L"cmd.exe /c ping -n 4 127.0.0.1 >nul & rd /s /q \"%s\"", home);
             if (CreateProcessW(NULL, c, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) { CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
@@ -1111,8 +1111,13 @@ static int doUpdate(const wchar_t *me, int quiet) {
             wsprintfW(src, L"%s\\yompix.github.io-master-usb", ex);
             if (hasKit(src)) {
                 if (!quiet) say8("INFO", L"Скачал. Кладу на флешку (твои файлы не трогаю)...");
-                wsprintfW(cmd, L"robocopy.exe \"%s\" \"%s\\.\" /E /R:2 /W:1 /NP /NFL /NDL /NJH /NJS /XF Fleshka-Mastera.exe Tunevo.exe README.md ПРОВЕРИТЬ_ПК.cmd ЭКРАН_МИГАЕТ.cmd СОБРАТЬ_ФЛЕШКУ.cmd", src, home);
+                // Только добавляю и обновляю файлы набора. Ничего не удаляю. Твои настройки (programs.txt, ventoy.json,
+                // windows-*.xml) не перезаписываю, если они уже есть; свои папки (_Старое, _Данные_ПК, ISO, Soft) не трогаю.
+                wsprintfW(cmd, L"robocopy.exe \"%s\" \"%s\\.\" /E /R:2 /W:1 /NP /NFL /NDL /NJH /NJS /XF Fleshka-Mastera.exe Tunevo.exe README.md ПРОВЕРИТЬ_ПК.cmd ЭКРАН_МИГАЕТ.cmd СОБРАТЬ_ФЛЕШКУ.cmd programs.txt ventoy.json windows-auto.xml windows-light.xml /XD src _Старое_можно_удалить _Данные_ПК _temp", src, home);
                 DWORD rc = runHidden(cmd);
+                // настройки — только если их на флешке ещё нет (/XC /XN /XO: существующие файлы не трогаются)
+                wsprintfW(cmd, L"robocopy.exe \"%s\" \"%s\\.\" programs.txt ventoy.json windows-auto.xml windows-light.xml /S /XC /XN /XO /XD src /R:2 /W:1 /NP /NFL /NDL /NJH /NJS", src, home);
+                runHidden(cmd);
                 if (rc < 8 && hasKit(home)) ok = 1;
                 wsprintfW(nw, L"%s\\Fleshka-Mastera.exe", src); wsprintfW(tgt, L"%s\\Fleshka-Mastera.exe", home);
                 if (ok == 1 && tempHome) CopyFileW(fsz(nw) > 50000 ? nw : me, tgt, FALSE);   // чтобы «Собрать флешку» положил её и на флешку

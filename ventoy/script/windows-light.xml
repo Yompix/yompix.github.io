@@ -54,7 +54,7 @@
         <SynchronousCommand wcm:action="add">
           <Order>1</Order>
           <Description>Master kit: light Windows (remove preinstalled apps, ads, tips)</Description>
-          <CommandLine>cmd.exe /c for %d in (D E F G H I J K L M N O P Q R S T U V W X Y Z C) do @if exist %d:\MASTER\Light-Tweaks.ps1 powershell.exe -NoProfile -ExecutionPolicy Bypass -File %d:\MASTER\Light-Tweaks.ps1 -Auto</CommandLine>
+          <CommandLine>cmd.exe /c for %d in (D E F G H I J K L M N O P Q R S T U V W X Y Z C) do @if exist %d:\MASTER\Light-Tweaks.ps1 powershell.exe -NoProfile -ExecutionPolicy Bypass -File %d:\MASTER\Light-Tweaks.ps1 -Auto -Fresh</CommandLine>
         </SynchronousCommand>
         <SynchronousCommand wcm:action="add">
           <Order>2</Order>

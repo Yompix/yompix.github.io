@@ -3,13 +3,13 @@
 # предложения в Пуске. НЕ трогает: Защитник, обновления Windows, Microsoft Store,
 # калькулятор, фото, блокнот, Xbox. Всё убранное можно вернуть (пункт «Вернуть»
 # или из Microsoft Store). Журналов на ПК не оставляет
-param([switch]$Auto, [switch]$Undo)
+param([switch]$Auto, [switch]$Undo, [switch]$Fresh)
 
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     $a = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
-    if ($Auto) { $a += ' -Auto' }; if ($Undo) { $a += ' -Undo' }
+    if ($Auto) { $a += ' -Auto' }; if ($Undo) { $a += ' -Undo' }; if ($Fresh) { $a += ' -Fresh' }
     if ([Environment]::OSVersion.Version.Major -ge 10 -and (Test-Path "$env:SystemRoot\System32\conhost.exe")) {
         try { Start-Process "$env:SystemRoot\System32\conhost.exe" -Verb RunAs -ArgumentList ("powershell.exe " + $a) -ErrorAction Stop }
         catch { Start-Process powershell.exe -Verb RunAs -ArgumentList $a }
@@ -79,16 +79,20 @@ if ($env:MK_GUI -eq '1') { . (Join-Path $PSScriptRoot 'Gui-Mode.ps1') }
 if (-not $Auto) { Set-Look; Banner 'Убрать рекламу и лишние приложения' }
 
 # Что убираем (всё это ставится обратно из Microsoft Store)
+# На рабочем ПК клиента — только то, чем никто не пользуется (реклама, демо, игры-реклама).
 $apps = @(
     'Microsoft.BingNews', 'Microsoft.BingWeather', 'Microsoft.BingSearch', 'Microsoft.GetHelp', 'Microsoft.Getstarted',
     'Microsoft.Microsoft3DViewer', 'Microsoft.MicrosoftOfficeHub', 'Microsoft.MicrosoftSolitaireCollection',
-    'Microsoft.MixedReality.Portal', 'Microsoft.People', 'Microsoft.SkypeApp', 'Microsoft.Wallet',
-    'Microsoft.WindowsFeedbackHub', 'Microsoft.WindowsMaps', 'Microsoft.ZuneMusic', 'Microsoft.ZuneVideo',
-    'Microsoft.Messaging', 'Microsoft.OneConnect', 'Microsoft.Print3D', 'Microsoft.YourPhone', 'Microsoft.Todos',
-    'Microsoft.PowerAutomateDesktop', 'Clipchamp.Clipchamp', 'MicrosoftTeams', 'MSTeams', 'Microsoft.OutlookForWindows',
-    'Microsoft.Windows.DevHome', 'Microsoft.Copilot', 'MicrosoftCorporationII.MicrosoftFamily',
-    '*CandyCrush*', '*king.com*', '*Spotify*', '*Disney*', '*TikTok*', '*Facebook*', '*Instagram*', '*Netflix*'
+    'Microsoft.MixedReality.Portal', 'Microsoft.SkypeApp', 'Microsoft.Wallet', 'Microsoft.WindowsFeedbackHub',
+    'Microsoft.Messaging', 'Microsoft.OneConnect', 'Microsoft.Print3D', 'Clipchamp.Clipchamp', 'MicrosoftTeams',
+    'Microsoft.Windows.DevHome', 'MicrosoftCorporationII.MicrosoftFamily', '*CandyCrush*', '*king.com*'
 )
+# Только на свежей Windows (ставится с флешки, данных ещё нет): ещё и то, где у человека могут быть почта, чаты, музыка.
+if ($Fresh) {
+    $apps += 'Microsoft.People', 'Microsoft.WindowsMaps', 'Microsoft.ZuneMusic', 'Microsoft.ZuneVideo', 'Microsoft.YourPhone',
+        'Microsoft.Todos', 'Microsoft.PowerAutomateDesktop', 'MSTeams', 'Microsoft.OutlookForWindows', 'Microsoft.Copilot',
+        '*Spotify*', '*Disney*', '*TikTok*', '*Facebook*', '*Instagram*', '*Netflix*'
+}
 # Настройки: путь, имя, значение «облегчённо», значение «как было» ($null = удалить)
 $regs = @(
     @('HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent', 'DisableWindowsConsumerFeatures', 1, $null),
@@ -122,7 +126,8 @@ function Ask([string]$q) { if ($Auto) { return $true }; $a = Read-Host "$q (д/�
 function Do-Light {
     if (-not $Auto) {
         Write-Host 'Что будет сделано:' -ForegroundColor Cyan
-        Write-Host ' - удалены предустановленные приложения: новости, погода, советы, Skype, Solitaire, Teams, Clipchamp, игры-реклама и т.п.'
+        Write-Host ' - удалены предустановленные приложения: новости, погода, советы, Skype, Solitaire, Clipchamp, игры-реклама и т.п.'
+        Write-Host ' НЕ трогается на рабочем ПК: почта Outlook, Teams для работы, Spotify, Netflix, плеер, «Связь с телефоном».' -ForegroundColor Green
         Write-Host ' - выключены реклама в Пуске, «советы», рекламный ID, лента новостей, Copilot, Bing в поиске'
         Write-Host ' - служба сбора диагностики (DiagTrack) выключена'
         Write-Host ' НЕ трогается: Защитник, обновления, Microsoft Store, калькулятор, фото, блокнот, Xbox.' -ForegroundColor Green

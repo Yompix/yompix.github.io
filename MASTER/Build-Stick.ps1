@@ -91,8 +91,20 @@ function Drop-Tmp { if ($tmp -and (Test-Path -LiteralPath $tmp)) { Remove-Item -
 $summary = New-Object System.Collections.Generic.List[string]
 $script:replaced = New-Object System.Collections.Generic.List[string]
 function Replaced([string]$name, [string]$why) {
-    Write-Host "   ! $name — $why. Удаляю и качаю заново." -ForegroundColor Yellow
+    Write-Host "   ! $name — $why. Качаю заново, старый не удаляю: он уйдёт в «_Старое_можно_удалить»." -ForegroundColor Yellow
     $script:replaced.Add("$name ($why)")
+}
+# Старые и битые файлы не удаляю: переношу в «_Старое_можно_удалить» в корне флешки (место не тратится, это тот же диск).
+# Удаляется только своё временное: .part, папка _temp.
+function Park-Old([string]$path) {
+    if (-not $path -or -not (Test-Path -LiteralPath $path)) { return }
+    if ($tmp -and $path -like "$tmp*") { Remove-Item -LiteralPath $path -Force -Recurse -ErrorAction SilentlyContinue; return }   # своё временное
+    $root = Split-Path -Path $path -Qualifier; if (-not $root) { return }
+    $old = Join-Path "$root\" '_Старое_можно_удалить'
+    New-Item -ItemType Directory -Force -Path $old | Out-Null
+    $name = Split-Path $path -Leaf; $dest = Join-Path $old $name; $n = 1
+    while (Test-Path -LiteralPath $dest) { $dest = Join-Path $old ("{0}_{1}" -f $n, $name); $n++ }
+    Move-Item -LiteralPath $path -Destination $dest -ErrorAction Stop
 }
 
 $script:stepN = 0; $script:stepMax = 11
@@ -130,10 +142,9 @@ function Test-Sha([string]$file, [string]$sha) {
 function Remove-Old([string]$dir, [string[]]$patterns, [string]$keepPath) {
     $old = @(foreach ($pt in $patterns) { Get-ChildItem $dir -Filter $pt -File -ErrorAction SilentlyContinue }) | Where-Object { $_.FullName -ne $keepPath }
     if (-not $old.Count) { return }
-    if ($Refresh) { $old | Remove-Item -Force -ErrorAction SilentlyContinue; Info ('Убрал старые версии (новая уже скачана): ' + (($old | ForEach-Object { $_.Name }) -join ', ')); return }
-    Info ('Старые версии на флешке: ' + (($old | ForEach-Object { $_.Name }) -join ', '))
-    $a = Read-Host 'Удалить старые версии, чтобы освободить место? (д/н)'
-    if ($a -match '^(д|Д|l|L|y|Y)') { $old | Remove-Item -Force; Info 'Старые версии удалены.' }
+    foreach ($o in $old) { try { Park-Old $o.FullName } catch {} }
+    Info ('Старые версии перенёс в «_Старое_можно_удалить» (новая уже скачана): ' + (($old | ForEach-Object { $_.Name }) -join ', '))
+    Info 'Когда понадобится место на флешке, удали эту папку сам.'
 }
 function Get-FreeGB { return [math]::Round((Get-Volume -DriveLetter $script:L).SizeRemaining / 1GB, 1) }
 function Has-Space([double]$needGB, [string]$what) {
@@ -160,10 +171,10 @@ function Get-File([string]$url, [string]$dest, [string]$sha = '') {
             $remote = Get-RemoteSize $url
             $len = (Get-Item $dest).Length
             if ($len -gt 0 -and ($remote -le 0 -or $remote -eq $len)) { Info "Уже скачан: $nm"; return $true }
-            Replaced $nm "недокачан (размер $len из $remote байт)"
+            Replaced $nm "недокачан или есть новее (размер $len из $remote байт)"
         }
-        Remove-Item $dest -Force
-    }
+        $script:oldDest = $true   # старый файл пока остаётся на месте: заменю, только когда новый скачается и пройдёт проверку
+    } else { $script:oldDest = $false }
     $part = "$dest.part"
     $httpErr = 0
     for ($i = 1; $i -le 40; $i++) {
@@ -182,12 +193,13 @@ function Get-File([string]$url, [string]$dest, [string]$sha = '') {
         Write-Host "   Связь оборвалась (код $rc). Попытка $i из 40, продолжу через 15 секунд..." -ForegroundColor Yellow
         Start-Sleep -Seconds 15
     }
-    if ($rc -ne 0) { return $false }
+    if ($rc -ne 0) { if ($script:oldDest) { Info 'Старый файл остался на месте.' }; return $false }
     if (-not (Test-Sha $part $sha)) {
-        Warn "Контрольная сумма не совпала: $(Split-Path $dest -Leaf). Файл удалён, запусти сборку ещё раз."
+        Warn "Контрольная сумма не совпала: $(Split-Path $dest -Leaf). Недокачанный кусок убрал, запусти сборку ещё раз."
         Remove-Item $part -Force; return $false
     }
-    Move-Item -Path $part -Destination $dest -Force
+    if (Test-Path -LiteralPath $dest) { try { Park-Old $dest } catch { Warn "Не смог убрать старый $(Split-Path $dest -Leaf): $($_.Exception.Message). Новый лежит рядом: $part"; return $false } }
+    Move-Item -LiteralPath $part -Destination $dest -Force
     return $true
 }
 
@@ -303,7 +315,7 @@ Say 'Шаг 3. Файлы набора (меню, автоустановка, с
 $keep = 'programs.txt', 'ventoy.json', 'windows-auto.xml', 'windows-light.xml'
 $sameKit = ($kit.TrimEnd('\') -eq $D.TrimEnd('\'))
 if ($sameKit) { $rcOut = @(); $rc = 0; Info 'Сборка запущена с самой флешки — файлы набора уже на месте.' }
-else { $rcOut = robocopy "$kit" "$D" /E /XF $keep /XD '_Старое_можно_удалить' '_Данные_ПК' '_temp' /R:2 /W:2 /NDL /NJH /NJS /NP /NS /NC; $rc = $LASTEXITCODE }
+else { $rcOut = robocopy "$kit" "$D" /E /XF $keep /XD '_Старое_можно_удалить' '_Данные_ПК' '_temp' 'src' /R:2 /W:2 /NDL /NJH /NJS /NP /NS /NC; $rc = $LASTEXITCODE }
 $changed = @($rcOut | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
 foreach ($k in Get-ChildItem $kit -Recurse -File | Where-Object { -not $sameKit -and $keep -contains $_.Name }) {
     $target = Join-Path $D $k.FullName.Substring($kit.TrimEnd('\').Length + 1)
@@ -342,7 +354,10 @@ function Test-WinIso([string]$file) {
             $r = "$($vol.DriveLetter):\sources"
             $ok = (Test-Path "$r\install.wim") -or (Test-Path "$r\install.esd")
         } else { $ok = $true }   # Windows не дала букву — проверить нельзя, не трогаю
-    } catch { $ok = $false }
+    } catch {
+        # открыть не вышло: «повреждён» — значит битый; иначе (нет команды, файл занят) проверить нельзя — не трогаю
+        $ok = -not ("$($_.Exception.Message)" -match '(?i)corrupt|damaged|повреж|пошкодж')
+    }
     finally { Dismount-DiskImage -ImagePath $file -ErrorAction SilentlyContinue | Out-Null }
     return $ok
 }
@@ -353,7 +368,7 @@ function Get-WinIso([string]$ver, [string]$name, [double]$needGB) {
     if (Test-Path $dest) {
         Info 'Уже есть на флешке, проверяю образ...'
         if (Test-WinIso $dest) { if (-not $Refresh) { Ok "Windows $ver (проверен)"; return }; $upd = $true }
-        else { Replaced $name 'образ битый или недокачан'; Remove-Item $dest -Force }
+        else { Replaced $name 'образ битый или недокачан'; try { Park-Old $dest } catch { Warn "Windows ${ver}: не смог перенести старый образ, оставил как есть."; return } }
     }
     if (-not $upd -and -not (Has-Space $needGB "Windows $ver")) { return }
     if (-not (Test-Path $fido)) {
@@ -374,7 +389,10 @@ function Get-WinIso([string]$ver, [string]$name, [double]$needGB) {
         $nw = Join-Path $isoWin ('new_' + $name)
         if (-not (Test-Path "$nw.part") -and -not (Has-Space ($rs / 1GB) "Новая Windows $ver")) { Info 'Старая версия осталась на флешке.'; return }
         if (Get-File $url $nw) {
-            if (Test-WinIso $nw) { Remove-Item $dest -Force; Move-Item $nw $dest -Force; Ok "Windows $ver обновлена" }
+            if (Test-WinIso $nw) {
+                try { Park-Old $dest; Move-Item -LiteralPath $nw -Destination $dest -Force; Ok "Windows $ver обновлена (старая — в «_Старое_можно_удалить»)" }
+                catch { Warn "Windows ${ver}: новая скачана ($nw), но старую убрать не смог. Обе на месте." }
+            }
             else { Remove-Item $nw -Force; Warn "Windows ${ver}: новый образ оказался битым, оставил старый" }
         } else { Warn "Windows ${ver}: новая не докачалась, старая на месте. Нажми «Обновить всё» ещё раз — продолжит с места обрыва." }
         return
@@ -404,7 +422,7 @@ if (Has-Space 0.1 'Memtest86+') {
         $sums = Get-Page ($base + 'sha256sum.txt'); $sha = ''
         if ($sums -match "([0-9a-fA-F]{64})\s+\*?$([regex]::Escape($zn))") { $sha = $Matches[1] }
         $mtIso = Join-Path $isoRes ($zn -replace '\.zip$', '')
-        if ((Test-Path $mtIso) -and (Get-Item $mtIso).Length -lt 1MB) { Replaced (Split-Path $mtIso -Leaf) 'файл повреждён'; Remove-Item $mtIso -Force }
+        if ((Test-Path $mtIso) -and (Get-Item $mtIso).Length -lt 1MB) { Replaced (Split-Path $mtIso -Leaf) 'файл повреждён'; try { Park-Old $mtIso } catch {} }
         if (Test-Path $mtIso) { Info 'Эта версия уже на флешке.'; Ok 'Memtest86+' }
         else {
             $z = Join-Path $tmp $zn
@@ -424,7 +442,7 @@ Say 'Snappy Driver Installer Origin (драйверы)'
 $sdioDir = Join-Path $D 'MASTER\SDIO'
 $sdioExe = Get-ChildItem $sdioDir -Filter 'SDIO_x64*.exe' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
 if ($sdioExe -and ($sdioExe.Length -lt 500KB -or (Get-AuthenticodeSignature $sdioExe.FullName).Status -eq 'HashMismatch')) {
-    Replaced $sdioExe.Name 'программа повреждена'; Remove-Item $sdioExe.FullName -Force; $sdioExe = $null
+    Replaced $sdioExe.Name 'программа повреждена'; try { Park-Old $sdioExe.FullName } catch {}; $sdioExe = $null
 }
 $sdioMark = Join-Path $sdioDir '_version.txt'; $getSdio = -not $sdioExe; $pg = ''
 if ($sdioExe -and $Refresh) {   # обновить: есть ли новее (паки драйверов не трогаю)
