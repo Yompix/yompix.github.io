@@ -173,6 +173,12 @@
     pin_forgot_t: ['Вставь код восстановления — PIN снимется, переписка останется.', 'Встав код відновлення — PIN зніметься, листування залишиться.', 'Paste your recovery code: the PIN is removed and your chats stay.'],
     e_wait: ['Пока человек не ответит, можно отправить только 3 сообщения.', 'Поки людина не відповість, можна надіслати лише 3 повідомлення.', 'You can send only 3 messages until they reply.'],
     e_nick_bad: ['Такой ник нельзя: он похож на администрацию, студию или Telegram. Придумай другой.', 'Такий нік не можна: він схожий на адміністрацію, студію чи Telegram. Придумай інший.', 'This nickname isn’t allowed: it looks like staff, the studio or Telegram. Pick another one.'],
+    sx_as: ['Ты в сети как', 'Ти в мережі як', "You're in as"],
+    sx_chnick: ['сменить ник', 'змінити нік', 'change nickname'],
+    nick_one: ['Один ник на весь сайт: в пропуске, «Друзьях» и отзывах. Меняется здесь.', 'Один нік на весь сайт: у пропуску, «Друзях» і відгуках. Змінюється тут.', 'One nickname for the whole site: your pass, Friends and reviews. Change it here.'],
+    nick_taken_sug: ['Этот ник уже у другого человека. Свободен похожий:', 'Цей нік уже в іншої людини. Вільний схожий:', 'Someone else has this nickname. A similar one is free:'],
+    nick_take: ['Взять', 'Взяти', 'Use'],
+    nick_often: ['Ник можно менять до 5 раз в сутки — попробуй завтра.', 'Нік можна змінювати до 5 разів на добу — спробуй завтра.', 'You can change your nickname up to 5 times a day. Try again tomorrow.'],
     nick_taken: ['Этот ник уже занят — у каждого ник свой. Добавь слово или цифру.', 'Цей нік уже зайнятий — у кожного нік свій. Додай слово або цифру.', 'This nickname is taken — everyone has their own. Add a word or a number.'],
     nick_junk: ['Похоже на случайный набор букв. Придумай ник, который можно прочитать.', 'Схоже на випадковий набір літер. Придумай нік, який можна прочитати.', 'That looks like random letters. Pick a nickname people can read.'],
     nick_rude: ['Такой ник нельзя: в нём грубое слово.', 'Такий нік не можна: у ньому грубе слово.', 'That nickname has a rude word in it.'],
@@ -327,5 +333,5 @@
   var have = /^(es|pt|de|fr|pl|tr|it)$/, q = (/[?&]lang=([a-z]{2})/.exec(location.search) || [])[1], s = null, seen = {};
   try { s = localStorage.getItem('yg_lang'); } catch (e) {}
   [q, s].concat((navigator.languages || [navigator.language || '']).map(function (x) { return String(x).slice(0, 2).toLowerCase(); }))
-    .forEach(function (c) { if (c && have.test(c) && !seen[c]) { seen[c] = 1; document.write('<script src="i18n-social-' + c + '.js?v=1"><\/script>'); } });
+    .forEach(function (c) { if (c && have.test(c) && !seen[c]) { seen[c] = 1; document.write('<script src="i18n-social-' + c + '.js?v=2"><\/script>'); } });
 })();

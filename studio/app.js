@@ -1052,7 +1052,7 @@
     [...box.classList].filter((c) => c.indexOf('bg-') === 0).forEach((c) => box.classList.remove(c));
     if (wal.equip.bg) box.classList.add('bg-' + wal.equip.bg);
     box.innerHTML = '<div class="pass-top"><span class="ava-w">' + avatar(me.nick, sup > 0, wal.equip) + petOf(wal.equip) + '</span><div><div class="kicker">' + esc(t('pass_title')) + '</div>' +
-      '<label class="nick"><span class="sr">' + esc(t('pass_name')) + '</span><input id="nick"' + (nickCls(wal.equip) ? ' class="' + nickCls(wal.equip) + '"' : '') + ' maxlength="20" autocomplete="off" spellcheck="false" placeholder="' + esc(t('pass_name')) + '" value="' + esc(me.nick) + '"></label>' + titleOf(wal.equip) + '<p class="nick-msg" id="nickmsg" role="status"' + (nickText() ? '' : ' hidden') + '>' + esc(nickText()) + '</p></div>' +
+      '<label class="nick"><span class="sr">' + esc(t('pass_name')) + '</span><input id="nick"' + (nickCls(wal.equip) ? ' class="' + nickCls(wal.equip) + '"' : '') + ' maxlength="20" autocomplete="off" spellcheck="false" placeholder="' + esc(t('pass_name')) + '" value="' + esc(me.nick) + '"></label>' + titleOf(wal.equip) + '<p class="nick-msg" id="nickmsg" role="status"' + (nickText() ? '' : ' hidden') + '>' + nickHtml() + '</p><p class="sx-small nick-one">' + esc(t('nick_one')) + '</p></div>' +
       '<div class="lvl"><small>' + esc(t('pass_lvl')) + '</small><b>' + l + '</b></div></div>' +
       '<div class="xpbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i><span>' + esc(t('pass_xp')) + ' ' + me.xp + ' / ' + b + '</span></div>' +
       '<div class="badges">' + BADGES.map((x) => { const on = me.badges.indexOf(x[0]) >= 0;
@@ -1067,7 +1067,9 @@
     syncLine(); renderWallet();
     const n = $('#nick');
     n.addEventListener('blur', () => { if (n.value !== me.nick) n.value = me.nick; });   // сервер не принял — в поле снова настоящий ник
-    n.addEventListener('input', () => { me.nick = n.value.slice(0, 20); nickMsg = ''; save(); const av = box.querySelector('.pass-top .ava'); if (av) av.outerHTML = avatar(me.nick, sup > 0, wal.equip); passChip(); });
+    n.addEventListener('input', () => { const av = box.querySelector('.pass-top .ava'); if (av) av.outerHTML = avatar(n.value, sup > 0, wal.equip); });   // 16 дек: превью сразу, а ник уходит на сервер, когда допечатан
+    n.addEventListener('change', () => { setMyNick(n.value); });
+    n.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); n.blur(); } });
     const tabs = [['mine', 'lib_mine', me.own], ['wish', 'lib_wish', me.wish], ['recent', 'lib_recent', me.recent]];
     $('#libtabs').innerHTML = tabs.map((x) => '<button class="' + (x[0] === libTab ? 'on' : '') + '" data-libtab="' + x[0] + '">' + esc(t(x[1])) + ' <small>' + x[2].length + '</small></button>').join('');
     const list = tabs.filter((x) => x[0] === libTab)[0][2].map(P).filter(Boolean);
@@ -1175,18 +1177,26 @@
   const uniq = (a, b, n) => [...new Set((a || []).concat(b || []))].filter((id) => P(id) || /^u-[a-z0-9]{8}$/.test(id)).slice(0, n || 60);   // игры авторов могут ещё не загрузиться
   /* 16 дек: ник у каждого свой — сервер может не принять новый (занят, похож на администрацию, набор букв, грубое слово)
      или попросить сменить старый (его раньше взял другой человек). Тогда здесь — понятная причина, а ник остаётся прежним. */
-  let nickMsg = '', nickNeed = null;
+  let nickMsg = '', nickNeed = null, nickSug = '';
   function nickText() {
-    if (nickMsg) return t({ taken: 'nick_taken', bad: 'e_nick_bad', junk: 'nick_junk', rude: 'nick_rude', short: 'sx_nick_need' }[nickMsg] || 'e_nick_bad');
+    if (nickMsg === 'taken' && nickSug) return t('nick_taken_sug');
+    if (nickMsg) return t({ taken: 'nick_taken', bad: 'e_nick_bad', junk: 'nick_junk', rude: 'nick_rude', short: 'sx_nick_need', often: 'nick_often' }[nickMsg] || 'e_nick_bad');
     if (nickNeed && !me.nick) return t(nickNeed.why === 'rude' ? 'nick_need_r' : 'nick_need_t').replace('%n', nickNeed.old || '');
     return '';
   }
+  // 16 дек: один ник на всё (пропуск, «Друзья», отзывы); занят — сервер сразу предлагает свободный похожий
+  const nickHtml = () => esc(nickText()) + (nickMsg === 'taken' && nickSug ? ' <button type="button" class="nick-sug" data-nicksug>' + esc(t('nick_take')) + ' ' + esc(nickSug) + '</button>' : '');
+  function paintNickMsg() { document.querySelectorAll('#nickmsg, .sx-nickmsg').forEach((m) => { m.innerHTML = nickHtml(); m.hidden = !nickText(); }); }
+  function setMyNick(v) {
+    const n = String(v || '').trim().slice(0, 20); if (n === me.nick) return;
+    me.nick = n; nickMsg = ''; nickSug = ''; save(); passChip(); paintNickMsg();
+  }
   function nickFrom(j) {   // ответ сервера: его ник — главный (одинаково на всех устройствах)
     if (!j || typeof j.nick !== 'string') return;
-    nickMsg = j.nickErr || ''; nickNeed = j.nickNeed || null;
+    nickMsg = j.nickErr || ''; nickNeed = j.nickNeed || null; nickSug = j.nickSug || '';
     const typing = document.activeElement && document.activeElement.id === 'nick';
     if (j.nick !== me.nick && (nickMsg || !typing)) { me.nick = j.nick; save(); if (!typing) { const n = $('#nick'); if (n) n.value = me.nick; } }
-    const m = $('#nickmsg'); if (m) { m.textContent = nickText(); m.hidden = !m.textContent; }
+    paintNickMsg();
     passChip();
   }
   function merge(d) {
@@ -1204,7 +1214,7 @@
   function pushSoon(ms) { if (!API) return; clearTimeout(pushT); pushT = setTimeout(push, ms === undefined ? 1500 : ms); }
   async function ensureAcct() {
     if (acct) return acct;
-    if (!creating) creating = api('acc', 'POST', { data: me }).then((j) => { if (!j.ok) throw new Error(j.err || 'acc'); setAcct({ id: j.id, key: j.key }); cloud = 'ok'; nickFrom({ nick: (j.data && j.data.nick) || '', nickErr: j.nickErr }); return acct; }).finally(() => { creating = null; });
+    if (!creating) creating = api('acc', 'POST', { data: me }).then((j) => { if (!j.ok) throw new Error(j.err || 'acc'); setAcct({ id: j.id, key: j.key }); cloud = 'ok'; nickFrom({ nick: (j.data && j.data.nick) || '', nickErr: j.nickErr, nickSug: j.nickSug }); return acct; }).finally(() => { creating = null; });
     return creating;
   }
   async function push() {
@@ -1532,6 +1542,15 @@
       b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
       return;
     }
+    if (g('[data-nicksug]')) {   // взять предложенный свободный ник
+      const v = nickSug; if (!v) return;
+      setMyNick(v); const n = $('#nick'); if (n) n.value = v; const sn = $('#sxnick'); if (sn) sn.value = v;
+      pushSoon(0); document.dispatchEvent(new CustomEvent('ynick')); return;
+    }
+    if (g('[data-gonick]')) {   // «сменить ник» из «Друзей» — поле одно, в пропуске
+      e.preventDefault(); location.hash = '#library';
+      setTimeout(() => { const n = $('#nick'); if (n) { n.scrollIntoView({ block: 'center' }); n.focus(); } }, 250); return;
+    }
     if (g('[data-copynick]')) {
       const v = SUPPORT.discord;
       const ok = () => toast(t('copied_nick'));
@@ -1565,7 +1584,7 @@
     const p = n.id && P(n.id);
     return '<a class="sx-news pxc" href="#news"' + (p ? ' data-open="' + p.id + '"' : '') + '><small>📰 ' + esc(t('sx_news')) + ' · ' + esc(fmtDate(n.d)) + '</small><b' + (p ? nl(p) : '') + '>' + esc(p ? T(p.name) : t('site_news')) + '</b><span>' + esc(T(n.t)) + '</span></a>';
   }
-  window.YOMP = { api, ensureAcct, acct: () => acct, setAcct, avatar, esc, t, note, me, save, lang: () => lang, nickFrom, nickText, mini: yMini, newsCard };
+  window.YOMP = { api, ensureAcct, acct: () => acct, setAcct, avatar, esc, t, note, me, save, lang: () => lang, nickFrom, nickText, nickHtml, setMyNick, mini: yMini, newsCard };
   let view = 'projects';
   function setView(v, keepScroll) {
     if (VIEWS.indexOf(v) < 0) v = 'projects';

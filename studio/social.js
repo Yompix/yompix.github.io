@@ -199,6 +199,7 @@
     pollT = setTimeout(() => poll(), S.chat ? 4000 : S.tab === 'feed' || S.tab === 'msgs' || S.tab === 'friends' ? 10000 : 20000);
   }
   const gone = (m) => m.exp && m.exp <= Date.now();
+  document.addEventListener('ynick', () => setTimeout(() => { if (!ready() && !S.busy) { S.err = ''; draw(); } }, 30));   // взяли предложенный ник — обновить экран входа
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ek && ek.lock && ek.jwk && Date.now() - lastAct > (ek.auto || 15) * 60e3) lockNow(); if (!document.hidden && S.on) poll(); });
   function badge() {
     const n = S.unread + S.reqs;
@@ -233,9 +234,12 @@
     root.innerHTML = '<div class="sx-join pxc">' +
       '<p class="sx-anon">' + esc(t('sx_anon')) + '</p>' +
       (S.busy ? '<p class="sx-prog">' + esc(t('sx_working')) + '</p>' :
-        '<label class="sx-l">' + esc(t('sx_nick')) + '<input id="sxnick" maxlength="20" autocomplete="off" value="' + esc(Y.me.nick || '') + '"></label>' +
+        // 16 дек: ник один на весь сайт — есть в пропуске, значит здесь просто «Начать» (поле только если ника ещё нет или он не прошёл)
+        (Y.me.nick && !(Y.nickText && Y.nickText()) && !S.err ?
+          '<p class="sx-me">' + esc(t('sx_as')) + ' <b>' + esc(Y.me.nick) + '</b> <a href="#library" class="sx-ch" data-gonick>' + esc(t('sx_chnick')) + '</a></p>' :
+          '<label class="sx-l">' + esc(t('sx_nick')) + '<input id="sxnick" maxlength="20" autocomplete="off" value="' + esc(Y.me.nick || '') + '"></label><p class="sx-small">' + esc(t('nick_one')) + '</p>') +
         '<button class="btn btn-w" data-act="join">' + esc(t('sx_start')) + '</button>' +
-        (S.err ? '<p class="sx-err">' + esc(S.err) + '</p>' : Y.nickText && Y.nickText() ? '<p class="sx-err">' + esc(Y.nickText()) + '</p>' : '') +
+        (S.err && !(Y.nickText && Y.nickText()) ? '<p class="sx-err">' + esc(S.err) + '</p>' : Y.nickText && Y.nickText() ? '<p class="sx-err sx-nickmsg">' + (Y.nickHtml ? Y.nickHtml() : esc(Y.nickText())) + '</p>' : '') +
         '<details class="sx-rest"><summary>' + esc(t('sx_have_code')) + '</summary><textarea id="sxcode" rows="3" placeholder="' + esc(t('sx_code_ph')) + '"></textarea><button class="btn btn-o" data-act="restore">' + esc(t('sx_restore')) + '</button></details>') +
       '<p class="sx-small">' + esc(t('st_limits')) + '</p></div>';
   }
@@ -344,7 +348,7 @@
   function setView() {
     const s = S.me.set;
     const ck = (id, on, label) => '<label class="sx-ck"><input type="checkbox" data-set="' + id + '"' + (on ? ' checked' : '') + '> ' + esc(label) + '</label>';
-    return '<div class="sx-set pxc">' + ck('friendsOnly', s.friendsOnly, t('st_friends')) + ck('showGames', s.showGames !== false, t('st_games')) +
+    return '<div class="sx-set pxc"><p class="sx-me">' + esc(t('sx_as')) + ' <b>' + esc(Y.me.nick || '—') + '</b> <a href="#library" class="sx-ch" data-gonick>' + esc(t('sx_chnick')) + '</a></p>' + ck('friendsOnly', s.friendsOnly, t('st_friends')) + ck('showGames', s.showGames !== false, t('st_games')) +
       '<button class="btn btn-o" data-act="showcode">' + esc(t('st_code')) + '</button>' +
       '<h4 class="sx-h">🔒 ' + esc(t('pin_h')) + '</h4>' + (ek.lock ?
         '<p class="sx-small">✓ ' + esc(t('pin_on')) + '</p><label class="sx-ck">' + esc(t('pin_auto')) + ' <select data-auto>' + [5, 15, 60].map((v) => '<option value="' + v + '"' + ((ek.auto || 15) === v ? ' selected' : '') + '>' + v + ' ' + esc(t('pin_min')) + '</option>').join('') + '</select></label>' +
@@ -435,7 +439,7 @@
     let el;
     if ((el = g('[data-act]'))) {
       const a = el.dataset.act;
-      if (a === 'join') return join($('#sxnick') && $('#sxnick').value);
+      if (a === 'join') return join($('#sxnick') ? $('#sxnick').value : Y.me.nick);
       if (a === 'restore') return restore($('#sxcode') && $('#sxcode').value);
       if (a === 'copy') { const ta = $('.sx-code'); ta.select(); try { await navigator.clipboard.writeText(ta.value); } catch (x) { document.execCommand && document.execCommand('copy'); } return Y.note(t('sx_copied')); }
       if (a === 'saved') { S.showCode = false; S.tab = 'feed'; await loadFeed(); return draw(); }

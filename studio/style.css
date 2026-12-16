@@ -1048,3 +1048,8 @@ a[href="#social"][data-n]:not([data-n=""])::after { content: attr(data-n); posit
   .fsel { flex: 1 1 0; min-width: 0; }
   .fsel select { width: 100%; max-width: none; font-size: 14px; padding: 0 8px; }
 }
+/* 16 дек: один ник на весь сайт */
+.nick-sug { margin-left: 6px; padding: 4px 10px; border: 0; cursor: pointer; background: #f0eee6; color: #111; font: 600 14px/1.2 Inter, sans-serif; }
+.nick-one { margin: 6px 0 0; }
+.sx-me { margin: 0 0 12px; overflow-wrap: anywhere; }
+.sx-ch { margin-left: 8px; color: var(--mute); text-decoration: underline; font-size: 14px; }
