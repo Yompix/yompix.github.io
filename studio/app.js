@@ -683,11 +683,17 @@
   const CIS = 'RU BY KZ KG UZ TJ TM AM AZ MD'.split(' ');
   const setCountry = (cc) => { cc = String(cc || '').toUpperCase(); if (!/^[A-Z]{2}$/.test(cc)) return false;
     supReg = cc === 'UA' ? 'ua' : CIS.indexOf(cc) >= 0 ? 'cis' : 'world'; myCur = EUR.indexOf(cc) >= 0 ? 'EUR' : CUR[cc] || 'USD'; if ($('#ways')) renderSupport(); return true; };
-  const geoGet = (u, f) => { const ctl = window.AbortController ? new AbortController() : null; if (ctl) setTimeout(() => ctl.abort(), 3000); return fetch(u, ctl ? { signal: ctl.signal } : {}).then(f); };
-  try { geoGet('https://api.country.is/', (r) => r.json()).then((j) => { if (!setCountry(j && j.country)) throw 0; })
-    .catch(() => geoGet('https://ipapi.co/country/', (r) => r.text()).then((c) => setCountry(c.trim())).catch(() => {})); } catch (e) {}
+  const geoGet = (u, f) => { const ctl = window.AbortController ? new AbortController() : null; if (ctl) setTimeout(() => ctl.abort(), 3000); return fetch(u, ctl ? { signal: ctl.signal, referrerPolicy: 'no-referrer' } : { referrerPolicy: 'no-referrer' }).then(f); };
   let FX = { USD: 1, EUR: .92, JPY: 150, GBP: .79, PLN: 4, CZK: 23, HUF: 360, SEK: 10.5, NOK: 10.7, DKK: 6.9, CHF: .88, CAD: 1.37, AUD: 1.52, NZD: 1.68, BRL: 5.6, MXN: 18, CNY: 7.2, HKD: 7.8, TWD: 32, SGD: 1.34, MYR: 4.5, THB: 35, PHP: 57, ILS: 3.7, KRW: 1380, TRY: 34, INR: 84, UAH: 41.5, KZT: 500 };   // запасной курс; свежий — с open.er-api.com
-  try { fetch('https://open.er-api.com/v6/latest/USD').then((r) => r.json()).then((j) => { if (j && j.rates) { FX = j.rates; if ($('#ways')) renderSupport(); } }).catch(() => {}); } catch (e) {}
+  // 16 дек (защита «Друзей»): страну по IP и курс валют спрашиваем у чужих сайтов только когда человек открыл «Поддержать», а не при каждом заходе —
+  // иначе каждый посетитель (и в анонимных «Друзьях» тоже) светит свой IP трём сторонним сервисам
+  let geoAsked = false;
+  function geoLoad() {
+    if (geoAsked) return; geoAsked = true;
+    try { geoGet('https://api.country.is/', (r) => r.json()).then((j) => { if (!setCountry(j && j.country)) throw 0; })
+      .catch(() => geoGet('https://ipapi.co/country/', (r) => r.text()).then((c) => setCountry(c.trim())).catch(() => {})); } catch (e) {}
+    try { fetch('https://open.er-api.com/v6/latest/USD', { referrerPolicy: 'no-referrer' }).then((r) => r.json()).then((j) => { if (j && j.rates) { FX = j.rates; if ($('#ways')) renderSupport(); } }).catch(() => {}); } catch (e) {}
+  }
   const nice = (v) => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); const n = Math.round(v / p) * p; return n >= 100 ? Math.round(n / 50) * 50 || n : n; };
   const money = (v, c) => { try { return new Intl.NumberFormat(lang, { style: 'currency', currency: c, maximumFractionDigits: 0 }).format(v); } catch (e) { return v + ' ' + c; } };
   // «спасибо» (29 ноя, владелец: «красивая анимация, когда человек поддержал»): из точки нажатия вылетают пиксельные сердца, монеты и звёзды,
@@ -716,6 +722,7 @@
       if (k < 2.6) requestAnimationFrame(frame); else cv.remove(); })(T0);
   }
   function renderSupport() {
+    geoLoad();
     const way = (href, ic, k, main) => '<a class="way' + (main ? ' main pxc' : '') + '" href="' + href + '" target="_blank" rel="noopener"><div class="ic">' + ic + '</div><div><b>' + t('w_' + k) + '</b><span>' + t('w_' + k + '_d') + '</span></div><div class="arr">→</div></a>';
     const wallets = [['USDT · TRC20', SUPPORT.usdt_trc20], ['TON · USDT (TON)', SUPPORT.usdt_ton], ['SOL', SUPPORT.sol]].filter((x) => x[1]);
     const W = {

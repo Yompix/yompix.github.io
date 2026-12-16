@@ -963,3 +963,16 @@ a[href="#social"][data-n]:not([data-n=""])::after { content: attr(data-n); posit
 .sx-rep .btn{font-size:12px;padding:6px 10px}
 .sx-modrow{margin-top:8px;gap:6px;align-items:center}
 .sx-admw{display:block;margin:14px auto 0}
+/* 16 дек: защита в «Друзьях» — метка #id, код безопасности, смена ключа, исчезающие, PIN */
+.sx-tag{margin-left:6px;color:var(--mute);font-size:11px;font-weight:400;letter-spacing:.02em}
+.sx-chattools{gap:8px;align-items:center;margin:8px 0;font-size:13px}
+.sx-chattools button{background:none;border:1px solid var(--line);border-radius:6px;color:var(--text);padding:5px 9px;cursor:pointer;font-size:13px}
+.sx-chattools .sx-kok{border-color:#5fd38d;color:#5fd38d}
+.sx-ttlsel select{margin:0;padding:4px 6px;font-size:13px;width:auto}
+.sx-warn{padding:12px;margin:8px 0;border:1px solid #ff8f8f;background:rgba(255,80,80,.08)}
+.sx-warn p{margin:6px 0;font-size:14px;line-height:1.45}
+.sx-safe{padding:12px;margin:8px 0;text-align:center}
+.sx-num{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:20px;letter-spacing:.08em;word-spacing:.4em;margin:8px 0;line-height:1.6}
+.sx-kw{color:#ff8f8f}
+.sx-ttl{margin:4px 0}
+.sx-pinf{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.sx-pinf input{margin:0;flex:1 1 140px;min-width:0}

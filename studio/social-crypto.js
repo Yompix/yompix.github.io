@@ -111,6 +111,40 @@
       return { id: o.i, key: o.k, jwk: { kty: 'EC', crv: 'P-256', d: o.d, x: o.x, y: o.y, ext: true, key_ops: ['deriveBits'] } };
     } catch (e) { return null; }
   }
-  const api = { newKey, pkOf, seal, open, msgKey, pow, backup, restore };
+  // код безопасности пары (16 дек): 30 цифр из обоих открытых ключей. У обоих людей он одинаковый; если сервер подменит ключ —
+  // цифры не совпадут. Сверяют при встрече или в другом мессенджере.
+  async function safety(pkA, pkB) {
+    let h = te.encode('yomp-safety-v1|' + [String(pkA), String(pkB)].sort().join('|'));
+    for (let i = 0; i < 1024; i++) h = new Uint8Array(await S.digest('SHA-256', h));
+    let out = [];
+    for (let i = 0; i < 6; i++) { const n = ((h[i * 5] * 2 ** 32) + ((h[i * 5 + 1] << 24) >>> 0) + (h[i * 5 + 2] << 16) + (h[i * 5 + 3] << 8) + h[i * 5 + 4]) % 100000; out.push(String(n).padStart(5, '0')); }
+    return out.join(' ');
+  }
+  // PIN на устройстве (16 дек): секретный ключ лежит в памяти браузера зашифрованным ключом из PIN (PBKDF2 600 000 шагов),
+  // чтобы украденный или чужой телефон не открыл переписку.
+  const PIN_ITER = 600000;
+  async function pinKey(pin, salt, iter) {
+    const base = await S.importKey('raw', te.encode(String(pin)), 'PBKDF2', false, ['deriveKey']);
+    return S.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function lockWith(key, salt, iter, obj) {   // → { s, n, iv, c }
+    const iv = C.getRandomValues(new Uint8Array(12));
+    const c = await S.encrypt({ name: 'AES-GCM', iv }, key, te.encode(JSON.stringify(obj)));
+    return { s: b64(salt), n: iter, iv: b64(iv), c: b64(c) };
+  }
+  async function pinLock(pin, obj) {   // → { lock, key } — key держим в памяти, пока открыто (чтобы пересохранять без PIN)
+    const salt = C.getRandomValues(new Uint8Array(16)), key = await pinKey(pin, salt, PIN_ITER);
+    return { lock: await lockWith(key, salt, PIN_ITER, obj), key };
+  }
+  async function pinOpen(pin, lock) {   // → { obj, key } или null (неверный PIN)
+    try {
+      const key = await pinKey(pin, unb64(lock.s), lock.n || PIN_ITER);
+      const out = await S.decrypt({ name: 'AES-GCM', iv: unb64(lock.iv) }, key, unb64(lock.c));
+      return { obj: JSON.parse(td.decode(out)), key };
+    } catch (e) { return null; }
+  }
+  const pinReseal = (key, lock, obj) => lockWith(key, unb64(lock.s), lock.n || PIN_ITER, obj);
+  const forget = () => pairCache.clear();   // при блокировке — забыть ключи пар из памяти
+  const api = { newKey, pkOf, seal, open, msgKey, pow, backup, restore, safety, pinLock, pinOpen, pinReseal, forget };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.YCrypt = api;
 })(typeof self !== 'undefined' ? self : this);

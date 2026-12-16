@@ -3,6 +3,9 @@
    - Вход: ник + ключ шифрования на этом устройстве (social-crypto.js). Telegram, почта, телефон не нужны.
    - Личные сообщения шифруются здесь же; сервер видит только шифр. Код восстановления — единственная копия ключа.
    - Опрос сервера раз в 4 с, когда открыт чат, и раз в 20 с в остальном разделе; вне раздела — не опрашиваем.
+   - Защита (16 дек, владелец: «обезопасить пользователей от любых плохих сценариев»): код безопасности пары и предупреждение,
+     если у собеседника сменился ключ (сервер не может тихо подменить ключ); PIN на устройстве + автоблок; исчезающие сообщения;
+     метка #id рядом с ником.
    Работает через мост window.YOMP из app.js (api, аккаунт, аватар, переводы). */
 (function () {
   'use strict';
@@ -11,10 +14,30 @@
   if (!Y || !C || !root || !window.crypto || !crypto.subtle) { if (root) root.textContent = 'Нужен современный браузер (HTTPS).'; return; }
   const t = Y.t, esc = Y.esc, $ = (s) => root.querySelector(s);
   const KEY = 'yg_ekey';
-  let ek = null;   // { acc, jwk, pk, old: [{ jwk, pk }] }
+  let ek = null;   // { acc, jwk, pk, old: [{ jwk, pk }], lock?, auto? } — с PIN секрет (jwk, old) лежит только зашифрованным в lock
+  let pinK = null;   // ключ из PIN — в памяти, пока открыто (чтобы пересохранять без PIN)
   try { ek = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
-  const saveEk = () => { try { localStorage.setItem(KEY, JSON.stringify(ek)); } catch (e) {} };
-  const S = { on: false, tab: 'feed', ftab: 'all', me: null, chats: [], chat: null, msgs: [], last: 0, user: null, posts: [], more: false, found: [], q: '', unread: 0, reqs: 0, busy: false, shop: null, err: '' };
+  const locked = () => !!(ek && ek.lock && !ek.jwk);
+  async function saveEk() {
+    try {
+      if (ek && ek.lock && ek.jwk && pinK) ek.lock = await C.pinReseal(pinK, ek.lock, { jwk: ek.jwk, old: ek.old || [] });
+      localStorage.setItem(KEY, JSON.stringify(ek && ek.lock ? { acc: ek.acc, pk: ek.pk, lock: ek.lock, auto: ek.auto || 15 } : ek));
+    } catch (e) {}
+  }
+  // ключи собеседников, которые этот браузер уже видел (16 дек): если сервер подсунет другой ключ — предупредим
+  const PINS = 'yg_pins';
+  let pins = {}; try { pins = JSON.parse(localStorage.getItem(PINS) || '{}') || {}; } catch (e) {}
+  const myPins = () => { const a = ek && ek.acc; if (!a) return {}; return pins[a] || (pins[a] = {}); };
+  const savePins = () => { try { localStorage.setItem(PINS, JSON.stringify(pins)); } catch (e) {} };
+  function keyState(u, seed) {   // first — первый раз, same — тот же, verified — тот же и сверен, changed — ключ сменился
+    if (!u || !u.pk) return '';
+    const P = myPins(), p = P[u.id];
+    if (!p) { P[u.id] = { pk: u.pk, keys: [...new Set([u.pk].concat(seed || []))].slice(-10), ok: false }; savePins(); return 'first'; }
+    return p.pk === u.pk ? (p.ok ? 'verified' : 'same') : 'changed';
+  }
+  function acceptKey(u) { const P = myPins(), p = P[u.id] || { keys: [] }; P[u.id] = { pk: u.pk, keys: [...new Set((p.keys || []).concat(u.pk))].slice(-10), ok: false, was: !!p.ok }; savePins(); }
+  const knownKey = (id, pk) => { const p = myPins()[id]; return !p || (p.keys || []).includes(pk); };
+  const S = { ttl: 0, ttlBy: '', keySt: '', safe: '', on: false, tab: 'feed', ftab: 'all', me: null, chats: [], chat: null, msgs: [], last: 0, user: null, posts: [], more: false, found: [], q: '', unread: 0, reqs: 0, busy: false, shop: null, err: '' };
   let pollT = 0;
 
   const api = async (path, method, body) => { try { return await Y.api('s/' + path, method, body); } catch (e) { return { ok: false, err: 'net', _st: 0 }; } };
@@ -30,7 +53,37 @@
   const ava = (u) => Y.avatar(u.seed || u.id, u.sup, u.eq);
   const nick = (u) => esc((u && u.nick) || '—') + (u && u.admin ? ' <span class="sx-adm" title="' + esc(t('adm_tip')) + '">★ ' + esc(t('adm_badge')) + '</span>' : '');   // значок ставит сервер, ником не подделать
   const isAdm = () => !!(S.me && S.me.admin);
-  const ready = () => { const a = Y.acct(); return !!(a && ek && ek.acc === a.id && S.me && S.me.pk === ek.pk && S.me.me && S.me.me.nick); };
+  const ready = () => { const a = Y.acct(); return !!(a && ek && ek.acc === a.id && !locked() && S.me && S.me.pk === ek.pk && S.me.me && S.me.me.nick); };
+  const tag = (u) => ' <small class="sx-tag" title="' + esc(t('k_tag')) + '">#' + esc(u.seed || String(u.id).slice(0, 6)) + '</small>';   // у двух «Lite» разные метки — так не перепутать
+
+  // ---------- PIN и автоблок ----------
+  let lastAct = Date.now();
+  const touch = () => { lastAct = Date.now(); };
+  const failOf = () => { try { return JSON.parse(localStorage.getItem('yg_pinfail') || 'null') || { n: 0, until: 0 }; } catch (e) { return { n: 0, until: 0 }; } };
+  const setFail = (f) => { try { localStorage.setItem('yg_pinfail', JSON.stringify(f)); } catch (e) {} };
+  async function unlock(pin) {
+    const f = failOf();
+    if (Date.now() < f.until) { S.err = t('pin_wait').replace('%s', Math.ceil((f.until - Date.now()) / 1000)); return draw(); }
+    const box = root.querySelector('.sx-join'); if (box) box.innerHTML = '<p class="sx-prog">' + esc(t('pin_opening')) + '</p>';
+    const r = await C.pinOpen(String(pin || ''), ek.lock);
+    if (!r) { f.n = (f.n || 0) + 1; if (f.n >= 5) f.until = Date.now() + Math.min(900e3, 30e3 * Math.pow(2, f.n - 5)); setFail(f); S.err = t('pin_bad'); return draw(); }
+    setFail({ n: 0, until: 0 }); ek.jwk = r.obj.jwk; ek.old = r.obj.old || []; pinK = r.key; S.err = ''; touch();
+    await loadMe(); if (ready() && !S.posts.length && S.tab === 'feed') await loadFeed();
+    draw(); poll();
+  }
+  function lockNow() {
+    if (!ek || !ek.lock || !ek.jwk) return;
+    ek.jwk = null; ek.old = []; pinK = null; plain.clear(); C.forget();
+    S.chat = null; S.msgs = []; S.user = null; S.showCode = false; S.safe = ''; clearTimeout(pollT); draw();
+  }
+  setInterval(() => { if (ek && ek.lock && ek.jwk && Date.now() - lastAct > (ek.auto || 15) * 60e3) lockNow(); }, 15000);
+  ['pointerdown', 'keydown'].forEach((ev) => root.addEventListener(ev, touch, true));
+  async function setPin(p1, p2) {
+    p1 = String(p1 || ''); if (p1.length < 4) return Y.note(t('pin_short'));
+    if (p1 !== String(p2 || '')) return Y.note(t('pin_diff'));
+    const r = await C.pinLock(p1, { jwk: ek.jwk, old: ek.old || [] });
+    ek.lock = r.lock; ek.auto = ek.auto || 15; pinK = r.key; await saveEk(); Y.note(t('pin_set')); draw();
+  }
 
   // ---------- вход ----------
   async function join(nickIn) {
@@ -39,11 +92,13 @@
     S.busy = true; S.err = ''; draw();
     try {
       const a = await Y.ensureAcct();
-      if (Y.me.nick !== n) { Y.me.nick = n; Y.save(); await Y.api('me', 'PUT', { data: Y.me }); }
+      if (Y.me.nick !== n) { Y.me.nick = n; Y.save(); const r = await Y.api('me', 'PUT', { data: Y.me }); if (r && r.nickBad) { S.busy = false; S.err = t('e_nick_bad'); return draw(); } }
       if (!ek || ek.acc !== a.id) { const k = await C.newKey(); ek = { acc: a.id, jwk: k.jwk, pk: k.pk, old: [] }; saveEk(); }
       await sendKey(true);
     } catch (e) { S.err = t('e_net'); }
-    S.busy = false; await loadMe(); draw();
+    S.busy = false; await loadMe();
+    if (!S.err && S.me && S.me.me && !S.me.me.nick) S.err = t('e_nick_bad');   // сервер не принял ник (похож на администрацию)
+    draw();
   }
   async function sendKey(fresh) {
     const a = Y.acct();
@@ -60,7 +115,7 @@
     const j = await Y.api('me', 'GET', null, { id: r.id, key: r.key }).catch(() => ({}));
     if (!j || !j.ok) { S.err = t('sx_code_bad'); return draw(); }
     if (j.data && typeof j.data === 'object') { Object.keys(j.data).forEach((k) => { Y.me[k] = j.data[k]; }); Y.save(); }   // профиль с сервера, чтобы новое устройство не затёрло его пустым
-    saveEk(); Y.setAcct({ id: r.id, key: r.key }); location.reload();
+    await saveEk(); try { localStorage.removeItem('yg_pinfail'); } catch (e) {} Y.setAcct({ id: r.id, key: r.key }); location.reload();
   }
   async function loadMe() {
     if (!Y.acct()) { S.me = null; return; }
@@ -105,7 +160,8 @@
   async function openChat(id) {
     const j = await api('msgs?with=' + id);
     if (!j.ok) return Y.note(errText(j));
-    S.chat = j.user; S.chatBlocked = j.blocked; S.msgs = j.list; S.tab = 'msgs';
+    S.chat = j.user; S.chatBlocked = j.blocked; S.msgs = j.list; S.tab = 'msgs'; S.ttl = j.ttl || 0; S.ttlBy = j.ttlBy || ''; S.safe = '';
+    S.keySt = keyState(j.user, j.list.filter((m) => m.fr === j.user.id && m.box).map((m) => m.box.spk));
     for (const m of S.msgs) await openMsg(m);
     draw(); scrollChat();
     const c = S.chats.find((x) => x.user.id === id); if (c) c.unread = 0;
@@ -129,14 +185,16 @@
         for (const m of j.msgs) {
           if (S.chat && (m.fr === S.chat.id || m.to === S.chat.id) && !S.msgs.some((x) => x.id === m.id)) { await openMsg(m); S.msgs.push(m); fresh = true; }
         }
-        if (fresh) { drawChat(); scrollChat(); if (S.chat) api('msgs?with=' + S.chat.id); }
+        if (fresh) { drawChat(); scrollChat(); if (S.chat) { const id = S.chat.id; api('msgs?with=' + id).then((r) => { if (r.ok && S.chat && S.chat.id === id && (r.ttl || 0) !== S.ttl) { S.ttl = r.ttl || 0; S.ttlBy = r.ttlBy || ''; draw(); } }); } }
         else if (S.tab === 'msgs' && !S.chat && j.msgs.length && !firstRun) { await loadChats(); draw(); }
         badge();
       }
     }
+    if (S.chat && S.msgs.some(gone)) { S.msgs = S.msgs.filter((m) => !gone(m)); drawChat(); }   // исчезающие — убрать с экрана в срок
     pollT = setTimeout(() => poll(), S.chat ? 4000 : 20000);
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.on) poll(); });
+  const gone = (m) => m.exp && m.exp <= Date.now();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ek && ek.lock && ek.jwk && Date.now() - lastAct > (ek.auto || 15) * 60e3) lockNow(); if (!document.hidden && S.on) poll(); });
   function badge() {
     const n = S.unread + S.reqs;
     document.querySelectorAll('a[href="#social"]').forEach((a) => { a.dataset.n = n > 0 ? (n > 99 ? '99+' : String(n)) : ''; });
@@ -148,6 +206,7 @@
   // ---------- вид ----------
   function draw() {
     if (!S.on) return;
+    if (locked() && Y.acct() && ek.acc === Y.acct().id) return drawLock();
     if (!ready()) return drawJoin();
     if (S.showCode) return drawCode();
     const tabs = ['feed', 'msgs', 'friends', 'find', 'set'].concat(isAdm() ? ['adm'] : []).map((k) => '<button class="' + (S.tab === k && !S.user ? 'on' : '') + '" data-tab="' + k + '">' + t('t_' + k) + (k === 'msgs' || k === 'friends' || k === 'adm' ? '<i></i>' : '') + '</button>').join('');
@@ -173,6 +232,14 @@
         '<details class="sx-rest"><summary>' + esc(t('sx_have_code')) + '</summary><textarea id="sxcode" rows="3" placeholder="' + esc(t('sx_code_ph')) + '"></textarea><button class="btn btn-o" data-act="restore">' + esc(t('sx_restore')) + '</button></details>') +
       '<p class="sx-small">' + esc(t('st_limits')) + '</p></div>';
   }
+  function drawLock() {
+    const f = failOf();
+    root.innerHTML = '<div class="sx-join pxc"><h3>🔒 ' + esc(t('pin_t')) + '</h3><p>' + esc(t('pin_text')) + '</p>' +
+      '<form class="sx-send" data-form="unlock"><input id="sxpin" type="password" autocomplete="current-password" maxlength="64" placeholder="' + esc(t('pin_ph')) + '"><button class="btn btn-w">' + esc(t('pin_open')) + '</button></form>' +
+      (S.err ? '<p class="sx-err">' + esc(S.err) + '</p>' : Date.now() < f.until ? '<p class="sx-err">' + esc(t('pin_wait').replace('%s', Math.ceil((f.until - Date.now()) / 1000))) + '</p>' : '') +
+      '<details class="sx-rest"><summary>' + esc(t('pin_forgot')) + '</summary><p class="sx-small">' + esc(t('pin_forgot_t')) + '</p><textarea id="sxcode" rows="3" placeholder="' + esc(t('sx_code_ph')) + '"></textarea><button class="btn btn-o" data-act="restore">' + esc(t('sx_restore')) + '</button></details></div>';
+    const i = $('#sxpin'); if (i) try { i.focus(); } catch (e) {}
+  }
   function codeStr() { const a = Y.acct(); return C.backup(a.id, a.key, ek.jwk); }
   function drawCode() {
     root.innerHTML = '<div class="sx-join pxc"><h3>' + esc(t('sx_save_title')) + '</h3><p>' + esc(t('sx_save_text')) + '</p>' +
@@ -191,7 +258,7 @@
       (S.more ? '<button class="btn btn-o sx-more" data-act="more">' + esc(t('f_more')) + '</button>' : '');
   }
   function chatRow(c) {
-    const last = c.last ? (c.last.gift ? t('m_gift_got') + ' ' + esc(c.last.gift) : esc(plain.get(c.last.id) || '🔒')) : '';
+    const last = c.last && !gone(c.last) ? (c.last.gift ? t('m_gift_got') + ' ' + esc(c.last.gift) : esc(plain.get(c.last.id) || '🔒')) : '';
     return '<button class="sx-chat" data-chat="' + c.user.id + '">' + ava(c.user) + '<span><b>' + nick(c.user) + '</b><small>' + last + '</small></span>' + (c.unread ? '<i>' + c.unread + '</i>' : '') + '<time>' + (c.last ? esc(ago(c.last.ts)) : '') + '</time></button>';
   }
   function chatsView() {
@@ -203,18 +270,27 @@
   function msgHtml(m) {
     const mine = m.fr !== S.chat.id, txt = plain.get(m.id);
     const body = (m.gift ? '<span class="sx-gift">' + esc(t('m_gift_got')) + ' ' + esc(itemName(m.gift)) + '</span>' : '') + (txt ? esc(txt) : txt === null ? '<em>' + esc(t('m_cant')) + '</em>' : '');
-    return '<div class="sx-msg ' + (mine ? 'me' : 'them') + '" data-mid="' + m.id + '"><p>' + body + '</p><small>' + esc(ago(m.ts)) + (!mine ? ' · <button data-repmsg="' + m.id + '">' + esc(t('f_report')) + '</button>' : '') + '</small></div>';
+    const odd = !mine && m.box && !knownKey(S.chat.id, m.box.spk) ? ' <b class="sx-kw" title="' + esc(t('k_msg_warn')) + '">⚠</b>' : '';
+    return '<div class="sx-msg ' + (mine ? 'me' : 'them') + '" data-mid="' + m.id + '"><p>' + body + '</p><small>' + esc(ago(m.ts)) + (m.exp ? ' ⏱' : '') + odd + (!mine ? ' · <button data-repmsg="' + m.id + '">' + esc(t('f_report')) + '</button>' : '') + '</small></div>';
   }
   function chatView() {
     const u = S.chat;
-    return '<div class="sx-chathead"><button data-act="back">‹ ' + esc(t('back')) + '</button><a data-user="' + u.id + '">' + ava(u) + '<b>' + nick(u) + '</b></a>' +
+    const ttlSel = '<label class="sx-ttlsel" title="' + esc(t('ttl_tip')) + '">⏱ <select data-ttl>' + [0, 3600, 86400, 604800].map((v) => '<option value="' + v + '"' + (v === S.ttl ? ' selected' : '') + '>' + esc(t('ttl_' + v)) + '</option>').join('') + '</select></label>';
+    const kbtn = '<button data-act="safety" class="' + (S.keySt === 'verified' ? 'sx-kok' : '') + '">' + (S.keySt === 'verified' ? '✓ ' + esc(t('k_verified')) : '🔒 ' + esc(t('k_code'))) + '</button>';
+    const warn = S.keySt === 'changed' ? '<div class="sx-warn pxc"><b>⚠ ' + esc(t('k_changed_t')) + '</b><p>' + esc(t('k_changed')) + '</p>' + (myPins()[u.id] && myPins()[u.id].ok ? '<p><b>' + esc(t('k_changed_v')) + '</b></p>' : '') +
+      '<div class="sx-row sx-wrap"><button class="btn btn-o" data-act="safety">🔒 ' + esc(t('k_code')) + '</button><button class="btn btn-o" data-act="keyok">' + esc(t('k_accept')) + '</button></div></div>' : '';
+    const safe = S.safe ? '<div class="sx-safe pxc"><h4>' + esc(t('k_title')) + '</h4><p class="sx-num">' + esc(S.safe) + '</p><p class="sx-small">' + esc(t('k_how')) + '</p>' +
+      (S.keySt === 'verified' ? '<p class="sx-small">✓ ' + esc(t('k_verified')) + '</p>' : S.keySt !== 'changed' ? '<button class="btn btn-o" data-act="verify">' + esc(t('k_mark')) + '</button>' : '') + '</div>' : '';
+    const ttlNote = S.ttl ? '<p class="sx-small sx-ttl">⏱ ' + esc(t('ttl_on').replace('%s', t('ttl_' + S.ttl))) + (S.ttlBy && S.ttlBy === u.id ? ' · ' + esc(t('ttl_by_them')) : '') + '</p>' : '';
+    return '<div class="sx-chathead"><button data-act="back">‹ ' + esc(t('back')) + '</button><a data-user="' + u.id + '">' + ava(u) + '<b>' + nick(u) + '</b>' + tag(u) + '</a>' +
       (u.gift ? '<button data-act="gift">🎁 ' + esc(t('m_gift')) + '</button>' : '') + '</div>' +
-      '<div class="sx-msgs" id="sxmsgs">' + S.msgs.map(msgHtml).join('') + '</div>' +
-      (S.chatBlocked ? '<p class="sx-empty">' + esc(t('e_blocked')) + '</p>' :
+      '<div class="sx-row sx-wrap sx-chattools">' + kbtn + ttlSel + '</div>' + warn + safe + ttlNote +
+      '<div class="sx-msgs" id="sxmsgs">' + S.msgs.filter((m) => !gone(m)).map(msgHtml).join('') + '</div>' +
+      (S.chatBlocked ? '<p class="sx-empty">' + esc(t('e_blocked')) + '</p>' : S.keySt === 'changed' ? '<p class="sx-empty">' + esc(t('k_need_ok')) + '</p>' :
         '<form class="sx-send" data-form="send"><textarea id="sxmsg" rows="1" maxlength="1000" placeholder="' + esc(t('m_ph')) + '"></textarea><button class="btn btn-w">' + esc(t('m_send')) + '</button></form>') +
       '<div id="sxgift"></div>';
   }
-  function drawChat() { const el = $('#sxmsgs'); if (el && S.chat) el.innerHTML = S.msgs.map(msgHtml).join(''); }
+  function drawChat() { const el = $('#sxmsgs'); if (el && S.chat) el.innerHTML = S.msgs.filter((m) => !gone(m)).map(msgHtml).join(''); }
   function scrollChat() { const el = $('#sxmsgs'); if (el) el.scrollTop = el.scrollHeight; }
   function personRow(u, extra) { return '<div class="sx-person">' + '<a data-user="' + u.id + '">' + ava(u) + '<b>' + nick(u) + '</b></a><span>' + (extra || '') + '</span></div>'; }
   function friendsView() {
@@ -240,10 +316,10 @@
     const acts = u.me ? '' : j.blocked ? (j.iBlocked ? '<button class="btn btn-o" data-blk="0" data-id="' + u.id + '">' + esc(t('u_unblock')) + '</button>' : '') :
       frBtn(u) + (u.fr !== 'ok' && u.pk ? '<button class="btn btn-o" data-chat="' + u.id + '">' + esc(t('u_write')) + '</button>' : '') +
       (u.fr === 'ok' ? '<button class="btn btn-o" data-fr="remove" data-id="' + u.id + '">' + esc(t('u_remove')) + '</button>' : '') +
-      (u.tg ? '<a class="btn btn-o" target="_blank" rel="noopener" href="https://t.me/' + encodeURIComponent(u.tg) + '">' + esc(t('g_tg')) + '</a>' : '') +
+      (u.tg ? '<a class="btn btn-o" target="_blank" rel="noopener noreferrer" href="https://t.me/' + encodeURIComponent(u.tg) + '">' + esc(t('g_tg')) + '</a>' : '') +
       '<button class="btn btn-o" data-rep="user" data-id="' + u.id + '">' + esc(t('f_report')) + '</button><button class="btn btn-o" data-blk="1" data-id="' + u.id + '">' + esc(t('u_block')) + '</button>';
     const modb = isAdm() && !u.me && !u.admin ? '<div class="sx-row sx-wrap sx-modrow"><b>' + esc(t('adm_badge')) + ':</b>' + (j.banned ? '<button class="btn btn-o" data-mod="unban" data-id="' + u.id + '">' + esc(t('adm_unban')) + '</button>' : [1, 7, 0].map((d) => '<button class="btn btn-o" data-mod="ban" data-days="' + d + '" data-id="' + u.id + '">' + esc(t(d === 1 ? 'adm_ban1' : d === 7 ? 'adm_ban7' : 'adm_banf')) + '</button>').join('')) + '</div>' : '';
-    return '<button class="sx-backl" data-act="unuser">‹ ' + esc(t('back')) + '</button><div class="sx-prof pxc">' + ava(u) + '<div><h3>' + nick(u) + '</h3><small>' + j.friends + ' ' + esc(t('u_friends')) + ' · XP ' + (u.xp || 0) + '</small>' +
+    return '<button class="sx-backl" data-act="unuser">‹ ' + esc(t('back')) + '</button><div class="sx-prof pxc">' + ava(u) + '<div><h3>' + nick(u) + tag(u) + '</h3><small>' + j.friends + ' ' + esc(t('u_friends')) + ' · XP ' + (u.xp || 0) + '</small>' +
       (j.banned ? '<p class="sx-err">' + esc(t('u_banned')) + '</p>' : '') + (j.blocked ? '<p class="sx-small">' + esc(t('u_blocked')) + '</p>' : '') + '<div class="sx-row sx-wrap">' + acts + '</div>' + modb + '</div></div>' +
       (j.posts || []).map(postHtml).join('');
   }
@@ -252,6 +328,10 @@
     const ck = (id, on, label) => '<label class="sx-ck"><input type="checkbox" data-set="' + id + '"' + (on ? ' checked' : '') + '> ' + esc(label) + '</label>';
     return '<div class="sx-set pxc">' + ck('friendsOnly', s.friendsOnly, t('st_friends')) +
       '<button class="btn btn-o" data-act="showcode">' + esc(t('st_code')) + '</button>' +
+      '<h4 class="sx-h">🔒 ' + esc(t('pin_h')) + '</h4>' + (ek.lock ?
+        '<p class="sx-small">✓ ' + esc(t('pin_on')) + '</p><label class="sx-ck">' + esc(t('pin_auto')) + ' <select data-auto>' + [5, 15, 60].map((v) => '<option value="' + v + '"' + ((ek.auto || 15) === v ? ' selected' : '') + '>' + v + ' ' + esc(t('pin_min')) + '</option>').join('') + '</select></label>' +
+        '<div class="sx-row sx-wrap"><button class="btn btn-o" data-act="locknow">' + esc(t('pin_lock')) + '</button><button class="btn btn-o" data-act="unpin">' + esc(t('pin_off')) + '</button></div>' :
+        '<p class="sx-small">' + esc(t('pin_why')) + '</p><form class="sx-pinf" data-form="pin"><input id="sxp1" type="password" autocomplete="new-password" maxlength="64" placeholder="' + esc(t('pin_ph')) + '"><input id="sxp2" type="password" autocomplete="new-password" maxlength="64" placeholder="' + esc(t('pin_ph2')) + '"><button class="btn btn-w">' + esc(t('pin_put')) + '</button></form>') +
       (isAdm() ? '' : '<button class="btn btn-o" data-act="admin">✉ ' + esc(t('st_admin_write')) + '</button>') +
       '<p class="sx-small">' + esc(t('st_myid')) + ' <code>' + esc(S.me.me.id) + '</code></p>' +
       '<h4 class="sx-h">' + esc(t('st_tg_t')) + '</h4>' + (s.tg ? '<p class="sx-err">' + esc(t('st_tg_on')) + '</p>' + ck('notify', s.notify, t('st_notify')) + ck('showTg', s.showTg, t('st_showtg')) : '') +
@@ -310,9 +390,14 @@
   async function act(fn) { if (S.busy) return; S.busy = true; try { await fn(); } catch (e) { if (window.console) console.error('social', e); Y.note(t('e_net')); } finally { S.busy = false; } }
   async function sendMsg(text) {
     const u = S.chat; text = String(text || '').trim(); if (!text) return;
+    if (S.keySt === 'changed') return Y.note(t('k_need_ok'));
     let enc = await sealFor(u, text); if (!enc) return Y.note(t('m_long'));
     let j = await api('msgs', 'POST', { to: u.id, rpk: u.pk, box: enc });
-    if (!j.ok && j.err === 'newkey') { u.pk = j.pk; enc = await sealFor(u, text); j = await api('msgs', 'POST', { to: u.id, rpk: u.pk, box: enc }); }
+    if (!j.ok && j.err === 'newkey') {   // сервер говорит «у человека новый ключ» — не шифруем молча, а спрашиваем (иначе так можно подменить ключ)
+      u.pk = j.pk; S.keySt = keyState(u); S.safe = '';
+      if (S.keySt === 'changed') { draw(); return Y.note(t('k_changed_t')); }
+      enc = await sealFor(u, text); j = await api('msgs', 'POST', { to: u.id, rpk: u.pk, box: enc });
+    }
     if (!j.ok) return Y.note(errText(j));
     plain.set(j.msg.id, text); S.msgs.push(j.msg); S.last = Math.max(S.last, j.msg.id);
     const ta = $('#sxmsg'); if (ta) ta.value = '';
@@ -346,6 +431,11 @@
       if (a === 'unuser') { S.user = null; return draw(); }
       if (a === 'gift') return giftBox();
       if (a === 'admin') return writeAdmin();
+      if (a === 'safety') { S.safe = S.safe ? '' : await C.safety(ek.pk, S.chat.pk); return draw(); }
+      if (a === 'verify') { const p = myPins()[S.chat.id]; if (p && p.pk === S.chat.pk && confirm(t('k_sure'))) { p.ok = true; savePins(); S.keySt = 'verified'; } return draw(); }
+      if (a === 'keyok') { if (!confirm(t('k_accept_sure'))) return; acceptKey(S.chat); S.keySt = 'same'; S.safe = await C.safety(ek.pk, S.chat.pk); return draw(); }
+      if (a === 'locknow') return lockNow();
+      if (a === 'unpin') { if (!confirm(t('pin_off_sure'))) return; delete ek.lock; delete ek.auto; pinK = null; await saveEk(); Y.note(t('pin_off_done')); return draw(); }
     }
     if ((el = g('[data-tab]'))) { S.tab = el.dataset.tab; S.user = null; S.chat = null; S.err = '';
       if (S.tab === 'feed') await loadFeed(); else if (S.tab === 'msgs') await loadChats(); else if (S.tab === 'friends' || S.tab === 'set') await loadMe(); else if (S.tab === 'adm') { await loadMe(); await loadReports(); }
@@ -386,7 +476,8 @@
     if ((el = g('[data-rep]'))) return reportIt(el.dataset.rep, el.dataset.id);
     if ((el = g('[data-repmsg]'))) return reportIt('msg', el.dataset.repmsg);
     if ((el = g('[data-give]'))) {
-      const u = S.chat, note = prompt(t('m_ph'), '') || '';
+      const u = S.chat; if (S.keySt === 'changed') return Y.note(t('k_need_ok'));
+      const note = prompt(t('m_ph'), '') || '';
       const body = { to: u.id, item: el.dataset.give };
       if (note.trim()) { const enc = await sealFor(u, note.trim()); if (enc) { body.box = enc; body.rpk = u.pk; } }
       const j = await api('gift', 'POST', body);
@@ -396,6 +487,10 @@
     }
   }));
   root.addEventListener('change', (e) => act(async () => {
+    const tl = e.target.closest('[data-ttl]');
+    if (tl && S.chat) { const j = await api('ttl', 'POST', { with: S.chat.id, ttl: +tl.value }); if (j.ok) { S.ttl = j.ttl; S.ttlBy = j.ttlBy; } else Y.note(errText(j)); return draw(); }
+    const au = e.target.closest('[data-auto]');
+    if (au && ek && ek.lock) { ek.auto = +au.value || 15; await saveEk(); return Y.note(t('pin_auto_ok')); }
     const el = e.target.closest('[data-set]'); if (!el) return;
     const j = await api('set', 'POST', { [el.dataset.set]: el.checked });
     if (j.ok) S.me.set = Object.assign(S.me.set, j.set); else { el.checked = !el.checked; Y.note(errText(j)); }
@@ -403,6 +498,8 @@
   root.addEventListener('submit', (e) => act(async () => {
     const f = e.target.closest('form'); if (!f) return; e.preventDefault();
     if (f.dataset.form === 'send') return sendMsg($('#sxmsg').value);
+    if (f.dataset.form === 'unlock') return unlock($('#sxpin').value);
+    if (f.dataset.form === 'pin') return setPin($('#sxp1').value, $('#sxp2').value);
     if (f.dataset.form === 'find') { S.q = ($('#sxq').value || '').trim(); const j = await api('find?q=' + encodeURIComponent(S.q)); S.found = j.ok ? j.list : []; return draw(); }
     if (f.dataset.form === 'com') {
       const inp = f.querySelector('input'), v = (inp.value || '').trim(); if (!v) return;
@@ -416,6 +513,8 @@
   async function show(on) {
     S.on = on;
     if (!on) { clearTimeout(pollT); return; }
+    if (ek && ek.lock && ek.jwk && Date.now() - lastAct > (ek.auto || 15) * 60e3) lockNow();
+    if (!locked()) touch();
     if (!S.me) { root.innerHTML = '<p class="sx-small">…</p>'; await loadMe(); }
     if (ready() && !S.posts.length && S.tab === 'feed') await loadFeed();
     draw(); poll();
