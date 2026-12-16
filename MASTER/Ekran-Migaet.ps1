@@ -20,7 +20,7 @@ if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
 }
 
 # ------------------------- Вид -------------------------
-try { $Host.UI.RawUI.WindowTitle = "Флешка мастера — мигает экран ($EkranVersion)" } catch {}
+try { $Host.UI.RawUI.WindowTitle = "Tunevo — мигает экран ($EkranVersion)" } catch {}
 function Set-Font {
     # Шрифт с русскими буквами. На старых ПК консоль бывает в точечном шрифте «Terminal» — в нём русский текст пропадает.
     $size = 20
@@ -269,7 +269,7 @@ function Make-RestorePoint {
         Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction Stop
         Set-ItemProperty $srk -Name SystemRestorePointCreationFrequency -Value 0 -Type DWord -ErrorAction SilentlyContinue
         # В фоне и не дольше 4 минут: на старых дисках Windows может «висеть на 99%» очень долго
-        $job = Start-Job -ScriptBlock { Checkpoint-Computer -Description 'Флешка мастера: перед исправлением мигания' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop -WarningAction SilentlyContinue }
+        $job = Start-Job -ScriptBlock { Checkpoint-Computer -Description 'Tunevo: перед исправлением мигания' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop -WarningAction SilentlyContinue }
         $end = (Get-Date).AddMinutes(4)
         while ($job.State -eq 'Running' -and (Get-Date) -lt $end) { Write-Host ("`r       создаю, жди (не дольше {0} сек)  " -f [int]($end - (Get-Date)).TotalSeconds) -ForegroundColor DarkGray -NoNewline; Start-Sleep -Seconds 2 }
         Write-Host ''
@@ -284,7 +284,7 @@ function Make-RestorePoint {
     else {
         Bad 'Точку восстановления создать НЕ получилось.'
         if ($err) { Info $err }
-        Info 'Мои изменения всё равно откатываются через «Вернуть как было».'
+        Info 'Мои изменения всё равно можно отменить: пункт «Отменить исправления».'
         if (-not (Ask 'Всё равно продолжить?')) { return $false }
     }
     $script:restoreDone = $true
@@ -430,7 +430,7 @@ function Save-Changes {
 function Send-Report {
     if (-not $script:Rep.Count) { return }
     if (-not (Ask 'Отправить сводку мастеру (только железо и что сделано)?')) { return }
-    $txt = @("Флешка мастера, мигает экран $EkranVersion, $(Get-Date -Format 'dd.MM.yyyy HH:mm')") + @($script:Rep)
+    $txt = @("Tunevo, мигает экран $EkranVersion, $(Get-Date -Format 'dd.MM.yyyy HH:mm')") + @($script:Rep)
     $t = ($txt -join "`n")
     foreach ($x in @($env:USERPROFILE, $env:USERNAME, $env:COMPUTERNAME, $env:USERDOMAIN)) { if ("$x".Length -ge 2) { $t = $t.Replace("$x", '<скрыто>') } }
     $link = ''
@@ -497,14 +497,14 @@ if ($After) {
     Say 'Я поменял настройки против мигания, и компьютер перезагрузился.'
     $a = Ask3 'Экран сейчас МИГАЕТ?'
     Unregister-After
-    if ($a -eq 'no') { Big 'ГОТОВО: МИГАНИЕ УШЛО' 'DarkGreen'; Info 'Если вернётся — запусти программу снова, там есть «Вернуть как было».'; AddRep 'После перезагрузки: мигания нет' }
+    if ($a -eq 'no') { Big 'ГОТОВО: МИГАНИЕ УШЛО' 'DarkGreen'; Info 'Если вернётся — запусти программу снова, там есть «Отменить исправления».'; AddRep 'После перезагрузки: мигания нет' }
     elseif ($a -eq 'yes') {
         AddRep 'После перезагрузки: всё ещё мигает'
         Bad 'Мои настройки не помогли.'
         if (Ask 'Вернуть настройки как было?') { Undo-Ekran }
         Info 'Дальше: переустановить драйвер с флешки (MASTER\2_Установить_драйверы_и_программы.cmd).'
         Info 'Не поможет — почти наверняка шлейф или матрица: проверь внешним монитором (Win+P).'
-    } else { Info 'Понаблюдай. Программа на флешке: пункт «Мигает экран», там же «Вернуть как было».' }
+    } else { Info 'Понаблюдай. Программа на флешке: пункт «Мигает экран», там же «Отменить исправления».' }
     Bye
 }
 
@@ -677,7 +677,7 @@ $needReboot = ($plan -contains 'driver') -or @($script:changes | Where-Object { 
 if (-not $needReboot -and $script:changes.Count) {
     $a = Ask3 'Экран сейчас МИГАЕТ?'
     AddRep "После настройки мигает: $a"
-    if ($a -eq 'no') { Big 'ГОТОВО: МИГАНИЕ УШЛО' 'DarkGreen'; Info 'Вернуть как было: запусти программу снова.' }
+    if ($a -eq 'no') { Big 'ГОТОВО: МИГАНИЕ УШЛО' 'DarkGreen'; Info 'Отменить: запусти программу снова, пункт «Отменить исправления».' }
     elseif ($a -eq 'yes') { Bad 'Настройки не помогли.'; if (Ask 'Вернуть экран как было?') { Undo-Ekran }; if ($script:isLaptop) { Say-Hardware 'Драйвер и настройки в порядке.' } else { Say-Cable } }
     Bye
 }

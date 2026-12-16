@@ -74,7 +74,7 @@ function Banner([string]$sub = '') {
 function Item([string]$k, [string]$t, [string]$c = 'White') {
     Write-Host '    ' -NoNewline; Write-Host " $k " -BackgroundColor DarkCyan -ForegroundColor White -NoNewline; Write-Host "  $t" -ForegroundColor $c
 }
-$Host.UI.RawUI.WindowTitle = 'Флешка мастера: облегчённая Windows'
+$Host.UI.RawUI.WindowTitle = 'Tunevo: облегчённая Windows'
 if ($env:MK_GUI -eq '1') { . (Join-Path $PSScriptRoot 'Gui-Mode.ps1') }
 if (-not $Auto) { Set-Look; Banner 'Убрать рекламу и лишние приложения' }
 
@@ -127,7 +127,7 @@ function Do-Light {
         Write-Host ' - служба сбора диагностики (DiagTrack) выключена'
         Write-Host ' НЕ трогается: Защитник, обновления, Microsoft Store, калькулятор, фото, блокнот, Xbox.' -ForegroundColor Green
         if (-not (Ask 'Делаем?')) { return }
-        try { Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction Stop; Checkpoint-Computer -Description 'Флешка мастера: перед облегчением' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop; Write-Host 'Точка восстановления создана.' -ForegroundColor Green }
+        try { Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction Stop; Checkpoint-Computer -Description 'Tunevo: перед облегчением' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop; Write-Host 'Точка восстановления создана.' -ForegroundColor Green }
         catch { Write-Host 'Точку восстановления создать не вышло (бывает раз в сутки). Всё убранное можно вернуть пунктом «Вернуть».' -ForegroundColor Yellow }
     }
     Write-Host 'Убираю лишние приложения...' -ForegroundColor Cyan
@@ -164,7 +164,7 @@ elseif ($Auto) { Do-Light }
 else {
     Write-Host 'ОБЛЕГЧЁННАЯ WINDOWS (из официальной Windows, без пиратских сборок)' -ForegroundColor White
     Item '1' 'Облегчить эту Windows'
-    Item '2' 'Вернуть как было'
+    Item '2' 'Отменить изменения'
     switch (Read-Host 'Выбор') { '1' { Do-Light } '2' { Do-Undo } }
     Read-Host 'Нажми Enter, чтобы закрыть' | Out-Null
 }

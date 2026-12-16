@@ -1,4 +1,4 @@
-// Флешка мастера — окно программы. Вся проверенная логика ремонта работает внутри
+// Tunevo — окно программы. Вся проверенная логика ремонта работает внутри
 // (скрытый PowerShell с MK_GUI=1), окно показывает текст, кнопки и вопросы.
 #ifndef UNICODE
 #define UNICODE
@@ -71,31 +71,45 @@ static void fillCircle(HDC dc, int x, int y, int d, COLORREF c) {
     GdipFillEllipse(g, b, (float)x, (float)y, (float)d, (float)d); GdipDeleteBrush(b); GdipDeleteGraphics(g);
 }
 
-// ---------- цвета ----------
-#define C_BG      RGB(15, 17, 23)
-#define C_HEAD    RGB(21, 24, 36)
-#define C_CARD    RGB(27, 31, 43)
-#define C_CARDH   RGB(36, 42, 58)
-#define C_LINE    RGB(42, 47, 62)
-#define C_TEXT    RGB(229, 231, 235)
-#define C_SOFT    RGB(156, 163, 175)
-#define C_DIM     RGB(107, 114, 128)
-#define C_ACC1    RGB(139, 92, 246)
-#define C_ACC2    RGB(6, 182, 212)
-#define C_GOOD    RGB(74, 222, 128)
-#define C_GOODBG  RGB(22, 101, 52)
-#define C_WARN    RGB(251, 191, 36)
-#define C_WARNBG  RGB(146, 64, 14)
+// ---------- цвета: светлый спокойный вид, как Параметры Windows 11 ----------
+#define C_BG      RGB(243, 243, 243)
+#define C_CARD    RGB(251, 251, 251)
+#define C_CARDH   RGB(246, 246, 246)
+#define C_LINE    RGB(229, 229, 229)
+#define C_SEP     RGB(236, 236, 236)
+#define C_TEXT    RGB(26, 26, 26)
+#define C_SOFT    RGB(96, 96, 96)
+#define C_DIM     RGB(160, 160, 160)
+#define C_ACC     RGB(0, 95, 184)
+#define C_ACCH    RGB(24, 114, 200)
+#define C_ACC2    RGB(0, 150, 190)
+#define C_ACCT    RGB(232, 241, 251)
+#define C_GOOD    RGB(15, 123, 15)
+#define C_WARN    RGB(157, 93, 0)
+#define C_BADC    RGB(196, 43, 28)
+#define C_NAVH    RGB(235, 235, 235)
+#define C_NAVA    RGB(229, 229, 229)
+#define C_WHITE   RGB(255, 255, 255)
 
+static COLORREF mix(COLORREF a, COLORREF b, int pct) {   // pct — сколько взять от b
+    return RGB((GetRValue(a) * (100 - pct) + GetRValue(b) * pct) / 100, (GetGValue(a) * (100 - pct) + GetGValue(b) * pct) / 100, (GetBValue(a) * (100 - pct) + GetBValue(b) * pct) / 100);
+}
+static COLORREF tint(COLORREF c) { return mix(C_WHITE, c, 11); }
+// цвета консоли движка → читаемые на светлом фоне
+static const struct { const wchar_t *n; COLORREF c; } conTab[16] = {
+    {L"Black", RGB(26,26,26)}, {L"DarkBlue", RGB(0,84,166)}, {L"DarkGreen", RGB(15,123,15)}, {L"DarkCyan", RGB(0,118,140)},
+    {L"DarkRed", RGB(196,43,28)}, {L"DarkMagenta", RGB(135,60,170)}, {L"DarkYellow", RGB(157,93,0)}, {L"Gray", RGB(96,96,96)},
+    {L"DarkGray", RGB(128,128,128)}, {L"Blue", RGB(0,95,184)}, {L"Green", RGB(16,124,16)}, {L"Cyan", RGB(0,118,140)},
+    {L"Red", RGB(196,43,28)}, {L"Magenta", RGB(135,60,170)}, {L"Yellow", RGB(157,93,0)}, {L"White", RGB(26,26,26)} };
 static COLORREF conColor(const wchar_t *n, COLORREF def) {
-    static const struct { const wchar_t *n; COLORREF c; } t[] = {
-        {L"Black", RGB(17,19,24)}, {L"DarkBlue", RGB(37,99,235)}, {L"DarkGreen", RGB(22,163,74)}, {L"DarkCyan", RGB(8,145,178)},
-        {L"DarkRed", RGB(220,38,38)}, {L"DarkMagenta", RGB(139,92,246)}, {L"DarkYellow", RGB(217,119,6)}, {L"Gray", RGB(160,166,180)},
-        {L"DarkGray", RGB(107,114,128)}, {L"Blue", RGB(96,165,250)}, {L"Green", RGB(74,222,128)}, {L"Cyan", RGB(103,232,249)},
-        {L"Red", RGB(248,113,113)}, {L"Magenta", RGB(192,132,252)}, {L"Yellow", RGB(250,204,21)}, {L"White", RGB(243,244,246)} };
     if (!n || !*n) return def;
-    for (int i = 0; i < 16; i++) if (!_wcsicmp(n, t[i].n)) return t[i].c;
+    for (int i = 0; i < 16; i++) if (!_wcsicmp(n, conTab[i].n)) return conTab[i].c;
     return def;
+}
+static COLORREF conBg(const wchar_t *n) {   // фон отрезка — светлый оттенок того же цвета
+    if (!n || !*n) return C_SEP;
+    if (!_wcsicmp(n, L"Black") || !_wcsicmp(n, L"White") || !_wcsicmp(n, L"Gray") || !_wcsicmp(n, L"DarkGray")) return C_SEP;
+    return mix(C_WHITE, conColor(n, C_SOFT), 16);
 }
 
 // ---------- содержимое ----------
@@ -109,24 +123,25 @@ static int progV, progM; static wchar_t progLabel[256], updNote[160];
 static int relayPending, startMode, haveIcons;
 // ---- своё окно: меню слева и главный экран рисует сама программа ----
 static int screen = 1, sideW, hoverNav = -1, activeNav = -1, initRunning, pendingNav = -1, hoverHot = -1;
-typedef struct { const wchar_t *label, *icon, *action, *hint; } Nav;
+typedef struct { const wchar_t *label, *icon, *action, *hint; COLORREF col; } Nav;
 static const Nav nav[] = {
-    { L"Главная", L"\xE80F", NULL, NULL },
-    { L"Проверка и ускорение", L"\xE945", L"check", L"найдёт, что тормозит" },
-    { L"Замер: было / стало", L"\xE916", L"zamer", L"насколько стал быстрее" },
-    { L"Что внутри ПК", L"\xE950", L"hw", L"память, плата, диски" },
-    { L"Мигает экран", L"\xE7F4", L"ekran", L"найдёт причину" },
-    { L"Флешка", L"\xE88E", L"stick", L"всё ли скачано" },
-    { L"Апгрейд", L"\xE719", L"upgrade", L"что докупить, цены" },
-    { L"Диски", L"\xEDA2", L"disks", L"перенос, буквы, порядок" },
-    { L"Убрать рекламу", L"\xEA18", L"light", L"и лишние приложения" },
-    { L"Вернуть как было", L"\xE7A7", L"undo", L"откат любого шага" },
-    { L"Драйверы и программы", L"\xE896", L"install", L"после установки Windows" } };
+    { L"Главная", L"\xE80F", NULL, NULL, RGB(0, 103, 192) },
+    { L"Проверка ПК", L"\xE9D9", L"check", L"Найдёт, что тормозит, и исправит", RGB(16, 124, 16) },
+    { L"Замер скорости", L"\xE916", L"zamer", L"Сколько секунд было и стало", RGB(202, 80, 16) },
+    { L"Что внутри ПК", L"\xE950", L"hw", L"Процессор, память, диски", RGB(0, 140, 170) },
+    { L"Мигает экран", L"\xE7F4", L"ekran", L"Найдёт причину и уберёт", RGB(135, 100, 184) },
+    { L"Флешка", L"\xE88E", L"stick", L"Всё ли скачано на флешку", RGB(0, 120, 212) },
+    { L"Что докупить", L"\xE719", L"upgrade", L"Апгрейд и цены сегодня", RGB(194, 57, 179) },
+    { L"Диски и перенос", L"\xEDA2", L"disks", L"Перенос игр, буквы дисков", RGB(0, 99, 177) },
+    { L"Убрать рекламу", L"\xE74D", L"light", L"И лишние приложения", RGB(209, 52, 56) },
+    { L"Отменить исправления", L"\xE7A7", L"undo", L"Уберёт всё, что меняла Tunevo", RGB(96, 96, 96) },
+    { L"Драйверы и программы", L"\xE896", L"install", L"После установки Windows", RGB(0, 130, 114) } };
 #define NNAV ((int)(sizeof nav / sizeof nav[0]))
+
 static RECT navR[16];
 typedef struct { RECT r; int nav; } Hot;
 static Hot hot[16]; static int nhot;
-static wchar_t pcWin[160], pcCpu[160], pcRam[80], pcDisk[80]; static int pcRamPct, pcDiskPct;
+static wchar_t pcWin[160], pcCpu[160], pcRam[80], pcDisk[80]; static int pcRamPct, pcDiskPct, pcRamGb, pcDiskFree, pcDiskTot; static wchar_t pcSysDrive;
 
 enum { M_BUSY, M_ASK, M_ASK3, M_ASKT, M_CHOOSE, M_PAUSE, M_INPUT, M_DONE, M_CHECK };
 static int mode = M_BUSY;
@@ -139,7 +154,7 @@ static ULONGLONG asktEnd; static int closeAsked, lastPauseClose;
 static HWND hwnd, hEdit; static WNDPROC editOld;
 static HANDLE hInW, hProc; static int engineAlive;
 static int dpi = 96, W, H, headH, barH, scrollY, contentH, hover = -1, hoverTile = -1, anim;
-static HFONT fTitle, fSub, fBody, fBold, fSmall, fMono, fKey, fBtn, fSect, fBig, fIcon, fIconBig, fHero;
+static HFONT fTitle, fSub, fBody, fBold, fSmall, fMono, fKey, fBtn, fSect, fBig, fIcon, fIconBig, fHero, fCardT, fIconMid, fLogo, fIconSm, fTiny;
 static HBRUSH brEdit;
 #define S(x) MulDiv((x), dpi, 96)
 #define WM_APP_LINE (WM_APP + 1)
@@ -172,14 +187,16 @@ static int fontExists(const wchar_t *face) {
     int hit = 0; HDC dc = GetDC(NULL); EnumFontFamiliesExW(dc, &lf, fontHit, (LPARAM)&hit, 0); ReleaseDC(NULL, dc); return hit;
 }
 static void makeFonts(void) {
-    HFONT all[] = { fTitle, fSub, fBody, fBold, fSmall, fMono, fKey, fBtn, fSect, fBig, fIcon, fIconBig, fHero };
-    for (int i = 0; i < 13; i++) if (all[i]) DeleteObject(all[i]);
+    HFONT all[] = { fTitle, fSub, fBody, fBold, fSmall, fMono, fKey, fBtn, fSect, fBig, fIcon, fIconBig, fHero, fCardT, fIconMid, fLogo, fIconSm, fTiny };
+    for (int i = 0; i < 18; i++) if (all[i]) DeleteObject(all[i]);
     const wchar_t *ic = fontExists(L"Segoe Fluent Icons") ? L"Segoe Fluent Icons" : fontExists(L"Segoe MDL2 Assets") ? L"Segoe MDL2 Assets" : NULL;
-    haveIcons = ic != NULL; fIcon = mkFont(20, 400, ic ? ic : L"Segoe UI"); fIconBig = mkFont(28, 400, ic ? ic : L"Segoe UI");
-    fHero = mkFont(19, 700, L"Segoe UI");
-    fTitle = mkFont(22, 600, L"Segoe UI"); fSub = mkFont(14, 400, L"Segoe UI"); fBody = mkFont(15, 400, L"Segoe UI");
-    fBold = mkFont(15, 600, L"Segoe UI"); fSmall = mkFont(13, 400, L"Segoe UI"); fMono = mkFont(14, 400, L"Consolas");
-    fKey = mkFont(16, 700, L"Segoe UI"); fBtn = mkFont(15, 600, L"Segoe UI"); fSect = mkFont(12, 700, L"Segoe UI"); fBig = mkFont(17, 700, L"Segoe UI");
+    const wchar_t *tx = fontExists(L"Segoe UI Variable Text") ? L"Segoe UI Variable Text" : L"Segoe UI";
+    const wchar_t *dp = fontExists(L"Segoe UI Variable Display") ? L"Segoe UI Variable Display" : L"Segoe UI";
+    haveIcons = ic != NULL;
+    fIcon = mkFont(16, 400, ic ? ic : tx); fIconMid = mkFont(20, 400, ic ? ic : tx); fIconBig = mkFont(30, 400, ic ? ic : tx); fIconSm = mkFont(12, 400, ic ? ic : tx);
+    fHero = mkFont(19, 700, dp); fLogo = mkFont(19, 800, dp); fTitle = mkFont(28, 600, dp); fCardT = mkFont(19, 600, dp);
+    fSub = mkFont(13, 400, tx); fBody = mkFont(14, 400, tx); fBold = mkFont(14, 600, tx); fSmall = mkFont(12, 400, tx); fTiny = mkFont(12, 700, tx);
+    fMono = mkFont(13, 400, L"Consolas"); fKey = mkFont(16, 700, tx); fBtn = mkFont(14, 600, tx); fSect = mkFont(15, 600, dp); fBig = mkFont(16, 600, dp);
     if (hEdit) SendMessageW(hEdit, WM_SETFONT, (WPARAM)fBody, TRUE);
 }
 
@@ -233,7 +250,7 @@ static void textLine(const wchar_t *fg, const wchar_t *bg, int nn, wchar_t *t) {
     for (;;) {
         wchar_t *e = wcschr(p, L'\n'); if (e) *e = 0;
         if (openText < 0) { addBlock(T_TEXT); openText = nblk - 1; }
-        addSeg(&blk[openText], p, conColor(fg, C_TEXT), conColor(bg, 0), bg && *bg);
+        addSeg(&blk[openText], p, conColor(fg, C_TEXT), conBg(bg), bg && *bg);
         if (!e) break;
         openText = -1; p = e + 1;
     }
@@ -271,7 +288,7 @@ static void handleProto(wchar_t *line) {
     else if (!wcscmp(k, L"FIX")) { Block *b = addBlock(T_FIX); b->v = _wtoi(F(1)); b->a = wdup(F(2)); b->c = wdup(F(3)); b->flag = 1; }
     else if (!wcscmp(k, L"GOOD")) { Block *b = addBlock(T_GOOD); b->a = wdup(F(1)); }
     else if (!wcscmp(k, L"BAD")) { Block *b = addBlock(T_BAD); b->a = wdup(F(1)); }
-    else if (!wcscmp(k, L"BIG")) { Block *b = addBlock(T_BIG); b->a = wdup(F(1)); b->col = conColor(F(2), C_ACC1); }
+    else if (!wcscmp(k, L"BIG")) { Block *b = addBlock(T_BIG); b->a = wdup(F(1)); b->col = conColor(F(2), C_ACC); }
     else if (!wcscmp(k, L"TEXT")) textLine(F(1), F(2), !wcscmp(F(3), L"1"), (wchar_t *)F(4));
     else if (!wcscmp(k, L"CR")) { if (openText >= 0) { Block *b = &blk[openText]; for (int i = 0; i < b->nseg; i++) free(b->seg[i].t); b->nseg = 0; } }
     else {
@@ -330,28 +347,28 @@ static int textH(HDC dc, HFONT f, const wchar_t *t, int w) {
 }
 static void layoutBar(void) {
     HDC dc = GetDC(hwnd);
-    int pad = S(28), bh = S(44), x = W - pad;
+    int pad = S(28), bh = S(34), x = W - pad;
     if (screen == 0) { barH = 0; ShowWindow(hEdit, SW_HIDE); ReleaseDC(hwnd, dc); return; }
     SelectObject(dc, fBtn);
     for (int i = nbtn - 1; i >= 0; i--) {
         SIZE sz; GetTextExtentPoint32W(dc, btn[i].label, lstrlenW(btn[i].label), &sz);
-        int bw = sz.cx + S(44); if (bw < S(110)) bw = S(110);
-        btn[i].r.right = x; btn[i].r.left = x - bw; x -= bw + S(10);
+        int bw = sz.cx + S(40); if (bw < S(120)) bw = S(120);
+        btn[i].r.right = x; btn[i].r.left = x - bw; x -= bw + S(8);
     }
-    int textW = x - sideW - pad - S(10); if (mode == M_INPUT) textW = (W - sideW - 2 * pad) / 2 - S(10);
+    int textW = x - sideW - pad - S(12); if (mode == M_INPUT) textW = (W - sideW - 2 * pad) / 2 - S(10);
     int th = 0;
-    if (mode == M_BUSY) barH = S(58);
+    if (mode == M_BUSY) barH = S(56);
     else {
         th = textH(dc, fBold, prompt, textW > S(100) ? textW : S(100));
         if (mode == M_ASKT) th += S(22);
-        barH = th + S(40); if (barH < S(84)) barH = S(84);
+        barH = th + S(36); if (barH < S(72)) barH = S(72);
         if (barH > H / 3) barH = H / 3;
     }
     int top = H - barH;
     for (int i = 0; i < nbtn; i++) { btn[i].r.top = top + (barH - bh) / 2; btn[i].r.bottom = btn[i].r.top + bh; }
     if (mode == M_INPUT && nbtn) {
         int ex = sideW + pad + textW + S(10), ew = btn[0].r.left - S(12) - ex;
-        MoveWindow(hEdit, ex + S(12), top + (barH - S(24)) / 2, ew - S(24), S(24), TRUE);
+        MoveWindow(hEdit, ex + S(12), top + (barH - S(22)) / 2, ew - S(24), S(22), TRUE);
     }
     ReleaseDC(hwnd, dc);
 }
@@ -365,45 +382,45 @@ static void addGrp(int x, int y1, int w, int y2) {
     RECT r = { x, y1, x + w, y2 }; grp[ngrp++] = r;
 }
 static void layout(HDC dc) {
-    int pad = S(28), x0 = sideW + pad, w0 = W - sideW - 2 * pad, y = headH + S(16);
-    int cols = w0 > S(900) ? 3 : w0 > S(560) ? 2 : 1, gap = S(12), tw = (w0 - gap * (cols - 1)) / cols, col = 0, th = S(76);
-    int gx = S(18), inG = 0, gTop = 0;
+    int pad = S(28), x0 = sideW + pad, w0 = W - sideW - 2 * pad, y = headH + S(4);
+    int cols = w0 > S(900) ? 3 : w0 > S(560) ? 2 : 1, gap = S(8), tw = (w0 - gap * (cols - 1)) / cols, col = 0, th = S(68);
+    int gx = S(20), inG = 0, gTop = 0;
     ngrp = 0;
     for (int i = 0; i < nblk; i++) {
         Block *b = &blk[i]; int h = 0, x = x0, bw = w0, w = w0;
         if (b->type != T_ITEM && col) { col = 0; y += th + gap; }
         int ln = isLine(b, inG);
-        if (ln && !inG) { inG = 1; y += S(8); gTop = y; y += S(12); }
+        if (ln && !inG) { inG = 1; y += S(6); gTop = y; y += S(12); }
         if (!ln && inG) { inG = 0; y += S(12); addGrp(x0, gTop, w0, y); y += S(4); }
         if (inG) { x = x0 + gx; bw = w = w0 - 2 * gx; }
         switch (b->type) {
-        case T_SECTION: y += S(18); h = S(26); break;
+        case T_SECTION: y += S(20); h = S(26); y += 0; break;
         case T_ITEM: {
             if (b->flag == 1) {   // главная плитка — на всю ширину
                 if (col) { col = 0; y += th + gap; }
-                b->rc.left = x0; b->rc.top = y; b->rc.right = x0 + w0; b->rc.bottom = y + S(92); y += S(92) + gap; continue;
+                b->rc.left = x0; b->rc.top = y; b->rc.right = x0 + w0; b->rc.bottom = y + S(84); y += S(84) + gap; continue;
             }
             x = x0 + col * (tw + gap); bw = tw;
             b->rc.left = x; b->rc.top = y; b->rc.right = x + bw; b->rc.bottom = y + th;
             if (++col >= cols) { col = 0; y += th + gap; }
             continue; }
-        case T_PROG: y += S(8); h = S(66); break;
-        case T_SAY: y += S(14); h = textH(dc, fBold, b->a, w - S(16)) + S(6); break;
+        case T_PROG: y += S(8); h = S(62); break;
+        case T_SAY: y += S(12); h = textH(dc, fBig, b->a, w) + S(6); break;
         case T_INFO:
-            if (b->flag == 1) { int kh = textH(dc, fBody, b->c, w - S(210)); h = (kh < S(22) ? S(22) : kh) + S(10); }
-            else h = textH(dc, fBody, b->a, w - S(22)) + S(6);
+            if (b->flag == 1) { int kh = textH(dc, fBold, b->c, w - S(210)); h = (kh < S(22) ? S(22) : kh) + S(12); }
+            else h = textH(dc, fBody, b->a, w - S(20)) + S(6);
             break;
-        case T_RES: h = textH(dc, fBody, b->a, w - S(132)); if (h < S(26)) h = S(26); h += S(14); break;
-        case T_FIX: h = textH(dc, fBold, b->a, w - S(60)) + (b->c && *b->c ? S(18) : 0); if (h < S(26)) h = S(26); h += S(16); break;
-        case T_GOOD: case T_BAD: h = textH(dc, fBody, b->a, w - S(34)); if (h < S(24)) h = S(24); h += S(8); break;
-        case T_BIG: y += S(8); h = S(44); break;
-        case T_ANSWER: y += S(4); h = textH(dc, fSmall, b->a, w - S(200)); if (h < S(30)) h = S(30); h += S(8); break;
+        case T_RES: h = textH(dc, fBody, b->a, w - S(36)); if (h < S(22)) h = S(22); h += S(18); break;
+        case T_FIX: h = textH(dc, fBold, b->a, w - S(44)) + (b->c && *b->c ? S(18) : 0); if (h < S(22)) h = S(22); h += S(20); break;
+        case T_GOOD: case T_BAD: h = textH(dc, fBody, b->a, w - S(32)); if (h < S(22)) h = S(22); h += S(8); break;
+        case T_BIG: y += S(8); h = S(38); break;
+        case T_ANSWER: y += S(4); h = textH(dc, fSmall, b->a, w - S(220)); if (h < S(28)) h = S(28); h += S(12); break;
         case T_RAW: h = textH(dc, fMono, b->a, w); break;
         case T_TEXT: {
             if (!b->nseg) { h = S(8); break; }
             SelectObject(dc, fMono); SIZE sz; int tot = 0;
             for (int k = 0; k < b->nseg; k++) { GetTextExtentPoint32W(dc, b->seg[k].t, lstrlenW(b->seg[k].t), &sz); tot += sz.cx; }
-            TEXTMETRICW tm; GetTextMetricsW(dc, &tm); h = tm.tmHeight + S(2);
+            TEXTMETRICW tm; GetTextMetricsW(dc, &tm); h = tm.tmHeight + S(3);
             if (tot > w) { b->flag = 1; h = 0; for (int k = 0; k < b->nseg; k++) h += textH(dc, fMono, b->seg[k].t, w); } else b->flag = 0;
             break; }
         }
@@ -419,111 +436,121 @@ static void drawText(HDC dc, HFONT f, COLORREF c, const wchar_t *t, RECT r, UINT
     SelectObject(dc, f); SetTextColor(dc, c); SetBkMode(dc, TRANSPARENT);
     DrawTextW(dc, t, -1, &r, fl | DT_NOPREFIX);
 }
+static void hline(HDC dc, int x1, int x2, int y, COLORREF c) { RECT r = { x1, y, x2, y + 1 }; HBRUSH b = CreateSolidBrush(c); FillRect(dc, &r, b); DeleteObject(b); }
+static void fillR(HDC dc, RECT r, COLORREF c) { HBRUSH b = CreateSolidBrush(c); FillRect(dc, &r, b); DeleteObject(b); }
+static void card(HDC dc, RECT r, COLORREF fill, COLORREF line) { fillRound(dc, r, S(8), fill); strokeRound(dc, r, S(8), line, 1.0f); }
+static void glyph(HDC dc, HFONT f, COLORREF c, const wchar_t *g, const wchar_t *alt, RECT r) {
+    drawText(dc, haveIcons ? f : fTiny, c, haveIcons ? g : alt, r, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+}
+// круглый значок состояния: 0 в порядке, 1 совет, 2 важно, 3 критично
+static void statusIcon(HDC dc, int x, int y, int d, int lv) {
+    static const COLORREF c[] = { C_GOOD, C_ACC, C_WARN, C_BADC };
+    if (lv < 0) lv = 0; if (lv > 3) lv = 3;
+    fillCircle(dc, x, y, d, c[lv]); RECT r = { x, y, x + d, y + d };
+    if (lv == 0) glyph(dc, fIconSm, C_WHITE, L"\xE73E", L"\x2713", r);
+    else drawText(dc, fTiny, C_WHITE, lv == 1 ? L"i" : L"!", r, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+}
+static void checkbox(HDC dc, int x, int y, int on, int hov) {
+    int d = S(20); RECT r = { x, y, x + d, y + d };
+    if (on) { fillRound(dc, r, S(4), hov ? C_ACCH : C_ACC); glyph(dc, fIconSm, C_WHITE, L"\xE73E", L"\x2713", r); }
+    else { fillRound(dc, r, S(4), hov ? RGB(240, 240, 240) : C_WHITE); strokeRound(dc, r, S(4), RGB(134, 134, 134), 1.0f); }
+}
+static void button(HDC dc, RECT r, const wchar_t *t, int primary, int hov) {
+    if (primary) fillRound(dc, r, S(4), hov ? C_ACCH : C_ACC);
+    else { fillRound(dc, r, S(4), hov ? RGB(246, 246, 246) : C_WHITE); strokeRound(dc, r, S(4), RGB(209, 209, 209), 1.0f); }
+    drawText(dc, fBtn, primary ? C_WHITE : C_TEXT, t, r, DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_END_ELLIPSIS);
+}
+static void bar(HDC dc, RECT tk, int pct) {
+    fillRound(dc, tk, S(2), C_LINE);
+    if (pct < 0) return; if (pct > 100) pct = 100;
+    COLORREF c = pct >= 90 ? C_BADC : pct >= 75 ? C_WARN : C_ACC;
+    RECT fl = tk; fl.right = tk.left + (tk.right - tk.left) * pct / 100; if (fl.right > fl.left + S(4)) fillRound(dc, fl, S(2), c);
+}
 static void drawBlocks(HDC dc) {
     int top = headH, bot = H - barH;
     HRGN rg = CreateRectRgn(sideW, top, W, bot); SelectClipRgn(dc, rg);
     for (int i = 0; i < ngrp; i++) {
         RECT r = grp[i]; OffsetRect(&r, 0, -scrollY); if (r.bottom < top || r.top > bot) continue;
-        fillRound(dc, r, S(16), RGB(22, 25, 35)); strokeRound(dc, r, S(16), C_LINE, (float)S(1));
+        card(dc, r, C_CARD, C_LINE);
     }
     for (int i = 0; i < nblk; i++) {
         Block *b = &blk[i]; RECT r = b->rc; OffsetRect(&r, 0, -scrollY);
         if (r.bottom < top || r.top > bot) continue;
+        int lastInG = (i + 1 >= nblk) || !isLine(&blk[i + 1], 1) || blk[i + 1].type == T_TEXT || blk[i + 1].type == T_RAW;
         switch (b->type) {
-        case T_SECTION: {
-            wchar_t up[256]; lstrcpynW(up, b->a, 256); CharUpperW(up);
-            drawText(dc, fSect, C_ACC1 + 0, up, r, DT_SINGLELINE | DT_BOTTOM);
-            SIZE sz; SelectObject(dc, fSect); GetTextExtentPoint32W(dc, up, lstrlenW(up), &sz);
-            RECT ln = { r.left + sz.cx + S(12), r.bottom - S(7), r.right, r.bottom - S(6) }; HBRUSH br = CreateSolidBrush(C_LINE); FillRect(dc, &ln, br); DeleteObject(br);
-            break; }
+        case T_SECTION: drawText(dc, fSect, C_TEXT, b->a, r, DT_SINGLELINE | DT_BOTTOM | DT_END_ELLIPSIS); break;
         case T_ITEM: {
-            int hov = (hoverTile == i) && (mode == M_CHOOSE || mode == M_INPUT);
-            if (b->flag == 1) { gradRound(dc, r, S(14), RGB(76, 45, 160), RGB(8, 98, 120)); if (hov) strokeRound(dc, r, S(14), RGB(196, 181, 253), (float)S(2)); }
-            else { fillRound(dc, r, S(14), hov ? C_CARDH : C_CARD); strokeRound(dc, r, S(14), hov ? C_ACC1 : C_LINE, (float)S(1)); }
-            int hero = b->flag == 1, d = hero ? S(56) : S(44);
-            RECT kr = { r.left + S(16), r.top + (r.bottom - r.top - d) / 2, r.left + S(16) + d, r.top + (r.bottom - r.top - d) / 2 + d };
-            if (hero) fillRound(dc, kr, S(16), RGB(255, 255, 255));
-            else if (b->flag == 2) fillRound(dc, kr, S(13), C_LINE);
-            else gradRound(dc, kr, S(13), C_ACC1, C_ACC2);
-            if (haveIcons) drawText(dc, hero ? fIconBig : fIcon, hero ? C_ACC1 : RGB(255, 255, 255), tileIcon(b->a, b->b), kr, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
-            else drawText(dc, fKey, hero ? C_ACC1 : RGB(255, 255, 255), b->a, kr, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
-            // цифра для клавиатуры — маленькая, в углу
-            int kw = S(lstrlenW(b->a) > 1 ? 30 : 22);
-            RECT kp = { r.right - S(10) - kw, r.top + S(10), r.right - S(10), r.top + S(10) + S(20) };
-            if (haveIcons) { fillRound(dc, kp, S(6), hero ? RGB(255, 255, 255) : C_BG); drawText(dc, fSect, hero ? C_ACC1 : C_SOFT, b->a, kp, DT_SINGLELINE | DT_CENTER | DT_VCENTER); }
-            RECT tr = { kr.right + S(16), r.top + S(12), r.right - S(14) - (haveIcons ? kw : 0), r.bottom - S(10) };
-            COLORREF tc = b->flag == 2 ? C_SOFT : RGB(255, 255, 255);
-            HFONT tf = hero ? fHero : fBold; int lh = hero ? S(28) : S(22);
+            int hov = (hoverTile == i) && (mode == M_CHOOSE || mode == M_INPUT), hero = b->flag == 1, dim = b->flag == 2;
+            if (hero) card(dc, r, hov ? RGB(220, 234, 249) : C_ACCT, RGB(196, 220, 244));
+            else card(dc, r, hov ? C_CARDH : C_CARD, hov ? RGB(208, 208, 208) : C_LINE);
+            int d = hero ? S(48) : S(38), my = r.top + (r.bottom - r.top - d) / 2;
+            RECT kr = { r.left + S(16), my, r.left + S(16) + d, my + d };
+            if (hero) gradRound(dc, kr, S(10), C_ACC, C_ACC2); else fillRound(dc, kr, S(8), dim ? C_SEP : C_ACCT);
+            COLORREF icc = hero ? C_WHITE : dim ? C_DIM : C_ACC;
+            if (haveIcons) drawText(dc, hero ? fIconBig : fIconMid, icc, tileIcon(b->a, b->b), kr, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+            else drawText(dc, fKey, icc, b->a, kr, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+            RECT cv = { r.right - S(40), r.top, r.right - S(14), r.bottom };
+            if (haveIcons) drawText(dc, fIconSm, C_SOFT, L"\xE76C", cv, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+            RECT tr = { kr.right + S(14), r.top, cv.left - S(4), r.bottom };
+            HFONT tf = hero ? fCardT : fBody; int lh = hero ? S(26) : S(20); COLORREF tc = dim ? C_SOFT : C_TEXT;
             if (b->c && *b->c) {
-                int blockH = lh + S(20), ty = r.top + (r.bottom - r.top - blockH) / 2;
+                int blockH = lh + S(18), ty = r.top + (r.bottom - r.top - blockH) / 2;
                 RECT t1 = { tr.left, ty, tr.right, ty + lh }; drawText(dc, tf, tc, b->b, t1, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-                RECT t2 = { tr.left, ty + lh, tr.right, ty + lh + S(20) }; drawText(dc, fSmall, hero ? RGB(221, 214, 254) : C_SOFT, b->c, t2, DT_SINGLELINE | DT_END_ELLIPSIS);
+                RECT t2 = { tr.left, ty + lh, tr.right, ty + lh + S(18) }; drawText(dc, fSmall, C_SOFT, b->c, t2, DT_SINGLELINE | DT_END_ELLIPSIS);
             } else drawText(dc, tf, tc, b->b, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
             break; }
         case T_PROG: {
-            fillRound(dc, r, S(14), C_CARD); strokeRound(dc, r, S(14), C_LINE, (float)S(1));
+            card(dc, r, C_CARD, C_LINE);
             wchar_t n[64]; if (b->v >= b->mx) lstrcpyW(n, L"готово"); else wsprintfW(n, L"%d из %d", b->v, b->mx);
-            RECT t1 = { r.left + S(18), r.top + S(10), r.right - S(110), r.top + S(34) }; drawText(dc, fBold, RGB(255, 255, 255), b->a, t1, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-            RECT t2 = { r.right - S(130), r.top + S(10), r.right - S(18), r.top + S(34) }; drawText(dc, fSmall, b->v >= b->mx ? C_GOOD : C_SOFT, n, t2, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
-            RECT tk = { r.left + S(18), r.bottom - S(22), r.right - S(18), r.bottom - S(14) }; fillRound(dc, tk, S(4), C_BG);
-            RECT fl = tk; fl.right = tk.left + (int)((long long)(tk.right - tk.left) * b->v / b->mx); if (fl.right > fl.left + S(8)) gradRound(dc, fl, S(4), C_ACC1, C_ACC2);
+            RECT t1 = { r.left + S(20), r.top + S(12), r.right - S(110), r.top + S(34) }; drawText(dc, fBold, C_TEXT, b->a, t1, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+            RECT t2 = { r.right - S(130), r.top + S(12), r.right - S(20), r.top + S(34) }; drawText(dc, fSmall, b->v >= b->mx ? C_GOOD : C_SOFT, n, t2, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
+            RECT tk = { r.left + S(20), r.bottom - S(18), r.right - S(20), r.bottom - S(14) };
+            fillRound(dc, tk, S(2), C_LINE);
+            RECT fl = tk; fl.right = tk.left + (int)((long long)(tk.right - tk.left) * b->v / b->mx); if (fl.right > fl.left + S(4)) fillRound(dc, fl, S(2), C_ACC);
             break; }
-        case T_SAY: {
-            RECT bar = { r.left, r.top + S(2), r.left + S(4), r.bottom - S(4) }; gradRound(dc, bar, S(2), C_ACC1, C_ACC2);
-            RECT tr = r; tr.left += S(16); drawText(dc, fBold, RGB(255, 255, 255), b->a, tr, DT_WORDBREAK | DT_EDITCONTROL);
-            break; }
+        case T_SAY: drawText(dc, fBig, C_TEXT, b->a, r, DT_WORDBREAK | DT_EDITCONTROL); break;
         case T_RES: {
-            static const wchar_t *nm[] = { L"В ПОРЯДКЕ", L"СОВЕТ", L"ВАЖНО", L"КРИТИЧНО" };
-            static const COLORREF bg[] = { RGB(20, 83, 45), RGB(12, 74, 110), RGB(120, 53, 15), RGB(127, 29, 29) };
-            static const COLORREF fg[] = { RGB(134, 239, 172), RGB(125, 211, 252), RGB(253, 224, 71), RGB(252, 165, 165) };
-            int lv = b->v < 0 ? 0 : b->v > 3 ? 3 : b->v;
-            RECT bd = { r.left, r.top + S(2), r.left + S(104), r.top + S(26) }; fillRound(dc, bd, S(12), bg[lv]);
-            drawText(dc, fSect, fg[lv], nm[lv], bd, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
-            RECT tr = r; tr.left += S(122); tr.top += S(4); drawText(dc, fBody, RGB(229, 231, 235), b->a, tr, DT_WORDBREAK | DT_EDITCONTROL);
-            RECT ln = { r.left, r.bottom - 1, r.right, r.bottom }; HBRUSH lb = CreateSolidBrush(RGB(32, 36, 50)); FillRect(dc, &ln, lb); DeleteObject(lb);
+            statusIcon(dc, r.left, r.top + S(8), S(20), b->v);
+            RECT tr = r; tr.left += S(34); tr.top += S(9); drawText(dc, fBody, C_TEXT, b->a, tr, DT_WORDBREAK | DT_EDITCONTROL);
+            if (!lastInG) hline(dc, r.left + S(34), r.right, r.bottom - 1, C_SEP);
             break; }
         case T_FIX: {
             int live = mode == M_CHECK && !b->mx, hv = live && hoverTile == i;
-            RECT row = r; InflateRect(&row, S(8), 0); row.top += S(2); row.bottom -= S(2);
-            if (hv) fillRound(dc, row, S(10), C_CARDH);
-            int d = S(24); RECT cb = { r.left, r.top + S(6), r.left + d, r.top + S(6) + d };
-            if (b->flag) { gradRound(dc, cb, S(7), C_ACC1, C_ACC2); drawText(dc, fBold, RGB(255, 255, 255), L"✓", cb, DT_SINGLELINE | DT_CENTER | DT_VCENTER); }
-            else strokeRound(dc, cb, S(7), C_SOFT, (float)S(2));
-            RECT tr = r; tr.left += S(40); tr.top += S(7);
-            drawText(dc, fBold, b->flag ? RGB(255, 255, 255) : C_SOFT, b->a, tr, DT_WORDBREAK | DT_EDITCONTROL);
-            if (b->c && *b->c) { RECT nr = r; nr.left += S(40); nr.top = r.bottom - S(26); drawText(dc, fSmall, C_WARN, b->c, nr, DT_SINGLELINE); }
+            if (hv) { RECT row = r; InflateRect(&row, S(10), 0); row.top += S(2); row.bottom -= S(2); fillRound(dc, row, S(6), RGB(243, 243, 243)); }
+            checkbox(dc, r.left, r.top + S(10), b->flag, hv);
+            RECT tr = r; tr.left += S(34); tr.top += S(10);
+            drawText(dc, fBold, b->flag ? C_TEXT : C_SOFT, b->a, tr, DT_WORDBREAK | DT_EDITCONTROL);
+            if (b->c && *b->c) { RECT nr = r; nr.left += S(34); nr.top = r.bottom - S(28); nr.bottom = r.bottom - S(8); drawText(dc, fSmall, C_WARN, b->c, nr, DT_SINGLELINE | DT_END_ELLIPSIS); }
+            if (!lastInG) hline(dc, r.left + S(34), r.right, r.bottom - 1, C_SEP);
             break; }
         case T_INFO: {
             if (b->flag == 1) {
-                RECT kr = r; kr.right = kr.left + S(190); kr.top += S(3); drawText(dc, fBody, C_SOFT, b->b, kr, DT_SINGLELINE | DT_END_ELLIPSIS);
-                RECT vr = r; vr.left += S(210); vr.top += S(3); drawText(dc, fBold, RGB(243, 244, 246), b->c, vr, DT_WORDBREAK | DT_EDITCONTROL);
-                RECT ln = { r.left, r.bottom - 1, r.right, r.bottom }; HBRUSH lb = CreateSolidBrush(RGB(32, 36, 50)); FillRect(dc, &ln, lb); DeleteObject(lb);
+                RECT kr = r; kr.right = kr.left + S(190); kr.top += S(5); drawText(dc, fBody, C_SOFT, b->b, kr, DT_SINGLELINE | DT_END_ELLIPSIS);
+                RECT vr = r; vr.left += S(210); vr.top += S(5); drawText(dc, fBold, C_TEXT, b->c, vr, DT_WORDBREAK | DT_EDITCONTROL);
+                if (!lastInG) hline(dc, r.left, r.right, r.bottom - 1, C_SEP);
                 break;
             }
-            fillCircle(dc, r.left + S(5), r.top + S(8), S(5), C_DIM);
-            RECT tr = r; tr.left += S(22); drawText(dc, fBody, RGB(209, 213, 219), b->a, tr, DT_WORDBREAK | DT_EDITCONTROL);
+            fillCircle(dc, r.left + S(2), r.top + S(8), S(5), C_DIM);
+            RECT tr = r; tr.left += S(18); drawText(dc, fBody, RGB(64, 64, 64), b->a, tr, DT_WORDBREAK | DT_EDITCONTROL);
             break; }
         case T_GOOD: case T_BAD: {
-            int g = b->type == T_GOOD, d = S(22);
-            fillCircle(dc, r.left, r.top + S(1), d, g ? C_GOODBG : C_WARNBG);
-            RECT ic = { r.left, r.top + S(1), r.left + d, r.top + S(1) + d };
-            drawText(dc, fBold, g ? C_GOOD : C_WARN, g ? L"✓" : L"!", ic, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
-            RECT tr = r; tr.left += S(34); tr.top += S(2);
-            drawText(dc, fBody, g ? RGB(187, 247, 208) : RGB(253, 230, 138), b->a, tr, DT_WORDBREAK | DT_EDITCONTROL);
+            statusIcon(dc, r.left, r.top + S(1), S(20), b->type == T_GOOD ? 0 : 2);
+            RECT tr = r; tr.left += S(32); tr.top += S(1); drawText(dc, fBody, C_TEXT, b->a, tr, DT_WORDBREAK | DT_EDITCONTROL);
             break; }
         case T_BIG: {
             SIZE sz; SelectObject(dc, fBig); GetTextExtentPoint32W(dc, b->a, lstrlenW(b->a), &sz);
-            RECT pr = { r.left, r.top, r.left + sz.cx + S(40), r.bottom }; if (pr.right > r.right) pr.right = r.right;
-            fillRound(dc, pr, S(22), b->col); drawText(dc, fBig, RGB(255, 255, 255), b->a, pr, DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_END_ELLIPSIS);
+            RECT pr = { r.left, r.top, r.left + sz.cx + S(36), r.bottom }; if (pr.right > r.right) pr.right = r.right;
+            fillRound(dc, pr, S(19), tint(b->col)); drawText(dc, fBig, b->col, b->a, pr, DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_END_ELLIPSIS);
             break; }
         case T_ANSWER: {
-            RECT cr = r; cr.bottom -= S(4); fillRound(dc, cr, S(10), RGB(22, 26, 37));
-            RECT q = cr; q.left += S(14); q.right -= S(170); q.top += S(6);
+            RECT cr = r; cr.bottom -= S(4); fillRound(dc, cr, S(6), RGB(236, 236, 236));
+            RECT q = cr; q.left += S(14); q.right -= S(190); q.top += S(7);
             drawText(dc, fSmall, C_SOFT, b->a, q, DT_WORDBREAK | DT_EDITCONTROL);
             SIZE sz; SelectObject(dc, fBold); GetTextExtentPoint32W(dc, b->b, lstrlenW(b->b), &sz);
-            int pw = sz.cx + S(28); if (pw > S(160)) pw = S(160);
-            RECT pr = { cr.right - S(8) - pw, cr.top + (cr.bottom - cr.top - S(26)) / 2, cr.right - S(8), cr.top + (cr.bottom - cr.top - S(26)) / 2 + S(26) };
-            gradRound(dc, pr, S(13), C_ACC1, C_ACC2); drawText(dc, fBold, RGB(255, 255, 255), b->b, pr, DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_END_ELLIPSIS);
+            int pw = sz.cx + S(28); if (pw > S(180)) pw = S(180);
+            int py = cr.top + (cr.bottom - cr.top - S(26)) / 2;
+            RECT pr = { cr.right - S(8) - pw, py, cr.right - S(8), py + S(26) };
+            fillRound(dc, pr, S(13), C_ACC); drawText(dc, fBold, C_WHITE, b->b, pr, DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_END_ELLIPSIS);
             break; }
         case T_RAW: drawText(dc, fMono, C_SOFT, b->a, r, DT_WORDBREAK | DT_EDITCONTROL); break;
         case T_TEXT: {
@@ -531,8 +558,8 @@ static void drawBlocks(HDC dc) {
             if (b->flag) { RECT tr = r; for (int k = 0; k < b->nseg; k++) { int hh = textH(dc, fMono, b->seg[k].t, r.right - r.left); RECT sr = tr; sr.bottom = sr.top + hh; drawText(dc, fMono, b->seg[k].fg, b->seg[k].t, sr, DT_WORDBREAK | DT_EDITCONTROL); tr.top += hh; } break; }
             for (int k = 0; k < b->nseg; k++) {
                 SIZE sz; SelectObject(dc, fMono); GetTextExtentPoint32W(dc, b->seg[k].t, lstrlenW(b->seg[k].t), &sz);
-                RECT sr = { x, r.top, x + sz.cx, r.bottom - S(2) };
-                if (b->seg[k].hasBg) { RECT br = sr; InflateRect(&br, S(2), 0); fillRound(dc, br, S(5), b->seg[k].bg); }
+                RECT sr = { x, r.top, x + sz.cx, r.bottom - S(3) };
+                if (b->seg[k].hasBg) { RECT br = sr; InflateRect(&br, S(2), 0); fillRound(dc, br, S(4), b->seg[k].bg); }
                 drawText(dc, fMono, b->seg[k].fg, b->seg[k].t, sr, DT_SINGLELINE | DT_VCENTER);
                 x += sz.cx;
             }
@@ -540,84 +567,70 @@ static void drawBlocks(HDC dc) {
         }
     }
     SelectClipRgn(dc, NULL); DeleteObject(rg);
-    // полоса прокрутки
     int view = bot - top;
     if (contentH > view) {
         int th = view * view / contentH; if (th < S(30)) th = S(30);
         int ty = top + (view - th) * scrollY / (contentH - view);
-        RECT sb = { W - S(8), ty + S(4), W - S(4), ty + th - S(4) }; fillRound(dc, sb, S(2), C_LINE);
+        RECT sb = { W - S(7), ty + S(4), W - S(4), ty + th - S(4) }; fillRound(dc, sb, S(2), RGB(160, 160, 160));
     }
 }
 static void drawHeader(HDC dc) {
-    RECT h = { 0, 0, W, headH }; HBRUSH br = CreateSolidBrush(C_HEAD); FillRect(dc, &h, br); DeleteObject(br);
-    RECT ln = { 0, headH - S(3), W, headH }; gradRound(dc, ln, 0, C_ACC1, C_ACC2);
-    int pad = S(28), d = S(48);
-    RECT lg = { pad, (headH - d) / 2, pad + d, (headH - d) / 2 + d }; gradRound(dc, lg, S(14), C_ACC1, C_ACC2);
-    // значок флешки
-    RECT body = { lg.left + S(16), lg.top + S(16), lg.right - S(16), lg.bottom - S(9) }; fillRound(dc, body, S(4), RGB(255, 255, 255));
-    RECT cap = { lg.left + S(19), lg.top + S(9), lg.right - S(19), lg.top + S(17) }; fillRound(dc, cap, S(2), RGB(237, 233, 254));
-    int tx = lg.right + S(16);
-    RECT t1 = { tx, S(12), W - S(300), S(12) + S(32) }; drawText(dc, fTitle, RGB(255, 255, 255), L"Флешка мастера", t1, DT_SINGLELINE | DT_VCENTER);
-    wchar_t sub[1100]; sub[0] = 0;
-    if (*subTitle) { lstrcpynW(sub, subTitle, 512); }
-    if (*pcLine) { if (*sub) lstrcatW(sub, L"   ·   "); wcsncat(sub, pcLine, 560); }
-    RECT t2 = { tx, S(46), W - S(260), S(46) + S(22) }; drawText(dc, fSub, C_SOFT, sub, t2, DT_SINGLELINE | DT_END_ELLIPSIS);
-    if (*updNote) {
-        RECT ur = { tx, S(70), W - S(260), S(70) + S(16) }; drawText(dc, fSmall, C_ACC2, updNote, ur, DT_SINGLELINE | DT_END_ELLIPSIS);
-    }
-    if (stickState) {
+    RECT h = { sideW, 0, W, headH }; fillR(dc, h, C_BG);
+    int pad = S(28), x = sideW + pad, pillW = 0;
+    if (stickState) {   // флешка — маленькая метка справа
         SIZE sz; SelectObject(dc, fSmall); GetTextExtentPoint32W(dc, stickText, lstrlenW(stickText), &sz);
-        RECT pr = { W - pad - sz.cx - S(44), (headH - S(32)) / 2, W - pad, (headH - S(32)) / 2 + S(32) };
-        fillRound(dc, pr, S(16), stickState == 1 ? RGB(20, 54, 38) : RGB(66, 40, 12));
-        fillCircle(dc, pr.left + S(14), pr.top + S(11), S(10), stickState == 1 ? C_GOOD : C_WARN);
-        RECT tr = pr; tr.left += S(32); drawText(dc, fSmall, stickState == 1 ? RGB(187, 247, 208) : RGB(253, 230, 138), stickText, tr, DT_SINGLELINE | DT_VCENTER);
+        int maxW = (W - sideW) / 3; pillW = sz.cx + S(40); if (pillW > maxW) pillW = maxW;
+        RECT pr = { W - pad - pillW, S(30), W - pad, S(30) + S(30) };
+        card(dc, pr, C_CARD, C_LINE);
+        fillCircle(dc, pr.left + S(12), pr.top + S(11), S(8), stickState == 1 ? C_GOOD : C_WARN);
+        RECT tr = pr; tr.left += S(28); tr.right -= S(10); drawText(dc, fSmall, C_SOFT, stickText, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     }
+    const wchar_t *title = screen == 0 ? L"Главная" : (activeNav > 0 && activeNav < NNAV) ? nav[activeNav].label : L"Tunevo";
+    RECT t1 = { x, S(20), W - pad - pillW - S(12), S(20) + S(42) }; drawText(dc, fTitle, C_TEXT, title, t1, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    wchar_t sub[1100]; sub[0] = 0; COLORREF sc = C_SOFT;
+    if (*updNote) { lstrcpynW(sub, updNote, 160); sc = C_ACC; }
+    else if (screen == 1) {
+        if (*subTitle && lstrcmpiW(subTitle, title)) lstrcpynW(sub, subTitle, 512);
+        if (*pcLine) { if (*sub) lstrcatW(sub, L"  \x00B7  "); wcsncat(sub, pcLine, 560); }
+    }
+    RECT t2 = { x, S(62), W - pad - pillW - S(12), S(62) + S(20) }; drawText(dc, fSub, sc, sub, t2, DT_SINGLELINE | DT_END_ELLIPSIS);
 }
 static void drawBar(HDC dc) {
     if (screen == 0 || barH <= 0) return;
-    int top = H - barH, pad = S(28), L0 = sideW + pad;
-    RECT b = { sideW, top, W, H }; HBRUSH br = CreateSolidBrush(C_HEAD); FillRect(dc, &b, br); DeleteObject(br);
-    RECT ln = { sideW, top, W, top + 1 }; br = CreateSolidBrush(C_LINE); FillRect(dc, &ln, br); DeleteObject(br);
-    pad = L0;
-    if (mode == M_BUSY && progM > 0) {
-        wchar_t s[320]; wsprintfW(s, L"%s  ·  %d из %d", progLabel, progV, progM);
-        int mid = (sideW + W) / 2;
-        RECT tr = { pad, top, mid - S(70), H - S(6) }; drawText(dc, fBold, RGB(255, 255, 255), s, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-        RECT tk = { mid - S(60), top + barH / 2 - S(4), W - S(28), top + barH / 2 + S(4) }; fillRound(dc, tk, S(4), C_CARD);
-        RECT fl = tk; fl.right = tk.left + (int)((long long)(tk.right - tk.left) * progV / progM); if (fl.right > fl.left + S(8)) gradRound(dc, fl, S(4), C_ACC1, C_ACC2);
-        return;
-    }
+    int top = H - barH, pad = sideW + S(28);
+    RECT b = { sideW, top, W, H }; fillR(dc, b, C_CARD); hline(dc, sideW, W, top, C_LINE);
     if (mode == M_BUSY) {
-        int mid = (sideW + W) / 2;
-        RECT tr = { pad, top, mid, H - S(6) }; drawText(dc, fBold, RGB(255, 255, 255), engineAlive ? L"Работаю…" : L"Открываю…", tr, DT_SINGLELINE | DT_VCENTER);
-        RECT tk = { mid - S(60), top + barH / 2 - S(3), W - S(28), top + barH / 2 + S(3) }; fillRound(dc, tk, S(3), C_CARD);
-        int tw = tk.right - tk.left, sw = tw / 4, pos = (anim * S(6)) % (tw + sw) - sw;
-        RECT seg = { tk.left + pos, tk.top, tk.left + pos + sw, tk.bottom }; if (seg.left < tk.left) seg.left = tk.left; if (seg.right > tk.right) seg.right = tk.right;
-        if (seg.right > seg.left + S(6)) gradRound(dc, seg, S(3), C_ACC1, C_ACC2);
+        int mid = sideW + (W - sideW) * 55 / 100;
+        wchar_t s[320];
+        if (progM > 0) wsprintfW(s, L"%s  \x00B7  %d из %d", progLabel, progV, progM); else lstrcpyW(s, engineAlive ? L"Работаю\x2026" : L"Открываю\x2026");
+        RECT tr = { pad, top, mid - S(20), H }; drawText(dc, fBold, C_TEXT, s, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+        RECT tk = { mid, top + barH / 2 - S(2), W - S(28), top + barH / 2 + S(2) }; fillRound(dc, tk, S(2), C_LINE);
+        if (progM > 0) { RECT fl = tk; fl.right = tk.left + (int)((long long)(tk.right - tk.left) * progV / progM); if (fl.right > fl.left + S(4)) fillRound(dc, fl, S(2), C_ACC); }
+        else {
+            int tw = tk.right - tk.left, sw = tw / 4, pos = (anim * S(5)) % (tw + sw) - sw;
+            RECT seg = { tk.left + pos, tk.top, tk.left + pos + sw, tk.bottom }; if (seg.left < tk.left) seg.left = tk.left; if (seg.right > tk.right) seg.right = tk.right;
+            if (seg.right > seg.left + S(4)) fillRound(dc, seg, S(2), C_ACC);
+        }
         return;
     }
     int textR = nbtn ? btn[0].r.left - S(16) : W - S(28);
     if (mode == M_INPUT) {
         textR = pad + (W - sideW - 2 * S(28)) / 2 - S(10);
-        RECT er; GetWindowRect(hEdit, &er); MapWindowPoints(NULL, hwnd, (POINT *)&er, 2); InflateRect(&er, S(12), S(9));
-        fillRound(dc, er, S(10), C_CARD); strokeRound(dc, er, S(10), C_ACC1, (float)S(1));
+        RECT er; GetWindowRect(hEdit, &er); MapWindowPoints(NULL, hwnd, (POINT *)&er, 2); InflateRect(&er, S(10), S(7));
+        fillRound(dc, er, S(4), C_WHITE); strokeRound(dc, er, S(4), RGB(209, 209, 209), 1.0f);
+        RECT ul = { er.left + S(1), er.bottom - S(2), er.right - S(1), er.bottom }; fillR(dc, ul, C_ACC);
     }
-    RECT tr = { pad, top + S(18), textR, H - S(14) };
+    RECT tr = { pad, top + S(16), textR, H - S(14) };
     if (mode == M_ASKT) {
         tr.bottom -= S(22);
         long long left = (long long)(asktEnd - GetTickCount64()); if (left < 0) left = 0;
         wchar_t s[128]; wsprintfW(s, L"Осталось %d сек. Не ответишь — верну как было.", (int)((left + 999) / 1000));
-        RECT sr = { pad, H - S(36), textR, H - S(12) }; drawText(dc, fSmall, C_WARN, s, sr, DT_SINGLELINE);
+        RECT sr = { pad, H - S(34), textR, H - S(12) }; drawText(dc, fSmall, C_WARN, s, sr, DT_SINGLELINE);
     }
     int th = textH(dc, fBold, prompt, tr.right - tr.left);
     if (th < tr.bottom - tr.top) { int off = (tr.bottom - tr.top - th) / 2; tr.top += off; }
-    drawText(dc, fBold, RGB(255, 255, 255), prompt, tr, DT_WORDBREAK | DT_EDITCONTROL | DT_END_ELLIPSIS);
-    for (int i = 0; i < nbtn; i++) {
-        RECT r = btn[i].r; int hov = hover == i;
-        if (btn[i].style == 1) { gradRound(dc, r, S(12), hov ? RGB(160, 120, 255) : C_ACC1, hov ? RGB(40, 200, 230) : C_ACC2); }
-        else { fillRound(dc, r, S(12), hov ? C_CARDH : C_CARD); strokeRound(dc, r, S(12), C_LINE, (float)S(1)); }
-        drawText(dc, fBtn, RGB(255, 255, 255), btn[i].label, r, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
-    }
+    drawText(dc, fBold, C_TEXT, prompt, tr, DT_WORDBREAK | DT_EDITCONTROL | DT_END_ELLIPSIS);
+    for (int i = 0; i < nbtn; i++) button(dc, btn[i].r, btn[i].label, btn[i].style == 1, hover == i);
 }
 static void gatherPc(void) {
     wchar_t v[256]; DWORD sz; const wchar_t *k = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
@@ -626,97 +639,115 @@ static void gatherPc(void) {
     sz = sizeof disp; if (RegGetValueW(HKEY_LOCAL_MACHINE, k, L"DisplayVersion", RRF_RT_REG_SZ, NULL, disp, &sz) != ERROR_SUCCESS) { sz = sizeof disp; RegGetValueW(HKEY_LOCAL_MACHINE, k, L"ReleaseId", RRF_RT_REG_SZ, NULL, disp, &sz); }
     sz = sizeof build; RegGetValueW(HKEY_LOCAL_MACHINE, k, L"CurrentBuild", RRF_RT_REG_SZ, NULL, build, &sz);
     if (_wtoi(build) >= 22000) { wchar_t *p = wcsstr(prod, L"Windows 10"); if (p) p[9] = L'1'; }
-    wsprintfW(pcWin, L"%s%s%s", prod, *disp ? L" " : L"", disp);
+    wsprintfW(pcWin, L"%s%s%s", prod, *disp ? L", " : L"", disp);
     v[0] = 0; sz = sizeof v; RegGetValueW(HKEY_LOCAL_MACHINE, L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", L"ProcessorNameString", RRF_RT_REG_SZ, NULL, v, &sz);
     { wchar_t *o = pcCpu; int sp = 1; for (wchar_t *q = v; *q && o < pcCpu + 150; q++) { if (*q == L' ') { if (!sp) *o++ = L' '; sp = 1; } else { *o++ = *q; sp = 0; } } if (o > pcCpu && o[-1] == L' ') o--; *o = 0; }
-    if (!*pcCpu) lstrcpyW(pcCpu, L"не узнал");
+    if (!*pcCpu) lstrcpyW(pcCpu, L"Процессор не определился");
     MEMORYSTATUSEX ms; ms.dwLength = sizeof ms;
-    if (GlobalMemoryStatusEx(&ms)) { wsprintfW(pcRam, L"%d ГБ, занято %d%%", (int)((ms.ullTotalPhys + (512ull << 20)) >> 30), (int)ms.dwMemoryLoad); pcRamPct = (int)ms.dwMemoryLoad; }
-    wchar_t win[MAX_PATH], root[4]; GetWindowsDirectoryW(win, MAX_PATH); root[0] = win[0]; root[1] = L':'; root[2] = L'\\'; root[3] = 0;
+    if (GlobalMemoryStatusEx(&ms)) { pcRamGb = (int)((ms.ullTotalPhys + (512ull << 20)) >> 30); pcRamPct = (int)ms.dwMemoryLoad; wsprintfW(pcRam, L"%d ГБ, занято %d%%", pcRamGb, pcRamPct); }
+    wchar_t win[MAX_PATH], root[4]; GetWindowsDirectoryW(win, MAX_PATH); root[0] = win[0]; root[1] = L':'; root[2] = L'\\'; root[3] = 0; pcSysDrive = win[0];
     ULARGE_INTEGER fr, tot, tf;
     if (GetDiskFreeSpaceExW(root, &fr, &tot, &tf) && tot.QuadPart) {
-        wsprintfW(pcDisk, L"свободно %d из %d ГБ", (int)(fr.QuadPart >> 30), (int)(tot.QuadPart >> 30));
+        pcDiskFree = (int)(fr.QuadPart >> 30); pcDiskTot = (int)(tot.QuadPart >> 30);
+        wsprintfW(pcDisk, L"свободно %d из %d ГБ", pcDiskFree, pcDiskTot);
         pcDiskPct = (int)(100 - fr.QuadPart * 100 / tot.QuadPart);
     }
 }
 static int engineBusy(void) { return engineAlive && !initRunning; }
+static void drawLogo(HDC dc, int x, int y) {
+    int d = S(34); RECT lg = { x, y, x + d, y + d }; gradRound(dc, lg, S(9), C_ACC, C_ACC2);
+    RECT tl = lg; tl.top -= S(1); drawText(dc, fLogo, C_WHITE, L"T", tl, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+    SIZE sz; SelectObject(dc, fLogo); GetTextExtentPoint32W(dc, L"TUNE", 4, &sz);
+    int tx = lg.right + S(10);
+    RECT w1 = { tx, y - S(3), tx + sz.cx + S(4), y + S(21) }; drawText(dc, fLogo, C_TEXT, L"TUNE", w1, DT_SINGLELINE | DT_VCENTER);
+    RECT w2 = { tx + sz.cx, y - S(3), tx + sz.cx + S(40), y + S(21) }; drawText(dc, fLogo, C_ACC, L"vo", w2, DT_SINGLELINE | DT_VCENTER);
+    RECT w3 = { tx, y + S(19), x + sideW - S(20), y + S(36) }; drawText(dc, fSmall, C_SOFT, L"ремонт и ускорение ПК", w3, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+}
 static void drawSidebar(HDC dc) {
-    RECT sb = { 0, headH, sideW, H }; HBRUSH br = CreateSolidBrush(RGB(18, 20, 29)); FillRect(dc, &sb, br); DeleteObject(br);
-    RECT ln = { sideW - 1, headH, sideW, H }; br = CreateSolidBrush(C_LINE); FillRect(dc, &ln, br); DeleteObject(br);
-    int y = headH + S(14), ih = S(42);
+    RECT sb = { 0, 0, sideW, H }; fillR(dc, sb, C_BG);
+    drawLogo(dc, S(20), S(24));
+    int y = S(86), ih = S(36);
     for (int i = 0; i < NNAV; i++) {
         if (i == 1 || i == 6) y += S(10);
-        RECT r = { S(10), y, sideW - S(10), y + ih }; navR[i] = r; y += ih + S(2);
+        RECT r = { S(8), y, sideW - S(8), y + ih }; navR[i] = r; y += ih + S(2);
         int act = (i == 0 && screen == 0) || (i > 0 && i == activeNav && screen == 1);
         int dis = engineBusy() && !act;
-        if (act) { gradRound(dc, r, S(11), RGB(66, 44, 140), RGB(10, 76, 96)); RECT ab = { r.left, r.top + S(10), r.left + S(4), r.bottom - S(10) }; fillRound(dc, ab, S(2), RGB(255, 255, 255)); }
-        else if (hoverNav == i && !dis) fillRound(dc, r, S(11), C_CARD);
-        COLORREF tc = act ? RGB(255, 255, 255) : dis ? C_DIM : RGB(209, 213, 219);
-        RECT ir = { r.left + S(12), r.top, r.left + S(40), r.bottom };
-        if (haveIcons) drawText(dc, fIcon, act ? RGB(255, 255, 255) : dis ? C_DIM : C_ACC2, nav[i].icon, ir, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
-        else fillCircle(dc, ir.left + S(9), r.top + (ih - S(10)) / 2, S(10), act ? RGB(255, 255, 255) : C_ACC1);
-        RECT tr = { r.left + S(48), r.top, r.right - S(6), r.bottom }; drawText(dc, act ? fBold : fBody, tc, nav[i].label, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+        if (act) { fillRound(dc, r, S(4), C_NAVA); int my = (r.top + r.bottom) / 2; RECT ab = { r.left, my - S(8), r.left + S(3), my + S(8) }; fillRound(dc, ab, S(2), C_ACC); }
+        else if (hoverNav == i && !dis) fillRound(dc, r, S(4), C_NAVH);
+        RECT ir = { r.left + S(12), r.top, r.left + S(36), r.bottom };
+        if (haveIcons) drawText(dc, fIcon, dis ? C_DIM : nav[i].col, nav[i].icon, ir, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+        else fillCircle(dc, ir.left + S(7), r.top + (ih - S(8)) / 2, S(8), dis ? C_DIM : nav[i].col);
+        RECT tr = { r.left + S(46), r.top, r.right - S(6), r.bottom }; drawText(dc, act ? fBold : fBody, dis ? C_DIM : C_TEXT, nav[i].label, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     }
-    RECT vr = { S(20), H - S(52), sideW - S(10), H - S(32) }; drawText(dc, fSmall, C_DIM, L"Перед изменениями — точка", vr, DT_SINGLELINE | DT_END_ELLIPSIS);
-    RECT vr2 = { S(20), H - S(32), sideW - S(10), H - S(12) }; drawText(dc, fSmall, C_DIM, L"восстановления. Версия 18", vr2, DT_SINGLELINE | DT_END_ELLIPSIS);
+    if (H - S(60) > y + S(10)) {
+        RECT ir = { S(20), H - S(54), S(38), H - S(34) }; glyph(dc, fIconSm, C_GOOD, L"\xEA18", L"\x2022", ir);
+        RECT vr = { S(44), H - S(54), sideW - S(12), H - S(34) }; drawText(dc, fSmall, C_SOFT, L"Без твоего «да» не меняю", vr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+        RECT vr2 = { S(44), H - S(34), sideW - S(12), H - S(14) }; drawText(dc, fSmall, C_DIM, L"Tunevo 19", vr2, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    }
 }
 static void addHot(RECT r, int n) { if (nhot < 16) { hot[nhot].r = r; hot[nhot].nav = n; nhot++; } }
-static void statCard(HDC dc, RECT r, const wchar_t *icon, const wchar_t *cap, const wchar_t *val, int pct) {
-    fillRound(dc, r, S(16), C_CARD); strokeRound(dc, r, S(16), C_LINE, (float)S(1));
-    RECT ic = { r.left + S(16), r.top + S(14), r.left + S(48), r.top + S(46) }; fillRound(dc, ic, S(10), RGB(30, 41, 59));
-    if (haveIcons) drawText(dc, fIcon, C_ACC2, icon, ic, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
-    RECT cr = { ic.right + S(12), r.top + S(14), r.right - S(12), r.top + S(46) }; drawText(dc, fSect, C_SOFT, cap, cr, DT_SINGLELINE | DT_VCENTER);
-    RECT vr = { r.left + S(16), r.top + S(54), r.right - S(14), r.bottom - S(22) }; drawText(dc, fBold, RGB(255, 255, 255), val, vr, DT_WORDBREAK | DT_END_ELLIPSIS | DT_EDITCONTROL);
-    if (pct >= 0) {
-        RECT tk = { r.left + S(16), r.bottom - S(18), r.right - S(16), r.bottom - S(12) }; fillRound(dc, tk, S(3), C_BG);
-        RECT fl = tk; fl.right = tk.left + (tk.right - tk.left) * pct / 100; COLORREF a = pct >= 90 ? RGB(239, 68, 68) : pct >= 75 ? C_WARN : C_ACC1, b2 = pct >= 90 ? RGB(248, 113, 113) : pct >= 75 ? RGB(253, 224, 71) : C_ACC2;
-        if (fl.right > fl.left + S(6)) gradRound(dc, fl, S(3), a, b2);
-    }
+static void statCard(HDC dc, RECT r, int hov, const wchar_t *icon, COLORREF ic, const wchar_t *cap, const wchar_t *val, const wchar_t *sub, int pct, int dot) {
+    card(dc, r, hov ? C_CARDH : C_CARD, C_LINE);
+    RECT ir = { r.left + S(16), r.top + S(14), r.left + S(36), r.top + S(34) }; glyph(dc, fIcon, ic, icon, L"\x2022", ir);
+    RECT cr = { ir.right + S(8), r.top + S(14), r.right - S(14), r.top + S(34) }; drawText(dc, fSmall, C_SOFT, cap, cr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    int vx = r.left + S(16);
+    if (dot) { fillCircle(dc, vx, r.top + S(50), S(10), dot == 1 ? C_GOOD : C_WARN); vx += S(18); }
+    RECT vr = { vx, r.top + S(40), r.right - S(14), r.top + S(70) }; drawText(dc, fCardT, C_TEXT, val, vr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    RECT sr = { r.left + S(16), r.top + S(70), r.right - S(14), r.top + S(88) }; drawText(dc, fSmall, C_SOFT, sub, sr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    if (pct >= 0) { RECT tk = { r.left + S(16), r.bottom - S(14), r.right - S(16), r.bottom - S(10) }; bar(dc, tk, pct); }
 }
 static void drawHome(HDC dc) {
     nhot = 0;
-    int pad = S(28), x0 = sideW + pad, w = W - sideW - 2 * pad, y0 = headH + S(22) - scrollY, y = y0;
+    int pad = S(28), x0 = sideW + pad, w = W - sideW - 2 * pad, y = headH + S(4) - scrollY;
     HRGN rg = CreateRectRgn(sideW, headH, W, H); SelectClipRgn(dc, rg);
-    // главная карточка
-    RECT hero = { x0, y, x0 + w, y + S(150) }; int hov = hoverHot == 0;
-    gradRound(dc, hero, S(20), hov ? RGB(92, 58, 190) : RGB(76, 45, 160), hov ? RGB(10, 118, 142) : RGB(8, 98, 120));
-    int d = S(72); RECT ic = { hero.left + S(28), hero.top + (S(150) - d) / 2, hero.left + S(28) + d, hero.top + (S(150) - d) / 2 + d };
-    fillRound(dc, ic, S(20), RGB(255, 255, 255));
-    drawText(dc, haveIcons ? fIconBig : fHero, C_ACC1, haveIcons ? L"\xE945" : L"✓", ic, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
-    int bw = S(210); RECT bt = { hero.right - S(28) - bw, hero.top + (S(150) - S(50)) / 2, hero.right - S(28), hero.top + (S(150) - S(50)) / 2 + S(50) };
-    int narrow = w < S(640); if (narrow) { bt.top = hero.bottom - S(62); bt.bottom = hero.bottom - S(16); }
-    RECT t1 = { ic.right + S(24), hero.top + S(36), (narrow ? hero.right : bt.left) - S(16), hero.top + S(70) }; drawText(dc, fTitle, RGB(255, 255, 255), L"Проверить и ускорить ПК", t1, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-    RECT t2 = { ic.right + S(24), hero.top + S(72), (narrow ? hero.right : bt.left) - S(16), hero.top + S(118) };
-    drawText(dc, fSub, RGB(221, 214, 254), L"Сам найдёт, что тормозит, и спросит, что исправить. Ничего не меняет без твоего «да».", t2, DT_WORDBREAK | DT_END_ELLIPSIS);
-    if (!narrow) { fillRound(dc, bt, S(25), RGB(255, 255, 255)); drawText(dc, fBtn, C_ACC1, L"Начать проверку", bt, DT_SINGLELINE | DT_CENTER | DT_VCENTER); }
-    addHot(hero, 1);
-    y = hero.bottom + S(18);
-    // карточки ПК
-    int cols = w > S(860) ? 4 : 2, gap = S(14), cw = (w - gap * (cols - 1)) / cols, chh = S(118);
-    struct { const wchar_t *ic, *cap, *val; int pct; } c[4] = {
-        { L"\xE770", L"WINDOWS", pcWin, -1 }, { L"\xE950", L"ПРОЦЕССОР", pcCpu, -1 },
-        { L"\xE964", L"ПАМЯТЬ", pcRam, pcRamPct }, { L"\xEDA2", L"СИСТЕМНЫЙ ДИСК", pcDisk, pcDiskPct } };
-    for (int i = 0; i < 4; i++) {
-        int cx = x0 + (i % cols) * (cw + gap), cy = y + (i / cols) * (chh + gap);
-        RECT r = { cx, cy, cx + cw, cy + chh }; statCard(dc, r, c[i].ic, c[i].cap, c[i].val, c[i].pct);
-    }
-    y += ((4 + cols - 1) / cols) * (chh + gap) + S(12);
-    // остальные инструменты — плитками
-    RECT st = { x0, y, x0 + w, y + S(24) }; drawText(dc, fSect, C_ACC1, L"ИНСТРУМЕНТЫ", st, DT_SINGLELINE | DT_BOTTOM);
-    y += S(36);
-    int tc = w > S(860) ? 3 : 2, tw = (w - gap * (tc - 1)) / tc, th = S(76), k = 0;
+    // карточка этого ПК и главная кнопка
+    int ch = S(112); RECT dv = { x0, y, x0 + w, y + ch }; int hov = hoverHot == 0;
+    card(dc, dv, hov ? C_CARDH : C_CARD, C_LINE);
+    int d = S(64); RECT ic = { dv.left + S(20), dv.top + (ch - d) / 2, dv.left + S(20) + d, dv.top + (ch - d) / 2 + d };
+    gradRound(dc, ic, S(12), C_ACC, C_ACC2); glyph(dc, fIconBig, C_WHITE, L"\xE977", L"PC", ic);
+    int bw = S(156), bh = S(36); RECT bt = { dv.right - S(20) - bw, dv.top + (ch - bh) / 2, dv.right - S(20), dv.top + (ch - bh) / 2 + bh };
+    button(dc, bt, L"Проверить ПК", 1, hov);
+    int tx = ic.right + S(18), tr = bt.left - S(16);
+    RECT a = { tx, dv.top + S(22), tr, dv.top + S(50) }; drawText(dc, fCardT, C_TEXT, pcWin, a, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    RECT b = { tx, dv.top + S(52), tr, dv.top + S(70) }; drawText(dc, fSmall, C_SOFT, pcCpu, b, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    wchar_t ln[160]; wsprintfW(ln, L"Память %d ГБ  \x00B7  диск %c: %d ГБ", pcRamGb, pcSysDrive ? pcSysDrive : L'C', pcDiskTot);
+    RECT c = { tx, dv.top + S(71), tr, dv.top + S(89) }; drawText(dc, fSmall, C_SOFT, ln, c, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    addHot(dv, 1);
+    y = dv.bottom + S(12);
+    RECT sh = { x0 + S(2), y, x0 + S(20), y + S(20) }; glyph(dc, fIconSm, C_GOOD, L"\xEA18", L"\x2022", sh);
+    RECT tl = { x0 + S(26), y, x0 + w, y + S(20) };
+    drawText(dc, fSmall, C_SOFT, L"Перед изменениями всегда делаю точку восстановления. Без твоего «да» ничего не меняю.", tl, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    y += S(40);
+    // состояние
+    RECT st = { x0, y, x0 + w, y + S(22) }; drawText(dc, fSect, C_TEXT, L"Состояние", st, DT_SINGLELINE | DT_VCENTER); y += S(32);
+    int gap = S(8), cw = (w - 2 * gap) / 3, chh = S(102);
+    wchar_t v1[64], s1[64], v2[64], s2[64], cap2[32];
+    wsprintfW(v1, L"%d%%", pcRamPct); wsprintfW(s1, L"занято из %d ГБ", pcRamGb);
+    wsprintfW(v2, L"%d ГБ", pcDiskFree); wsprintfW(s2, L"свободно из %d ГБ", pcDiskTot); wsprintfW(cap2, L"Диск %c:", pcSysDrive ? pcSysDrive : L'C');
+    const wchar_t *v3 = tempHome ? L"Без флешки" : stickState == 1 ? L"Готова" : stickState == 2 ? L"Не всё скачано" : initRunning ? L"Проверяю\x2026" : L"Найдена";
+    const wchar_t *s3 = tempHome ? L"работаю из временной папки" : *stickText ? stickText : L"программа на флешке";
+    RECT c1 = { x0, y, x0 + cw, y + chh }, c2 = { x0 + cw + gap, y, x0 + 2 * cw + gap, y + chh }, c3 = { x0 + 2 * (cw + gap), y, x0 + w, y + chh };
+    statCard(dc, c1, 0, L"\xE964", nav[3].col, L"Память", v1, s1, pcRamPct, 0);
+    statCard(dc, c2, 0, L"\xEDA2", nav[7].col, cap2, v2, s2, pcDiskPct, 0);
+    statCard(dc, c3, hoverHot == 1, L"\xE88E", nav[5].col, L"Флешка", v3, s3, -1, tempHome ? 2 : stickState);
+    addHot(c3, 5);
+    y += chh + S(30);
+    // инструменты
+    RECT st2 = { x0, y, x0 + w, y + S(22) }; drawText(dc, fSect, C_TEXT, L"Инструменты", st2, DT_SINGLELINE | DT_VCENTER); y += S(32);
+    int tc = w > S(720) ? 2 : 1, tw = (w - gap * (tc - 1)) / tc, th = S(66), k = 0, vg = S(6);
     for (int i = 2; i < NNAV; i++, k++) {
-        int tx = x0 + (k % tc) * (tw + gap), ty = y + (k / tc) * (th + gap);
-        RECT r = { tx, ty, tx + tw, ty + th }; int hv = hoverHot == nhot;
-        fillRound(dc, r, S(14), hv ? C_CARDH : C_CARD); strokeRound(dc, r, S(14), hv ? C_ACC1 : C_LINE, (float)S(1));
-        RECT kr = { r.left + S(16), r.top + (th - S(44)) / 2, r.left + S(60), r.top + (th - S(44)) / 2 + S(44) }; gradRound(dc, kr, S(13), C_ACC1, C_ACC2);
-        if (haveIcons) drawText(dc, fIcon, RGB(255, 255, 255), nav[i].icon, kr, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
-        RECT a = { kr.right + S(14), r.top + S(16), r.right - S(12), r.top + S(40) }; drawText(dc, fBold, RGB(255, 255, 255), nav[i].label, a, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-        RECT b = { kr.right + S(14), r.top + S(40), r.right - S(12), r.top + S(60) }; drawText(dc, fSmall, C_SOFT, nav[i].hint, b, DT_SINGLELINE | DT_END_ELLIPSIS);
+        int rx = x0 + (k % tc) * (tw + gap), ry = y + (k / tc) * (th + vg);
+        RECT r = { rx, ry, rx + tw, ry + th }; int hv = hoverHot == nhot;
+        card(dc, r, hv ? C_CARDH : C_CARD, hv ? RGB(208, 208, 208) : C_LINE);
+        RECT kr = { r.left + S(16), r.top + (th - S(36)) / 2, r.left + S(52), r.top + (th - S(36)) / 2 + S(36) }; fillRound(dc, kr, S(8), tint(nav[i].col));
+        glyph(dc, fIcon, nav[i].col, nav[i].icon, L"\x2022", kr);
+        RECT cv = { r.right - S(38), r.top, r.right - S(14), r.bottom }; if (haveIcons) drawText(dc, fIconSm, C_SOFT, L"\xE76C", cv, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+        RECT ta = { kr.right + S(14), r.top + S(13), cv.left - S(4), r.top + S(34) }; drawText(dc, fBody, C_TEXT, nav[i].label, ta, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+        RECT tb = { kr.right + S(14), r.top + S(34), cv.left - S(4), r.top + S(52) }; drawText(dc, fSmall, C_SOFT, nav[i].hint, tb, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
         addHot(r, i);
     }
-    y += ((NNAV - 2 + tc - 1) / tc) * (th + gap);
-    contentH = y + scrollY - headH + S(12);
+    y += ((NNAV - 2 + tc - 1) / tc) * (th + vg);
+    contentH = y + scrollY - headH + S(20);
     SelectClipRgn(dc, NULL); DeleteObject(rg);
 }
 static int navAt(int x, int y) { POINT p = { x, y }; if (x >= sideW) return -1; for (int i = 0; i < NNAV; i++) if (PtInRect(&navR[i], p)) return i; return -1; }
@@ -743,7 +774,7 @@ static void paint(HDC wdc) {
     HDC dc = CreateCompatibleDC(wdc); HBITMAP bm = CreateCompatibleBitmap(wdc, W, H); HGDIOBJ old = SelectObject(dc, bm);
     RECT all = { 0, 0, W, H }; HBRUSH br = CreateSolidBrush(C_BG); FillRect(dc, &all, br); DeleteObject(br);
     if (screen == 0) drawHome(dc); else drawBlocks(dc);
-    drawSidebar(dc); drawHeader(dc); drawBar(dc);
+    drawHeader(dc); drawBar(dc); drawSidebar(dc);
     BitBlt(wdc, 0, 0, W, H, dc, 0, 0, SRCCOPY);
     SelectObject(dc, old); DeleteObject(bm); DeleteDC(dc);
 }
@@ -774,11 +805,11 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         hwnd = h; HDC dc = GetDC(h); dpi = GetDeviceCaps(dc, LOGPIXELSY); ReleaseDC(h, dc);
         hEdit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | ES_AUTOHSCROLL, 0, 0, 10, 10, h, (HMENU)100, NULL, NULL);
         editOld = (WNDPROC)SetWindowLongPtrW(hEdit, GWLP_WNDPROC, (LONG_PTR)EditProc);
-        makeFonts(); brEdit = CreateSolidBrush(C_CARD); headH = S(88); barH = S(58); sideW = S(240); gatherPc();
+        makeFonts(); brEdit = CreateSolidBrush(C_WHITE); headH = S(92); barH = S(56); sideW = S(256); gatherPc();
         SetTimer(h, 1, 30, NULL);
         return 0; }
-    case WM_CTLCOLOREDIT: SetTextColor((HDC)w, RGB(255, 255, 255)); SetBkColor((HDC)w, C_CARD); return (LRESULT)brEdit;
-    case WM_SIZE: W = LOWORD(l); H = HIWORD(l); sideW = W < S(980) ? S(206) : S(240); layoutBar(); relayout(0); return 0;
+    case WM_CTLCOLOREDIT: SetTextColor((HDC)w, C_TEXT); SetBkColor((HDC)w, C_WHITE); return (LRESULT)brEdit;
+    case WM_SIZE: W = LOWORD(l); H = HIWORD(l); sideW = W < S(980) ? S(224) : S(256); layoutBar(); relayout(0); return 0;
     case WM_GETMINMAXINFO: { MINMAXINFO *mm = (MINMAXINFO *)l; mm->ptMinTrackSize.x = S(820); mm->ptMinTrackSize.y = S(560); return 0; }
     case WM_ERASEBKGND: return 1;
     case WM_PAINT: { PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps); paint(dc); EndPaint(h, &ps); return 0; }
@@ -861,7 +892,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             activeNav = (int)w == 13 ? 2 : 4;
             int ok2 = (int)w == 11 ? startEngine(L"Ekran-Migaet.ps1", L"-After") : (int)w == 12 ? startEngine(L"Ekran-Migaet.ps1", L"") : startEngine(L"Uskorit-Perenesti.ps1", L"-Zamer");
             if (!ok2) {
-                handleProto(L"BAD\tНе нашёл файлы программы на флешке. Открой Fleshka-Mastera.exe с интернетом — она докачает.");
+                handleProto(L"BAD\tНе нашёл файлы программы на флешке. Открой Tunevo с интернетом — она докачает.");
                 mode = M_DONE; nbtn = 0; lstrcpynW(prompt, L"Программа не запустилась.", 2048); addBtn(L"Закрыть окно", "x", 1);
                 ShowWindow(hEdit, SW_HIDE); layoutBar(); relayout(1);
             }
@@ -884,7 +915,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_CLOSE:
         if (!engineAlive || initRunning) { DestroyWindow(h); return 0; }
         if (mode == M_BUSY) {
-            MessageBoxW(h, L"Сейчас программа работает. Закрыть окно можно, когда она спросит что-то или закончит — так ничего не сломается.", L"Флешка мастера", MB_ICONINFORMATION);
+            MessageBoxW(h, L"Сейчас программа работает. Закрыть окно можно, когда она спросит что-то или закончит — так ничего не сломается.", L"Tunevo", MB_ICONINFORMATION);
             return 0;
         }
         if (mode == M_ASKT) { closeAsked = 1; addAnswer(prompt, L"Окно закрывают — вернул как было"); sendReply("н"); setBusy(); relayout(1); return 0; }
@@ -1053,16 +1084,24 @@ static int doUpdate(const wchar_t *me, int quiet) {
             wsprintfW(src, L"%s\\yompix.github.io-master-usb", ex);
             if (hasKit(src)) {
                 if (!quiet) say8("INFO", L"Скачал. Кладу на флешку (твои файлы не трогаю)...");
-                wsprintfW(cmd, L"robocopy.exe \"%s\" \"%s\\.\" /E /R:2 /W:1 /NP /NFL /NDL /NJH /NJS /XF Fleshka-Mastera.exe README.md ПРОВЕРИТЬ_ПК.cmd ЭКРАН_МИГАЕТ.cmd СОБРАТЬ_ФЛЕШКУ.cmd", src, home);
+                wsprintfW(cmd, L"robocopy.exe \"%s\" \"%s\\.\" /E /R:2 /W:1 /NP /NFL /NDL /NJH /NJS /XF Fleshka-Mastera.exe Tunevo.exe README.md ПРОВЕРИТЬ_ПК.cmd ЭКРАН_МИГАЕТ.cmd СОБРАТЬ_ФЛЕШКУ.cmd", src, home);
                 DWORD rc = runHidden(cmd);
                 if (rc < 8 && hasKit(home)) ok = 1;
                 wsprintfW(nw, L"%s\\Fleshka-Mastera.exe", src); wsprintfW(tgt, L"%s\\Fleshka-Mastera.exe", home);
                 if (ok == 1 && tempHome) CopyFileW(fsz(nw) > 50000 ? nw : me, tgt, FALSE);   // чтобы «Собрать флешку» положил её и на флешку
-                else if (ok == 1 && fsz(nw) > 50000 && !sameFile(nw, tgt)) {
-                    if (!lstrcmpiW(tgt, me)) {
-                        wsprintfW(old, L"%s\\Fleshka-Mastera.old", home); DeleteFileW(old);
-                        if (MoveFileW(me, old)) { if (!CopyFileW(nw, tgt, FALSE)) MoveFileW(old, me); }
-                    } else CopyFileW(nw, tgt, FALSE);
+                else if (ok == 1 && fsz(nw) > 50000) {
+                    // на флешке программа может лежать под двумя именами: Fleshka-Mastera.exe и Tunevo.exe
+                    static const wchar_t *names[2] = { L"Fleshka-Mastera", L"Tunevo" };
+                    for (int q = 0; q < 2; q++) {
+                        wsprintfW(tgt, L"%s\\%s.exe", home, names[q]);
+                        int mine = !lstrcmpiW(tgt, me);
+                        if (q == 1 && !mine && fsz(tgt) < 0) continue;   // Tunevo.exe обновляю, только если она там есть
+                        if (sameFile(nw, tgt)) continue;
+                        if (mine) {
+                            wsprintfW(old, L"%s\\%s.old", home, names[q]); DeleteFileW(old);
+                            if (MoveFileW(me, old)) { if (!CopyFileW(nw, tgt, FALSE)) MoveFileW(old, me); }
+                        } else CopyFileW(nw, tgt, FALSE);
+                    }
                 }
                 if (ok == 1 && sha[0]) writeSmall(shaF, sha);
             }
@@ -1077,7 +1116,7 @@ static DWORD WINAPI Starter(LPVOID arg) {
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     say8("CLEAR", NULL); say8("BANNER", L"запуск\t"); say8("SAY", L"Открываю меню…");
     findHome(me, startMode == 0);
-    { wchar_t o[MAX_PATH]; lstrcpynW(o, me, MAX_PATH); wchar_t *d = wcsrchr(o, L'\\'); if (d) { lstrcpyW(d, L"\\Fleshka-Mastera.old"); DeleteFileW(o); } }
+    { wchar_t o[MAX_PATH]; lstrcpynW(o, me, MAX_PATH); wchar_t *d = wcsrchr(o, L'\\'); if (d) { lstrcpyW(d, L"\\Fleshka-Mastera.old"); DeleteFileW(o); lstrcpyW(d, L"\\Tunevo.old"); DeleteFileW(o); } }
     if (startMode) { PostMessageW(hwnd, WM_APP_READY, (WPARAM)(10 + startMode), 0); return 0; }
     if (hasKit(home)) {
         PostMessageW(hwnd, WM_APP_READY, 2, 0);          // программа уже на флешке — меню сразу
@@ -1099,18 +1138,18 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmdLine, int show) {
     (void)prev;
     ULONG_PTR tok; GpInput gi = { 1, NULL, FALSE, FALSE }; GdiplusStartup(&tok, &gi, NULL);
     WNDCLASSEXW wc; memset(&wc, 0, sizeof wc); wc.cbSize = sizeof wc; wc.lpfnWndProc = WndProc; wc.hInstance = inst;
-    wc.hCursor = LoadCursor(NULL, IDC_ARROW); wc.lpszClassName = L"FleshkaMastera";
+    wc.hCursor = LoadCursor(NULL, IDC_ARROW); wc.lpszClassName = L"TunevoMain";
     wc.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1)); wc.hIconSm = wc.hIcon;
     RegisterClassExW(&wc);
     HDC sdc = GetDC(NULL); dpi = GetDeviceCaps(sdc, LOGPIXELSY); ReleaseDC(NULL, sdc);
-    int ww = S(1040), wh = S(740);
+    int ww = S(1100), wh = S(760);
     RECT wa; SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
     if (ww > wa.right - wa.left) ww = wa.right - wa.left; if (wh > wa.bottom - wa.top) wh = wa.bottom - wa.top;
-    hwnd = CreateWindowExW(0, wc.lpszClassName, L"Флешка мастера", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+    hwnd = CreateWindowExW(0, wc.lpszClassName, L"Tunevo", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
         wa.left + (wa.right - wa.left - ww) / 2, wa.top + (wa.bottom - wa.top - wh) / 2, ww, wh, NULL, NULL, inst, NULL);
-    // тёмная рамка окна на Windows 10/11 (если не поддерживается — ничего страшного)
+    // светлая рамка окна в цвет программы на Windows 11 (на старых Windows — обычная рамка)
     HMODULE dw = LoadLibraryW(L"dwmapi.dll");
-    if (dw) { typedef HRESULT (WINAPI *DS)(HWND, DWORD, LPCVOID, DWORD); DS f = (DS)GetProcAddress(dw, "DwmSetWindowAttribute"); BOOL on = TRUE; if (f) { if (f(hwnd, 20, &on, sizeof on) != S_OK) f(hwnd, 19, &on, sizeof on); } }
+    if (dw) { typedef HRESULT (WINAPI *DS)(HWND, DWORD, LPCVOID, DWORD); DS f = (DS)GetProcAddress(dw, "DwmSetWindowAttribute"); if (f) { COLORREF cap = C_BG, txt = C_TEXT; f(hwnd, 35, &cap, sizeof cap); f(hwnd, 36, &txt, sizeof txt); } }
     ShowWindow(hwnd, show); UpdateWindow(hwnd);
     static wchar_t me[MAX_PATH]; GetModuleFileNameW(NULL, me, MAX_PATH);
     if (cmdLine && wcsstr(cmdLine, L"/ekranafter")) startMode = 1;

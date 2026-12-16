@@ -4,7 +4,7 @@
 
 $ErrorActionPreference = 'Continue'
 $root = $PSScriptRoot
-$Host.UI.RawUI.WindowTitle = 'Флешка мастера: скачивание программ'
+$Host.UI.RawUI.WindowTitle = 'Tunevo: скачивание программ'
 
 if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
     Write-Host 'На этом ПК нет winget. Обнови "Установщик приложений" (App Installer) в Microsoft Store и запусти снова.' -ForegroundColor Red

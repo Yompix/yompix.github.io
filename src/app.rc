@@ -2,17 +2,17 @@
 1 ICON "app.ico"
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "app.manifest"
 1 VERSIONINFO
-FILEVERSION 2026,12,15,8
-PRODUCTVERSION 2026,12,15,8
+FILEVERSION 2026,12,16,1
+PRODUCTVERSION 2026,12,16,1
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
     BLOCK "041904B0"
     BEGIN
-      VALUE "FileDescription", "Fleshka mastera"
-      VALUE "ProductName", "Fleshka mastera"
-      VALUE "FileVersion", "2026.12.15.8"
-      VALUE "OriginalFilename", "Fleshka-Mastera.exe"
+      VALUE "FileDescription", "Tunevo"
+      VALUE "ProductName", "Tunevo"
+      VALUE "FileVersion", "2026.12.16.1"
+      VALUE "OriginalFilename", "Tunevo.exe"
     END
   END
   BLOCK "VarFileInfo"

@@ -16,7 +16,7 @@ if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
 # --- настройки ---
 $EnableNetFx3 = $true      # включить .NET Framework 3.5 (для старых программ), только при интернете
 
-$Host.UI.RawUI.WindowTitle = 'Флешка мастера: драйверы и программы'
+$Host.UI.RawUI.WindowTitle = 'Tunevo: драйверы и программы'
 # Журнал и отчёт — на флешку (папка MASTER\_Отчёты), на ПК клиента ничего не оставляем
 $logDir = Join-Path $PSScriptRoot '_Отчёты'
 $logOk = $false
@@ -125,7 +125,7 @@ function Install-Online([string]$id) {
     Add-Report "ОШИБКА: $id (код winget $rc)"
 }
 
-Write-Host 'Флешка мастера. Не вынимай флешку, пока это окно не скажет "Готово".' -ForegroundColor Yellow
+Write-Host 'Tunevo. Не вынимай флешку, пока это окно не скажет "Готово".' -ForegroundColor Yellow
 Write-Host "Флешка: $root"
 
 # ---------- Шаг 1: драйверы ----------
@@ -174,7 +174,7 @@ if ($EnableNetFx3 -and $online) {
 
 # ---------- Отчёт ----------
 try { Stop-Transcript | Out-Null } catch {}
-$head = "Флешка мастера, отчёт от $(Get-Date -Format 'dd.MM.yyyy HH:mm')"
+$head = "Tunevo, отчёт от $(Get-Date -Format 'dd.MM.yyyy HH:mm')"
 if ($logOk) {
     $repFile = Join-Path $logDir "Установка_${stamp}.txt"
     try { @($head, '') + $report | Set-Content -Path $repFile -Encoding UTF8 -ErrorAction Stop; Write-Host "Отчёт на флешке: $repFile" } catch {}
