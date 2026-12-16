@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer, [string]$Action = '')
-$KitVersion = '2026-12-16.1'
+$KitVersion = '2026-12-16.2'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -622,6 +622,7 @@ function Undo-Menu {
         elseif ($e.type -eq 'pagefile') { Info ("{0}) Файл подкачки (было: автоматически = {1}), {2}" -f ($i + 1), $e.old, $e.when) }
         elseif ($e.type -eq 'service') { Info ("{0}) Служба {1} (было {2}), {3}" -f ($i + 1), $e.name, $e.old, $e.when) }
         elseif ($e.type -eq 'ekran') { Info ("{0}) Экран: настройки против мигания, {1}" -f ($i + 1), $e.when) }
+        elseif ($e.type -eq 'light') { Info ("{0}) Реклама и советы Windows выключены, {1}" -f ($i + 1), $e.when) }
         else { Info ("{0}) Перенос: {1} → {2}, {3}" -f ($i + 1), $e.src, $e.dst, $e.when) }
     }
     $n = Read-Host 'Номер (Enter — выход)'
@@ -699,6 +700,11 @@ function Undo-Menu {
     }
     if ($e.type -eq 'service') {
         if (Ask "Вернуть службу $($e.name) как было?") { Set-Service -Name $e.name -StartupType $e.old -ErrorAction SilentlyContinue; Good 'вернул'; $list = @($list | Where-Object { $_ -ne $e }); Save-Undo $list }
+        Pause-Key; return
+    }
+    if ($e.type -eq 'light') {
+        $lt = Join-Path $PSScriptRoot 'Light-Tweaks.ps1'
+        if (Test-Path $lt) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lt -Undo; $list = @($list | Where-Object { $_ -ne $e }); Save-Undo $list } else { Bad 'Нет файла Light-Tweaks.ps1 рядом с программой.' }
         Pause-Key; return
     }
     if ($e.type -eq 'ekran') {
@@ -1211,7 +1217,7 @@ function Check-PC {
     if ($env:MK_GUI -eq '1') {
         # окно: список с галочками, всё отмечено — сними, что не надо
         Section 'Что исправлю'
-        for ($i = 0; $i -lt $fixes.Count; $i++) { $f = $fixes[$i]; if ($f.Id -eq 'light') { continue }; $note = ''; if ($f.Id -eq 'sysfiles') { $note = '15-30 минут' }; MkSend 'FIX' @("$($i + 1)", $f.T, $note) }
+        for ($i = 0; $i -lt $fixes.Count; $i++) { $f = $fixes[$i]; $note = ''; $on = '1'; if ($f.Id -eq 'sysfiles') { $note = '15-30 минут' }; if ($f.Id -eq 'light') { $note = 'удалённые приложения потом ставятся из Store'; $on = '0' }; MkSend 'FIX' @("$($i + 1)", $f.T, $note, $on) }
         $ans = Checklist 'Сними галочки с ненужного. Перед изменениями сделаю точку восстановления.'
         if ($ans -eq '0' -or -not $ans) { return }
     } else {
@@ -1254,7 +1260,7 @@ function Check-PC {
             }
             'wuauserv' { Add-Undo ([pscustomobject]@{ type = 'service'; name = 'wuauserv'; old = 'Disabled'; when = (Get-Date).ToString('s') }); Set-Service wuauserv -StartupType Manual; Good 'служба обновлений включена' }
             'optimize' { Get-Volume | Where-Object { $_.DriveLetter -and $_.DriveType -eq 'Fixed' } | ForEach-Object { Info "Диск $($_.DriveLetter):"; Optimize-Volume -DriveLetter $_.DriveLetter -ErrorAction SilentlyContinue }; Good 'диски оптимизированы' }
-            'light' { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $light -Auto; Good 'лишнее убрано (вернуть: MASTER → 4_Облегчить_Windows.cmd → 2)' }
+            'light' { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $light -Auto; Add-Undo ([pscustomobject]@{ type = 'light'; when = (Get-Date).ToString('s') }); Good 'лишнее убрано (отменить: пункт «Отменить исправления»)' }
             'startup' { Info 'Отключай ненужное. Драйверы и антивирус не трогай.'; Start-Process taskmgr.exe -ArgumentList '/0 /startup'; Read-Host 'Когда закончишь, нажми Enter' | Out-Null }
             'drivers' {
                 $sdio = Get-ChildItem (Join-Path $PSScriptRoot 'SDIO') -Filter 'SDIO_x64*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1

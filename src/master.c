@@ -123,24 +123,24 @@ static int progV, progM; static wchar_t progLabel[256], updNote[160];
 static int relayPending, startMode, haveIcons;
 // ---- своё окно: меню слева и главный экран рисует сама программа ----
 static int screen = 1, sideW, hoverNav = -1, activeNav = -1, initRunning, pendingNav = -1, hoverHot = -1;
-typedef struct { const wchar_t *label, *icon, *action, *hint; COLORREF col; } Nav;
+typedef struct { const wchar_t *label, *icon, *action, *hint; COLORREF col; const wchar_t *group; } Nav;
 static const Nav nav[] = {
-    { L"Главная", L"\xE80F", NULL, NULL, RGB(0, 103, 192) },
-    { L"Проверка ПК", L"\xE9D9", L"check", L"Найдёт, что тормозит, и исправит", RGB(16, 124, 16) },
-    { L"Замер скорости", L"\xE916", L"zamer", L"Сколько секунд было и стало", RGB(202, 80, 16) },
-    { L"Что внутри ПК", L"\xE950", L"hw", L"Процессор, память, диски", RGB(0, 140, 170) },
-    { L"Мигает экран", L"\xE7F4", L"ekran", L"Найдёт причину и уберёт", RGB(135, 100, 184) },
-    { L"Флешка", L"\xE88E", L"stick", L"Всё ли скачано на флешку", RGB(0, 120, 212) },
-    { L"Что докупить", L"\xE719", L"upgrade", L"Апгрейд и цены сегодня", RGB(194, 57, 179) },
-    { L"Диски и перенос", L"\xEDA2", L"disks", L"Перенос игр, буквы дисков", RGB(0, 99, 177) },
-    { L"Убрать рекламу", L"\xE74D", L"light", L"И лишние приложения", RGB(209, 52, 56) },
-    { L"Отменить исправления", L"\xE7A7", L"undo", L"Уберёт всё, что меняла Tunevo", RGB(96, 96, 96) },
-    { L"Драйверы и программы", L"\xE896", L"install", L"После установки Windows", RGB(0, 130, 114) } };
+    { L"Этот ПК", L"\xE7F8", L"check", L"Сведения и проверка", RGB(0, 103, 192), NULL },
+    { L"Замер скорости", L"\xEC4A", L"zamer", L"Сколько секунд было и стало", RGB(202, 80, 16), L"Скорость и экран" },
+    { L"Мигает экран", L"\xE7F4", L"ekran", L"Найдёт причину и уберёт", RGB(135, 100, 184), NULL },
+    { L"Что внутри ПК", L"\xE950", L"hw", L"Процессор, память, диски", RGB(0, 140, 170), L"Железо и диски" },
+    { L"Что докупить", L"\xE7BF", L"upgrade", L"Апгрейд и цены сегодня", RGB(194, 57, 179), NULL },
+    { L"Диски и перенос", L"\xEDA2", L"disks", L"Перенос игр, буквы дисков", RGB(0, 99, 177), NULL },
+    { L"Драйверы и программы", L"\xE896", L"install", L"После установки Windows", RGB(0, 130, 114), L"Установка" },
+    { L"Флешка", L"\xE88E", L"stick", L"Всё ли скачано на флешку", RGB(0, 120, 212), NULL },
+    { L"Отменить исправления", L"\xE7A7", L"undo", L"Уберёт то, что меняла Tunevo", RGB(96, 96, 96), NULL } };
 #define NNAV ((int)(sizeof nav / sizeof nav[0]))
+#define NAV_UNDO (NNAV - 1)
+static int navOf(const wchar_t *a) { for (int i = 0; i < NNAV; i++) if (nav[i].action && !wcscmp(nav[i].action, a)) return i; return 0; }
 
 static RECT navR[16];
 typedef struct { RECT r; int nav; } Hot;
-static Hot hot[16]; static int nhot;
+static Hot hot[24]; static int nhot;
 static wchar_t pcWin[160], pcCpu[160], pcRam[80], pcDisk[80]; static int pcRamPct, pcDiskPct, pcRamGb, pcDiskFree, pcDiskTot; static wchar_t pcSysDrive;
 
 enum { M_BUSY, M_ASK, M_ASK3, M_ASKT, M_CHOOSE, M_PAUSE, M_INPUT, M_DONE, M_CHECK };
@@ -285,7 +285,7 @@ static void handleProto(wchar_t *line) {
         }
     }
     else if (!wcscmp(k, L"RESULT")) { Block *b = addBlock(T_RES); b->v = _wtoi(F(1)); b->a = wdup(F(2)); }
-    else if (!wcscmp(k, L"FIX")) { Block *b = addBlock(T_FIX); b->v = _wtoi(F(1)); b->a = wdup(F(2)); b->c = wdup(F(3)); b->flag = 1; }
+    else if (!wcscmp(k, L"FIX")) { Block *b = addBlock(T_FIX); b->v = _wtoi(F(1)); b->a = wdup(F(2)); b->c = wdup(F(3)); b->flag = wcscmp(F(4), L"0") ? 1 : 0; }
     else if (!wcscmp(k, L"GOOD")) { Block *b = addBlock(T_GOOD); b->a = wdup(F(1)); }
     else if (!wcscmp(k, L"BAD")) { Block *b = addBlock(T_BAD); b->a = wdup(F(1)); }
     else if (!wcscmp(k, L"BIG")) { Block *b = addBlock(T_BIG); b->a = wdup(F(1)); b->col = conColor(F(2), C_ACC); }
@@ -577,7 +577,7 @@ static void drawBlocks(HDC dc) {
 static void drawHeader(HDC dc) {
     RECT h = { sideW, 0, W, headH }; fillR(dc, h, C_BG);
     int pad = S(28), x = sideW + pad, pillW = 0;
-    if (stickState) {   // флешка — маленькая метка справа
+    if (stickState && screen == 1) {   // флешка — маленькая метка справа (на главной это уже в подсказках)
         SIZE sz; SelectObject(dc, fSmall); GetTextExtentPoint32W(dc, stickText, lstrlenW(stickText), &sz);
         int maxW = (W - sideW) / 3; pillW = sz.cx + S(40); if (pillW > maxW) pillW = maxW;
         RECT pr = { W - pad - pillW, S(30), W - pad, S(30) + S(30) };
@@ -585,7 +585,7 @@ static void drawHeader(HDC dc) {
         fillCircle(dc, pr.left + S(12), pr.top + S(11), S(8), stickState == 1 ? C_GOOD : C_WARN);
         RECT tr = pr; tr.left += S(28); tr.right -= S(10); drawText(dc, fSmall, C_SOFT, stickText, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     }
-    const wchar_t *title = screen == 0 ? L"Главная" : (activeNav > 0 && activeNav < NNAV) ? nav[activeNav].label : L"Tunevo";
+    const wchar_t *title = screen == 0 ? L"Этот ПК" : activeNav == 0 ? L"Проверка ПК" : (activeNav > 0 && activeNav < NNAV) ? nav[activeNav].label : L"Tunevo";
     RECT t1 = { x, S(20), W - pad - pillW - S(12), S(20) + S(42) }; drawText(dc, fTitle, C_TEXT, title, t1, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     wchar_t sub[1100]; sub[0] = 0; COLORREF sc = C_SOFT;
     if (*updNote) { lstrcpynW(sub, updNote, 160); sc = C_ACC; }
@@ -666,88 +666,88 @@ static void drawLogo(HDC dc, int x, int y) {
 static void drawSidebar(HDC dc) {
     RECT sb = { 0, 0, sideW, H }; fillR(dc, sb, C_BG);
     drawLogo(dc, S(20), S(24));
-    int y = S(86), ih = S(36);
+    int y = S(84), ih = S(36);
     for (int i = 0; i < NNAV; i++) {
-        if (i == 1 || i == 6) y += S(10);
+        if (i == NAV_UNDO) {   // отмена — отдельно, внизу
+            int by = H - S(92); if (by < y + S(16)) by = y + S(16);
+            hline(dc, S(20), sideW - S(20), by - S(10), C_LINE); y = by;
+        } else if (nav[i].group) {
+            y += S(10); RECT gr = { S(22), y, sideW - S(12), y + S(20) }; drawText(dc, fSmall, C_SOFT, nav[i].group, gr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS); y += S(24);
+        }
         RECT r = { S(8), y, sideW - S(8), y + ih }; navR[i] = r; y += ih + S(2);
-        int act = (i == 0 && screen == 0) || (i > 0 && i == activeNav && screen == 1);
+        int act = (i == 0 && (screen == 0 || activeNav == 0)) || (i > 0 && screen == 1 && i == activeNav);
         int dis = engineBusy() && !act;
         if (act) { fillRound(dc, r, S(4), C_NAVA); int my = (r.top + r.bottom) / 2; RECT ab = { r.left, my - S(8), r.left + S(3), my + S(8) }; fillRound(dc, ab, S(2), C_ACC); }
         else if (hoverNav == i && !dis) fillRound(dc, r, S(4), C_NAVH);
         RECT ir = { r.left + S(12), r.top, r.left + S(36), r.bottom };
         if (haveIcons) drawText(dc, fIcon, dis ? C_DIM : nav[i].col, nav[i].icon, ir, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
         else fillCircle(dc, ir.left + S(7), r.top + (ih - S(8)) / 2, S(8), dis ? C_DIM : nav[i].col);
-        RECT tr = { r.left + S(46), r.top, r.right - S(6), r.bottom }; drawText(dc, act ? fBold : fBody, dis ? C_DIM : C_TEXT, nav[i].label, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+        RECT tr = { r.left + S(46), r.top, r.right - S(24), r.bottom }; drawText(dc, act ? fBold : fBody, dis ? C_DIM : C_TEXT, nav[i].label, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+        if (nav[i].action && !wcscmp(nav[i].action, L"stick") && (stickState == 2 || tempHome)) fillCircle(dc, r.right - S(18), r.top + (ih - S(8)) / 2, S(8), C_WARN);
     }
-    if (H - S(60) > y + S(10)) {
-        RECT ir = { S(20), H - S(54), S(38), H - S(34) }; glyph(dc, fIconSm, C_GOOD, L"\xEA18", L"\x2022", ir);
-        RECT vr = { S(44), H - S(54), sideW - S(12), H - S(34) }; drawText(dc, fSmall, C_SOFT, L"Без твоего «да» не меняю", vr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-        RECT vr2 = { S(44), H - S(34), sideW - S(12), H - S(14) }; drawText(dc, fSmall, C_DIM, L"Tunevo 19", vr2, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-    }
+    RECT vr = { S(24), H - S(34), sideW - S(12), H - S(12) }; drawText(dc, fSmall, C_DIM, L"Tunevo 19", vr, DT_SINGLELINE | DT_VCENTER);
 }
-static void addHot(RECT r, int n) { if (nhot < 16) { hot[nhot].r = r; hot[nhot].nav = n; nhot++; } }
-static void statCard(HDC dc, RECT r, int hov, const wchar_t *icon, COLORREF ic, const wchar_t *cap, const wchar_t *val, const wchar_t *sub, int pct, int dot) {
-    card(dc, r, hov ? C_CARDH : C_CARD, C_LINE);
-    RECT ir = { r.left + S(16), r.top + S(14), r.left + S(36), r.top + S(34) }; glyph(dc, fIcon, ic, icon, L"\x2022", ir);
-    RECT cr = { ir.right + S(8), r.top + S(14), r.right - S(14), r.top + S(34) }; drawText(dc, fSmall, C_SOFT, cap, cr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-    int vx = r.left + S(16);
-    if (dot) { fillCircle(dc, vx, r.top + S(50), S(10), dot == 1 ? C_GOOD : C_WARN); vx += S(18); }
-    RECT vr = { vx, r.top + S(40), r.right - S(14), r.top + S(70) }; drawText(dc, fCardT, C_TEXT, val, vr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-    RECT sr = { r.left + S(16), r.top + S(70), r.right - S(14), r.top + S(88) }; drawText(dc, fSmall, C_SOFT, sub, sr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-    if (pct >= 0) { RECT tk = { r.left + S(16), r.bottom - S(14), r.right - S(16), r.bottom - S(10) }; bar(dc, tk, pct); }
+static void addHot(RECT r, int n) { if (nhot < 24) { hot[nhot].r = r; hot[nhot].nav = n; nhot++; } }
+static void miniBar(HDC dc, int x, int y, int w, const wchar_t *cap, const wchar_t *val, int pct) {
+    RECT a = { x, y, x + w, y + S(18) }; drawText(dc, fSmall, C_SOFT, cap, a, DT_SINGLELINE | DT_VCENTER);
+    drawText(dc, fBold, C_TEXT, val, a, DT_SINGLELINE | DT_VCENTER | DT_RIGHT | DT_END_ELLIPSIS);
+    RECT tk = { x, y + S(24), x + w, y + S(28) }; bar(dc, tk, pct);
 }
 static void drawHome(HDC dc) {
     nhot = 0;
     int pad = S(28), x0 = sideW + pad, w = W - sideW - 2 * pad, y = headH + S(4) - scrollY;
     HRGN rg = CreateRectRgn(sideW, headH, W, H); SelectClipRgn(dc, rg);
-    // карточка этого ПК и главная кнопка
-    int ch = S(112); RECT dv = { x0, y, x0 + w, y + ch }; int hov = hoverHot == 0;
-    card(dc, dv, hov ? C_CARDH : C_CARD, C_LINE);
-    int d = S(64); RECT ic = { dv.left + S(20), dv.top + (ch - d) / 2, dv.left + S(20) + d, dv.top + (ch - d) / 2 + d };
-    gradRound(dc, ic, S(12), C_ACC, C_ACC2); glyph(dc, fIconBig, C_WHITE, L"\xE977", L"PC", ic);
-    int bw = S(156), bh = S(36); RECT bt = { dv.right - S(20) - bw, dv.top + (ch - bh) / 2, dv.right - S(20), dv.top + (ch - bh) / 2 + bh };
-    button(dc, bt, L"Проверить ПК", 1, hov);
-    int tx = ic.right + S(18), tr = bt.left - S(16);
-    RECT a = { tx, dv.top + S(22), tr, dv.top + S(50) }; drawText(dc, fCardT, C_TEXT, pcWin, a, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-    RECT b = { tx, dv.top + S(52), tr, dv.top + S(70) }; drawText(dc, fSmall, C_SOFT, pcCpu, b, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-    wchar_t ln[160]; wsprintfW(ln, L"Память %d ГБ  \x00B7  диск %c: %d ГБ", pcRamGb, pcSysDrive ? pcSysDrive : L'C', pcDiskTot);
-    RECT c = { tx, dv.top + S(71), tr, dv.top + S(89) }; drawText(dc, fSmall, C_SOFT, ln, c, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-    addHot(dv, 1);
-    y = dv.bottom + S(12);
-    RECT sh = { x0 + S(2), y, x0 + S(20), y + S(20) }; glyph(dc, fIconSm, C_GOOD, L"\xEA18", L"\x2022", sh);
-    RECT tl = { x0 + S(26), y, x0 + w, y + S(20) };
-    drawText(dc, fSmall, C_SOFT, L"Перед изменениями всегда делаю точку восстановления. Без твоего «да» ничего не меняю.", tl, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-    y += S(40);
-    // состояние
-    RECT st = { x0, y, x0 + w, y + S(22) }; drawText(dc, fSect, C_TEXT, L"Состояние", st, DT_SINGLELINE | DT_VCENTER); y += S(32);
-    int gap = S(8), cw = (w - 2 * gap) / 3, chh = S(102);
-    wchar_t v1[64], s1[64], v2[64], s2[64], cap2[32];
-    wsprintfW(v1, L"%d%%", pcRamPct); wsprintfW(s1, L"занято из %d ГБ", pcRamGb);
-    wsprintfW(v2, L"%d ГБ", pcDiskFree); wsprintfW(s2, L"свободно из %d ГБ", pcDiskTot); wsprintfW(cap2, L"Диск %c:", pcSysDrive ? pcSysDrive : L'C');
-    const wchar_t *v3 = tempHome ? L"Без флешки" : stickState == 1 ? L"Готова" : stickState == 2 ? L"Не всё скачано" : initRunning ? L"Проверяю\x2026" : L"Найдена";
-    const wchar_t *s3 = tempHome ? L"работаю из временной папки" : *stickText ? stickText : L"программа на флешке";
-    RECT c1 = { x0, y, x0 + cw, y + chh }, c2 = { x0 + cw + gap, y, x0 + 2 * cw + gap, y + chh }, c3 = { x0 + 2 * (cw + gap), y, x0 + w, y + chh };
-    statCard(dc, c1, 0, L"\xE964", nav[3].col, L"Память", v1, s1, pcRamPct, 0);
-    statCard(dc, c2, 0, L"\xEDA2", nav[7].col, cap2, v2, s2, pcDiskPct, 0);
-    statCard(dc, c3, hoverHot == 1, L"\xE88E", nav[5].col, L"Флешка", v3, s3, -1, tempHome ? 2 : stickState);
-    addHot(c3, 5);
-    y += chh + S(30);
-    // инструменты
-    RECT st2 = { x0, y, x0 + w, y + S(22) }; drawText(dc, fSect, C_TEXT, L"Инструменты", st2, DT_SINGLELINE | DT_VCENTER); y += S(32);
-    int tc = w > S(720) ? 2 : 1, tw = (w - gap * (tc - 1)) / tc, th = S(66), k = 0, vg = S(6);
-    for (int i = 2; i < NNAV; i++, k++) {
-        int rx = x0 + (k % tc) * (tw + gap), ry = y + (k / tc) * (th + vg);
-        RECT r = { rx, ry, rx + tw, ry + th }; int hv = hoverHot == nhot;
-        card(dc, r, hv ? C_CARDH : C_CARD, hv ? RGB(208, 208, 208) : C_LINE);
-        RECT kr = { r.left + S(16), r.top + (th - S(36)) / 2, r.left + S(52), r.top + (th - S(36)) / 2 + S(36) }; fillRound(dc, kr, S(8), tint(nav[i].col));
-        glyph(dc, fIcon, nav[i].col, nav[i].icon, L"\x2022", kr);
-        RECT cv = { r.right - S(38), r.top, r.right - S(14), r.bottom }; if (haveIcons) drawText(dc, fIconSm, C_SOFT, L"\xE76C", cv, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
-        RECT ta = { kr.right + S(14), r.top + S(13), cv.left - S(4), r.top + S(34) }; drawText(dc, fBody, C_TEXT, nav[i].label, ta, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-        RECT tb = { kr.right + S(14), r.top + S(34), cv.left - S(4), r.top + S(52) }; drawText(dc, fSmall, C_SOFT, nav[i].hint, tb, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-        addHot(r, i);
+    // ---- карточка этого ПК: сведения и одна главная кнопка ----
+    int ch = S(170); RECT dv = { x0, y, x0 + w, y + ch }; int hov = hoverHot == 0;
+    card(dc, dv, C_CARD, C_LINE);
+    int d = S(64); RECT ic = { dv.left + S(22), dv.top + S(24), dv.left + S(22) + d, dv.top + S(24) + d };
+    gradRound(dc, ic, S(12), C_ACC, C_ACC2); glyph(dc, fIconBig, C_WHITE, L"\xE7F8", L"PC", ic);
+    int bw = S(180), bh = S(44), bx = dv.right - S(24) - bw;
+    RECT bt = { bx, dv.top + S(44), bx + bw, dv.top + S(44) + bh };
+    fillRound(dc, bt, S(4), hov ? C_ACCH : C_ACC); drawText(dc, fBig, C_WHITE, L"Проверить ПК", bt, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+    RECT n1 = { bx - S(20), bt.bottom + S(10), bx + bw + S(20), bt.bottom + S(26) }; drawText(dc, fSmall, C_SOFT, L"около минуты", n1, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+    RECT n2 = { bx - S(20), bt.bottom + S(26), bx + bw + S(20), bt.bottom + S(42) }; drawText(dc, fSmall, C_SOFT, L"без твоего «да» не меняю", n2, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+    addHot(bt, -1);
+    int tx = ic.right + S(18), tr = bx - S(24);
+    RECT a = { tx, dv.top + S(28), tr, dv.top + S(56) }; drawText(dc, fCardT, C_TEXT, pcWin, a, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    wchar_t ln[260]; wsprintfW(ln, L"%s  \x00B7  %d ГБ памяти", pcCpu, pcRamGb);
+    RECT b = { tx, dv.top + S(58), tr, dv.top + S(78) }; drawText(dc, fSmall, C_SOFT, ln, b, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    int mw = (tr - tx - S(20)) / 2;
+    wchar_t v1[64], v2[64], c2[32];
+    wsprintfW(v1, L"%d%% занято", pcRamPct); wsprintfW(v2, L"свободно %d из %d ГБ", pcDiskFree, pcDiskTot); wsprintfW(c2, L"Диск %c:", pcSysDrive ? pcSysDrive : L'C');
+    if (mw > S(120)) { miniBar(dc, tx, dv.top + S(96), mw, L"Память", v1, pcRamPct); miniBar(dc, tx + mw + S(20), dv.top + S(96), mw, c2, v2, pcDiskPct); }
+    RECT lc = { dv.left + S(22), dv.bottom - S(32), tr, dv.bottom - S(12) };
+    drawText(dc, fSmall, C_SOFT, L"Нажми «Проверить ПК» — результаты появятся здесь же. Перед изменениями делаю точку восстановления.", lc, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    y = dv.bottom + S(30);
+    // ---- что стоит сделать: только то, что видно на этом ПК ----
+    RECT st = { x0, y, x0 + w, y + S(22) }; drawText(dc, fSect, C_TEXT, L"Что стоит сделать", st, DT_SINGLELINE | DT_VCENTER); y += S(32);
+    struct { int lv; wchar_t t[160], s[200]; int to; } hint[5]; int nh = 0;
+    if (pcDiskTot > 0 && pcDiskPct >= 85) { hint[nh].lv = pcDiskPct >= 93 ? 3 : 2; wsprintfW(hint[nh].t, L"Диск %c: почти заполнен (%d%%)", pcSysDrive ? pcSysDrive : L'C', pcDiskPct); lstrcpyW(hint[nh].s, L"Перенеси игры и большие папки на другой диск — Windows станет быстрее"); hint[nh].to = navOf(L"disks"); nh++; }
+    if (pcRamGb > 0 && pcRamGb <= 4) { hint[nh].lv = 2; wsprintfW(hint[nh].t, L"Мало памяти: %d ГБ", pcRamGb); lstrcpyW(hint[nh].s, L"Для Windows 10/11 и игр лучше 8–16 ГБ. Посмотри, что можно докупить"); hint[nh].to = navOf(L"upgrade"); nh++; }
+    else if (pcRamPct >= 85) { hint[nh].lv = 2; wsprintfW(hint[nh].t, L"Память занята на %d%%", pcRamPct); lstrcpyW(hint[nh].s, L"Проверка покажет, что её занимает, и предложит убрать лишнее"); hint[nh].to = -1; nh++; }
+    if (tempHome) { hint[nh].lv = 1; lstrcpyW(hint[nh].t, L"Работаю без флешки"); lstrcpyW(hint[nh].s, L"Всё во временной папке, после закрытия удалю. Флешка нужна для отмены исправлений"); hint[nh].to = navOf(L"stick"); nh++; }
+    else if (stickState == 2) { hint[nh].lv = 2; lstrcpyW(hint[nh].t, L"На флешке не всё скачано"); lstrcpynW(hint[nh].s, *stickText ? stickText : L"Докачаю недостающее", 200); hint[nh].to = navOf(L"stick"); nh++; }
+    if (!nh) { hint[0].lv = 0; lstrcpyW(hint[0].t, L"Пока всё спокойно"); lstrcpyW(hint[0].s, L"Остальное, что тормозит, найдёт проверка"); hint[0].to = -2; nh = 1; }
+    int rh = S(64); RECT lst = { x0, y, x0 + w, y + rh * nh }; card(dc, lst, C_CARD, C_LINE);
+    for (int i = 0; i < nh; i++) {
+        RECT r = { x0, y + i * rh, x0 + w, y + (i + 1) * rh }; int click = hint[i].to != -2, hv = click && hoverHot == nhot;
+        if (hv) { RECT hr = r; InflateRect(&hr, -S(1), -S(1)); fillRound(dc, hr, S(7), C_CARDH); }
+        if (i) hline(dc, r.left + S(56), r.right - S(16), r.top, C_SEP);
+        statusIcon(dc, r.left + S(20), r.top + (rh - S(20)) / 2, S(20), hint[i].lv);
+        const wchar_t *lk = hint[i].to == -1 ? L"Проверить ПК" : hint[i].to >= 0 ? nav[hint[i].to].label : L"";
+        int lw = 0; if (*lk) { SIZE sz; SelectObject(dc, fBold); GetTextExtentPoint32W(dc, lk, lstrlenW(lk), &sz); lw = sz.cx + S(30); }
+        RECT t1 = { r.left + S(56), r.top + S(12), r.right - S(24) - lw, r.top + S(34) }; drawText(dc, fBody, C_TEXT, hint[i].t, t1, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+        RECT t2 = { r.left + S(56), r.top + S(34), r.right - S(24) - lw, r.top + S(52) }; drawText(dc, fSmall, C_SOFT, hint[i].s, t2, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+        if (*lk) {
+            RECT lr = { r.right - S(20) - lw, r.top, r.right - S(36), r.bottom }; drawText(dc, fBold, C_ACC, lk, lr, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
+            RECT cv = { r.right - S(36), r.top, r.right - S(16), r.bottom }; glyph(dc, fIconSm, C_ACC, L"\xE76C", L">", cv);
+            addHot(r, hint[i].to);
+        }
     }
-    y += ((NNAV - 2 + tc - 1) / tc) * (th + vg);
-    contentH = y + scrollY - headH + S(20);
+    y += rh * nh + S(14);
+    RECT ft = { x0, y, x0 + w, y + S(18) }; drawText(dc, fSmall, C_SOFT, L"Тут только то, что видно на этом ПК. Инструменты — в меню слева.", ft, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    y += S(30);
+    contentH = y + scrollY - headH + S(10);
     SelectClipRgn(dc, NULL); DeleteObject(rg);
 }
 static int navAt(int x, int y) { POINT p = { x, y }; if (x >= sideW) return -1; for (int i = 0; i < NNAV; i++) if (PtInRect(&navR[i], p)) return i; return -1; }
@@ -755,12 +755,17 @@ static int hotAt(int x, int y) { POINT p = { x, y }; if (screen != 0 || y < head
 static void relayout(int stick);
 static void startAction(int i) {
     wchar_t a[64]; wsprintfW(a, L"-Action %s", nav[i].action);
-    clearAll(); screen = 1; activeNav = i; progM = 0; scrollY = 0; lstrcpynW(subTitle, nav[i].label, 512);
+    clearAll(); screen = 1; activeNav = i; progM = 0; scrollY = 0; lstrcpynW(subTitle, i ? nav[i].label : L"Проверка ПК", 512);
     if (!startEngine(L"Uskorit-Perenesti.ps1", a)) {
         handleProto(L"BAD\tНе нашёл файлы программы на флешке. Открой программу с интернетом — она докачает.");
         mode = M_DONE; nbtn = 0; lstrcpynW(prompt, L"Не запустилось.", 2048); addBtn(L"На главную", "", 1); layoutBar(); relayout(1); return;
     }
     setBusy(); relayout(1);
+}
+static void runCheck(void) {   // главная кнопка «Проверить ПК»
+    if (engineBusy()) { MessageBeep(MB_ICONINFORMATION); return; }
+    if (initRunning) { pendingNav = 0; clearAll(); screen = 1; activeNav = 0; lstrcpyW(subTitle, L"Проверка ПК"); setBusy(); relayout(1); return; }
+    startAction(0);
 }
 static void goNav(int i) {
     if (i < 0 || i >= NNAV) return;
@@ -838,7 +843,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_LBUTTONUP: {
         int x = GET_X_LPARAM(l), y = GET_Y_LPARAM(l), b = screen ? btnAt(x, y) : -1, t = screen ? tileAt(x, y) : -1, nv = navAt(x, y), ht = hotAt(x, y);
         if (nv >= 0) goNav(nv);
-        else if (ht >= 0) goNav(hot[ht].nav);
+        else if (ht >= 0) { if (hot[ht].nav < 0) runCheck(); else goNav(hot[ht].nav); }
         else if (b >= 0) { answer(b); relayout(1); }
         else if (t >= 0 && blk[t].type == T_FIX && mode == M_CHECK) { blk[t].flag ^= 1; InvalidateRect(h, NULL, FALSE); }
         else if (t >= 0 && blk[t].type == T_ITEM && (mode == M_CHOOSE || mode == M_INPUT)) { answerKey(blk[t].a); relayout(0); }
@@ -877,7 +882,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0; }
     case WM_APP_EXIT:
         engineAlive = 0;
-        if (initRunning) { initRunning = 0; if (pendingNav > 0) { int p = pendingNav; pendingNav = -1; startAction(p); } else InvalidateRect(h, NULL, FALSE); return 0; }
+        if (initRunning) { initRunning = 0; if (pendingNav >= 0) { int p = pendingNav; pendingNav = -1; startAction(p); } else InvalidateRect(h, NULL, FALSE); return 0; }
         if ((lastPauseClose && startMode) || closeAsked) { DestroyWindow(h); return 0; }
         mode = M_DONE; nbtn = 0; lstrcpynW(prompt, L"Готово.", 2048);
         if (startMode) addBtn(L"Закрыть окно", "x", 1); else addBtn(L"На главную", "", 1);
@@ -889,7 +894,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_APP_READY: {
         updating = 0;
         if ((int)w >= 11) {
-            activeNav = (int)w == 13 ? 2 : 4;
+            activeNav = navOf((int)w == 13 ? L"zamer" : L"ekran");
             int ok2 = (int)w == 11 ? startEngine(L"Ekran-Migaet.ps1", L"-After") : (int)w == 12 ? startEngine(L"Ekran-Migaet.ps1", L"") : startEngine(L"Uskorit-Perenesti.ps1", L"-Zamer");
             if (!ok2) {
                 handleProto(L"BAD\tНе нашёл файлы программы на флешке. Открой Tunevo с интернетом — она докачает.");
