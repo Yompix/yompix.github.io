@@ -1479,7 +1479,9 @@
   addEventListener('scroll', () => { const v = scrollY > 40; if (v !== solid) { solid = v; $('#topbar').classList.toggle('solid', v); } }, { passive: true });
   /* 6 дек (владелец: «людям надоест листать вниз… рассортируй»): каждый раздел — своя страница, как вкладки в Steam.
      Адрес: #workshop, #news, #library, #support; магазин — без адреса или #projects. Кнопка «назад» в браузере работает. */
-  const VIEWS = ['projects', 'workshop', 'news', 'library', 'support', 'publish'];
+  const VIEWS = ['projects', 'workshop', 'news', 'library', 'support', 'publish', 'social'];
+  // 16 дек: мост для раздела «Друзья» (social.js) — аккаунт, запросы к серверу, аватар, переводы
+  window.YOMP = { api, ensureAcct, acct: () => acct, setAcct, avatar, esc, t, note, me, save, lang: () => lang };
   let view = 'projects';
   function setView(v, keepScroll) {
     if (VIEWS.indexOf(v) < 0) v = 'projects';
@@ -1488,6 +1490,7 @@
     document.querySelectorAll('.nav a, #tabbar a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + v));
     document.body.dataset.page = v;
     if (v === 'publish' && (pb.list === null || changed)) loadMine();
+    if (window.YSocial) window.YSocial.show(v === 'social');
     if (!keepScroll && (changed || v !== 'projects')) scrollTo({ top: 0, behavior: 'instant' });
     observe();
   }

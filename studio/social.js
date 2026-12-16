@@ -1,0 +1,377 @@
+/* 16 дек: раздел «Друзья» (#social) — анонимная сеть YOMP (владелец: «как у Facebook и Steam в одной моей сети»,
+   «реально анонимно, а не как ТГ»). Сервер — /api/site/s/ (office-dreams/server/social.js на Railway).
+   - Вход: ник + ключ шифрования на этом устройстве (social-crypto.js). Telegram, почта, телефон не нужны.
+   - Личные сообщения шифруются здесь же; сервер видит только шифр. Код восстановления — единственная копия ключа.
+   - Опрос сервера раз в 4 с, когда открыт чат, и раз в 20 с в остальном разделе; вне раздела — не опрашиваем.
+   Работает через мост window.YOMP из app.js (api, аккаунт, аватар, переводы). */
+(function () {
+  'use strict';
+  const Y = window.YOMP, C = window.YCrypt;
+  const root = document.getElementById('socialbox');
+  if (!Y || !C || !root || !window.crypto || !crypto.subtle) { if (root) root.textContent = 'Нужен современный браузер (HTTPS).'; return; }
+  const t = Y.t, esc = Y.esc, $ = (s) => root.querySelector(s);
+  const KEY = 'yg_ekey';
+  let ek = null;   // { acc, jwk, pk, old: [{ jwk, pk }] }
+  try { ek = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  const saveEk = () => { try { localStorage.setItem(KEY, JSON.stringify(ek)); } catch (e) {} };
+  const S = { on: false, tab: 'feed', ftab: 'all', me: null, chats: [], chat: null, msgs: [], last: 0, user: null, posts: [], more: false, found: [], q: '', unread: 0, reqs: 0, busy: false, shop: null, err: '' };
+  let pollT = 0;
+
+  const api = async (path, method, body) => { try { return await Y.api('s/' + path, method, body); } catch (e) { return { ok: false, err: 'net', _st: 0 }; } };
+  const errText = (j) => (j && j.err === 'words' ? t('e_words') + (j.why || []).join(', ') : t('e_' + ((j && j.err) || 'net')) || t('e_net'));
+  const ago = (ts) => {
+    const s = Math.max(0, (Date.now() - ts) / 1000);
+    if (s < 60) return t('ago_now');
+    const L = Y.lang(), f = (n, u) => { try { return new Intl.RelativeTimeFormat(L, { numeric: 'auto' }).format(-n, u); } catch (e) { return n + ' ' + u; } };
+    if (s < 3600) return f(Math.floor(s / 60), 'minute');
+    if (s < 86400) return f(Math.floor(s / 3600), 'hour');
+    return new Date(ts).toLocaleDateString(L);
+  };
+  const ava = (u) => Y.avatar(u.seed || u.id, u.sup, u.eq);
+  const nick = (u) => esc((u && u.nick) || '—');
+  const ready = () => { const a = Y.acct(); return !!(a && ek && ek.acc === a.id && S.me && S.me.pk === ek.pk && S.me.me && S.me.me.nick); };
+
+  // ---------- вход ----------
+  async function join(nickIn) {
+    const n = String(nickIn || '').trim().slice(0, 20);
+    if (n.replace(/\s/g, '').length < 2) { S.err = t('sx_nick_need'); return draw(); }
+    S.busy = true; S.err = ''; draw();
+    try {
+      const a = await Y.ensureAcct();
+      if (Y.me.nick !== n) { Y.me.nick = n; Y.save(); await Y.api('me', 'PUT', { data: Y.me }); }
+      if (!ek || ek.acc !== a.id) { const k = await C.newKey(); ek = { acc: a.id, jwk: k.jwk, pk: k.pk, old: [] }; saveEk(); }
+      await sendKey(true);
+    } catch (e) { S.err = t('e_net'); }
+    S.busy = false; await loadMe(); draw();
+  }
+  async function sendKey(fresh) {
+    const a = Y.acct();
+    const bits = (S.me && S.me.powBits) || 18;
+    const pow = await C.pow(a.id, ek.pk, bits, () => { const p = $('.sx-prog'); if (p) p.textContent += '.'; });
+    const j = await api('key', 'POST', { pk: ek.pk, pow });
+    if (!j.ok) throw new Error(j.err || 'key');
+    if (fresh) S.showCode = true;
+  }
+  async function restore(code) {
+    const r = C.restore(code);
+    if (!r) { S.err = t('sx_code_bad'); return draw(); }
+    try { const pk = await C.pkOf(r.jwk); ek = { acc: r.id, jwk: r.jwk, pk, old: [] }; } catch (e) { S.err = t('sx_code_bad'); return draw(); }
+    const j = await Y.api('me', 'GET', null, { id: r.id, key: r.key }).catch(() => ({}));
+    if (!j || !j.ok) { S.err = t('sx_code_bad'); return draw(); }
+    saveEk(); Y.setAcct({ id: r.id, key: r.key }); location.reload();
+  }
+  async function loadMe() {
+    if (!Y.acct()) { S.me = null; return; }
+    const j = await api('me');
+    if (j.ok) {
+      S.me = j;
+      // ключ на сервере другой (вход с другого устройства) — этот ключ становится основным, старый остаётся для старых сообщений
+      if (ek && ek.acc === Y.acct().id && j.pk !== ek.pk && j.me.nick) { try { await sendKey(false); const k = await api('me'); if (k.ok) S.me = k; } catch (e) {} }
+    } else if (j._st === 401) S.me = null;
+  }
+
+  // ---------- шифр ----------
+  function keyFor(box) {   // мой ключ, которым зашифровано это сообщение (текущий или старый)
+    const all = [{ jwk: ek.jwk, pk: ek.pk }].concat(ek.old || []);
+    return all.find((k) => k.pk === box.spk || k.pk === box.rpk);
+  }
+  const plain = new Map();
+  async function openMsg(m) {
+    if (plain.has(m.id)) return plain.get(m.id);
+    let txt = '';
+    if (m.box) {
+      const k = keyFor(m.box);
+      txt = k ? await C.open(k.jwk, m.box.spk === k.pk ? m.box.rpk : m.box.spk, m.box) : null;
+    }
+    plain.set(m.id, txt);
+    return txt;
+  }
+  async function sealFor(user, text) {
+    const enc = await C.seal(ek.jwk, user.pk, text);
+    if (enc.c.length > 2800) return null;
+    return enc;
+  }
+
+  // ---------- данные ----------
+  async function loadFeed(more) {
+    const before = more && S.posts.length ? S.posts[S.posts.length - 1].id : '';
+    const j = await api('feed?tab=' + S.ftab + (before ? '&before=' + before : ''));
+    if (!j.ok) { S.err = t('e_net'); return; }
+    S.posts = more ? S.posts.concat(j.posts) : j.posts; S.more = j.more; S.err = '';
+  }
+  async function loadChats() { const j = await api('chats'); if (!j.ok) return; S.chats = j.list; for (const c of S.chats) if (c.last && c.last.box) await openMsg(c.last); }
+  async function openChat(id) {
+    const j = await api('msgs?with=' + id);
+    if (!j.ok) return Y.note(errText(j));
+    S.chat = j.user; S.chatBlocked = j.blocked; S.msgs = j.list; S.tab = 'msgs';
+    for (const m of S.msgs) await openMsg(m);
+    draw(); scrollChat();
+    const c = S.chats.find((x) => x.user.id === id); if (c) c.unread = 0;
+    poll(true);
+  }
+  async function openUser(id) {
+    const j = await api('u/' + id);
+    if (!j.ok) return Y.note(errText(j));
+    S.user = j; draw(); scrollTo({ top: root.offsetTop - 80, behavior: 'smooth' });
+  }
+  async function poll(now) {
+    clearTimeout(pollT);
+    if (!S.on || document.hidden || !ready()) return;
+    if (!now) {
+      const j = await api('poll?after=' + S.last);
+      if (j.ok) {
+        const firstRun = !S.last;
+        S.last = Math.max(S.last, ...j.msgs.map((m) => m.id), firstRun ? j.last || 0 : 0);
+        S.unread = j.unread; S.reqs = j.reqs;
+        let fresh = false;
+        for (const m of j.msgs) {
+          if (S.chat && (m.fr === S.chat.id || m.to === S.chat.id) && !S.msgs.some((x) => x.id === m.id)) { await openMsg(m); S.msgs.push(m); fresh = true; }
+        }
+        if (fresh) { drawChat(); scrollChat(); if (S.chat) api('msgs?with=' + S.chat.id); }
+        else if (S.tab === 'msgs' && !S.chat && j.msgs.length && !firstRun) { await loadChats(); draw(); }
+        badge();
+      }
+    }
+    pollT = setTimeout(() => poll(), S.chat ? 4000 : 20000);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.on) poll(); });
+  function badge() {
+    const n = S.unread + S.reqs;
+    document.querySelectorAll('a[href="#social"]').forEach((a) => { a.dataset.n = n > 0 ? (n > 99 ? '99+' : String(n)) : ''; });
+    const m = $('[data-tab="msgs"] i'), f = $('[data-tab="friends"] i');
+    if (m) m.textContent = S.unread || ''; if (f) f.textContent = S.reqs || '';
+  }
+
+  // ---------- вид ----------
+  function draw() {
+    if (!S.on) return;
+    if (!ready()) return drawJoin();
+    if (S.showCode) return drawCode();
+    const tabs = ['feed', 'msgs', 'friends', 'find', 'set'].map((k) => '<button class="' + (S.tab === k && !S.user ? 'on' : '') + '" data-tab="' + k + '">' + t('t_' + k) + (k === 'msgs' || k === 'friends' ? '<i></i>' : '') + '</button>').join('');
+    let body = '';
+    if (S.user) body = userView();
+    else if (S.tab === 'feed') body = feedView();
+    else if (S.tab === 'msgs') body = S.chat ? chatView() : chatsView();
+    else if (S.tab === 'friends') body = friendsView();
+    else if (S.tab === 'find') body = findView();
+    else body = setView();
+    root.innerHTML = '<div class="sx-lock">' + esc(t('m_lock')) + '</div><div class="chips sx-tabs">' + tabs + '</div>' + (S.err ? '<p class="sx-err">' + esc(S.err) + '</p>' : '') + '<div class="sx-body">' + body + '</div>';
+    badge();
+    if (S.tab === 'msgs' && S.chat && !S.user) scrollChat();
+  }
+  function drawJoin() {
+    root.innerHTML = '<div class="sx-join pxc">' +
+      '<p class="sx-anon">' + esc(t('sx_anon')) + '</p>' +
+      (S.busy ? '<p class="sx-prog">' + esc(t('sx_working')) + '</p>' :
+        '<label class="sx-l">' + esc(t('sx_nick')) + '<input id="sxnick" maxlength="20" autocomplete="off" value="' + esc(Y.me.nick || '') + '"></label>' +
+        '<button class="btn btn-w" data-act="join">' + esc(t('sx_start')) + '</button>' +
+        (S.err ? '<p class="sx-err">' + esc(S.err) + '</p>' : '') +
+        '<details class="sx-rest"><summary>' + esc(t('sx_have_code')) + '</summary><textarea id="sxcode" rows="3" placeholder="' + esc(t('sx_code_ph')) + '"></textarea><button class="btn btn-o" data-act="restore">' + esc(t('sx_restore')) + '</button></details>') +
+      '<p class="sx-small">' + esc(t('st_limits')) + '</p></div>';
+  }
+  function codeStr() { const a = Y.acct(); return C.backup(a.id, a.key, ek.jwk); }
+  function drawCode() {
+    root.innerHTML = '<div class="sx-join pxc"><h3>' + esc(t('sx_save_title')) + '</h3><p>' + esc(t('sx_save_text')) + '</p>' +
+      '<textarea class="sx-code" readonly rows="4">' + esc(codeStr()) + '</textarea>' +
+      '<div class="sx-row"><button class="btn btn-o" data-act="copy">' + esc(t('sx_copy')) + '</button><button class="btn btn-w" data-act="saved">' + esc(t('sx_saved')) + '</button></div></div>';
+  }
+  function postHtml(p) {
+    return '<article class="sx-post pxc" data-post="' + p.id + '"><header><a data-user="' + p.by.id + '">' + ava(p.by) + '<b>' + nick(p.by) + '</b></a><time>' + esc(ago(p.ts)) + '</time>' +
+      '<span class="sx-menu">' + (p.mine ? '<button data-del="post" data-id="' + p.id + '">' + esc(t('f_del')) + '</button>' : '<button data-rep="post" data-id="' + p.id + '">' + esc(t('f_report')) + '</button>') + '</span></header>' +
+      '<p>' + esc(p.text) + '</p><footer><button class="' + (p.liked ? 'on' : '') + '" data-like="' + p.id + '">♥ ' + (p.likes || 0) + '</button><button data-coms="' + p.id + '">💬 ' + (p.comments || 0) + '</button></footer><div class="sx-coms" hidden></div></article>';
+  }
+  function feedView() {
+    return '<div class="sx-compose pxc"><textarea id="sxpost" maxlength="2000" rows="2" placeholder="' + esc(t('f_ph')) + '"></textarea><div class="sx-row"><small>' + esc(t('f_public')) + '</small><button class="btn btn-w" data-act="post">' + esc(t('f_post')) + '</button></div></div>' +
+      '<div class="chips sx-sub"><button class="' + (S.ftab === 'all' ? 'on' : '') + '" data-ftab="all">' + esc(t('f_all')) + '</button><button class="' + (S.ftab === 'friends' ? 'on' : '') + '" data-ftab="friends">' + esc(t('f_fr')) + '</button></div>' +
+      (S.posts.length ? S.posts.map(postHtml).join('') : '<p class="sx-empty">' + esc(t('f_empty')) + '</p>') +
+      (S.more ? '<button class="btn btn-o sx-more" data-act="more">' + esc(t('f_more')) + '</button>' : '');
+  }
+  function chatRow(c) {
+    const last = c.last ? (c.last.gift ? t('m_gift_got') + ' ' + esc(c.last.gift) : esc(plain.get(c.last.id) || '🔒')) : '';
+    return '<button class="sx-chat" data-chat="' + c.user.id + '">' + ava(c.user) + '<span><b>' + nick(c.user) + '</b><small>' + last + '</small></span>' + (c.unread ? '<i>' + c.unread + '</i>' : '') + '<time>' + (c.last ? esc(ago(c.last.ts)) : '') + '</time></button>';
+  }
+  function chatsView() {
+    const norm = S.chats.filter((c) => !c.req), req = S.chats.filter((c) => c.req);
+    if (!S.chats.length) return '<p class="sx-empty">' + esc(t('m_empty')) + '</p>';
+    return norm.map(chatRow).join('') + (req.length ? '<h4 class="sx-h">' + esc(t('m_reqs')) + '</h4>' + req.map(chatRow).join('') : '');
+  }
+  function msgHtml(m) {
+    const mine = m.fr !== S.chat.id, txt = plain.get(m.id);
+    const body = (m.gift ? '<span class="sx-gift">' + esc(t('m_gift_got')) + ' ' + esc(itemName(m.gift)) + '</span>' : '') + (txt ? esc(txt) : txt === null ? '<em>' + esc(t('m_cant')) + '</em>' : '');
+    return '<div class="sx-msg ' + (mine ? 'me' : 'them') + '" data-mid="' + m.id + '"><p>' + body + '</p><small>' + esc(ago(m.ts)) + (!mine ? ' · <button data-repmsg="' + m.id + '">' + esc(t('f_report')) + '</button>' : '') + '</small></div>';
+  }
+  function chatView() {
+    const u = S.chat;
+    return '<div class="sx-chathead"><button data-act="back">‹ ' + esc(t('back')) + '</button><a data-user="' + u.id + '">' + ava(u) + '<b>' + nick(u) + '</b></a>' +
+      (u.gift ? '<button data-act="gift">🎁 ' + esc(t('m_gift')) + '</button>' : '') + '</div>' +
+      '<div class="sx-msgs" id="sxmsgs">' + S.msgs.map(msgHtml).join('') + '</div>' +
+      (S.chatBlocked ? '<p class="sx-empty">' + esc(t('e_blocked')) + '</p>' :
+        '<form class="sx-send" data-form="send"><textarea id="sxmsg" rows="1" maxlength="1000" placeholder="' + esc(t('m_ph')) + '"></textarea><button class="btn btn-w">' + esc(t('m_send')) + '</button></form>') +
+      '<div id="sxgift"></div>';
+  }
+  function drawChat() { const el = $('#sxmsgs'); if (el && S.chat) el.innerHTML = S.msgs.map(msgHtml).join(''); }
+  function scrollChat() { const el = $('#sxmsgs'); if (el) el.scrollTop = el.scrollHeight; }
+  function personRow(u, extra) { return '<div class="sx-person">' + '<a data-user="' + u.id + '">' + ava(u) + '<b>' + nick(u) + '</b></a><span>' + (extra || '') + '</span></div>'; }
+  function friendsView() {
+    const m = S.me;
+    let h = '';
+    if (m.inReq.length) h += '<h4 class="sx-h">' + esc(t('fr_in')) + '</h4>' + m.inReq.map((u) => personRow(u, '<button class="btn btn-w" data-fr="accept" data-id="' + u.id + '">' + esc(t('fr_accept')) + '</button><button class="btn btn-o" data-fr="remove" data-id="' + u.id + '">' + esc(t('fr_no')) + '</button>')).join('');
+    h += '<h4 class="sx-h">' + esc(t('fr_list')) + '</h4>' + (m.friends.length ? m.friends.map((u) => personRow(u, '<button class="btn btn-o" data-chat="' + u.id + '">' + esc(t('u_write')) + '</button>')).join('') : '<p class="sx-empty">' + esc(t('fr_none')) + '</p>');
+    if (m.outReq.length) h += '<h4 class="sx-h">' + esc(t('fr_out')) + '</h4>' + m.outReq.map((u) => personRow(u, '')).join('');
+    return h;
+  }
+  function findView() {
+    return '<form class="sx-send" data-form="find"><input id="sxq" maxlength="20" value="' + esc(S.q) + '" placeholder="' + esc(t('s_ph')) + '"><button class="btn btn-w">' + esc(t('t_find')) + '</button></form>' +
+      (S.q && !S.found.length ? '<p class="sx-empty">' + esc(t('s_none')) + '</p>' : S.found.filter((u) => !u.me).map((u) => personRow(u, frBtn(u))).join(''));
+  }
+  function frBtn(u) {
+    if (u.fr === 'ok') return '<button class="btn btn-o" data-chat="' + u.id + '">' + esc(t('u_write')) + '</button>';
+    if (u.fr === 'out') return '<span class="sx-small">' + esc(t('u_out')) + '</span>';
+    if (u.fr === 'in') return '<button class="btn btn-w" data-fr="accept" data-id="' + u.id + '">' + esc(t('u_in')) + '</button>';
+    return '<button class="btn btn-w" data-fr="add" data-id="' + u.id + '">' + esc(t('u_add')) + '</button>';
+  }
+  function userView() {
+    const j = S.user, u = j.user;
+    const acts = u.me ? '' : j.blocked ? (j.iBlocked ? '<button class="btn btn-o" data-blk="0" data-id="' + u.id + '">' + esc(t('u_unblock')) + '</button>' : '') :
+      frBtn(u) + (u.fr !== 'ok' && u.pk ? '<button class="btn btn-o" data-chat="' + u.id + '">' + esc(t('u_write')) + '</button>' : '') +
+      (u.fr === 'ok' ? '<button class="btn btn-o" data-fr="remove" data-id="' + u.id + '">' + esc(t('u_remove')) + '</button>' : '') +
+      (u.tg ? '<a class="btn btn-o" target="_blank" rel="noopener" href="https://t.me/' + encodeURIComponent(u.tg) + '">' + esc(t('g_tg')) + '</a>' : '') +
+      '<button class="btn btn-o" data-rep="user" data-id="' + u.id + '">' + esc(t('f_report')) + '</button><button class="btn btn-o" data-blk="1" data-id="' + u.id + '">' + esc(t('u_block')) + '</button>';
+    return '<button class="sx-backl" data-act="unuser">‹ ' + esc(t('back')) + '</button><div class="sx-prof pxc">' + ava(u) + '<div><h3>' + nick(u) + '</h3><small>' + j.friends + ' ' + esc(t('u_friends')) + ' · XP ' + (u.xp || 0) + '</small>' +
+      (j.banned ? '<p class="sx-err">' + esc(t('u_banned')) + '</p>' : '') + (j.blocked ? '<p class="sx-small">' + esc(t('u_blocked')) + '</p>' : '') + '<div class="sx-row sx-wrap">' + acts + '</div></div></div>' +
+      (j.posts || []).map(postHtml).join('');
+  }
+  function setView() {
+    const s = S.me.set;
+    const ck = (id, on, label) => '<label class="sx-ck"><input type="checkbox" data-set="' + id + '"' + (on ? ' checked' : '') + '> ' + esc(label) + '</label>';
+    return '<div class="sx-set pxc">' + ck('friendsOnly', s.friendsOnly, t('st_friends')) +
+      '<button class="btn btn-o" data-act="showcode">' + esc(t('st_code')) + '</button>' +
+      '<h4 class="sx-h">' + esc(t('st_tg_t')) + '</h4>' + (s.tg ? '<p class="sx-err">' + esc(t('st_tg_on')) + '</p>' + ck('notify', s.notify, t('st_notify')) + ck('showTg', s.showTg, t('st_showtg')) : '') +
+      '<p class="sx-small">' + esc(t('st_tg_warn')) + '</p><p class="sx-small">' + esc(t('st_limits')) + '</p></div>';
+  }
+  const itemName = (k) => t('i_' + k) || k;
+  async function giftBox() {
+    const box = $('#sxgift'); if (!box) return;
+    if (!S.shop) { const j = await Y.api('shop').catch(() => null); S.shop = (j && j.shop) || {}; }
+    const now = Date.now(), list = Object.keys(S.shop).filter((k) => !S.shop[k].until || now < Date.parse(S.shop[k].until + 'T23:59:59Z'));
+    box.innerHTML = '<div class="sx-gifts pxc"><h4>' + esc(t('g_title')) + '</h4><p class="sx-small">' + esc(t('g_note')) + '</p><div class="sx-glist">' +
+      list.map((k) => '<button data-give="' + k + '">' + esc(itemName(k)) + ' <b>★' + S.shop[k].price + '</b></button>').join('') + '</div></div>';
+  }
+
+  // ---------- действия ----------
+  async function act(fn) { if (S.busy) return; S.busy = true; try { await fn(); } catch (e) { if (window.console) console.error('social', e); Y.note(t('e_net')); } finally { S.busy = false; } }
+  async function sendMsg(text) {
+    const u = S.chat; text = String(text || '').trim(); if (!text) return;
+    let enc = await sealFor(u, text); if (!enc) return Y.note(t('m_long'));
+    let j = await api('msgs', 'POST', { to: u.id, rpk: u.pk, box: enc });
+    if (!j.ok && j.err === 'newkey') { u.pk = j.pk; enc = await sealFor(u, text); j = await api('msgs', 'POST', { to: u.id, rpk: u.pk, box: enc }); }
+    if (!j.ok) return Y.note(errText(j));
+    plain.set(j.msg.id, text); S.msgs.push(j.msg); S.last = Math.max(S.last, j.msg.id);
+    const ta = $('#sxmsg'); if (ta) ta.value = '';
+    drawChat(); scrollChat();
+  }
+  async function reportIt(kind, id) {
+    const why = prompt(t('r_why') + (kind === 'msg' ? '\n' + t('r_msg') : ''), '');
+    if (why === null) return;
+    const body = { kind, ref: String(id), why };
+    if (kind === 'msg') { const m = S.msgs.find((x) => String(x.id) === String(id)); const k = m && keyFor(m.box); if (!k) return; body.k = await C.msgKey(k.jwk, m.box.spk === k.pk ? m.box.rpk : m.box.spk, m.box); }
+    const j = await api('report', 'POST', body);
+    Y.note(j.ok ? t('r_done') : errText(j));
+  }
+  root.addEventListener('click', (e) => act(async () => {
+    const g = (s) => e.target.closest(s);
+    let el;
+    if ((el = g('[data-act]'))) {
+      const a = el.dataset.act;
+      if (a === 'join') return join($('#sxnick') && $('#sxnick').value);
+      if (a === 'restore') return restore($('#sxcode') && $('#sxcode').value);
+      if (a === 'copy') { const ta = $('.sx-code'); ta.select(); try { await navigator.clipboard.writeText(ta.value); } catch (x) { document.execCommand && document.execCommand('copy'); } return Y.note(t('sx_copied')); }
+      if (a === 'saved') { S.showCode = false; S.tab = 'feed'; await loadFeed(); return draw(); }
+      if (a === 'showcode') { S.showCode = true; return draw(); }
+      if (a === 'post') {
+        const v = ($('#sxpost').value || '').trim(); if (!v) return;
+        const j = await api('post', 'POST', { text: v }); if (!j.ok) return Y.note(errText(j));
+        S.posts.unshift(j.post); return draw();
+      }
+      if (a === 'more') { await loadFeed(true); return draw(); }
+      if (a === 'back') { S.chat = null; await loadChats(); return draw(); }
+      if (a === 'unuser') { S.user = null; return draw(); }
+      if (a === 'gift') return giftBox();
+    }
+    if ((el = g('[data-tab]'))) { S.tab = el.dataset.tab; S.user = null; S.chat = null; S.err = '';
+      if (S.tab === 'feed') await loadFeed(); else if (S.tab === 'msgs') await loadChats(); else if (S.tab === 'friends' || S.tab === 'set') await loadMe();
+      return draw(); }
+    if ((el = g('[data-ftab]'))) { S.ftab = el.dataset.ftab; await loadFeed(); return draw(); }
+    if ((el = g('[data-chat]'))) { S.user = null; return openChat(el.dataset.chat); }
+    if ((el = g('[data-user]'))) return openUser(el.dataset.user);
+    if ((el = g('[data-fr]'))) {
+      const j = await api('friend', 'POST', { id: el.dataset.id, act: el.dataset.fr }); if (!j.ok) return Y.note(errText(j));
+      await loadMe(); if (S.user) await openUser(S.user.user.id); else if (S.tab === 'find') { const r = await api('find?q=' + encodeURIComponent(S.q)); if (r.ok) S.found = r.list; }
+      return draw();
+    }
+    if ((el = g('[data-blk]'))) {
+      if (el.dataset.blk === '1' && !confirm(t('sure_block'))) return;
+      await api('block', 'POST', { id: el.dataset.id, on: el.dataset.blk === '1' }); await loadMe(); return openUser(el.dataset.id);
+    }
+    if ((el = g('[data-like]'))) {
+      const p = S.posts.concat((S.user && S.user.posts) || []).find((x) => String(x.id) === el.dataset.like); if (!p) return;
+      const j = await api('like', 'POST', { post: p.id, on: !p.liked }); if (!j.ok) return Y.note(errText(j));
+      p.liked = j.liked; p.likes = j.likes; el.className = p.liked ? 'on' : ''; el.textContent = '♥ ' + p.likes; return;
+    }
+    if ((el = g('[data-coms]'))) {
+      const box = el.closest('.sx-post').querySelector('.sx-coms');
+      if (!box.hidden) { box.hidden = true; return; }
+      const j = await api('comments?post=' + el.dataset.coms); if (!j.ok) return Y.note(errText(j));
+      box.innerHTML = j.list.map((c) => '<div class="sx-com"><a data-user="' + c.by.id + '"><b>' + nick(c.by) + '</b></a> ' + esc(c.text) + (c.mine ? ' <button data-del="comment" data-id="' + c.id + '">×</button>' : ' <button data-rep="comment" data-id="' + c.id + '">!</button>') + '</div>').join('') +
+        '<form class="sx-send" data-form="com" data-post="' + el.dataset.coms + '"><input maxlength="500" placeholder="' + esc(t('f_com_ph')) + '"><button class="btn btn-o">↵</button></form>';
+      box.hidden = false; return;
+    }
+    if ((el = g('[data-del]'))) {
+      if (!confirm(t('sure_del'))) return;
+      const j = await api('del', 'POST', { kind: el.dataset.del, id: el.dataset.id });
+      if (j.ok) { if (el.dataset.del === 'post') { S.posts = S.posts.filter((p) => String(p.id) !== el.dataset.id); draw(); } else el.closest('.sx-com').remove(); }
+      return;
+    }
+    if ((el = g('[data-rep]'))) return reportIt(el.dataset.rep, el.dataset.id);
+    if ((el = g('[data-repmsg]'))) return reportIt('msg', el.dataset.repmsg);
+    if ((el = g('[data-give]'))) {
+      const u = S.chat, note = prompt(t('m_ph'), '') || '';
+      const body = { to: u.id, item: el.dataset.give };
+      if (note.trim()) { const enc = await sealFor(u, note.trim()); if (enc) { body.box = enc; body.rpk = u.pk; } }
+      const j = await api('gift', 'POST', body);
+      if (!j.ok) return Y.note(errText(j));
+      if (body.box) plain.set(j.msg.id, note.trim());
+      S.msgs.push(j.msg); $('#sxgift').innerHTML = ''; drawChat(); scrollChat(); Y.note(t('g_done'));
+    }
+  }));
+  root.addEventListener('change', (e) => act(async () => {
+    const el = e.target.closest('[data-set]'); if (!el) return;
+    const j = await api('set', 'POST', { [el.dataset.set]: el.checked });
+    if (j.ok) S.me.set = Object.assign(S.me.set, j.set); else { el.checked = !el.checked; Y.note(errText(j)); }
+  }));
+  root.addEventListener('submit', (e) => act(async () => {
+    const f = e.target.closest('form'); if (!f) return; e.preventDefault();
+    if (f.dataset.form === 'send') return sendMsg($('#sxmsg').value);
+    if (f.dataset.form === 'find') { S.q = ($('#sxq').value || '').trim(); const j = await api('find?q=' + encodeURIComponent(S.q)); S.found = j.ok ? j.list : []; return draw(); }
+    if (f.dataset.form === 'com') {
+      const inp = f.querySelector('input'), v = (inp.value || '').trim(); if (!v) return;
+      const j = await api('comment', 'POST', { post: f.dataset.post, text: v }); if (!j.ok) return Y.note(errText(j));
+      inp.value = ''; f.insertAdjacentHTML('beforebegin', '<div class="sx-com"><b>' + nick(j.comment.by) + '</b> ' + esc(j.comment.text) + '</div>');
+    }
+  }));
+  root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && e.target.id === 'sxmsg') { e.preventDefault(); act(() => sendMsg(e.target.value)); } });
+
+  // ---------- вход в раздел ----------
+  async function show(on) {
+    S.on = on;
+    if (!on) { clearTimeout(pollT); return; }
+    if (!S.me) { root.innerHTML = '<p class="sx-small">…</p>'; await loadMe(); }
+    if (ready() && !S.posts.length && S.tab === 'feed') await loadFeed();
+    draw(); poll();
+  }
+  window.YSocial = { show };
+  // счётчик непрочитанных на вкладке — и вне раздела, но редко (раз в минуту) и только если человек уже в «Друзьях»
+  setInterval(async () => { if (S.on || document.hidden || !ek || !Y.acct() || ek.acc !== Y.acct().id) return; const j = await api('poll?after=' + (S.last || '999999999999')); if (j.ok) { S.unread = j.unread; S.reqs = j.reqs; badge(); } }, 60000);
+})();
+// app.js уже открыл раздел до загрузки этого файла (#social в адресе) — показать
+if (location.hash === '#social' && window.YSocial) window.YSocial.show(true);
