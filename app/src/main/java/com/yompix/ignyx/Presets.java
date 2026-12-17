@@ -122,6 +122,9 @@ public final class Presets {
     // GameNative сам проверяет файл и сам докачивает недостающее (Proton, DXVK).
     // Каждый файл полный, поэтому не зависит от того, что осталось от прошлых попыток.
 
+    static final String WINE92 = "wine-9.2-x86_64"; // уже стоит у GameNative (его выбрала «известная конфигурация»)
+    // GameNative сам кладёт OpenAL Soft в Windows, если видит эту строку (wincomponents/openal).
+    static final String OPENAL = "WINEDLLOVERRIDES=openal32=native,builtin";
     static final String PROTON11 = "proton-11.0-3-arm64ec-2", PROTON9 = "proton-9.0-arm64ec", PROTON9X64 = "proton-9.0-x86_64";
     static final String WINCOMP = "direct3d=1,directsound=1,directinput8=0,directinput=0,directmusic=0,directshow=0,directplay=0,vcrun2010=1,wmdecoder=1,opengl=0,vcrun2005=1"; // vcrun2005: нужен старым играм (BioShock), GameNative сам его ставит в известной конфигурации
     // Видеокарта, которую видит игра. Старые игры не знают телефонных Mali и могут падать на проверке.
@@ -170,6 +173,14 @@ public final class Presets {
     /** Глубокие способы для телефонов с Mali. От самого вероятного к самому тяжёлому. */
     public static List<Variant> deep(Game g, int ncpu) {
         List<Variant> list = new ArrayList<>();
+        // 1.6: всё вместе по журналу запуска с POCO X7 Pro (игра уже рисовала кадры и закрывалась).
+        // Wine, который у GameNative уже стоит и дошёл до кадров; точная математика x87 (старый Unreal);
+        // Vulkan 1.2 как у драйвера Mali; 1 ГБ видеопамяти (32-битной игре меньше риск нехватки адресов);
+        // свой OpenAL (звук BioShock на OpenAL, встроенный в Wine на телефоне ему не на что опереться); настоящий Steam.
+        String dx1g = dxFull("async-1.10.3", true, 1024, true).replace("videoMemorySize=2048", "videoMemorySize=1024");
+        list.add(full("d_combo", "всё вместе: точный процессор, Vulkan 1.2, свой звук, 1 ГБ", g, ncpu, WINE92, "FEXCore", "Wrapper-gamenative", dx1g, gdc("fifo", 1024, "auto"))
+            .put("fexcorePreset", "COMPATIBILITY").put("wow64Mode", true).put("videoMemorySize", "1024")
+            .put("envVars", ENV_MALI + " " + OPENAL));
         String spoof = dxFull("async-1.10.3", true, 2048, true);
         String mali = gdc("fifo", 2048, "auto");
         list.add(full("d_nv", "игра видит видеокарту NVIDIA, память 2 ГБ", g, ncpu, PROTON11, "FEXCore", "Wrapper-gamenative", spoof, mali)

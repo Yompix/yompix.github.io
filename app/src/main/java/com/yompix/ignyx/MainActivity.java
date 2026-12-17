@@ -186,7 +186,7 @@ public class MainActivity extends Activity {
 
 
     // ---------------- этап 2: глубокая настройка ----------------
-    private static final int DEEP_VERSION = 3;
+    private static final int DEEP_VERSION = 4;
 
     private int ncpu() { return Math.max(1, Runtime.getRuntime().availableProcessors()); }
 
@@ -214,13 +214,9 @@ public class MainActivity extends Activity {
         if (dver < DEEP_VERSION) {
             SharedPreferences.Editor e = prefs.edit().putInt("dver_" + id, DEEP_VERSION);
             boolean found = gi("dok", id, -1) >= 0;
-            if (!found && dver < 2) {
+            if (!found) {
+                // В 1.6 первым идёт один общий файл «всё вместе». Начинаем с него, старый проход больше не нужен.
                 e.putInt("didx_" + id, 0).putBoolean("dready_" + id, false)
-                    .putString("dresult_" + id, "").putInt("dlaunched_" + id, -1);
-            } else if (!found && "crash".equals(prefs.getString("dresult_" + id, "")) && gi("didx", id, 0) > 0) {
-                // В 1.4 игра дошла до окна «Steam Error» и это засчиталось как вылет.
-                // Возвращаемся к той же настройке: она уже вставлена, теперь запуск идёт со Steam.
-                e.putInt("didx_" + id, gi("didx", id, 0) - 1).putBoolean("dready_" + id, true)
                     .putString("dresult_" + id, "").putInt("dlaunched_" + id, -1);
             }
             e.apply();
