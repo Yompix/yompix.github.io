@@ -123,9 +123,15 @@ public final class Presets {
     // Каждый файл полный, поэтому не зависит от того, что осталось от прошлых попыток.
 
     static final String PROTON11 = "proton-11.0-3-arm64ec-2", PROTON9 = "proton-9.0-arm64ec", PROTON9X64 = "proton-9.0-x86_64";
-    static final String WINCOMP = "direct3d=1,directsound=1,directinput8=0,directinput=0,directmusic=0,directshow=0,directplay=0,vcrun2010=1,wmdecoder=1,opengl=0";
+    static final String WINCOMP = "direct3d=1,directsound=1,directinput8=0,directinput=0,directmusic=0,directshow=0,directplay=0,vcrun2010=1,wmdecoder=1,opengl=0,vcrun2005=1"; // vcrun2005: нужен старым играм (BioShock), GameNative сам его ставит в известной конфигурации
     // Видеокарта, которую видит игра. Старые игры не знают телефонных Mali и могут падать на проверке.
     static final String NV = "06c0:10de:NVIDIA GeForce GTX 480";
+    // Переменные GameNative по умолчанию (как в Container.DEFAULT_ENV_VARS). Нужны, чтобы «вернуть как было».
+    static final String ENV_DEFAULT = "WRAPPER_MAX_IMAGE_COUNT=0 ZINK_DESCRIPTORS=lazy ZINK_DEBUG=compact MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512MB mesa_glthread=true WINEESYNC=1 MESA_VK_WSI_PRESENT_MODE=mailbox TU_DEBUG=noconform VKD3D_SHADER_MODEL=6_0 PULSE_LATENCY_MSEC=144";
+    // Для Mali: без переменных Adreno/Turnip и Zink и без принудительного mailbox (он перебивал fifo).
+    static final String ENV_MALI = "WINEESYNC=1 MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512MB PULSE_LATENCY_MSEC=144";
+    // По журналу с POCO X7 Pro: драйвер Mali отдаёт Vulkan 1.2, а GameNative выставлял 1.3.
+    static final String VK_MALI = "1.2";
 
     static String dxFull(String version, boolean async, int memMb, boolean spoof) {
         return "version=" + version + ",framerate=0,maxDeviceMemory=" + memMb + ",async=" + (async ? 1 : 0) + ",asyncCache=0"
@@ -134,8 +140,10 @@ public final class Presets {
             + ",OffscreenRenderingMode=fbo,renderer=gl" + (spoof ? ",customDevice=" + NV : "");
     }
 
-    static String gdc(String present, int memMb, String bcn) {
-        return "vulkanVersion=1.3,version=System,blacklistedExtensions=,maxDeviceMemory=" + memMb + ",presentMode=" + present
+    static String gdc(String present, int memMb, String bcn) { return gdc(VK_MALI, present, memMb, bcn); }
+
+    static String gdc(String vk, String present, int memMb, String bcn) {
+        return "vulkanVersion=" + vk + ",version=System,blacklistedExtensions=,maxDeviceMemory=" + memMb + ",presentMode=" + present
             + ",syncFrame=0,disablePresentWait=0,resourceType=auto,bcnEmulation=" + bcn
             + ",bcnEmulationType=compute,bcnEmulationCache=1,gpuName=Device";
     }
@@ -151,7 +159,7 @@ public final class Presets {
             .put("containerVariant", "bionic").put("wineVersion", wine).put("emulator", emu)
             .put("dxwrapper", "dxvk").put("dxwrapperConfig", dxcfg)
             .put("graphicsDriver", driver).put("graphicsDriverConfig", gcfg)
-            .put("audioDriver", "pulseaudio").put("launchRealSteam", false).put("startupSelection", 1)
+            .put("envVars", ENV_MALI).put("audioDriver", "pulseaudio").put("launchRealSteam", false).put("startupSelection", 1)
             .put("videoMemorySize", "2048").put("wincomponents", WINCOMP)
             .put("cpuList", cpus(ncpu, false)).put("cpuListWoW64", cpus(ncpu, true));
         if (g != null && !g.args.isEmpty()) v.put("execArgs", g.args);
@@ -182,8 +190,8 @@ public final class Presets {
     /** Как было у GameNative на Mali по умолчанию. */
     public static Variant restore(Game g, int ncpu) {
         return full("restore", "как было", g, ncpu, PROTON11, "FEXCore", "Wrapper-gamenative",
-                dxFull("async-1.10.3", true, 0, false), gdc("mailbox", 0, "auto"))
-            .put("fexcorePreset", "INTERMEDIATE").put("box64Version", "0.4.2").put("box64Preset", "PERFORMANCE");
+                dxFull("async-1.10.3", true, 0, false), gdc("1.3", "mailbox", 0, "auto"))
+            .put("envVars", ENV_DEFAULT).put("fexcorePreset", "INTERMEDIATE").put("box64Version", "0.4.2").put("box64Preset", "PERFORMANCE");
     }
 
     /** Файл для «Import config»: тот же JSON, но по строкам, чтобы его можно было прочитать глазами. */

@@ -132,9 +132,9 @@ public class MainActivity extends Activity {
             if ("ok".equals(result)) { fix = "Нет, игра вылетела"; fixAct = () -> markCrash(id, total); }
         } else if (exhausted) {
             status = "Перепробовал все " + total + " способов, игра всё равно вылетает. Нужен журнал вылета:\n\n"
-                + "1. GameNative → Настройки → включите «Логи отладки Wine».\n"
-                + "2. Здесь нажмите «ЗАНОВО», потом «ИГРАТЬ» и дождитесь вылета.\n"
-                + "3. GameNative → Настройки → «Просмотреть журнал отладки игры» → «Сохранить».\n"
+                + "1. GameNative → Настройки → раздел «Отладка» → включите «Включить логи отладки Wine».\n"
+                + "2. Запустите " + g.name + " в GameNative и дождитесь вылета.\n"
+                + "3. GameNative → Настройки → «Отладка» → «Просмотреть журнал отладки игры» → «Сохранить».\n"
                 + "4. Пришлите этот файл мне в чат.";
         } else if ("crash".equals(result)) {
             status = "Вылетела — это нормально, жмите ещё раз.\nСледующий способ: " + (idx + 1) + " из " + total + ". Пробуйте, пока не перепробуете все.";
@@ -151,6 +151,20 @@ public class MainActivity extends Activity {
             f.setGravity(Gravity.CENTER); f.setPadding(px(8), px(12), px(8), px(8));
             f.setOnClickListener(v -> { act.run(); render(); });
             root.addView(f);
+        }
+
+        if (ok < 0 && launched < 0) {
+            TextView jump = tv("Сразу к глубокой настройке (этап 2)", 14, ACC, false);
+            jump.setGravity(Gravity.CENTER); jump.setPadding(px(8), px(14), px(8), px(4));
+            jump.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setMessage("Быстрые способы не меняют версию Wine и настройки видеодрайвера. "
+                    + "Этап 2 меняет их через «Import config» в GameNative. Перейти?")
+                .setPositiveButton("Перейти", (d, w) -> {
+                    prefs.edit().putInt("idx_" + id, total).putInt("ok_" + id, -1).putInt("launched_" + id, -1).apply();
+                    render();
+                })
+                .setNegativeButton("Отмена", null).show());
+            root.addView(jump);
         }
 
         space(28);
@@ -172,6 +186,8 @@ public class MainActivity extends Activity {
 
 
     // ---------------- этап 2: глубокая настройка ----------------
+    private static final int DEEP_VERSION = 2;
+
     private int ncpu() { return Math.max(1, Runtime.getRuntime().availableProcessors()); }
 
     private void judgeDeep(int id, int total) {
@@ -192,6 +208,14 @@ public class MainActivity extends Activity {
     private void renderDeep(Presets.Game g) {
         List<Presets.Variant> d = Presets.deep(g, ncpu());
         int id = g.appId, n = d.size();
+        // В 1.4 файлы этапа 2 исправлены (Vulkan 1.2, без переменных Adreno). Старый проход начинаем заново,
+        // если рабочая настройка ещё не найдена.
+        if (prefs.getInt("dver_" + id, 1) < DEEP_VERSION) {
+            SharedPreferences.Editor e = prefs.edit().putInt("dver_" + id, DEEP_VERSION);
+            if (gi("dok", id, -1) < 0) e.putInt("didx_" + id, 0).putBoolean("dready_" + id, false)
+                .putString("dresult_" + id, "").putInt("dlaunched_" + id, -1);
+            e.apply();
+        }
         judgeDeep(id, n);
         int dok = gi("dok", id, -1), di = Math.min(gi("didx", id, 0), n), dl = gi("dlaunched", id, -1);
         boolean ready = prefs.getBoolean("dready_" + id, false);
@@ -214,9 +238,9 @@ public class MainActivity extends Activity {
             root.addView(hugeBtn("ВЕРНУТЬ", v -> guide(g, Presets.restore(g, ncpu()), true)));
             status = "Все " + n + " глубоких настроек тоже не помогли. Кнопка выше вернёт GameNative настройки как были.\n\n"
                 + "Чтобы понять причину, нужен журнал вылета:\n"
-                + "1. GameNative → Настройки → включите «Логи отладки Wine».\n"
-                + "2. Запустите BioShock в GameNative и дождитесь вылета.\n"
-                + "3. GameNative → Настройки → «Просмотреть журнал отладки игры» → «Сохранить».\n"
+                + "1. GameNative → Настройки → раздел «Отладка» → включите «Включить логи отладки Wine».\n"
+                + "2. Запустите " + g.name + " в GameNative и дождитесь вылета.\n"
+                + "3. GameNative → Настройки → «Отладка» → «Просмотреть журнал отладки игры» → «Сохранить».\n"
                 + "4. Пришлите этот файл мне в чат.";
         } else if (!ready) {
             Presets.Variant v = d.get(di);
