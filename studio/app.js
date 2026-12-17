@@ -51,7 +51,8 @@
   const has = (v) => v !== undefined && v !== null;
   const T = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? (has(o[lang]) ? o[lang] : has(o.en) ? o.en : '') : has(o) ? o : '');
   // 16 дек: тексты поддержки и о студии (pro-i18n.js) главнее старых переводов; нет языка — английский
-  const t = (k) => { const p = window.PRO_TXT && window.PRO_TXT[k]; return p ? (typeof p === 'string' ? p : has(p[lang]) ? p[lang] : p.en) : T(UI[k]); };
+  // 17 дек: русский, украинский и белорусский тексты на «вы» (VY_TXT в pro-i18n.js) главнее старых
+  const t = (k) => { const p = window.PRO_TXT && window.PRO_TXT[k]; if (p) return typeof p === 'string' ? p : has(p[lang]) ? p[lang] : p.en; const v = window.VY_TXT && window.VY_TXT[k]; return v && has(v[lang]) ? v[lang] : T(UI[k]); };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const P = (id) => PROJECTS.filter((p) => p.id === id)[0];
   let FEAT = PROJECTS.filter((p) => p.featured && p.cat !== 'mods');
