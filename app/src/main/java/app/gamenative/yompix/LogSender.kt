@@ -6,7 +6,6 @@ import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.widget.Toast
 import app.gamenative.BuildConfig
 import app.gamenative.PrefManager
 import app.gamenative.ui.util.SnackbarManager
@@ -72,7 +71,6 @@ object LogSender {
                         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("Ignyx Play", code))
                         val msg = "Журнал отправлен: $code\nКод скопирован, вставь его в чат."
-                        Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
                         SnackbarManager.show(msg)
                     }
                 } else {
@@ -80,7 +78,6 @@ object LogSender {
                     f.writeText(report)
                     main {
                         val msg = "Журнал не отправился: нет интернета? Он сохранён, отправлю при следующем вылете."
-                        Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
                         SnackbarManager.show(msg)
                     }
                 }
