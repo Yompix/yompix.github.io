@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer, [string]$Action = '')
-$KitVersion = '2026-12-17.1'
+$KitVersion = '2026-12-17.2'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -335,7 +335,8 @@ function Clean-Updates {
 }
 # Диск, на котором сама флешка мастера: его разделы программа никогда не трогает
 $script:stickDisk = -1
-try { $q = Split-Path $PSScriptRoot -Qualifier; if ($q -and $q -ne $env:SystemDrive) { $script:stickDisk = (Get-Partition -DriveLetter $q[0] -ErrorAction Stop).DiskNumber } } catch {}
+# номер диска флешки нужен только инструментам дисков; в остальных действиях не трачу на это время при запуске
+if (-not $Action -or $Action -eq 'disks') { try { $q = Split-Path $PSScriptRoot -Qualifier; if ($q -and $q -ne $env:SystemDrive) { $script:stickDisk = (Get-Partition -DriveLetter $q[0] -ErrorAction Stop).DiskNumber } } catch {} }
 function Add-Undo($entry) { $l = @(Load-Undo) + $entry; Save-Undo $l }
 
 $script:restoreDone = $false
@@ -1034,7 +1035,7 @@ function Show-Zamer {
 
 function Check-PC {
     Banner 'Проверка компьютера'
-    Say 'Проверяю компьютер. Ничего не меняю, только смотрю. Обычно меньше минуты.'
+    Say 'Проверяю компьютер. Ничего не меняю, только смотрю. Обычно 10-30 секунд.'
     $found = New-Object System.Collections.Generic.List[object]
     $fixes = New-Object System.Collections.Generic.List[object]
     function Rep([int]$lvl, [string]$text) { $found.Add([pscustomobject]@{ L = $lvl; T = $text }) }   # 3 критично, 2 важно, 1 совет, 0 ок
@@ -1047,18 +1048,38 @@ function Check-PC {
     # Медленные проверки идут одновременно, в фоне (в этом же процессе, без файлов на ПК),
     # а быстрые — сразу. Так вся проверка занимает столько, сколько самая долгая, а не сумму.
     $bg = @{}
-    $pool = [runspacefactory]::CreateRunspacePool(1, 8); $pool.Open()
-    function BgStart([string]$n, [scriptblock]$sb) { $ps = [powershell]::Create(); $ps.RunspacePool = $pool; [void]$ps.AddScript($sb); $bg[$n] = @{ P = $ps; H = $ps.BeginInvoke() } }
+    # Все медленные проверки стартуют сразу и идут параллельно. Срок у каждой считается от начала проверки,
+    # а не от момента, когда до неё дошла очередь: вся проверка ждёт не дольше самого большого срока (~30 сек).
+    $pool = [runspacefactory]::CreateRunspacePool(1, 14); $pool.Open()
+    $sync = [hashtable]::Synchronized(@{})
+    $bgSw = [Diagnostics.Stopwatch]::StartNew()
+    function BgStart([string]$n, [scriptblock]$sb) { $ps = [powershell]::Create(); $ps.RunspacePool = $pool; [void]$ps.AddScript($sb).AddArgument($sync); $bg[$n] = @{ P = $ps; H = $ps.BeginInvoke() } }
     function BgGet([string]$n, [int]$sec) {
         $j = $bg[$n]; if (-not $j) { return }
-        if (-not $j.H.AsyncWaitHandle.WaitOne($sec * 1000)) { $script:bgLate = $true; try { [void]$j.P.BeginStop($null, $null) } catch {}; return 'TIMEOUT' }
+        $left = [int]($sec * 1000 - $bgSw.ElapsedMilliseconds); if ($left -lt 0) { $left = 0 }
+        if (-not $j.H.AsyncWaitHandle.WaitOne($left)) { $script:bgLate = $true; try { [void]$j.P.BeginStop($null, $null) } catch {}; return 'TIMEOUT' }
         try { $j.P.EndInvoke($j.H) } catch {} finally { try { $j.P.Dispose() } catch {} }
     }
     BgStart 'disks' { $sn = (Get-Partition -DriveLetter $env:SystemDrive[0] -ErrorAction SilentlyContinue).DiskNumber; foreach ($d in Get-PhysicalDisk -ErrorAction SilentlyContinue) { [pscustomobject]@{ D = $d; RC = ($d | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue); Sys = ("$($d.DeviceId)" -eq "$sn") } } }
-    BgStart 'start' { @(Get-CimInstance Win32_StartupCommand -ErrorAction SilentlyContinue).Count }
-    BgStart 'pnp' { Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object { $_.ConfigManagerErrorCode -ne 0 } | Select-Object Name }
-    BgStart 'hotfix' { Get-HotFix -ErrorAction SilentlyContinue | Where-Object { $_.InstalledOn } | Sort-Object InstalledOn -Descending | Select-Object -First 1 }
-    BgStart 'dism' { (Dism.exe /Online /Cleanup-Image /CheckHealth) -join ' ' }
+    # устройства с ошибкой: Windows сама отбирает (быстрее, чем перебирать все); 22 = выключено вручную, это не ошибка
+    BgStart 'pnp' { Get-CimInstance Win32_PnPEntity -Filter 'ConfigManagerErrorCode <> 0 AND ConfigManagerErrorCode <> 22' -Property Name, ConfigManagerErrorCode -ErrorAction SilentlyContinue | Select-Object Name }
+    # последнее обновление Windows: из журнала (мгновенно), базы антивируса не считаются; Get-HotFix (медленный) — только если журнал пуст
+    BgStart 'hotfix' {
+        $w = $null
+        try { $w = Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WindowsUpdateClient'; Id = 19 } -MaxEvents 60 -ErrorAction Stop | Where-Object { "$($_.Properties[0].Value)" -notmatch 'KB2267602|KB2461484|KB4052623|Defender|Security Intelligence|антивирус|Антивирус|Защитник|Захисник' } | Select-Object -First 1 } catch {}
+        if ($w) { [pscustomobject]@{ InstalledOn = $w.TimeCreated } }
+        else { Get-HotFix -ErrorAction SilentlyContinue | Where-Object { $_.InstalledOn } | Sort-Object InstalledOn -Descending | Select-Object -First 1 }
+    }
+    # DISM запускаю сам, чтобы при превышении срока остановить именно его (иначе он висел бы дальше и мешал другим чисткам)
+    BgStart 'dism' {
+        param($s)
+        $p = New-Object Diagnostics.Process
+        $p.StartInfo.FileName = "$env:SystemRoot\System32\Dism.exe"; $p.StartInfo.Arguments = '/Online /Cleanup-Image /CheckHealth'
+        $p.StartInfo.UseShellExecute = $false; $p.StartInfo.RedirectStandardOutput = $true; $p.StartInfo.CreateNoWindow = $true
+        [void]$p.Start(); $s['dism'] = $p
+        $o = $p.StandardOutput.ReadToEnd(); $p.WaitForExit(); $o -replace '\s+', ' '
+    }
+    BgStart 'tz' { Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue | ForEach-Object { [double]$_.CurrentTemperature } }
     BgStart 'events' {
         $since = (Get-Date).AddDays(-30)
         $b = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WER-SystemErrorReporting'; Id = 1001; StartTime = $since } -ErrorAction SilentlyContinue).Count
@@ -1072,7 +1093,13 @@ function Check-PC {
         $th = 0; if ($m -and $m.AntivirusEnabled) { $th = @(Get-MpThreatDetection -ErrorAction SilentlyContinue).Count }
         [pscustomobject]@{ Mp = $m; Th = $th; Av = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction SilentlyContinue | ForEach-Object { $_.displayName }) }
     }
-    BgStart 'appx' { @(Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'BingNews|BingWeather|Solitaire|CandyCrush|king\.com|Clipchamp|^MicrosoftTeams$|SkypeApp|GetHelp|Getstarted|FeedbackHub|OfficeHub' }).Count }
+    # лишние приложения: список пакетов из реестра (мгновенно); Get-AppxPackage (медленный) — только если реестр не прочитался
+    BgStart 'appx' {
+        $pat = 'BingNews|BingWeather|Solitaire|CandyCrush|king\.com|Clipchamp|^MicrosoftTeams_|SkypeApp|GetHelp|Getstarted|FeedbackHub|OfficeHub'
+        $rk = 'Registry::HKEY_CURRENT_USER\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages'
+        if (Test-Path -LiteralPath $rk) { @(Get-ChildItem -LiteralPath $rk -ErrorAction SilentlyContinue | ForEach-Object { ($_.PSChildName -split '_')[0] + '_' } | Where-Object { $_ -match $pat } | Select-Object -Unique).Count }
+        else { @(Get-AppxPackage -ErrorAction SilentlyContinue | Where-Object { ($_.Name + '_') -match $pat }).Count }
+    }
     BgStart 'boot' {
         try {
             $ev = Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = 100 } -MaxEvents 1 -ErrorAction Stop
@@ -1110,7 +1137,7 @@ function Check-PC {
     Progress 2 15 'Диски'
     # Диски
     $sysHDDc = $false
-    foreach ($x in @(BgGet 'disks' 40)) {
+    foreach ($x in @(BgGet 'disks' 25)) {
         if ($x -isnot [psobject] -or -not $x.D) { continue }
         $d = $x.D; $isSys = $x.Sys
         $nm = "Диск «$($d.FriendlyName)» ($($d.MediaType), {0:N0} ГБ)" -f ($d.Size / 1GB)
@@ -1123,8 +1150,8 @@ function Check-PC {
         if ($isSys -and $d.MediaType -eq 'HDD') { $sysHDDc = $true }
         if ($isSys -and $d.MediaType -eq 'HDD') { Rep 3 'Windows на HDD — главная причина тормозов. Нужен SSD.'; Fix 'optimize' 'Дефрагментировать диски' $true }
     }
-    $sv = Get-Volume -DriveLetter $env:SystemDrive[0]
-    $freeGB = [math]::Round($sv.SizeRemaining / 1GB, 1); $freePct = [math]::Round($sv.SizeRemaining * 100 / $sv.Size)
+    $sv = New-Object IO.DriveInfo($env:SystemDrive)   # мгновенно, без WMI
+    $freeGB = [math]::Round($sv.AvailableFreeSpace / 1GB, 1); $freePct = [math]::Round($sv.AvailableFreeSpace * 100 / $sv.TotalSize)
     if ($freeGB -lt 10 -or $freePct -lt 10) { Rep 3 "На $($env:SystemDrive) свободно $freeGB ГБ — мало."; Fix 'clean' 'Почистить временные файлы' $true; Fix 'updclean' 'Почистить старые обновления Windows' $true; Fix 'move' 'Перенести игры/программы на другой диск (меню «Диски»)' $false }
     elseif ($freePct -lt 20) { Rep 2 "На $($env:SystemDrive) свободно $freeGB ГБ — лучше освободить."; Fix 'clean' 'Почистить временные файлы' $true; Fix 'updclean' 'Почистить старые обновления Windows' $true }
     else { Rep 0 "Свободно на $($env:SystemDrive): $freeGB ГБ" }
@@ -1137,7 +1164,7 @@ function Check-PC {
 
     Progress 4 15 'Автозагрузка'
     # Автозагрузка
-    $startN = @(BgGet 'start' 30)[0]
+    $startN = $null; try { $startN = [int](Get-ActiveStartupCount) } catch {}   # реестр и папки автозагрузки, без WMI
     if ($startN -is [int]) {
         if ($startN -gt 10) { Rep 2 "В автозагрузке $startN программ — Windows долго включается."; }
         else { Rep 0 "Автозагрузка: $startN программ" }
@@ -1159,7 +1186,7 @@ function Check-PC {
 
     Progress 6 15 'Драйверы'
     # Драйверы
-    $bad = @(BgGet 'pnp' 40 | Where-Object { $_ -is [psobject] -and $_.Name })
+    $bad = @(BgGet 'pnp' 20 | Where-Object { $_ -is [psobject] -and $_.Name })
     if ($bad.Count) { Rep 2 ("Устройств без драйвера или с ошибкой: $($bad.Count) (" + (($bad | Select-Object -First 3 | ForEach-Object { $_.Name }) -join '; ') + ')'); Fix 'drivers' 'Поставить недостающие драйверы (сам, с флешки)' $true }
     else { Rep 0 'Драйверы: все устройства работают' }
 
@@ -1167,20 +1194,21 @@ function Check-PC {
     # Обновления
     $wu = Get-Service wuauserv -ErrorAction SilentlyContinue
     if ($wu -and $wu.StartType -eq 'Disabled') { Rep 2 'Служба обновлений Windows выключена (кто-то отключил).'; Fix 'wuauserv' 'Включить службу обновлений обратно' $true }
-    $last = @(BgGet 'hotfix' 40 | Where-Object { $_ -is [psobject] -and $_.InstalledOn })[0]
+    $last = @(BgGet 'hotfix' 20 | Where-Object { $_ -is [psobject] -and $_.InstalledOn })[0]
     if ($last -and $last.InstalledOn -lt (Get-Date).AddDays(-60)) { Rep 2 ("Обновления не ставились с {0:dd.MM.yyyy}." -f $last.InstalledOn); Fix 'update' 'Запустить обновления Windows (сам, в фоне)' $true }
     elseif ($last) { Rep 0 ("Последнее обновление: {0:dd.MM.yyyy}" -f $last.InstalledOn) }
 
     Progress 8 15 'Системные файлы'
     # Системные файлы (быстрая проверка)
-    $ch = "$(@(BgGet 'dism' 90)[0])"
+    $ch = "$(@(BgGet 'dism' 30)[0])"
+    if ($ch -eq 'TIMEOUT') { try { if ($sync['dism'] -and -not $sync['dism'].HasExited) { $sync['dism'].Kill() } } catch {} }
     if ($ch -eq 'TIMEOUT') { Rep 1 'Системные файлы проверяются слишком долго — пропустил. Починить можно в «Что исправлю».'; Fix 'sysfiles' 'Проверить и починить системные файлы (sfc + DISM, 15-30 минут)' $false }
     elseif ($ch -match 'repairable|подлежит восстановлению|можна відновити|не подлежит|не можна') { Rep 2 'Системные файлы Windows повреждены.'; Fix 'sysfiles' 'Починить системные файлы (sfc + DISM, 15-30 минут)' $true }
     else { Rep 0 'Системные файлы: повреждений не найдено' }
 
     Progress 9 15 'Вылеты и синие экраны'
     # Вылеты и синие экраны за 30 дней
-    $evr = @(BgGet 'events' 40 | Where-Object { $_ -is [psobject] -and $null -ne $_.B })[0]
+    $evr = @(BgGet 'events' 20 | Where-Object { $_ -is [psobject] -and $null -ne $_.B })[0]
     $bsod = 0; $off = 0; $appsN = 0; $appsTop = ''
     if ($evr) { $bsod = $evr.B; $off = $evr.O; $appsN = $evr.N; $appsTop = $evr.Top }
     if ($bsod -gt 0) { Rep 3 "Синих экранов за месяц: $bsod. Проверь память и диск."; Fix 'drivers' 'Поставить недостающие драйверы (сам, с флешки)' $true }
@@ -1190,9 +1218,9 @@ function Check-PC {
 
     Progress 10 15 'Температура'
     # Температура (если материнская плата отдаёт)
-    $tz = Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue
-    if ($tz) {
-        $t = [math]::Round((($tz | Measure-Object CurrentTemperature -Maximum).Maximum / 10) - 273.15)
+    $tz = @(BgGet 'tz' 10 | Where-Object { $_ -is [double] -and $_ -gt 0 })
+    if ($tz.Count) {
+        $t = [math]::Round((($tz | Measure-Object -Maximum).Maximum / 10) - 273.15)
         if ($t -ge 85) { Rep 3 "$t°C — перегрев! Чистка и термопаста." }
         elseif ($t -ge 75) { Rep 2 "Температура около $t°C — горячо. Почисти от пыли." }
         elseif ($t -gt 0) { Rep 0 "Температура около $t°C" }
@@ -1200,7 +1228,7 @@ function Check-PC {
 
     Progress 11 15 'Защита от вирусов'
     # Защита от вирусов
-    $mpr = @(BgGet 'mp' 40 | Where-Object { $_ -is [psobject] -and $_.PSObject.Properties['Th'] })[0]
+    $mpr = @(BgGet 'mp' 25 | Where-Object { $_ -is [psobject] -and $_.PSObject.Properties['Th'] })[0]
     $mp = $null; $av = @(); $thN = 0
     if ($mpr) { $mp = $mpr.Mp; $av = @($mpr.Av | Where-Object { $_ }); $thN = $mpr.Th }
     if (-not $mpr) { Rep 1 'Антивирус не успел проверить.' }
@@ -1220,12 +1248,12 @@ function Check-PC {
     Progress 13 15 'Лишние программы'
     # Предустановленный мусор
     $light = Join-Path $PSScriptRoot 'Light-Tweaks.ps1'
-    $junkN = @(BgGet 'appx' 40)[0]; if ($junkN -isnot [int]) { $junkN = 0 }
+    $junkN = @(BgGet 'appx' 20)[0]; if ($junkN -isnot [int]) { $junkN = 0 }
     if ($junkN -ge 3 -and (Test-Path $light)) { Rep 1 "Лишних предустановленных приложений и рекламы: $junkN."; Fix 'light' 'Убрать рекламу и лишние приложения' $true }
 
     Progress 14 15 'Скорость включения'
     # Скорость включения
-    $postS = 0; $bootS = @(BgGet 'boot' 20)[0]
+    $postS = 0; $bootS = @(BgGet 'boot' 15)[0]
     if ($bootS -isnot [ValueType]) { $bootS = 0 }
     $pwr = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' -ErrorAction SilentlyContinue
     if ($pwr -and $pwr.FwPOSTTime) { $postS = [math]::Round([int64]$pwr.FwPOSTTime / 1000) }
@@ -1239,7 +1267,7 @@ function Check-PC {
     if ($postS -ge 7 -or (-not $postS -and -not $laptop)) { Fix 'bios' 'Ускорить плату: покажу, что переключить в BIOS' $true }
     # SSD в режиме IDE — медленнее и дольше грузится. Готовим Windows к AHCI, чтобы после переключения в BIOS не было синего экрана.
     $script:ahciPrep = $false; $script:ahciOffer = $false
-    $hdc = @(BgGet 'ide' 20 | Where-Object { $_ -is [string] -and $_ -ne 'TIMEOUT' })
+    $hdc = @(BgGet 'ide' 15 | Where-Object { $_ -is [string] -and $_ -ne 'TIMEOUT' })
     if (($hdc | Where-Object { $_ -match 'IDE|ATA' -and $_ -notmatch 'AHCI|RAID|NVM' }) -and -not ($hdc | Where-Object { $_ -match 'AHCI' })) {
         Rep 2 'Диски в режиме IDE — медленно. Нужен AHCI.'
         $script:ahciOffer = $true
@@ -1261,6 +1289,7 @@ function Check-PC {
     if ($up.TotalDays -gt 7) { Rep 1 ("Без перезагрузки {0:N0} дней." -f $up.TotalDays) }
 
     Progress 15 15 'Проверка закончена'
+    try { if ($sync['dism'] -and -not $sync['dism'].HasExited) { $sync['dism'].Kill() } } catch {}   # только свой DISM, если ещё идёт
     try { [void]$pool.BeginClose($null, $null) } catch {}
     # ---- Отчёт ----
     $names = @{ 3 = 'КРИТИЧНО'; 2 = 'ВАЖНО'; 1 = 'СОВЕТ'; 0 = 'OK' }
