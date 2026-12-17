@@ -1,7 +1,7 @@
 name: Starlink Monitor ESP — build firmware
 on:
   push:
-    branches: [ esp-monitor ]
+    branches: [ esp-monitor, esp-monitor-dev ]
   workflow_dispatch:
 permissions:
   contents: write
@@ -25,6 +25,7 @@ jobs:
           cp $B/firmware.bin StarlinkMonitorESP.bin
           ls -la *.bin
       - name: Publish release
+        if: github.ref == 'refs/heads/esp-monitor'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -32,12 +33,12 @@ jobs:
           gh release create esp-monitor StarlinkMonitorESP-full.bin StarlinkMonitorESP.bin --target "$GITHUB_SHA" --title "Starlink Monitor ESP — веб-інтерфейс на ESP32" \
             --notes "StarlinkMonitorESP-full.bin — перша прошивка через браузер (адреса 0x0). StarlinkMonitorESP.bin — оновлення по Wi-Fi через сторінку плати."
       - name: Save log on failure
-        if: failure()
+        if: failure() || github.ref == 'refs/heads/esp-monitor-dev'
         run: |
           git config user.name ci; git config user.email ci@example.com
           git checkout --orphan ci-log
           git rm -rf --cached . > /dev/null
           tail -c 60000 build.log > ci-build.log || echo "no log" > ci-build.log
           git add ci-build.log
-          git commit -m "CI log $GITHUB_SHA"
+          echo "result: ${{ job.status }}" >> ci-build.log; git add ci-build.log; git commit -m "CI log $GITHUB_SHA"
           git push -f origin ci-log:esp-monitor-ci-log

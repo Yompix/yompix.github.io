@@ -1,8 +1,14 @@
 # Бере інтерфейс ПК-версії, додає «перехоплювач» (тест швидкості й перевірка інтернету — у браузері),
 # ховає те, що є лише на ПК, стискає gzip і пише src/page.h
 import gzip, re
-html = open('/home/claude/design/ui_pc.html', encoding='utf-8').read()
-shim = r"""<style>.card.c4:has(#pairCode),.srow:has(#autoSw),.srow:has(#traySw){display:none!important}</style>
+import os
+HERE = os.path.dirname(os.path.abspath(__file__))
+html = open(os.path.join(HERE, 'ui_pc.html'), encoding='utf-8').read()
+shim = r"""<style>.srow:has(#autoSw),.srow:has(#traySw){display:none!important}
+#weakBar{display:none;margin:0 0 14px}#weakBar.on{display:flex;flex-wrap:wrap}#weakBar input,#pairIn{background:var(--raise);border:1px solid var(--line2);color:var(--text);border-radius:10px;padding:8px 10px;font:inherit;width:170px}
+.stbars{display:flex;align-items:flex-end;gap:3px;height:140px;padding:10px 20px 4px}.stbars div{flex:1;min-width:3px;background:var(--down);border-radius:3px 3px 0 0;opacity:.85;position:relative}.stbars div i{position:absolute;left:0;right:0;bottom:0;background:var(--up,#9b7bff);border-radius:3px 3px 0 0}
+.stlbl{display:flex;justify-content:space-between;padding:0 20px 12px;color:var(--muted);font-size:12px}.sttbl{overflow:auto;max-height:520px;padding:0 6px 10px}.sttbl td{padding:9px 14px;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}.sttbl td.n{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.stk{padding:14px 20px 18px}.stk b{display:block;font-size:28px;font-weight:300}.stk span{color:var(--muted);font-size:13px}.stnote{color:var(--muted);font-size:12px;padding:0 20px 16px}</style>
 <script>
 (() => {
   // ---- тест швидкості прямо в браузері (через speed.cloudflare.com), щоб міряти ваш пристрій, а не плату ----
@@ -53,10 +59,103 @@ shim = r"""<style>.card.c4:has(#pairCode),.srow:has(#autoSw),.srow:has(#traySw){
   };
 })();
 </script>"""
+extra = r"""<script>
+(() => {
+  const F = window.fetch;
+  let last = null;
+  const showDenied = t => setTimeout(() => { try { modal('Спершу змініть пароль панелі', t, [['Зрозуміло', '', null]]); } catch (e) { alert(t); } }, 60);
+  window.fetch = (u, opt) => {
+    const p = typeof u === 'string' ? u : (u && u.url) || '';
+    const r = F(u, opt);
+    if (!p.includes('/api/') || p.endsWith('/api/stats')) return r;
+    return r.then(res => { if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) return res;
+      return res.clone().json().then(j => { if (j && typeof j === 'object') { if ('weakPass' in j) { last = j; weak(j.weakPass); } if (j.denied) showDenied(j.denied); } return res; }).catch(() => res); });
+  };
+  const $$ = id => document.getElementById(id);
+  const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const post = (fn, ...a) => F('/api/' + fn, { method: 'POST', body: a.map(x => encodeURIComponent(String(x))).join('&') }).then(r => r.json());
+  function weak(on) { const b = $$('weakBar'); if (b) b.classList.toggle('on', !!on); }
+  function setup() {
+    const m = $$('main'); if (!m) return;
+    const bar = document.createElement('div'); bar.className = 'warnbar'; bar.id = 'weakBar';
+    bar.innerHTML = '<p style="flex:1 1 280px"><b>Змініть пароль панелі.</b> Зараз стоїть стандартний — будь-хто в мережі Starlink міг би зайти сюди й керувати тарілкою. Поки пароль не змінено, кнопки керування тарілкою й оновлення плати вимкнені. Логін лишається <b>admin</b>.</p><input type="password" id="np1" placeholder="Новий пароль, від 8 символів" autocomplete="new-password"><input type="password" id="np2" placeholder="Ще раз" autocomplete="new-password"><button class="pill" id="npGo">Зберегти</button>';
+    m.prepend(bar); if (last) weak(last.weakPass);
+    $$('npGo').onclick = () => { const a = $$('np1').value, b = $$('np2').value; if (a !== b) return toast('Паролі не однакові'); post('setPass', a, b).then(r => { if (r.ok) { weak(false); modal('Пароль змінено', 'Браузер зараз попросить увійти знову: логін admin і ваш новий пароль. Запишіть пароль — без нього в панель не зайти (скинути можна лише перепрошивкою).', [['Добре', '', () => location.reload()]]); } else toast(r.err || 'Не вийшло'); }).catch(() => location.reload()); };
+    const ps = $$('pairSet'), pn = $$('pairNew');
+    if (ps) ps.onclick = () => { const v = $$('pairIn').value.trim(); if (!/^\d{6}$/.test(v)) return toast('Код — 6 цифр'); post('setPairCode', v).then(r => toast(r.ok ? 'Код змінено. Введіть його й на телефоні.' : (r.err || 'Не вийшло'))); };
+    if (pn) pn.onclick = () => post('setPairCode', 'new').then(r => toast(r.ok ? 'Новий код готовий. Введіть його й на телефоні.' : (r.err || 'Не вийшло')));
+    const sb = document.querySelector('#menu button[data-p="stats"]'); if (sb) sb.addEventListener('click', loadStats);
+    const cs = $$('stCsv'); if (cs) cs.onclick = csv;
+  }
+  let ST = null;
+  const gbs = b => b > 0 ? (b / 1e9 < 10 ? (b / 1e9).toFixed(2) : (b / 1e9).toFixed(1)) : '0';
+  const hm = s => { s = s || 0; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? h + ' год ' + m + ' хв' : m + ' хв'; };
+  const dstr = d => String(d).replace(/^(\d{4})(\d\d)(\d\d)$/, '$3.$2');
+  const tstr = ms => { if (!ms || ms < 1e12) return '—'; const d = new Date(ms); return d.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }); };
+  function bars(el, arr, val, l0, l1, t0, t1) {
+    const max = Math.max(1, ...arr.map(val)); el.innerHTML = arr.map(r => { const v = val(r), up = r.up || 0; return '<div title="' + E(r.t) + '" style="height:' + Math.max(2, v / max * 100) + '%"><i style="height:' + (v ? up / v * 100 : 0) + '%"></i></div>'; }).join('');
+    $$(l0).textContent = t0; $$(l1).textContent = t1;
+  }
+  function loadStats() {
+    $$('stSub').textContent = 'завантажую…';
+    F('/api/stats', { method: 'POST', body: '' }).then(r => r.json()).then(s => {
+      ST = s; const days = s.days.slice(-30), hours = s.hours.slice(-48);
+      days.forEach(r => r.t = dstr(r.d) + ': ↓ ' + gbs(r.down) + ' ГБ, ↑ ' + gbs(r.up) + ' ГБ'); hours.forEach(r => r.t = String(r.h).slice(-2) + ':00 — ' + gbs(r.down + r.up) + ' ГБ');
+      bars($$('stDays'), days, r => r.down + r.up, 'stD0', 'stD1', days.length ? dstr(days[0].d) : '', days.length ? dstr(days[days.length - 1].d) : 'ще немає даних');
+      bars($$('stHours'), hours, r => r.down + r.up, 'stH0', 'stH1', hours.length ? String(hours[0].h).slice(-2) + ':00' : '', hours.length ? String(hours[hours.length - 1].h).slice(-2) + ':00' : '');
+      $$('stDayT').innerHTML = s.days.slice().reverse().map(r => '<tr><td>' + dstr(r.d) + '</td><td>' + gbs(r.down) + '</td><td>' + gbs(r.up) + '</td><td>' + r.maxDev + '</td><td>' + r.uniq + '</td><td>' + hm(r.off) + '</td><td>' + hm(r.obs) + '</td><td>' + (r.ping ? r.ping.toFixed(0) + ' мс' : '—') + '</td></tr>').join('') || '<tr><td colspan="8">Дані з\'являться, коли плата попрацює хоча б годину.</td></tr>';
+      const dv = s.devices.slice().sort((a, b) => (b.online - a.online) || (b.last - a.last));
+      $$('stDevT').innerHTML = dv.map(d => '<tr><td class="n" title="' + E(d.name) + '">' + (d.trusted ? '' : '⚠ ') + E(d.name) + '</td><td>' + E(d.ip) + '</td><td>' + E(d.mac) + '</td><td>' + (d.online ? '● у мережі' : '—') + '</td><td>' + tstr(d.first) + '</td><td>' + tstr(d.last) + '</td><td>' + hm(d.onToday) + '</td><td>' + hm(d.onTotal) + '</td><td>' + gbs(d.today) + ' ГБ</td><td>' + gbs(d.month) + ' ГБ</td></tr>').join('');
+      const on = dv.filter(d => d.online).length, mon = dv.reduce((a, d) => a + (d.month || 0), 0);
+      $$('stKnown').textContent = dv.length; $$('stOn').textContent = on; $$('stMon').textContent = gbs(mon) + ' ГБ';
+      $$('stDevSub').textContent = '⚠ — не позначені як «моє». Трафік видно лише для пристроїв, підключених через Wi-Fi роутера Starlink.';
+      $$('stSub').textContent = 'що плата зібрала про мережу · ' + (s.ver || '');
+      $$('stFoot').textContent = s.router + ' · ' + s.scan + ' · Пам\'ять плати: ' + Math.round(s.fsUsed / 1024) + ' з ' + Math.round(s.fsTotal / 1024) + ' КБ. Плата зберігає 62 дні по днях і 48 годин по годинах, до 160 пристроїв.';
+    }).catch(() => { $$('stSub').textContent = 'не вдалося завантажити'; });
+  }
+  function csv() {
+    if (!ST) return toast('Спершу відкрийте сторінку, щоб дані завантажились');
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const rows = [['Ім\'я', 'IP', 'MAC', 'Вперше', 'Востаннє', 'Онлайн сьогодні, хв', 'Онлайн усього, год', 'Сьогодні ГБ', 'За місяць ГБ', 'Моє']].concat(ST.devices.map(d => [d.name, d.ip, d.mac, tstr(d.first), tstr(d.last), Math.round(d.onToday / 60), (d.onTotal / 3600).toFixed(1), gbs(d.today), gbs(d.month), d.trusted ? 'так' : 'ні']));
+    rows.push([]); rows.push(['День', '↓ ГБ', '↑ ГБ', 'Найбільше пристроїв', 'Різних', 'Без інтернету, хв', 'Перешкоди, хв', 'Затримка, мс']);
+    ST.days.forEach(r => rows.push([dstr(r.d), gbs(r.down), gbs(r.up), r.maxDev, r.uniq, Math.round(r.off / 60), Math.round(r.obs / 60), r.ping ? r.ping.toFixed(0) : '']));
+    const blob = new Blob(['\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'starlink-stats.csv'; document.body.appendChild(a); a.click(); a.remove();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup); else setup();
+})();
+</script>"""
+PAIR = r'''<div class="card c4"><h2>Синхронізація з телефоном</h2><div style="padding:14px 20px 20px"><p class="note" style="margin-bottom:12px">Плата обмінюється з телефоном (і з програмою на ПК, якщо вона є) іменами пристроїв, позначками «моє», трафіком і подіями. На телефоні: Налаштування → «Синхронізація з ПК», введіть цей код:</p><div class="code" id="pairCode">——————</div><p class="note" style="margin-top:12px">Якщо у вас працює й програма на ПК, введіть сюди її код — тоді всі троє будуть з одним кодом.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input id="pairIn" inputmode="numeric" maxlength="6" placeholder="6 цифр"><button class="pill ghost" id="pairSet">Змінити код</button><button class="pill ghost" id="pairNew">Новий код</button></div><p class="note" id="syncInfo" style="margin-top:12px"></p></div></div>'''
+STATSBTN = r'''<button data-p="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Статистика</button>
+      '''
+STATSSEC = r'''<!-- ================= СТАТИСТИКА (плата) ================= -->
+    <section class="page" id="p-stats">
+      <div class="ph"><h1>Статистика</h1><span class="sub" id="stSub">що плата зібрала про мережу</span><span class="grow"></span><button class="pill ghost" id="stCsv">Завантажити таблицю (CSV)</button></div>
+      <div class="grid">
+        <div class="card c4"><div class="stk"><b id="stKnown">—</b><span>пристроїв плата бачила</span></div></div>
+        <div class="card c4"><div class="stk"><b id="stOn">—</b><span>зараз у мережі</span></div></div>
+        <div class="card c4"><div class="stk"><b id="stMon">—</b><span>трафік за місяць (↓+↑)</span></div></div>
+        <div class="card c12"><h2>Трафік по днях <span>↓ завантаження · ↑ віддача, останні 30 днів</span></h2><div class="stbars" id="stDays"></div><div class="stlbl"><span id="stD0"></span><span id="stD1"></span></div></div>
+        <div class="card c12"><h2>Останні 48 годин <span>трафік по годинах</span></h2><div class="stbars" id="stHours" style="height:90px"></div><div class="stlbl"><span id="stH0"></span><span id="stH1"></span></div></div>
+        <div class="card c12"><h2>По днях</h2><div class="sttbl"><table><thead><tr><th>День</th><th>↓ ГБ</th><th>↑ ГБ</th><th>Найбільше пристроїв</th><th>Різних пристроїв</th><th>Без інтернету</th><th>Перешкоди</th><th>Затримка</th></tr></thead><tbody id="stDayT"></tbody></table></div></div>
+        <div class="card c12"><h2>Усі пристрої <span id="stDevSub"></span></h2><div class="sttbl"><table><thead><tr><th>Ім'я</th><th>IP</th><th>MAC</th><th>Зараз</th><th>Вперше</th><th>Востаннє</th><th>Сьогодні онлайн</th><th>Усього онлайн</th><th>Сьогодні</th><th>За місяць</th></tr></thead><tbody id="stDevT"></tbody></table></div><p class="stnote" id="stFoot"></p></div>
+      </div>
+    </section>
+
+    '''
+
+def sub(old, new, html):
+    assert old in html, 'не знайдено: ' + old[:60]
+    return html.replace(old, new, 1)
+i = html.index('<div class="card c4"><h2>Синхронізація з телефоном</h2>'); j = html.index('<div class="card c8"><h2>Програма</h2>')
+html = html[:i] + PAIR + '\n        ' + html[j:]
+html = sub('<button data-p="speed">', STATSBTN + '<button data-p="speed">', html)
+html = sub('<!-- ================= ПОДІЇ ================= -->', STATSSEC + '<!-- ================= ПОДІЇ ================= -->', html)
+html = sub('Працює, поки програма запущена.', 'Працює, поки плата ввімкнена.', html)
 html = html.replace('<head>', '<head>' + shim, 1) if '<head>' in html else shim + html
-html = html.replace('Запускати разом з Windows', 'Запускати разом з Windows')
+html = html.replace('</body>', extra + '\n</body>', 1)
 data = gzip.compress(html.encode('utf-8'), 9)
-with open('/home/claude/esp/monitor/src/page.h', 'w') as f:
+with open(os.path.join(HERE, '..', 'src', 'page.h'), 'w') as f:
     f.write('#pragma once\n#include <pgmspace.h>\nconst uint32_t PAGE_GZ_LEN = %d;\nconst uint8_t PAGE_GZ[] PROGMEM = {' % len(data))
     f.write(','.join(str(b) for b in data)); f.write('};\n')
 print('page', len(html), '->', len(data))
