@@ -54,7 +54,7 @@
   const t = (k) => { const p = window.PRO_TXT && window.PRO_TXT[k]; return p ? (typeof p === 'string' ? p : has(p[lang]) ? p[lang] : p.en) : T(UI[k]); };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const P = (id) => PROJECTS.filter((p) => p.id === id)[0];
-  let FEAT = PROJECTS.filter((p) => p.featured);
+  let FEAT = PROJECTS.filter((p) => p.featured && p.cat !== 'mods');
   // английские названия (Hush Till Six, LANTERN…) — английские правила заглавных букв (иначе в азербайджанском i → İ)
   const nl = (p) => (typeof p.name === 'string' ? ' lang="en"' : '');
   const pad2 = (n) => (n < 10 ? '0' : '') + n;
@@ -97,7 +97,7 @@
   /* ---------- витрина ---------- */
   function renderHero() {
     // 16 дек (владелец: «самое главное — нашу игру показывать на главном»): сверху крупно только главная игра
-    FEAT = PROJECTS.filter((p) => p.main); if (!FEAT.length) FEAT = PROJECTS.filter((p) => p.featured && speaks(p)); if (!FEAT.length) FEAT = PROJECTS.filter((p) => p.featured);
+    FEAT = PROJECTS.filter((p) => p.main); if (!FEAT.length) FEAT = PROJECTS.filter((p) => p.featured && p.cat !== 'mods' && speaks(p)); if (!FEAT.length) FEAT = PROJECTS.filter((p) => p.featured);
     if (slide >= FEAT.length) slide = 0;
     $('#slides').innerHTML = FEAT.map((p, i) =>
       '<div class="slide' + (i === slide ? ' on' : '') + '">' +
@@ -167,7 +167,10 @@
   // моды — с выбором игры (пока одна — Minecraft) и карточкой «Сделал свой мод? Отправь»
   let game = 'all';
   const GAMES = () => [...new Set(PROJECTS.filter((p) => p.game).map((p) => p.game))];
-  const inCat = (p) => (cat === 'all' || (cat === 'web' ? p.web : p.cat === cat)) && (cat !== 'mods' || game === 'all' || p.game === game);
+  // 17 дек (владелец: «Майнкрафт убери с главной! Только модификации»): моды на главной («Все», «В браузере») не показываем —
+  // только во вкладке «Моды» и в Мастерской; поиском найти можно
+  const isMod = (p) => p.cat === 'mods';
+  const inCat = (p) => (cat === 'all' ? (!isMod(p) || !!query) : cat === 'web' ? p.web && !isMod(p) : p.cat === cat) && (cat !== 'mods' || game === 'all' || p.game === game);
   // поиск: все слова запроса — в названии, типе, слогане или игре (на языке гостя и на английском)
   let query = '';
   const hay = (p) => [T(p.name), T(p.type), T(p.hook), p.game || '', typeof p.name === 'object' ? p.name.en + ' ' + p.name.ru : '', p.type && p.type.en].join(' ').toLowerCase();
@@ -190,7 +193,7 @@
   const plName = (x) => (x === 'web' ? t('pl_web') : x === 'telegram' ? 'Telegram' : PLAT_N[x] || x);
   function renderFilters() {
     const el = $('#filters'); if (!el) return;
-    const plats = PL_ALL.filter((x) => PROJECTS.some((p) => !p.preview && platsOf(p).indexOf(x) >= 0));
+    const plats = PL_ALL.filter((x) => PROJECTS.some((p) => !p.preview && (cat === 'mods' || !isMod(p)) && platsOf(p).indexOf(x) >= 0));
     const langs = Object.keys(LANG_N).filter((c) => PROJECTS.some((p) => !p.preview && Array.isArray(p.ll) && p.ll.indexOf(c) >= 0));
     const sel = (id, lab, v, opts) => '<label class="fsel"><span class="sr">' + esc(lab) + '</span><select id="' + id + '" aria-label="' + esc(lab) + '">' + opts.map((o) => '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></label>';
     el.innerHTML = sel('fplat', t('f_plat_l'), fPlat, [['', t('f_plat_any')]].concat(plats.map((x) => [x, plName(x)]))) +
@@ -210,7 +213,7 @@
   }
   function renderPromo() {
     const el = $('#promo'); if (!el) return;
-    const list = PROJECTS.filter((p) => p.promo && !p.preview && speaks(p));
+    const list = PROJECTS.filter((p) => p.promo && !p.preview && !isMod(p) && speaks(p));
     el.hidden = !list.length || !!query || cat !== 'all';
     el.innerHTML = list.length ? '<div class="promo-h"><span class="kicker">' + esc(t('promo_t')) + '</span><span class="tag adtag">' + esc(t('promo_ad')) + '</span></div><div class="grid promo-grid">' + list.slice(0, 6).map((p) => tile(p).replace(' reveal', ' in')).join('') + '</div>' : '';
   }
