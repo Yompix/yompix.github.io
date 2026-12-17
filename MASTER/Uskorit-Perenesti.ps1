@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer, [string]$Action = '')
-$KitVersion = '2026-12-16.5'
+$KitVersion = '2026-12-17.1'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -294,12 +294,44 @@ function Get-RealFiles([string]$dir) {
         }
     }
 }
-function Clean-Temp {
-    $cut = (Get-Date).AddDays(-1)
-    foreach ($t in @($env:TEMP, "$env:SystemRoot\Temp")) {
+# Старые (больше суток) временные файлы: список и общий размер. Своя временная папка Tunevo не трогается.
+function Temp-Old {
+    $cut = (Get-Date).AddDays(-1); $list = New-Object System.Collections.Generic.List[IO.FileInfo]
+    foreach ($t in @($env:TEMP, "$env:SystemRoot\Temp") | Select-Object -Unique) {
         if (-not $t -or -not (Test-Path -LiteralPath $t)) { continue }
-        foreach ($p in Get-RealFiles $t) { try { $fi = New-Object IO.FileInfo($p); if ($fi.LastWriteTime -lt $cut) { $fi.Delete() } } catch {} }
+        foreach ($p in Get-RealFiles $t) {
+            if ($p -like '*\fleshka-mastera-*') { continue }
+            try { $fi = New-Object IO.FileInfo($p); if ($fi.LastWriteTime -lt $cut) { $list.Add($fi) } } catch {}
+        }
     }
+    return ,$list
+}
+function Clean-Temp {
+    $list = Temp-Old; $n = $list.Count; $freed = 0L; $i = 0; $busy = 0
+    foreach ($fi in $list) {
+        $i++
+        try { $len = $fi.Length; $fi.Delete(); $freed += $len } catch { $busy++ }   # занятые программой — пропускаю
+        if ($i % 300 -eq 0) { Progress $i $n 'Удаляю временные файлы' }
+    }
+    Progress 1 1 ''
+    Good ("временные файлы: убрал {0:N0} шт., освободил {1:N2} ГБ (занятые {2} шт. пропустил)" -f ($n - $busy), ($freed / 1GB), $busy)
+}
+# Старые обновления Windows через DISM: долго (10-30 минут), поэтому показываю проценты, а не молчу
+function Clean-Updates {
+    $tf = Join-Path $env:TEMP ("mk-dism-{0}.txt" -f (Get-Random))
+    $t0 = Get-Date
+    try {
+        $p = Start-Process -FilePath "$env:SystemRoot\System32\Dism.exe" -ArgumentList '/Online /Cleanup-Image /StartComponentCleanup' -RedirectStandardOutput $tf -WindowStyle Hidden -PassThru
+        while (-not $p.HasExited) {
+            Start-Sleep -Seconds 3
+            $pct = 0; try { $txt = [IO.File]::ReadAllText($tf); $m = [regex]::Matches($txt, '(\d{1,3})[.,]\d%'); if ($m.Count) { $pct = [int]$m[$m.Count - 1].Groups[1].Value } } catch {}
+            $min = [int]((Get-Date) - $t0).TotalMinutes
+            Progress ([math]::Min($pct, 99)) 100 ("Старые обновления Windows, проценты (идёт {0} мин, не выключай ПК)" -f $min)
+        }
+        Progress 1 1 ''
+        if ($p.ExitCode -eq 0) { Good 'старые обновления Windows очищены' } else { Bad "Windows не дала почистить обновления (код $($p.ExitCode)). Ничего не сломано, просто пропускаю." }
+    } catch { Bad "Очистку обновлений запустить не вышло: $($_.Exception.Message)" }
+    finally { Remove-Item -LiteralPath $tf -Force -ErrorAction SilentlyContinue }
 }
 # Диск, на котором сама флешка мастера: его разделы программа никогда не трогает
 $script:stickDisk = -1
@@ -375,16 +407,12 @@ function Speed-Up {
 
     Say '3/8 Временные файлы'
     $temps = @($env:TEMP, "$env:SystemRoot\Temp")
-    $sz = 0; foreach ($t in $temps) { $sz += SizeGB $t }
-    Info "Временных файлов: ~$sz ГБ (старше 1 дня)"
+    $old = Temp-Old; $sz = [math]::Round((($old | Measure-Object Length -Sum).Sum) / 1GB, 2)
+    Info "Временных файлов старше суток: $($old.Count) шт., ~$sz ГБ"
     if (Ask 'Удалить временные файлы?') {
         Clean-Temp
-        Good 'временные файлы почищены (только старше суток, занятые пропущены)'
     }
-    if (Ask 'Очистить старые файлы обновлений Windows (безопасно, через DISM)?') {
-        Dism.exe /Online /Cleanup-Image /StartComponentCleanup
-        Good 'старые компоненты обновлений очищены'
-    }
+    if (Ask 'Очистить старые файлы обновлений Windows (безопасно, 10-30 минут)?') { Clean-Updates }
     if (Ask 'Открыть «Очистку диска» Windows?') {
         Start-Process cleanmgr.exe -ArgumentList "/d $($env:SystemDrive[0])" -Wait
     }
@@ -1097,8 +1125,8 @@ function Check-PC {
     }
     $sv = Get-Volume -DriveLetter $env:SystemDrive[0]
     $freeGB = [math]::Round($sv.SizeRemaining / 1GB, 1); $freePct = [math]::Round($sv.SizeRemaining * 100 / $sv.Size)
-    if ($freeGB -lt 10 -or $freePct -lt 10) { Rep 3 "На $($env:SystemDrive) свободно $freeGB ГБ — мало."; Fix 'clean' 'Почистить мусор и старые обновления' $true; Fix 'move' 'Перенести игры/программы на другой диск (меню «Диски»)' $false }
-    elseif ($freePct -lt 20) { Rep 2 "На $($env:SystemDrive) свободно $freeGB ГБ — лучше освободить."; Fix 'clean' 'Почистить мусор и старые обновления' $true }
+    if ($freeGB -lt 10 -or $freePct -lt 10) { Rep 3 "На $($env:SystemDrive) свободно $freeGB ГБ — мало."; Fix 'clean' 'Почистить временные файлы' $true; Fix 'updclean' 'Почистить старые обновления Windows' $true; Fix 'move' 'Перенести игры/программы на другой диск (меню «Диски»)' $false }
+    elseif ($freePct -lt 20) { Rep 2 "На $($env:SystemDrive) свободно $freeGB ГБ — лучше освободить."; Fix 'clean' 'Почистить временные файлы' $true; Fix 'updclean' 'Почистить старые обновления Windows' $true }
     else { Rep 0 "Свободно на $($env:SystemDrive): $freeGB ГБ" }
 
     Progress 3 15 'Подкачка'
@@ -1226,7 +1254,7 @@ function Check-PC {
 
     # Слабый ПК
     if ($ram -lt 8 -or $sysHDDc) { Fix 'visual' 'Выключить лишние анимации и эффекты (быстрее на слабом ПК)' $true }
-    Fix 'clean' 'Почистить мусор и временные файлы' $true
+    Fix 'clean' 'Почистить временные файлы' $true
 
     # Перезагрузка
     $up = (Get-Date) - $os.LastBootUpTime
@@ -1251,7 +1279,7 @@ function Check-PC {
     if ($env:MK_GUI -eq '1') {
         # окно: список с галочками, всё отмечено — сними, что не надо
         Section 'Что исправлю'
-        for ($i = 0; $i -lt $fixes.Count; $i++) { $f = $fixes[$i]; $note = ''; $on = '1'; if ($f.Id -eq 'sysfiles') { $note = '15-30 минут' }; if ($f.Id -eq 'light') { $note = 'удалённые приложения потом ставятся из Store'; $on = '0' }; MkSend 'FIX' @("$($i + 1)", $f.T, $note, $on) }
+        for ($i = 0; $i -lt $fixes.Count; $i++) { $f = $fixes[$i]; $note = ''; $on = '1'; if ($f.Id -eq 'sysfiles') { $note = '15-30 минут' }; if ($f.Id -eq 'updclean') { $note = '10-30 минут' }; if ($f.Id -eq 'clean') { $note = 'только старше суток' }; if ($f.Id -eq 'light') { $note = 'удалённые приложения потом ставятся из Store'; $on = '0' }; MkSend 'FIX' @("$($i + 1)", $f.T, $note, $on) }
         $ans = Checklist 'Сними галочки с ненужного. Перед изменениями сделаю точку восстановления.'
         if ($ans -eq '0' -or -not $ans) { return }
     } else {
@@ -1277,8 +1305,11 @@ function Check-PC {
         switch ($f.Id) {
             'clean' {
                 Clean-Temp
-                Dism.exe /Online /Cleanup-Image /StartComponentCleanup | Out-Null
-                Good ("готово, свободно на {0}: {1:N1} ГБ" -f $env:SystemDrive, ((Get-Volume -DriveLetter $env:SystemDrive[0]).SizeRemaining / 1GB))
+                Info ("свободно на {0}: {1:N1} ГБ" -f $env:SystemDrive, ((Get-Volume -DriveLetter $env:SystemDrive[0]).SizeRemaining / 1GB))
+            }
+            'updclean' {
+                Clean-Updates
+                Info ("свободно на {0}: {1:N1} ГБ" -f $env:SystemDrive, ((Get-Volume -DriveLetter $env:SystemDrive[0]).SizeRemaining / 1GB))
             }
             'sysfiles' { Dism.exe /Online /Cleanup-Image /RestoreHealth; sfc.exe /scannow; Good 'проверка закончена' }
             'defender' { Update-MpSignature -ErrorAction SilentlyContinue; Start-MpScan -ScanType QuickScan -ErrorAction SilentlyContinue; $th = @(Get-MpThreatDetection -ErrorAction SilentlyContinue); if ($th.Count) { Bad "Найдено угроз: $($th.Count)" } else { Good 'угроз не найдено' } }
