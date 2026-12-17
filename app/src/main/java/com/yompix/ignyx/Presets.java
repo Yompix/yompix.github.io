@@ -181,6 +181,9 @@ public final class Presets {
         list.add(full("d_combo", "всё вместе: точный процессор, Vulkan 1.2, свой звук, 1 ГБ", g, ncpu, WINE92, "FEXCore", "Wrapper-gamenative", dx1g, gdc("fifo", 1024, "auto"))
             .put("fexcorePreset", "COMPATIBILITY").put("wow64Mode", true).put("videoMemorySize", "1024")
             .put("envVars", ENV_MALI + " " + OPENAL));
+        // Встроенный Wine GameNative называет wine-9.2-x86_64, но «Import config» не находит его в списке
+        // и показывает «компоненты недоступны». Без этой строки GameNative просто оставляет текущий Wine.
+        list.get(0).cfg.remove("wineVersion");
         String spoof = dxFull("async-1.10.3", true, 2048, true);
         String mali = gdc("fifo", 2048, "auto");
         list.add(full("d_nv", "игра видит видеокарту NVIDIA, память 2 ГБ", g, ncpu, PROTON11, "FEXCore", "Wrapper-gamenative", spoof, mali)
