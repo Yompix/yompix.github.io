@@ -1724,7 +1724,8 @@ fun PluviaMain(
                 }
             }
 
-            GameFeedbackDialog(
+            // Ignyx Play: game ratings would go to GameNative's database, so the dialog is off.
+            if (app.gamenative.BuildConfig.SHARE_DATA) GameFeedbackDialog(
                 state = gameFeedbackState,
                 onStateChange = { gameFeedbackState = it },
                 onSubmit = { feedbackState ->

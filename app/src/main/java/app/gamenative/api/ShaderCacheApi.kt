@@ -149,6 +149,7 @@ object ShaderCacheApi {
     }
 
     suspend fun beginUpload(key: ShaderCacheKey, meta: UploadMeta): ApiResult<UploadSlot> {
+        if (!app.gamenative.BuildConfig.SHARE_DATA) return ApiResult.HttpError(403, "uploads disabled in Ignyx Play")
         val body = JSONObject()
             .put("game", key.game)
             .put("sha256", meta.sha256)

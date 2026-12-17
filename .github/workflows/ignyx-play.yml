@@ -38,6 +38,15 @@ jobs:
           # secrets plugin wants this file; Ignyx Play has no analytics, paywall or API keys
           : > local.properties
           ./gradlew --no-daemon -Pkotlin.daemon.jvmargs=-Xmx4g :app:assembleModernRelease 2>&1 | tee build.log
+      - name: Check the APK is signed with the same Ignyx Play key
+        run: |
+          APK=$(ls app/build/outputs/apk/modern/release/*.apk | head -1)
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          if [ -z "$SIGNER" ]; then echo "::warning::apksigner not found, signature not checked"; exit 0; fi
+          GOT=$("$SIGNER" verify --print-certs "$APK" | grep -m1 "SHA-256 digest" | awk '{print $NF}')
+          WANT=$(tr -d ' \n' < yompix/ignyx-play-cert-sha256.txt)
+          echo "cert sha256: $GOT"
+          if [ "$GOT" != "$WANT" ]; then echo "::error::APK signed with a different key ($GOT), it would not install over Ignyx Play" | tee -a build.log; exit 1; fi
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

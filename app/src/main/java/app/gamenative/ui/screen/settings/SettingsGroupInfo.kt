@@ -34,7 +34,7 @@ fun SettingsGroupInfo() {
             onDismissRequest = { showLibrariesDialog = false },
         )
 
-        if (!Membership.isMember()) {
+        if (app.gamenative.BuildConfig.SHARE_DATA && !Membership.isMember()) {
             SettingsMenuLink(
                 colors = settingsTileColors(),
                 title = { Text(stringResource(R.string.settings_info_send_tip_title)) },
@@ -44,6 +44,7 @@ fun SettingsGroupInfo() {
             )
         }
 
+        if (app.gamenative.BuildConfig.SHARE_DATA) {
         SettingsSwitch(
             colors = settingsTileColorsAlt(),
             state = askForTip,
@@ -54,11 +55,19 @@ fun SettingsGroupInfo() {
                 PrefManager.tipped = !askForTip
             },
         )
+        }
 
         SettingsMenuLink(
             colors = settingsTileColors(),
             title = { Text(text = stringResource(R.string.settings_info_source_title)) },
             subtitle = { Text(text = stringResource(R.string.settings_info_source_subtitle)) },
+            onClick = { uriHandler.openUri("https://github.com/Yompix/yompix.github.io/tree/ignyx-play") },
+        )
+
+        SettingsMenuLink(
+            colors = settingsTileColors(),
+            title = { Text(text = stringResource(R.string.ignyx_based_on_title)) },
+            subtitle = { Text(text = stringResource(R.string.ignyx_based_on_subtitle)) },
             onClick = { uriHandler.openUri(Constants.Misc.GITHUB_LINK) },
         )
 

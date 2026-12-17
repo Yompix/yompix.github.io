@@ -54,7 +54,9 @@ android {
     }
 
     signingConfigs {
-        // Ignyx Play: test key in the repo (public). Before public release move it to a CI secret.
+        // Ignyx Play test key (public in this branch). Every build uses it, so updates install over
+        // the previous one and keep the Steam login and downloaded games. Before public release:
+        // rotate to a private key with APK Signature Scheme v3 (proof-of-rotation), no reinstall needed.
         create("ignyxplay") {
             storeFile = rootProject.file("yompix/ignyx-play-test.jks")
             storePassword = "ignyxplaytest"
@@ -80,8 +82,8 @@ android {
         buildConfigField("boolean", "XR_BUILD", "false")
         buildConfigField("boolean", "MODERN_XR", "false")
 
-        versionCode = 1
-        versionName = "0.1 (GameNative 1.4.2)"
+        versionCode = 2
+        versionName = "0.2 (GameNative 1.4.2)"
 
         buildConfigField("boolean", "GOLD", "false")
         // Ignyx Play: never send code maps or code pages to GameNative servers on its own.

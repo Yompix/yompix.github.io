@@ -169,7 +169,7 @@ private fun SettingsScreenContent(
                     icon = Icons.Default.AccountCircle,
                     iconTint = PluviaTheme.colors.accentPurple,
                 ) {
-                    SettingsGroupGameNativeAccount()
+                    if (app.gamenative.BuildConfig.SHARE_DATA) SettingsGroupGameNativeAccount()
                 }
 
                 // Game launcher accounts section

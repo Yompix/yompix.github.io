@@ -624,7 +624,7 @@
     <string name="anticheat_runtime_download_failed">Não foi possível baixar do Steam o runtime de Anti-Cheat. Tente novamente.</string>
     <string name="anticheat_incomplete">Os arquivos de Anti-Cheat estão incompletos. Tente novamente.</string>
     <string name="anticheat_warning_title">Este jogo usa Anti-Cheat</string>
-    <string name="anticheat_warning_message">O GameNative pode executar este jogo com os mesmos componentes de Anti-Cheat que o Steam Deck usa. O jogo não oferece suporte oficial a este dispositivo, então sua conta pode ser banida. O GameNative não se responsabiliza por banimentos ou outras medidas contra a sua conta.\n\nVocê também pode jogar sem Anti-Cheat. O jogo online provavelmente não funcionará.</string>
+    <string name="anticheat_warning_message">O Ignyx Play pode executar este jogo com os mesmos componentes de Anti-Cheat que o Steam Deck usa. O jogo não oferece suporte oficial a este dispositivo, então sua conta pode ser banida. O Ignyx Play não se responsabiliza por banimentos ou outras medidas contra a sua conta.\n\nVocê também pode jogar sem Anti-Cheat. O jogo online provavelmente não funcionará.</string>
     <string name="anticheat_warning_accept">Entendo o risco e o aceito</string>
     <string name="anticheat_warning_play_without">Jogar sem Anti-Cheat</string>
     <string name="steam_starting">Iniciando o Steam…</string>
@@ -886,10 +886,10 @@
     <string name="settings_accounts_store_title">Conta %1$s</string>
     <string name="store_preparing">Preparando %1$s…</string>
     <string name="store_launch_failed_title">%1$s não conseguiu iniciar o jogo</string>
-    <string name="store_install_unsupported">Este jogo da %1$s ainda não pode ser instalado no GameNative.</string>
+    <string name="store_install_unsupported">Este jogo da %1$s ainda não pode ser instalado no Ignyx Play.</string>
     <string name="store_install_sizes_failed">Não foi possível ler o tamanho do download. Verifique sua conexão e tente novamente.</string>
     <string name="store_library_signed_out">Entre na %1$s para ver sua biblioteca</string>
-    <string name="store_unavailable">%1$s ainda não está disponível nesta versão do GameNative.</string>
+    <string name="store_unavailable">%1$s ainda não está disponível nesta versão do Ignyx Play.</string>
     <string name="store_sign_in">Entrar</string>
     <string name="store_sign_in_failed">Falha ao entrar na %1$s: %2$s</string>
     <string name="store_sign_in_to">Entrar em %1$s</string>
@@ -1089,7 +1089,7 @@
     <string name="settings_info_source_title">Código-fonte</string>
     <string name="settings_info_source_subtitle">Ver o código-fonte deste projeto</string>
     <string name="settings_info_libraries_title">Bibliotecas utilizadas</string>
-    <string name="settings_info_libraries_subtitle">Veja quais tecnologias tornam o GameNative possível</string>
+    <string name="settings_info_libraries_subtitle">Veja quais tecnologias tornam o Ignyx Play possível</string>
     <string name="settings_info_privacy_title">Política de privacidade</string>
     <string name="settings_info_privacy_subtitle">Abre um link para a política de privacidade do GameNative</string>
     <string name="settings_info_usage_analytics_title">Análise de uso</string>
@@ -1136,10 +1136,10 @@
     <string name="themes_load_more">Carregar mais</string>
     <string name="themes_store_error">Não foi possível carregar a loja de temas: %1$s</string>
     <string name="themes_store_empty">Nenhum tema encontrado</string>
-    <string name="themes_store_compat_note">Feitos para o SteamOS. O GameNative adapta esses temas, então só os verificados foram conferidos para ficar iguais às capturas de tela.</string>
+    <string name="themes_store_compat_note">Feitos para o SteamOS. O Ignyx Play adapta esses temas, então só os verificados foram conferidos para ficar iguais às capturas de tela.</string>
     <string name="themes_compat_verified">Verificado</string>
     <string name="themes_compat_incompatible">Não compatível</string>
-    <string name="themes_compat_incompatible_note">Este tema altera partes do SteamOS que o GameNative não tem.</string>
+    <string name="themes_compat_incompatible_note">Este tema altera partes do SteamOS que o Ignyx Play não tem.</string>
     <string name="themes_compat_unverified">Não verificado</string>
     <string name="themes_compat_unverified_note">Pode ficar diferente da captura de tela.</string>
     <string name="themes_retry">Tentar novamente</string>
@@ -1428,7 +1428,7 @@
 
     <!-- TODO: Revisão manual - Diálogo de bibliotecas -->
     <string name="libraries_title">Bibliotecas utilizadas</string>
-    <string name="libraries_message">Pluvia - github.com/oxters168/Pluvia\nJavaSteam - github.com/Longi94/JavaSteam\nWinlator &amp; Vortek - github.com/brunodev85/winlator\nWinlator Cmod - github.com/coffincolors/winlator\nWrapper - https://github.com/leegao/bionic-vulkan-wrapper &amp; https://github.com/pipetto-crypto/\nUbuntu RootFs - releases.ubuntu.com/focal</string>
+    <string name="libraries_message">GameNative (GPL-3.0) - github.com/utkarshdalal/GameNative\nPluvia - github.com/oxters168/Pluvia\nJavaSteam - github.com/Longi94/JavaSteam\nWinlator &amp; Vortek - github.com/brunodev85/winlator\nWinlator Cmod - github.com/coffincolors/winlator\nWrapper - https://github.com/leegao/bionic-vulkan-wrapper &amp; https://github.com/pipetto-crypto/\nUbuntu RootFs - releases.ubuntu.com/focal</string>
 
     <!-- TODO: Revisão manual - Diálogo de apoiadores -->
     <string name="supporters_art_credits">Créditos de arte</string>
@@ -1754,7 +1754,7 @@
     <string name="custom_game_importing">Importando jogo…</string>
     <string name="custom_game_import_success">Jogo importado</string>
     <string name="custom_game_import_failed">Falha na importação</string>
-    <string name="custom_game_import_dialog_message">Selecione a pasta que contém o jogo. Ele será importado para o armazenamento do GameNative para poder rodar sem nenhuma permissão de armazenamento. Jogos grandes podem levar alguns minutos.</string>
+    <string name="custom_game_import_dialog_message">Selecione a pasta que contém o jogo. Ele será importado para o armazenamento do Ignyx Play para poder rodar sem nenhuma permissão de armazenamento. Jogos grandes podem levar alguns minutos.</string>
     <string name="custom_game_import_remove_original">Remover o original após a importação</string>
     <string name="add_custom_game_dont_show_again">Não mostrar este diálogo novamente</string>
     <string name="base_app_shortcut_created">Atalho criado</string>
@@ -1880,7 +1880,7 @@
     <string name="download_failed_message">Um arquivo necessário não pôde ser baixado. Verifique sua conexão de rede e tente novamente.</string>
     <string name="install_failed_title">Falha na Instalação</string>
     <string name="container_create_failed_title">Não foi possível criar o contêiner do jogo</string>
-    <string name="container_create_failed_message">O GameNative não conseguiu criar a pasta em que este jogo é executado. Isso geralmente significa que o dispositivo está sem espaço de armazenamento.\n\n%1$s</string>
+    <string name="container_create_failed_message">O Ignyx Play não conseguiu criar a pasta em que este jogo é executado. Isso geralmente significa que o dispositivo está sem espaço de armazenamento.\n\n%1$s</string>
     <string name="install_failed_message">Os arquivos do sistema não puderam ser instalados. Tente novamente. Se o problema persistir, tente uma rede diferente ou use uma VPN.</string>
     <string name="settings_interface_swap_face_buttons_title">Trocar botões de ação</string>
     <string name="settings_interface_swap_face_buttons_subtitle">Troca os ícones dos botões A↔B e X↔Y</string>
@@ -1897,7 +1897,7 @@
     <string name="workshop_download_failed">Falha no download</string>
     <string name="option_open_store_page">Abrir página da loja</string>
     <string name="store_page_open_failed_title">Não foi possível abrir a página da loja</string>
-    <string name="store_page_open_failed_message">O GameNative não conseguiu abrir a página da loja deste jogo.</string>
+    <string name="store_page_open_failed_message">O Ignyx Play não conseguiu abrir a página da loja deste jogo.</string>
     <string name="store_page_link_clipboard_label">Link da página da loja</string>
     <string name="store_page_link_copied">Link da página da loja copiado</string>
     <string name="copy_link">Copiar link</string>
@@ -1933,7 +1933,7 @@
     <string name="review_mostly_negative">Majoritariamente negativo</string>
     <string name="review_overwhelmingly_negative">Extremamente negativo</string>
     <string name="settings_interface_show_recommendations_title">Mostrar recomendações de jogos</string>
-    <string name="settings_interface_show_recommendations_subtitle">Mostra recomendações personalizadas. Manter isso ativado ajuda a apoiar o GameNative.</string>
+    <string name="settings_interface_show_recommendations_subtitle">Mostra recomendações personalizadas. Manter isso ativado ajuda a apoiar o Ignyx Play.</string>
     <string name="settings_interface_library_tabs_title">Abas da biblioteca</string>
     <string name="settings_interface_library_tabs_subtitle">Escolha quais abas de lojas aparecem na biblioteca.</string>
     <string name="settings_interface_library_tabs_none">Nenhuma aba de loja</string>
@@ -2157,7 +2157,7 @@
     <string name="lsfg_present_mode">Modo de apresentação</string>
     <string name="lsfg_present_mode_desc">Mailbox é recomendado. FIFO também funciona quando a taxa de quadros de saída (limite de fps × multiplicador) corresponde à taxa de atualização da tela; abaixo dela, FIFO pode parecer trêmulo.</string>
     <string name="lsfg_backend">Backend</string>
-    <string name="lsfg_backend_desc">Legacy executa a camada lsfg-vk dentro do jogo; Nativo executa a geração de quadros no renderizador do GameNative</string>
+    <string name="lsfg_backend_desc">Legacy executa a camada lsfg-vk dentro do jogo; Nativo executa a geração de quadros no renderizador do Ignyx Play</string>
     <string name="lsfg_backend_legacy">Legacy (camada)</string>
     <string name="lsfg_backend_native">Nativo (renderizador)</string>
     <string name="lsfg_not_supported">A geração de quadros requer um contêiner Bionic</string>
@@ -2322,27 +2322,27 @@
     <string name="nexus_oauth_disconnect">Desconectar</string>
     <string name="nexus_oauth_disconnecting">Desconectando do Nexus Mods…</string>
     <string name="nexus_oauth_disconnect_title">Desconectar do Nexus Mods?</string>
-    <string name="nexus_oauth_disconnect_message">O GameNative revogará os tokens do Nexus desta conta neste dispositivo. Os mods instalados e os arquivos locais não serão removidos.</string>
+    <string name="nexus_oauth_disconnect_message">O Ignyx Play revogará os tokens do Nexus desta conta neste dispositivo. Os mods instalados e os arquivos locais não serão removidos.</string>
     <string name="nexus_oauth_disconnected">Conta do Nexus Mods desconectada.</string>
     <string name="nexus_oauth_sign_in_failed">O login no Nexus Mods não foi concluído. Tente conectar novamente.</string>
     <string name="nexus_oauth_disconnect_failed">Não foi possível desconectar a conta do Nexus Mods. Tente novamente.</string>
     <string name="nexus_oauth_browser_failed">Não foi possível abrir o login do Nexus Mods em um navegador.</string>
-    <string name="nexus_oauth_invalid_callback">O GameNative rejeitou uma resposta de login inválida do Nexus Mods.</string>
+    <string name="nexus_oauth_invalid_callback">O Ignyx Play rejeitou uma resposta de login inválida do Nexus Mods.</string>
     <string name="nexus_oauth_sign_in_required">Conecte uma conta do Nexus Mods antes de usar os recursos online do Nexus.</string>
     <string name="nexus_oauth_session_unavailable">A autorização do Nexus está temporariamente indisponível. Tente novamente.</string>
     <string name="nexus_integration_temporarily_unavailable">O suporte ao Nexus Mods foi temporariamente desativado enquanto o GameNative está sendo registrado no Nexus Mods. Os mods já instalados ainda podem ser gerenciados.</string>
-    <string name="nexus_invalid_nxm_callback">Esta autorização do Nexus é inválida, expirou, já foi usada ou não corresponde mais a uma solicitação ativa do GameNative. Inicie o download novamente em Gerenciar mods Nexus.</string>
+    <string name="nexus_invalid_nxm_callback">Esta autorização do Nexus é inválida, expirou, já foi usada ou não corresponde mais a uma solicitação ativa do Ignyx Play. Inicie o download novamente em Gerenciar mods Nexus.</string>
     <string name="nexus_nxm_callback_received">Autorização de download do Nexus recebida. Volte para Gerenciar mods Nexus se o download não for retomado automaticamente.</string>
     <string name="nexus_nxm_no_active_target">Abra Gerenciar mods Nexus para o jogo de destino e toque em Mod Manager Download novamente no Nexus Mods.</string>
-    <string name="nexus_nxm_ambiguous_target">O GameNative não pode escolher com segurança entre várias janelas de mods abertas. Feche a janela adicional e tente Mod Manager Download novamente.</string>
+    <string name="nexus_nxm_ambiguous_target">O Ignyx Play não pode escolher com segurança entre várias janelas de mods abertas. Feche a janela adicional e tente Mod Manager Download novamente.</string>
     <string name="nexus_nxm_file_not_found">O Nexus autorizou um arquivo que não está mais disponível para este mod. Solicite o download novamente.</string>
-    <string name="nexus_authorize_in_browser">O Nexus exige uma confirmação no site para esta conta. No navegador, escolha Download with Manager e depois Slow Download; o GameNative retomará automaticamente.</string>
+    <string name="nexus_authorize_in_browser">O Nexus exige uma confirmação no site para esta conta. No navegador, escolha Download with Manager e depois Slow Download; o Ignyx Play retomará automaticamente.</string>
     <string name="nexus_open_browser_failed">Não foi possível abrir o Nexus Mods em um navegador.</string>
     <string name="nexus_authorization_timed_out">A autorização no site do Nexus expirou. Tente baixar o arquivo novamente e conclua Download with Manager no navegador.</string>
     <string name="nexus_authorization_expired">A autorização de download do site do Nexus expirou. Abra o Nexus Mods e autorize o arquivo novamente.</string>
-    <string name="nexus_authorization_already_pending">O GameNative já está aguardando o Nexus autorizar este arquivo. Conclua a solicitação de download no navegador ou cancele e tente novamente.</string>
-    <string name="nexus_authorized_file_received">O Nexus autorizou este arquivo. Toque nele para iniciar o download no GameNative.</string>
-    <string name="nexus_authorization_wrong_account">A autorização do site do Nexus pertence a uma conta diferente. Entre na mesma conta do Nexus no navegador e no GameNative.</string>
+    <string name="nexus_authorization_already_pending">O Ignyx Play já está aguardando o Nexus autorizar este arquivo. Conclua a solicitação de download no navegador ou cancele e tente novamente.</string>
+    <string name="nexus_authorized_file_received">O Nexus autorizou este arquivo. Toque nele para iniciar o download no Ignyx Play.</string>
+    <string name="nexus_authorization_wrong_account">A autorização do site do Nexus pertence a uma conta diferente. Entre na mesma conta do Nexus no navegador e no Ignyx Play.</string>
     <string name="nexus_waiting_for_nexus">Aguardando autorização no site do Nexus</string>
     <string name="nexus_resume_requires_website_authorization">Este download foi interrompido. Toque em Retomar para autorizar o arquivo novamente no site do Nexus Mods.</string>
     <string name="nexus_waiting_for_website_authorization">Coleção %1$d de %2$d: autorize %3$s no Nexus Mods</string>
@@ -2623,10 +2623,10 @@
     <string name="nexus_no_issues_found">Nenhum problema encontrado</string>
     <string name="nexus_no_issues_description">Conflitos e avisos de plugins aparecerão aqui.</string>
     <string name="nexus_overwrite_existing_title">Substituir arquivos existentes?</string>
-    <string name="nexus_overwrite_existing_message">GameNative fará backup dos arquivos existentes antes de substituí-los.</string>
+    <string name="nexus_overwrite_existing_message">Ignyx Play fará backup dos arquivos existentes antes de substituí-los.</string>
     <string name="nexus_backup_overwrite">Backup e substituição</string>
     <string name="nexus_apply_mod_order_title">Aplicar pedido de mod?</string>
-    <string name="nexus_apply_mod_order_message">GameNative aplicará mods habilitados da prioridade mais baixa para a mais alta e fará backup dos arquivos substituídos.</string>
+    <string name="nexus_apply_mod_order_message">Ignyx Play aplicará mods habilitados da prioridade mais baixa para a mais alta e fará backup dos arquivos substituídos.</string>
     <string name="nexus_backup_apply">Fazer backup e aplicar</string>
     <string name="nexus_freed_size">Liberado %1$s</string>
     <string name="nexus_storage_cleanup_failed">Falha na limpeza do armazenamento</string>
@@ -2889,7 +2889,7 @@
     <string name="local_mod_folder_counts">%1$s, %2$s</string>
     <string name="local_mod_name">Nome do mod</string>
     <string name="local_mod_version_optional">Versão (opcional)</string>
-    <string name="local_mod_snapshot_notice">O GameNative copia uma imagem privada e a trata como conteúdo não confiável. Executáveis e scripts de instalação nunca são executados durante a importação.</string>
+    <string name="local_mod_snapshot_notice">O Ignyx Play copia uma imagem privada e a trata como conteúdo não confiável. Executáveis e scripts de instalação nunca são executados durante a importação.</string>
     <string name="local_mod_import">Importar mod</string>
     <string name="local_mod_archive_source">Arquivo local</string>
     <string name="local_mod_files_source">Arquivos locais</string>
@@ -2899,8 +2899,8 @@
     <string name="local_mod_imported">Mod local importado</string>
     <string name="local_mod_duplicate">Este conteúdo já é gerenciado como %1$s. O mod existente foi aberto.</string>
     <string name="local_mod_name_required">Digite um nome para este mod.</string>
-    <string name="local_mod_unreadable">O GameNative não conseguiu ler o conteúdo selecionado.</string>
-    <string name="local_mod_unreadable_file">O GameNative não conseguiu ler %1$s.</string>
+    <string name="local_mod_unreadable">O Ignyx Play não conseguiu ler o conteúdo selecionado.</string>
+    <string name="local_mod_unreadable_file">O Ignyx Play não conseguiu ler %1$s.</string>
     <string name="local_mod_empty">O arquivo selecionado está vazio.</string>
     <string name="local_mod_empty_folder">A pasta selecionada não contém arquivos.</string>
     <string name="local_mod_invalid_archive">Não foi possível ler o arquivo compactado selecionado com segurança. Ele pode estar corrompido, criptografado, dividido em várias partes, não ser compatível ou conter caminhos não seguros.</string>
@@ -2926,7 +2926,7 @@
     <string name="local_mod_import_status_copying">Copiando</string>
     <string name="local_mod_copied_progress">Copiados %1$s de %2$s</string>
     <string name="nexus_invalid_source_metadata">Este mod gerenciado tem informações de origem incompletas e não pode ser tentado novamente.</string>
-    <string name="nexus_archive_memory_error">O arquivo compactado precisa de mais memória do que o Android permite. Tente novamente após atualizar o GameNative ou escolha um arquivo menor.</string>
+    <string name="nexus_archive_memory_error">O arquivo compactado precisa de mais memória do que o Android permite. Tente novamente após atualizar o Ignyx Play ou escolha um arquivo menor.</string>
     <!-- Bionic FG (AI) Frame Generation -->
     <string name="steam_invite_tab_title">Convidar</string>
     <string name="steam_invite_header">%1$d amigos</string>
@@ -3430,7 +3430,7 @@
     <string name="save_sync_incompatible">Formato de save na nuvem não suportado por este dispositivo — sincronização pausada. Os saves do Android permanecem locais.</string>
     <string name="save_sync_unsupported_game">Este jogo não oferece suporte ao Steam Cloud</string>
     <string name="html5_opfs_unsupported_falling_back_to_wine">este jogo precisa do Chromium 109+ para saves HTML5 — iniciando via Wine</string>
-    <string name="html5_angle_override_suggested">Este jogo precisa da substituição ANGLE do Android para renderizar. Via adb: settings put global angle_gl_driver_all_angle 1, depois reinicie o GameNative</string>
+    <string name="html5_angle_override_suggested">Este jogo precisa da substituição ANGLE do Android para renderizar. Via adb: settings put global angle_gl_driver_all_angle 1, depois reinicie o Ignyx Play</string>
     <string name="html5_diagnostic_log_full">Log de diagnóstico rotacionado — rastreamento antigo arquivado.</string>
     <string name="html5_diagnostic_write_error">Falha ao gravar o log de diagnóstico.</string>
     <string name="html5_electron_missing_product_name">Perfil HTML5: título Electron sem productName/name em package.json</string>

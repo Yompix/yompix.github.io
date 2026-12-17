@@ -103,7 +103,7 @@ object BootAdRepository {
      * previous boot. Each campaign's showRate is applied after the pick, so a
      * campaign can keep some boots ad-free without handing them to a competitor.
      */
-    fun getActiveAd(): BootAdItem? = eligibleSponsor()?.takeIf { passesShowRate(it) }
+    fun getActiveAd(): BootAdItem? = if (!app.gamenative.BuildConfig.SHARE_DATA) null else eligibleSponsor()?.takeIf { passesShowRate(it) }
 
     /**
      * The card for this boot: the sponsor if one is eligible (or nothing when it loses its
@@ -111,6 +111,7 @@ object BootAdRepository {
      * opt-in recommendation card.
      */
     fun pickBootCard(): BootAdItem? {
+        if (!app.gamenative.BuildConfig.SHARE_DATA) return null
         val sponsor = eligibleSponsor()
         if (sponsor != null) return sponsor.takeIf { passesShowRate(it) }
         return recommendationCard()

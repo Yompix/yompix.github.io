@@ -28,6 +28,8 @@ object UpdateChecker {
         .build()
 
     suspend fun checkForUpdate(context: Context): UpdateInfo? = withContext(Dispatchers.IO) {
+        // Ignyx Play: GameNative's updater would offer GameNative's own APK. Off.
+        if (!app.gamenative.BuildConfig.SHARE_DATA) return@withContext null
         try {
             // An XR build says so, and the server answers with the XR APK of the release.
             val xr = if (BuildConfig.XR_BUILD) "&xr=true" else ""
