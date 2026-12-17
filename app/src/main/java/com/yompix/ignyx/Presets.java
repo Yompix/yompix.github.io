@@ -99,6 +99,12 @@ public final class Presets {
         list.add(base(new Variant("wined3d_low", "WineD3D, малый экран", true), "1024x768", exe)
             .put("dxwrapper", "wined3d").put("dxwrapperConfig", dx("async-1.10.3", true))
             .put("videoMemorySize", "1024"));
+        list.add(base(new Variant("dxvk_alsa", "DXVK, другой звук", true), hd, exe)
+            .put("dxwrapper", "dxvk").put("dxwrapperConfig", dx("async-1.10.3", false))
+            .put("audioDriver", "alsa"));
+        list.add(base(new Variant("dxvk_4core", "DXVK, 4 ядра", true), hd, exe)
+            .put("dxwrapper", "dxvk").put("dxwrapperConfig", dx("async-1.10.3", false))
+            .put("audioDriver", "alsa").put("cpuList", "4,5,6,7").put("cpuListWoW64", "4,5,6,7"));
         list.add(base(new Variant("realsteam", "через настоящий Steam", true), hd, exe)
             .put("dxwrapper", "wined3d").put("dxwrapperConfig", dx("async-1.10.3", true))
             .put("launchRealSteam", true));

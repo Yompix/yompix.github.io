@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); render(); }
 
     // ---------------- состояние ----------------
-    static final long MIN_JUDGE_MS = 20_000;      // вернулись раньше — игра ещё и не стартовала
+    static final long MIN_JUDGE_MS = 3_000;       // защита от мгновенного возврата; быстрый вылет тоже вылет
     static final long PLAYED_MS = 4 * 60_000;     // дольше 4 минут вне Ignyx — значит, игра шла
 
     private int gameId() { return prefs.getInt("game", Presets.KNOWN[0].appId); }
@@ -124,12 +124,15 @@ public class MainActivity extends Activity {
             status = "Рабочий способ найден ✓\nДальше всегда запускаю так.";
             if ("ok".equals(result)) { fix = "Нет, игра вылетела"; fixAct = () -> markCrash(id, total); }
         } else if (exhausted) {
-            status = "Перепробовал все " + total + " способов. Похоже, эта игра пока не идёт на этом телефоне.";
+            status = "Перепробовал все " + total + " способов, игра всё равно вылетает.\n\n"
+                + "Последний шаг, чтобы узнать причину: в GameNative → Настройки → включите «Логи отладки Wine», "
+                + "нажмите здесь «ЗАНОВО» и запустите игру ещё раз. Потом в Настройках GameNative «Просмотреть журнал отладки игры» "
+                + "и пришлите снимок экрана мне в чат.";
         } else if ("crash".equals(result)) {
-            status = "Прошлый раз вылетела. Нажмите ещё раз, попробую другой способ (" + (idx + 1) + " из " + total + ").";
+            status = "Вылетела — это нормально, жмите ещё раз.\nСледующий способ: " + (idx + 1) + " из " + total + ". Пробуйте, пока не перепробуете все.";
             fix = "Нет, игра работала"; fixAct = () -> markOk(id);
         } else {
-            status = "Нажмите. Если игра вылетит, вернитесь сюда и нажмите ещё раз: каждый раз пробую другой способ.";
+            status = "Нажмите. Если игра вылетит, вернитесь сюда и нажмите ещё раз: каждый раз пробую другой способ, всего " + total + ".";
         }
         TextView st = tv(status, 15, ok >= 0 && launched < 0 ? GREEN : TEXT, false);
         st.setGravity(Gravity.CENTER);
