@@ -1,0 +1,27 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.yompix.ignyx'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.yompix.ignyx'
+        minSdk 26          // GameNative работает на Android 8 и новее
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+    // Постоянный ключ: новые версии ставятся поверх старых
+    signingConfigs {
+        fixed {
+            storeFile file('../keystore/ignyx.jks')
+            storePassword 'yompixignyx'
+            keyAlias 'ignyx'
+            keyPassword 'yompixignyx'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.fixed }
+        release { minifyEnabled false; signingConfig signingConfigs.fixed }
+    }
+    lint { checkOnly 'NewApi', 'InlinedApi'; abortOnError true; checkReleaseBuilds false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
