@@ -14,3 +14,8 @@ Changes by yompix (t.me/yompixgames), first round, Dec 2026:
   (fallback dpaste.com); the short code is copied for the user to paste into the chat.
 
 The signing key in yompix/ is a public test key for test builds only. Every build must use the same key (CI checks the certificate SHA-256 in yompix/ignyx-play-cert-sha256.txt), so updates install over the previous build and keep user data. Before a public release the key is rotated to a private one with APK Signature Scheme v3, which keeps updates installing over.
+
+## 0.3
+- BioShock (Steam 7670) gets its own touch layout "BioShock (Ignyx Play)" on first launch,
+  unless a layout was already picked for it. Tap «БОЙ»: left half walks, right half looks.
+  Menu: arrows + «Ввод». Change it any time in the in-game menu → controls.

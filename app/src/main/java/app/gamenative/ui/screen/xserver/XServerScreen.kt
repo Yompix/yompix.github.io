@@ -2801,6 +2801,23 @@ fun XServerScreen(
             touchpadHost.addView(PluviaApp.touchpadView)
 
             PluviaApp.inputControlsManager = InputControlsManager(context)
+            // Ignyx Play: BioShock (Steam 7670) has no gamepad support, so give it the
+            // touch layout once, unless the user already picked a profile for this game.
+            runCatching {
+                if (ContainerUtils.extractGameSourceFromContainerId(appId) == GameSource.STEAM &&
+                    gameId == 7670 &&
+                    container.getExtra("ignyxAutoProfile", "").isEmpty()
+                ) {
+                    val chosen = container.getExtra("profileId", "")
+                    if (chosen.isEmpty() || chosen == "0") {
+                        PluviaApp.inputControlsManager?.getProfiles(false)
+                            ?.firstOrNull { it.name == "BioShock (Ignyx Play)" }
+                            ?.let { container.putExtra("profileId", it.id.toString()) }
+                    }
+                    container.putExtra("ignyxAutoProfile", "1")
+                    container.saveData()
+                }
+            }.onFailure { Timber.w(it, "Ignyx Play: BioShock profile not applied") }
             RadialMenuCoordinator.install(
                 context = context,
                 host = mainRoot,
