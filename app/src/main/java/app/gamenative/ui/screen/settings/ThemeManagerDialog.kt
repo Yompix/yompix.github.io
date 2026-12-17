@@ -147,7 +147,7 @@ import kotlinx.coroutines.withContext
 
 private enum class ThemeTab { INSTALLED, COMMUNITY, STEAM_DECK, SOUNDS }
 
-private const val STARTER_THEME_FILE_NAME = "gamenative-starter-theme.zip"
+private const val STARTER_THEME_FILE_NAME = "ignyx-starter-theme.zip"
 
 private val COLOR_FIELDS = setOf(
     "background", "surface", "surfaceVariant", "primary", "onPrimary",
@@ -462,8 +462,10 @@ fun ThemeManagerDialog(
                     }
                 }
 
-                TabRow(selectedTabIndex = tab.ordinal, modifier = Modifier.fillMaxWidth()) {
-                    ThemeTab.entries.forEach { entry ->
+                // Ignyx Play: the community tab talks to GameNative's servers, so it is hidden
+                val visibleTabs = ThemeTab.entries.filter { it != ThemeTab.COMMUNITY || app.gamenative.BuildConfig.SHARE_DATA }
+                TabRow(selectedTabIndex = visibleTabs.indexOf(tab).coerceAtLeast(0), modifier = Modifier.fillMaxWidth()) {
+                    visibleTabs.forEach { entry ->
                         Tab(
                             selected = entry == tab,
                             onClick = { tab = entry },

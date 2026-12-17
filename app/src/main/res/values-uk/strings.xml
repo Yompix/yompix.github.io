@@ -1613,7 +1613,7 @@
 
     <!-- Libraries Dialog -->
     <string name="libraries_title">Використані бібліотеки</string>
-    <string name="libraries_message">GameNative (GPL-3.0) - github.com/utkarshdalal/GameNative\nPluvia - github.com/oxters168/Pluvia\nJavaSteam - github.com/Longi94/JavaSteam\nWinlator та Vortek - github.com/brunodev85/winlator\nWinlator Cmod - github.com/coffincolors/winlator\nWrapper - https://github.com/leegao/bionic-vulkan-wrapper та https://github.com/pipetto-crypto/\nUbuntu RootFs - releases.ubuntu.com/focal</string>
+    <string name="libraries_message">GameNative (GPL-3.0) - github.com/utkarshdalal/GameNative\nPress Start 2P font (SIL OFL 1.1) - CodeMan38\nPluvia - github.com/oxters168/Pluvia\nJavaSteam - github.com/Longi94/JavaSteam\nWinlator та Vortek - github.com/brunodev85/winlator\nWinlator Cmod - github.com/coffincolors/winlator\nWrapper - https://github.com/leegao/bionic-vulkan-wrapper та https://github.com/pipetto-crypto/\nUbuntu RootFs - releases.ubuntu.com/focal</string>
 
     <!-- Supporters Dialog -->
     <string name="supporters_art_credits">Автори ілюстрацій</string>
@@ -1699,7 +1699,7 @@
     <string name="community_config_gpu">GPU</string>
     <string name="community_config_android">Android</string>
     <string name="community_config_soc">SoC</string>
-    <string name="community_config_app_version">Версія GameNative</string>
+    <string name="community_config_app_version">Версія застосунку</string>
     <string name="community_config_submitted">Надіслано</string>
     <string name="community_config_session_length">Тривалість сеансу</string>
     <string name="community_config_game_store">Магазин гри</string>

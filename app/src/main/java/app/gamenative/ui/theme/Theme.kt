@@ -238,7 +238,7 @@ private val LocalThemeSpec = staticCompositionLocalOf { ThemeSpec.EMPTY }
  */
 private val DarkColorScheme = darkColorScheme(
     primary = PluviaPrimary,
-    onPrimary = PluviaForeground,
+    onPrimary = PluviaBackground,
     primaryContainer = PluviaPrimary.copy(alpha = 0.2f),
     onPrimaryContainer = PluviaForeground,
 
@@ -248,7 +248,7 @@ private val DarkColorScheme = darkColorScheme(
     onSecondaryContainer = PluviaForeground,
 
     tertiary = PluviaCyan,
-    onTertiary = PluviaForeground,
+    onTertiary = PluviaBackground,
     tertiaryContainer = PluviaCyan.copy(alpha = 0.2f),
     onTertiaryContainer = PluviaForeground,
 

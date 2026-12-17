@@ -19,3 +19,10 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - BioShock (Steam 7670) gets its own touch layout "BioShock (Ignyx Play)" on first launch,
   unless a layout was already picked for it. Tap «БОЙ»: left half walks, right half looks.
   Menu: arrows + «Ввод». Change it any time in the in-game menu → controls.
+
+## 0.4
+- Own look in yompix style: dark #050505 background, #FF3B5C / #FFB41F / #FFD23F accents,
+  pixel font Press Start 2P (SIL OFL 1.1, yompix/fonts/OFL-PressStart2P.txt) for big titles,
+  system font for body text. GameNative's Bricolage Grotesque font removed.
+- Loading screen: pixel flame + IGNYX PLAY; tip pointing to gamenative.app removed.
+- Theme community tab (GameNative servers) hidden.

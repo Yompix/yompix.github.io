@@ -157,7 +157,7 @@
     <string name="community_config_gpu">GPU</string>
     <string name="community_config_android">Android</string>
     <string name="community_config_soc">SoC</string>
-    <string name="community_config_app_version">Версия GameNative</string>
+    <string name="community_config_app_version">Версия приложения</string>
     <string name="community_config_submitted">Отправлено</string>
     <string name="community_config_session_length">Длительность сеанса</string>
     <string name="community_config_game_store">Магазин игры</string>
@@ -749,7 +749,7 @@
     <string name="left_stick_left">Левый джойстик влево</string>
     <string name="left_stick_right">Левый джойстик вправо</string>
     <string name="left_stick_up">Левый джойстик вверх</string>
-    <string name="libraries_message">GameNative (GPL-3.0) - github.com/utkarshdalal/GameNative\nPluvia - github.com/oxters168/Pluvia
+    <string name="libraries_message">GameNative (GPL-3.0) - github.com/utkarshdalal/GameNative\nPress Start 2P font (SIL OFL 1.1) - CodeMan38\nPluvia - github.com/oxters168/Pluvia
 JavaSteam - github.com/Longi94/JavaSteam
 Winlator &amp; Vortek - github.com/brunodev85/winlator
 Winlator Cmod - github.com/coffincolors/winlator

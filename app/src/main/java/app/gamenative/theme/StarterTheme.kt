@@ -3,15 +3,15 @@ package app.gamenative.theme
 /** The example theme [ThemeManager.exportStarterTheme] writes; it doubles as the `--gn-*` authoring reference. */
 object StarterTheme {
 
-    const val FOLDER = "GameNative Starter"
+    const val FOLDER = "Ignyx Starter"
     const val IMAGE = "background.png"
 
     val themeJson: String = """
 {
-  "name": "GameNative Starter",
+  "name": "Ignyx Starter",
   "author": "You",
   "version": "v1.0",
-  "description": "Example theme for GameNative. Edit theme.css, zip the folder and import it.",
+  "description": "Example theme for Ignyx Play. Edit theme.css, zip the folder and import it.",
   "manifest_version": 9,
   "target": "System-Wide",
   "inject": {

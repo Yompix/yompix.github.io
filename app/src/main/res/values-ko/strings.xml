@@ -1599,7 +1599,7 @@
 
     <!-- Libraries Dialog -->
     <string name="libraries_title">사용된 라이브러리</string>
-    <string name="libraries_message">GameNative (GPL-3.0) - github.com/utkarshdalal/GameNative\nPluvia - github.com/oxters168/Pluvia\nJavaSteam - github.com/Longi94/JavaSteam\nWinlator &amp; Vortek - github.com/brunodev85/winlator\nWinlator Cmod - github.com/coffincolors/winlator\nWrapper - https://github.com/leegao/bionic-vulkan-wrapper &amp; https://github.com/pipetto-crypto/\nUbuntu RootFs - releases.ubuntu.com/focal</string>
+    <string name="libraries_message">GameNative (GPL-3.0) - github.com/utkarshdalal/GameNative\nPress Start 2P font (SIL OFL 1.1) - CodeMan38\nPluvia - github.com/oxters168/Pluvia\nJavaSteam - github.com/Longi94/JavaSteam\nWinlator &amp; Vortek - github.com/brunodev85/winlator\nWinlator Cmod - github.com/coffincolors/winlator\nWrapper - https://github.com/leegao/bionic-vulkan-wrapper &amp; https://github.com/pipetto-crypto/\nUbuntu RootFs - releases.ubuntu.com/focal</string>
 
     <!-- Supporters Dialog -->
     <string name="supporters_art_credits">아트 크레딧</string>
@@ -1682,7 +1682,7 @@
     <string name="community_config_gpu">GPU</string>
     <string name="community_config_android">Android</string>
     <string name="community_config_soc">SoC</string>
-    <string name="community_config_app_version">GameNative 버전</string>
+    <string name="community_config_app_version">App version</string>
     <string name="community_config_submitted">제출일</string>
     <string name="community_config_session_length">세션 시간</string>
     <string name="community_config_game_store">게임 스토어</string>

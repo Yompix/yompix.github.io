@@ -1724,7 +1724,7 @@
     <string name="container_config_executable_path_custom">Özel yol…</string>
     <string name="container_config_executable_path_custom_placeholder">ör. C:\\Games\\game.exe</string>
     <string name="libraries_title">Kullanılan kütüphaneler</string>
-    <string name="libraries_message">GameNative (GPL-3.0) - github.com/utkarshdalal/GameNative\nPluvia - github.com/oxters168/Pluvia\nJavaSteam - github.com/Longi94/JavaSteam\nWinlator ve Vortek - github.com/brunodev85/winlator\nWinlator Cmod - github.com/coffincolors/winlator\nWrapper - https://github.com/leegao/bionic-vulkan-wrapper ve https://github.com/pipetto-crypto/\nUbuntu RootFs - releases.ubuntu.com/focal\nOyun motoru algılama kuralları - SteamDB, github.com/SteamDatabase/FileDetectionRuleSets (MIT)</string>
+    <string name="libraries_message">GameNative (GPL-3.0) - github.com/utkarshdalal/GameNative\nPress Start 2P font (SIL OFL 1.1) - CodeMan38\nPluvia - github.com/oxters168/Pluvia\nJavaSteam - github.com/Longi94/JavaSteam\nWinlator ve Vortek - github.com/brunodev85/winlator\nWinlator Cmod - github.com/coffincolors/winlator\nWrapper - https://github.com/leegao/bionic-vulkan-wrapper ve https://github.com/pipetto-crypto/\nUbuntu RootFs - releases.ubuntu.com/focal\nOyun motoru algılama kuralları - SteamDB, github.com/SteamDatabase/FileDetectionRuleSets (MIT)</string>
     <string name="supporters_art_credits">Sanat katkıları</string>
     <string name="supporters_app_icon">Uygulama simgesi: Hachi</string>
     <string name="supporters_alt_icon">Alternatif uygulama simgesi: rhapsody_mdr</string>
@@ -1802,7 +1802,7 @@
     <string name="community_config_gpu">GPU</string>
     <string name="community_config_android">Android</string>
     <string name="community_config_soc">SoC</string>
-    <string name="community_config_app_version">GameNative sürümü</string>
+    <string name="community_config_app_version">App version</string>
     <string name="community_config_submitted">Gönderildi</string>
     <string name="community_config_session_length">Oturum süresi</string>
     <string name="community_config_game_store">Oyun mağazası</string>

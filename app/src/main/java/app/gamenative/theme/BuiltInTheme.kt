@@ -366,7 +366,7 @@ object BuiltInTheme {
         val json = JsonObject(
             linkedMapOf<String, JsonElement>(
                 "name" to str(NAME),
-                "author" to str("GameNative"),
+                "author" to str("Ignyx Play"),
                 "version" to str(VERSION),
                 "description" to str("Pick your own colors and layout."),
                 "manifest_version" to JsonPrimitive(DeckyThemeManifest.LOADER_VERSION),

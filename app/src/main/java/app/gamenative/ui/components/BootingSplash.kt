@@ -135,7 +135,6 @@ fun BootingSplash(
             context.getString(R.string.game_launch_tip_7),
             context.getString(R.string.game_launch_tip_8),
             context.getString(R.string.game_launch_tip_9, context.getString(R.string.option_open_container)),
-            context.getString(R.string.game_launch_tip_10),
             context.getString(R.string.game_launch_tip_11),
             context.getString(R.string.game_launch_tip_12),
             context.getString(R.string.game_launch_tip_13),
@@ -379,6 +378,14 @@ fun BootingSplash(
             ) {
                 Spacer(modifier = Modifier.weight(0.4f))
 
+                // Ignyx Play pixel flame
+                androidx.compose.foundation.Image(
+                    painter = painterResource(R.drawable.ic_logo_color),
+                    contentDescription = null,
+                    modifier = Modifier.size(72.dp).scale(logoScale),
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+
                 // Logo with glow effect
                 Box(
                     contentAlignment = Alignment.Center,
@@ -386,11 +393,11 @@ fun BootingSplash(
                 ) {
                     // Glow layer (blurred behind)
                     Text(
-                        text = "Ignyx Play",
+                        text = "IGNYX PLAY",
                         style = MaterialTheme.typography.displaySmall.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 36.sp,
-                            letterSpacing = 2.sp,
+                            fontSize = 22.sp,
+                            letterSpacing = 1.sp,
                         ),
                         color = PluviaTheme.colors.accentCyan.copy(alpha = glowAlpha * 0.6f),
                         modifier = Modifier
@@ -401,11 +408,11 @@ fun BootingSplash(
 
                     // Main logo text
                     Text(
-                        text = "Ignyx Play",
+                        text = "IGNYX PLAY",
                         style = MaterialTheme.typography.displaySmall.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 36.sp,
-                            letterSpacing = 2.sp,
+                            fontSize = 22.sp,
+                            letterSpacing = 1.sp,
                             shadow = Shadow(
                                 color = PluviaTheme.colors.accentCyan.copy(alpha = 0.5f),
                                 offset = Offset(0f, 0f),
