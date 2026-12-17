@@ -26,7 +26,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk Ignyx.apk
-          gh release delete ignyx --yes --cleanup-tag || true
+          NOTES="Сборка ${GITHUB_SHA::7}. Android 8 и новее. Нужен GameNative из Play Маркета. yompix · t.me/yompixgames"
+          if gh release view ignyx >/dev/null 2>&1; then
+            # Заменяем файл в той же записи: ссылка на скачивание остаётся прежней.
+            gh release upload ignyx Ignyx.apk --clobber
+            gh release edit ignyx --notes "$NOTES" || true
+            exit 0
+          fi
           gh release create ignyx Ignyx.apk --target "$GITHUB_SHA" --title "Ignyx — запуск ПК-игр в GameNative одной кнопкой" --notes "Сборка ${GITHUB_SHA::7}. Android 8 и новее. Нужен GameNative из Play Маркета. yompix · t.me/yompixgames"
       - name: Save log on failure
         if: failure()
