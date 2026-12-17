@@ -117,6 +117,88 @@ public final class Presets {
         return v;
     }
 
+    // ---------- этап 2: глубокие настройки через «Import config» GameNative ----------
+    // Это постоянные настройки игры в GameNative (как если менять их руками в «Редактировать контейнер»).
+    // GameNative сам проверяет файл и сам докачивает недостающее (Proton, DXVK).
+    // Каждый файл полный, поэтому не зависит от того, что осталось от прошлых попыток.
+
+    static final String PROTON11 = "proton-11.0-3-arm64ec-2", PROTON9 = "proton-9.0-arm64ec", PROTON9X64 = "proton-9.0-x86_64";
+    static final String WINCOMP = "direct3d=1,directsound=1,directinput8=0,directinput=0,directmusic=0,directshow=0,directplay=0,vcrun2010=1,wmdecoder=1,opengl=0";
+    // Видеокарта, которую видит игра. Старые игры не знают телефонных Mali и могут падать на проверке.
+    static final String NV = "06c0:10de:NVIDIA GeForce GTX 480";
+
+    static String dxFull(String version, boolean async, int memMb, boolean spoof) {
+        return "version=" + version + ",framerate=0,maxDeviceMemory=" + memMb + ",async=" + (async ? 1 : 0) + ",asyncCache=0"
+            + ",vkd3dVersion=2.14.1,vkd3dLevel=12_1,ddrawrapper=none,csmt=3"
+            + ",gpuName=NVIDIA GeForce GTX 480,videoMemorySize=2048,strict_shader_math=1"
+            + ",OffscreenRenderingMode=fbo,renderer=gl" + (spoof ? ",customDevice=" + NV : "");
+    }
+
+    static String gdc(String present, int memMb, String bcn) {
+        return "vulkanVersion=1.3,version=System,blacklistedExtensions=,maxDeviceMemory=" + memMb + ",presentMode=" + present
+            + ",syncFrame=0,disablePresentWait=0,resourceType=auto,bcnEmulation=" + bcn
+            + ",bcnEmulationType=compute,bcnEmulationCache=1,gpuName=Device";
+    }
+
+    static String cpus(int n, boolean wow) {
+        StringBuilder b = new StringBuilder();
+        for (int i = wow ? n / 2 : 0; i < n; i++) { if (b.length() > 0) b.append(','); b.append(i); }
+        return b.toString();
+    }
+
+    private static Variant full(String id, String title, Game g, int ncpu, String wine, String emu, String driver, String dxcfg, String gcfg) {
+        Variant v = new Variant(id, title, true)
+            .put("containerVariant", "bionic").put("wineVersion", wine).put("emulator", emu)
+            .put("dxwrapper", "dxvk").put("dxwrapperConfig", dxcfg)
+            .put("graphicsDriver", driver).put("graphicsDriverConfig", gcfg)
+            .put("audioDriver", "pulseaudio").put("launchRealSteam", false).put("startupSelection", 1)
+            .put("videoMemorySize", "2048").put("wincomponents", WINCOMP)
+            .put("cpuList", cpus(ncpu, false)).put("cpuListWoW64", cpus(ncpu, true));
+        if (g != null && !g.args.isEmpty()) v.put("execArgs", g.args);
+        if (g != null && g.directExe != null) v.put("executablePath", g.directExe);
+        return v;
+    }
+
+    /** Глубокие способы для телефонов с Mali. От самого вероятного к самому тяжёлому. */
+    public static List<Variant> deep(Game g, int ncpu) {
+        List<Variant> list = new ArrayList<>();
+        String spoof = dxFull("async-1.10.3", true, 2048, true);
+        String mali = gdc("fifo", 2048, "auto");
+        list.add(full("d_nv", "игра видит видеокарту NVIDIA, память 2 ГБ", g, ncpu, PROTON11, "FEXCore", "Wrapper-gamenative", spoof, mali)
+            .put("fexcorePreset", "INTERMEDIATE"));
+        list.add(full("d_fexsafe", "то же + точный режим процессора", g, ncpu, PROTON11, "FEXCore", "Wrapper-gamenative", spoof, mali)
+            .put("fexcorePreset", "STABILITY"));
+        list.add(full("d_box64", "другой переводчик процессора (Box64)", g, ncpu, PROTON11, "Box64", "Wrapper-gamenative", spoof, mali)
+            .put("box64Version", "0.4.2").put("box64Preset", "STABILITY"));
+        list.add(full("d_p9", "старый Proton 9", g, ncpu, PROTON9, "FEXCore", "Wrapper-gamenative", spoof, mali)
+            .put("fexcorePreset", "STABILITY"));
+        list.add(full("d_x64", "Proton 9 x86-64, всё через Box64", g, ncpu, PROTON9X64, "Box64", "Wrapper-gamenative", spoof, mali)
+            .put("box64Version", "0.4.2").put("box64Preset", "STABILITY"));
+        list.add(full("d_x64w", "то же + другой видеодрайвер", g, ncpu, PROTON9X64, "Box64", "Wrapper", spoof, gdc("fifo", 2048, "full"))
+            .put("box64Version", "0.4.2").put("box64Preset", "STABILITY"));
+        return list;
+    }
+
+    /** Как было у GameNative на Mali по умолчанию. */
+    public static Variant restore(Game g, int ncpu) {
+        return full("restore", "как было", g, ncpu, PROTON11, "FEXCore", "Wrapper-gamenative",
+                dxFull("async-1.10.3", true, 0, false), gdc("mailbox", 0, "auto"))
+            .put("fexcorePreset", "INTERMEDIATE").put("box64Version", "0.4.2").put("box64Preset", "PERFORMANCE");
+    }
+
+    /** Файл для «Import config»: тот же JSON, но по строкам, чтобы его можно было прочитать глазами. */
+    public static String fileJson(Variant v) {
+        StringBuilder b = new StringBuilder("{\n");
+        int i = 0;
+        for (Map.Entry<String, Object> e : v.cfg.entrySet()) {
+            b.append("  ").append(q(e.getKey())).append(": ");
+            Object x = e.getValue();
+            if (x instanceof Boolean || x instanceof Integer) b.append(x); else b.append(q(String.valueOf(x)));
+            b.append(++i < v.cfg.size() ? ",\n" : "\n");
+        }
+        return b.append("}\n").toString();
+    }
+
     // ---------- простой JSON без библиотек ----------
     static String toJson(Map<String, Object> m) {
         StringBuilder b = new StringBuilder("{");

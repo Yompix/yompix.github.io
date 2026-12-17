@@ -3,13 +3,17 @@ package com.yompix.ignyx;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -21,6 +25,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
@@ -111,6 +117,7 @@ public class MainActivity extends Activity {
         root.addView(gameLine);
 
         boolean exhausted = ok < 0 && idx >= total && launched < 0;
+        if (exhausted) { renderDeep(g); return; }
         root.addView(hugeBtn(exhausted ? "ЗАНОВО" : "ИГРАТЬ", v -> {
             if (exhausted) restart(g);
             else launch(g, ok >= 0 ? ok : idx);
@@ -161,6 +168,186 @@ public class MainActivity extends Activity {
 
     private void markOk(int id) {
         prefs.edit().putInt("ok_" + id, gi("lastIdx", id, 0)).putString("result_" + id, "ok").apply();
+    }
+
+
+    // ---------------- этап 2: глубокая настройка ----------------
+    private int ncpu() { return Math.max(1, Runtime.getRuntime().availableProcessors()); }
+
+    private void judgeDeep(int id, int total) {
+        int launched = gi("dlaunched", id, -1);
+        if (launched < 0) return;
+        long away = System.currentTimeMillis() - prefs.getLong("dat_" + id, 0);
+        if (away < MIN_JUDGE_MS && away >= 0) return;
+        SharedPreferences.Editor e = prefs.edit().putInt("dlaunched_" + id, -1).putInt("dlast_" + id, launched);
+        if (away >= PLAYED_MS) {
+            e.putInt("dok_" + id, launched).putString("dresult_" + id, "ok");
+        } else {
+            e.putInt("dok_" + id, -1).putInt("didx_" + id, Math.min(launched + 1, total))
+                .putBoolean("dready_" + id, false).putString("dresult_" + id, "crash");
+        }
+        e.apply();
+    }
+
+    private void renderDeep(Presets.Game g) {
+        List<Presets.Variant> d = Presets.deep(g, ncpu());
+        int id = g.appId, n = d.size();
+        judgeDeep(id, n);
+        int dok = gi("dok", id, -1), di = Math.min(gi("didx", id, 0), n), dl = gi("dlaunched", id, -1);
+        boolean ready = prefs.getBoolean("dready_" + id, false);
+        String res = prefs.getString("dresult_" + id, "");
+
+        TextView stage = tv("Этап 2: глубокая настройка под ваш телефон", 14, ACC, true);
+        stage.setGravity(Gravity.CENTER); stage.setPadding(0, 0, 0, px(10));
+        root.addView(stage);
+
+        String status; String fix = null; Runnable fixAct = null;
+        if (dok >= 0) {
+            root.addView(hugeBtn("ИГРАТЬ", v -> launchPlain(g, dok)));
+            status = "Рабочая настройка найдена ✓\nОна уже сохранена в GameNative, можно запускать и оттуда.";
+            if ("ok".equals(res)) { fix = "Нет, игра вылетела"; fixAct = () -> {
+                int last = gi("dlast", id, 0);
+                prefs.edit().putInt("dok_" + id, -1).putInt("didx_" + id, Math.min(last + 1, n))
+                    .putBoolean("dready_" + id, false).putString("dresult_" + id, "crash").apply();
+            }; }
+        } else if (di >= n) {
+            root.addView(hugeBtn("ВЕРНУТЬ", v -> guide(g, Presets.restore(g, ncpu()), true)));
+            status = "Все " + n + " глубоких настроек тоже не помогли. Кнопка выше вернёт GameNative настройки как были.\n\n"
+                + "Чтобы понять причину, нужен журнал вылета:\n"
+                + "1. GameNative → Настройки → включите «Логи отладки Wine».\n"
+                + "2. Запустите BioShock в GameNative и дождитесь вылета.\n"
+                + "3. GameNative → Настройки → «Просмотреть журнал отладки игры» → «Сохранить».\n"
+                + "4. Пришлите этот файл мне в чат.";
+        } else if (!ready) {
+            Presets.Variant v = d.get(di);
+            root.addView(hugeBtn("НАСТРОИТЬ", x -> guide(g, v, false)));
+            status = ("crash".equals(res) ? "Вылетела. Пробуем следующую.\n" : "")
+                + "Настройка " + (di + 1) + " из " + n + ": " + v.title + ".\n"
+                + "Нажмите: сохраню файл и покажу, куда его вставить в GameNative.";
+            fix = "Пропустить эту настройку"; fixAct = () -> prefs.edit().putInt("didx_" + id, Math.min(di + 1, n)).apply();
+        } else {
+            Presets.Variant v = d.get(di);
+            root.addView(hugeBtn("ИГРАТЬ", x -> launchPlain(g, di)));
+            status = dl >= 0 ? "Запускаю… Если игра вылетит, вернитесь сюда."
+                : "Настройка " + (di + 1) + " из " + n + " вставлена? Тогда жмите ИГРАТЬ.\nЕсли вылетит — вернитесь сюда.";
+            fix = "Показать шаги ещё раз"; fixAct = () -> guide(g, v, false);
+        }
+        space(16);
+        TextView st = tv(status, 15, dok >= 0 ? GREEN : TEXT, false);
+        st.setGravity(Gravity.CENTER);
+        root.addView(st);
+        if (fix != null) {
+            final Runnable act = fixAct;
+            TextView f = tv(fix, 14, ACC, false);
+            f.setGravity(Gravity.CENTER); f.setPadding(px(8), px(12), px(8), px(4));
+            f.setOnClickListener(x -> { act.run(); render(); });
+            root.addView(f);
+        }
+
+        space(26);
+        TextView back = tv("Вернуть настройки GameNative как были", 13, MUTED, false);
+        back.setGravity(Gravity.CENTER); back.setPadding(px(8), px(8), px(8), px(8));
+        back.setOnClickListener(x -> guide(g, Presets.restore(g, ncpu()), true));
+        root.addView(back);
+        TextView again = tv("Начать всё сначала", 13, MUTED, false);
+        again.setGravity(Gravity.CENTER); again.setPadding(px(8), px(8), px(8), px(8));
+        again.setOnClickListener(x -> restartAll(g));
+        root.addView(again);
+        space(14);
+        TextView help = tv("Настройки меняются только у этой игры в GameNative. Сохранения игры и вход в Steam я не трогаю.", 12, MUTED, false);
+        help.setGravity(Gravity.CENTER);
+        root.addView(help);
+        footer();
+    }
+
+    /** Сохраняет файл настройки в «Загрузки/Ignyx» и показывает 4 шага для «Import config». */
+    private void guide(Presets.Game g, Presets.Variant v, boolean isRestore) {
+        String name = saveFile("ignyx-" + g.appId + "-" + v.id + ".json", Presets.fileJson(v), "file_" + v.id);
+        if (name == null) return;
+        if (!isRestore) prefs.edit().putBoolean("dready_" + g.appId, true).apply();
+        String msg = "Файл сохранён: Загрузки → Ignyx → " + name + "\n\n"
+            + "1. Откройте GameNative и нажмите на " + g.name + ".\n"
+            + "2. Нажмите шестерёнку ⚙ → «Import config».\n"
+            + "3. Выберите этот файл. Если GameNative предложит что-то докачать, согласитесь.\n"
+            + "4. Вернитесь сюда" + (isRestore ? "." : " и нажмите «ИГРАТЬ».");
+        new AlertDialog.Builder(this)
+            .setTitle(isRestore ? "Вернуть как было" : "Вставьте настройку в GameNative")
+            .setMessage(msg)
+            .setPositiveButton("Открыть GameNative", (dd, w) -> openGn())
+            .setNegativeButton("Позже", null)
+            .show();
+        render();
+    }
+
+    /** Пишет текстовый файл в «Загрузки/Ignyx» без разрешений (Android 10+). Старый свой файл с тем же назначением заменяет. */
+    private String saveFile(String name, String text, String key) {
+        if (Build.VERSION.SDK_INT < 29) { toast("Нужен Android 10 или новее."); return null; }
+        return saveFile29(name, text, key);
+    }
+
+    @android.annotation.TargetApi(29)
+    private String saveFile29(String name, String text, String key) {
+        ContentResolver cr = getContentResolver();
+        String old = prefs.getString(key, null);
+        if (old != null) { try { cr.delete(Uri.parse(old), null, null); } catch (Exception ignored) { } }
+        ContentValues cv = new ContentValues();
+        cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+        cv.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+        cv.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/Ignyx");
+        cv.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        Uri u = null;
+        try {
+            u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+            if (u == null) throw new IllegalStateException();
+            try (OutputStream os = cr.openOutputStream(u)) {
+                if (os == null) throw new IllegalStateException();
+                os.write(text.getBytes(StandardCharsets.UTF_8));
+            }
+            ContentValues done = new ContentValues(); done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            cr.update(u, done, null, null);
+            prefs.edit().putString(key, u.toString()).apply();
+            String real = name;
+            try (android.database.Cursor c = cr.query(u, new String[]{MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null)) {
+                if (c != null && c.moveToFirst()) real = c.getString(0);
+            } catch (Exception ignored) { }
+            return real;
+        } catch (Exception e) {
+            if (u != null) { try { cr.delete(u, null, null); } catch (Exception ignored) { } }
+            toast("Не смог сохранить файл в Загрузки.");
+            return null;
+        }
+    }
+
+    /** Запуск без временных настроек: игра идёт с тем, что вставлено в GameNative. */
+    private void launchPlain(Presets.Game g, int deepIdx) {
+        Intent i = new Intent(ACTION);
+        i.setPackage(GN);
+        i.putExtra("app_id", g.appId);
+        i.putExtra("game_source", "STEAM");
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(i);
+            prefs.edit().putInt("dlaunched_" + g.appId, deepIdx).putLong("dat_" + g.appId, System.currentTimeMillis()).apply();
+        } catch (ActivityNotFoundException | SecurityException e) {
+            toast("GameNative не принял запуск. Обновите GameNative из Play Маркета.");
+        }
+    }
+
+    private void restartAll(Presets.Game g) {
+        new AlertDialog.Builder(this)
+            .setTitle("Начать всё сначала?")
+            .setMessage("Сначала верните настройки GameNative как были (ссылка ниже на экране) или в GameNative: игра → ⚙ → «Сбросить контейнер». "
+                + "Это меняет только настройки, сохранения и Steam не трогает.")
+            .setPositiveButton("Уже вернул, начать", (dd, w) -> {
+                int id = g.appId;
+                SharedPreferences.Editor e = prefs.edit();
+                for (String k : new String[]{"idx", "ok", "launched", "result", "sticky", "lastIdx", "didx", "dok", "dlaunched", "dresult", "dready", "dlast"})
+                    e.remove(k + "_" + id);
+                e.apply();
+                render();
+            })
+            .setNegativeButton("Отмена", null)
+            .show();
     }
 
     // ---------------- действия ----------------
