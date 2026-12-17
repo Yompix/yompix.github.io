@@ -64,61 +64,51 @@ public final class Presets {
             + ",OffscreenRenderingMode=fbo,renderer=gl";
     }
 
-    /** Один вариант настроек. */
+    /** Один вариант настроек. sticky = GameNative может оставить это у себя, и обратно через запуск не вернуть. */
     public static final class Variant {
-        public final String id, title, why;
+        public final String id, title;
+        public final boolean sticky;
         final Map<String, Object> cfg = new LinkedHashMap<>();
-        Variant(String id, String title, String why) { this.id = id; this.title = title; this.why = why; }
+        Variant(String id, String title, boolean sticky) { this.id = id; this.title = title; this.sticky = sticky; }
         Variant put(String k, Object v) { cfg.put(k, v); return this; }
         public Map<String, Object> config() { return cfg; }
         public String json() { return toJson(cfg); }
     }
 
-    /** Лестница вариантов для игры: от самого мягкого к самому «упрощённому». */
+    /**
+     * Лестница способов. Порядок важен: GameNative часто сам записывает временные настройки к себе,
+     * а некоторые из них (WineD3D, настоящий Steam) запуском уже не отменить. Поэтому сначала всё,
+     * что меняется туда-обратно (варианты DXVK, размер экрана), и только потом «липкие».
+     * Видеодрайвер, ядра и службы не трогаем вовсе.
+     */
     public static List<Variant> ladder(Game g) {
         List<Variant> list = new ArrayList<>();
         String hd = "1280x720";
+        String exe = g != null ? g.directExe : null;
 
-        list.add(new Variant("soft", "Как в GameNative + исправления для игры",
-            "Настройки GameNative не трогаю, только размер экрана и свои параметры запуска игры.")
-            .put("screenSize", hd).put("startupSelection", 2));
-
-        if (g != null && g.directExe != null) {
-            list.add(new Variant("nolauncher", "Без лаунчера 2K",
-                "Запускаю саму игру, а не лаунчер 2K, который часто падает.")
-                .put("screenSize", hd).put("startupSelection", 2).put("executablePath", g.directExe));
-        }
-
-        list.add(new Variant("wined3d", "WineD3D (через OpenGL)",
-            "Другой способ рисовать графику. Старые игры на DirectX 9 на Mali часто идут так лучше.")
-            .put("screenSize", hd).put("startupSelection", 2)
-            .put("dxwrapper", "wined3d").put("dxwrapperConfig", dx("async-1.10.3", true)));
-
-        list.add(new Variant("dxvk110", "DXVK 1.10.3 без спешки",
-            "Старый проверенный DXVK, без асинхронной сборки шейдеров. Медленнее, но стабильнее.")
-            .put("screenSize", hd).put("startupSelection", 2)
+        list.add(base(new Variant("dxvk", "обычный DXVK", false), hd, exe)
+            .put("dxwrapper", "dxvk").put("dxwrapperConfig", dx("async-1.10.3", true)));
+        list.add(base(new Variant("dxvk_sync", "DXVK без спешки", false), hd, exe)
             .put("dxwrapper", "dxvk").put("dxwrapperConfig", dx("async-1.10.3", false)));
-
-        list.add(new Variant("realsteam", "С настоящим Steam",
-            "Игра запускается через настоящий клиент Steam. Помогает, когда вылет из-за защиты Steam. Грузится дольше.")
-            .put("screenSize", hd).put("startupSelection", 2).put("launchRealSteam", true));
-
-        list.add(new Variant("dxvk24", "Новый DXVK 2.4.1",
-            "Новее, лучше для игр на DirectX 10 и 11 (Remastered, Infinite).")
-            .put("screenSize", hd).put("startupSelection", 2)
+        list.add(base(new Variant("dxvk_sarek", "DXVK для слабых видеокарт", false), hd, exe)
+            .put("dxwrapper", "dxvk").put("dxwrapperConfig", dx("1.11.1-sarek", false)));
+        list.add(base(new Variant("dxvk24", "новый DXVK", false), hd, exe)
             .put("dxwrapper", "dxvk").put("dxwrapperConfig", dx("2.4.1-gplasync", true)));
-
-        list.add(new Variant("minimum", "Минимум нагрузки",
-            "Меньше экран, 4 ядра, меньше видеопамяти и WineD3D. Последний шанс для капризных старых игр.")
-            .put("screenSize", "1024x768").put("startupSelection", 2)
-            .put("cpuList", "0,1,2,3").put("cpuListWoW64", "0,1,2,3").put("videoMemorySize", "1024")
+        list.add(base(new Variant("wined3d", "WineD3D", true), hd, exe)
             .put("dxwrapper", "wined3d").put("dxwrapperConfig", dx("async-1.10.3", true)));
-
-        list.add(new Variant("wrapper", "Другой видеодрайвер-обёртка",
-            "Другая прослойка к видеодрайверу Mali. Пробую последним: GameNative может запомнить её сам, поэтому важен резерв.")
-            .put("screenSize", hd).put("startupSelection", 2).put("graphicsDriver", "Wrapper-leegao"));
-
+        list.add(base(new Variant("wined3d_low", "WineD3D, малый экран", true), "1024x768", exe)
+            .put("dxwrapper", "wined3d").put("dxwrapperConfig", dx("async-1.10.3", true))
+            .put("videoMemorySize", "1024"));
+        list.add(base(new Variant("realsteam", "через настоящий Steam", true), hd, exe)
+            .put("dxwrapper", "wined3d").put("dxwrapperConfig", dx("async-1.10.3", true))
+            .put("launchRealSteam", true));
         return list;
+    }
+
+    private static Variant base(Variant v, String screen, String exe) {
+        v.put("screenSize", screen);
+        if (exe != null) v.put("executablePath", exe);
+        return v;
     }
 
     // ---------- простой JSON без библиотек ----------

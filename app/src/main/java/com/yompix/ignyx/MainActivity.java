@@ -49,35 +49,50 @@ public class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); render(); }
 
     // ---------------- состояние ----------------
+    static final long MIN_JUDGE_MS = 20_000;      // вернулись раньше — игра ещё и не стартовала
+    static final long PLAYED_MS = 4 * 60_000;     // дольше 4 минут вне Ignyx — значит, игра шла
+
     private int gameId() { return prefs.getInt("game", Presets.KNOWN[0].appId); }
     private Presets.Game game() {
         int id = gameId();
         Presets.Game g = Presets.known(id);
         return g != null ? g : new Presets.Game(id, "Игра Steam №" + id, "", null);
     }
-    private int cur(int id) { return prefs.getInt("cur_" + id, 0); }
-    private int last(int id) { return prefs.getInt("last_" + id, -1); }
-    private int ok(int id) { return prefs.getInt("ok_" + id, -1); }
-    private boolean backupDone(int id) { return prefs.getBoolean("bk_" + id, false); }
+    private int gi(String k, int id, int def) { return prefs.getInt(k + "_" + id, def); }
 
     private boolean gnInstalled() {
         try { getPackageManager().getPackageInfo(GN, 0); return true; }
         catch (PackageManager.NameNotFoundException e) { return false; }
     }
 
+    /** Вернулись из GameNative: сами решаем, вылетела игра или шла. */
+    private void judge(int id, int total) {
+        int launched = gi("launched", id, -1);
+        if (launched < 0) return;
+        long away = System.currentTimeMillis() - prefs.getLong("at_" + id, 0);
+        if (away < MIN_JUDGE_MS && away >= 0) return;
+        SharedPreferences.Editor e = prefs.edit().putInt("launched_" + id, -1).putInt("lastIdx_" + id, launched);
+        if (away >= PLAYED_MS) {
+            e.putInt("ok_" + id, launched).putString("result_" + id, "ok");
+        } else {
+            e.putInt("ok_" + id, -1).putInt("idx_" + id, Math.min(launched + 1, total)).putString("result_" + id, "crash");
+        }
+        e.apply();
+    }
+
     // ---------------- экран ----------------
     private void render() {
         root.removeAllViews();
-        TextView title = tv("Ignyx", 30, TEXT, true); root.addView(title);
-        root.addView(tv("Запуск ПК-игр в GameNative одной кнопкой", 14, MUTED, false));
-        space(14);
+        root.addView(tv("Ignyx", 26, TEXT, true));
+        root.addView(tv("ПК-игры в GameNative одной кнопкой", 13, MUTED, false));
+        space(18);
 
         if (!gnInstalled()) {
             LinearLayout c = card();
-            c.addView(tv("GameNative не найден", 17, RED, true));
-            c.addView(tv("Ignyx работает вместе с GameNative. Установите его из Play Маркета и войдите в Steam.", 14, TEXT, false));
-            space(c, 10);
-            c.addView(btn("Открыть GameNative в Play Маркете", true, v -> store()));
+            c.addView(tv("Нужен GameNative", 17, TEXT, true));
+            c.addView(tv("Установите его из Play Маркета, войдите в Steam и скачайте игру.", 14, MUTED, false));
+            space(c, 12);
+            c.addView(bigBtn("Открыть Play Маркет", v -> store()));
             root.addView(c);
             footer();
             return;
@@ -86,132 +101,83 @@ public class MainActivity extends Activity {
         Presets.Game g = game();
         List<Presets.Variant> vars = Presets.ladder(g);
         int id = g.appId, total = vars.size();
-        int okIdx = ok(id), lastIdx = last(id), curIdx = Math.min(cur(id), total);
+        judge(id, total);
+        int ok = gi("ok", id, -1), idx = Math.min(gi("idx", id, 0), total), launched = gi("launched", id, -1);
+        String result = prefs.getString("result_" + id, "");
 
-        // --- выбранная игра ---
-        LinearLayout gc = card();
-        gc.addView(tv("Игра", 12, MUTED, false));
-        gc.addView(tv(g.name, 20, TEXT, true));
-        gc.addView(tv("Steam №" + id, 12, MUTED, false));
-        space(gc, 8);
-        gc.addView(btn("Выбрать другую игру", false, v -> pickGame()));
-        root.addView(gc); space(12);
+        TextView gameLine = tv("Игра: " + g.name + "   ·   сменить", 15, TEXT, false);
+        gameLine.setPadding(px(2), px(4), px(2), px(14));
+        gameLine.setOnClickListener(v -> pickGame());
+        root.addView(gameLine);
 
-        // --- главная кнопка ---
-        LinearLayout mc = card();
-        if (okIdx >= 0 && okIdx < total) {
-            Presets.Variant v = vars.get(okIdx);
-            mc.addView(tv("Рабочий вариант найден ✓", 17, GREEN, true));
-            mc.addView(tv(v.title, 14, TEXT, false));
-            space(mc, 10);
-            mc.addView(bigBtn("▶  Играть", v1 -> launch(g, okIdx)));
-            space(mc, 8);
-            mc.addView(tv("Если в GameNative после выхода нажать «Сохранить», игра будет так запускаться и без Ignyx.", 13, MUTED, false));
-            space(mc, 8);
-            mc.addView(btn("Искать вариант заново", false, v1 -> { reset(id); render(); }));
-        } else if (lastIdx >= 0 && lastIdx < total) {
-            mc.addView(tv("Как прошёл вариант " + (lastIdx + 1) + "?", 17, YEL, true));
-            mc.addView(tv(vars.get(lastIdx).title, 14, MUTED, false));
-            space(mc, 10);
-            mc.addView(bigBtn("Вылетела → вариант " + (lastIdx + 2 <= total ? (lastIdx + 2) + " из " + total : "—"), v1 -> next(g, lastIdx, total)));
-            space(mc, 8);
-            mc.addView(btn("Заработало ✓", true, v1 -> {
-                prefs.edit().putInt("ok_" + id, lastIdx).apply();
-                savedHint();
-                render();
-            }));
-            space(mc, 8);
-            mc.addView(btn("Ещё раз этот же вариант", false, v1 -> launch(g, lastIdx)));
-            space(mc, 10);
-            mc.addView(tv("Если вылетела: в GameNative на вопрос «Сохранить конфигурацию контейнера?» нажмите «Отменить» — тогда всё вернётся как было.", 13, MUTED, false));
-        } else if (curIdx >= total) {
-            mc.addView(tv("Все " + total + " вариантов перепробованы", 17, RED, true));
-            mc.addView(tv("Значит, дело не в настройках, которые можно поменять снаружи. Что ещё можно сделать бесплатно:\n"
-                + "• в GameNative: игра → «Проверить файлы» (если есть) или переустановить игру;\n"
-                + "• бесплатная помощь людей в Discord GameNative;\n"
-                + "• посмотреть, у кого игра уже работает: gamenative.app/compatibility.", 14, TEXT, false));
-            space(mc, 10);
-            mc.addView(btn("Начать сначала", true, v1 -> { reset(id); render(); }));
+        boolean exhausted = ok < 0 && idx >= total && launched < 0;
+        root.addView(hugeBtn(exhausted ? "ЗАНОВО" : "ИГРАТЬ", v -> {
+            if (exhausted) restart(g);
+            else launch(g, ok >= 0 ? ok : idx);
+        }));
+        space(16);
+
+        String status; String fix = null; Runnable fixAct = null;
+        if (launched >= 0) {
+            status = "Запускаю… Если игра вылетит, просто вернитесь сюда и нажмите ещё раз.";
+        } else if (ok >= 0) {
+            status = "Рабочий способ найден ✓\nДальше всегда запускаю так.";
+            if ("ok".equals(result)) { fix = "Нет, игра вылетела"; fixAct = () -> markCrash(id, total); }
+        } else if (exhausted) {
+            status = "Перепробовал все " + total + " способов. Похоже, эта игра пока не идёт на этом телефоне.";
+        } else if ("crash".equals(result)) {
+            status = "Прошлый раз вылетела. Нажмите ещё раз, попробую другой способ (" + (idx + 1) + " из " + total + ").";
+            fix = "Нет, игра работала"; fixAct = () -> markOk(id);
         } else {
-            Presets.Variant v = vars.get(curIdx);
-            mc.addView(tv("Вариант " + (curIdx + 1) + " из " + total, 13, ACC, true));
-            mc.addView(tv(v.title, 18, TEXT, true));
-            mc.addView(tv(v.why, 14, MUTED, false));
-            space(mc, 12);
-            mc.addView(bigBtn("▶  Запустить", v1 -> launch(g, curIdx)));
+            status = "Нажмите. Если игра вылетит, вернитесь сюда и нажмите ещё раз: каждый раз пробую другой способ.";
         }
-        root.addView(mc); space(12);
-
-        // --- резерв ---
-        LinearLayout bc = card();
-        bc.addView(tv(backupDone(id) ? "Резерв настроек ✓" : "Сначала резерв (1 раз на игру)", 16, backupDone(id) ? GREEN : YEL, true));
-        bc.addView(tv("Ignyx меняет настройки только на один запуск. Но на всякий случай сохраните, как было сейчас:\n"
-            + "1. Откройте GameNative → эту игру.\n"
-            + "2. Меню игры (⋮ или ⚙) → «Экспортировать конфигурацию» (Export config).\n"
-            + "3. Сохраните файл, например в «Загрузки».\n"
-            + "Вернуть: там же «Import config» → этот файл.", 13, TEXT, false));
-        space(bc, 8);
-        LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
-        TextView open = btn("Открыть GameNative", false, v -> openGn());
-        TextView done = btn(backupDone(id) ? "Сделано ✓" : "Я сделал", !backupDone(id), v -> { prefs.edit().putBoolean("bk_" + id, true).apply(); render(); });
-        row.addView(open, new LinearLayout.LayoutParams(0, -2, 1)); View gap = new View(this); row.addView(gap, new LinearLayout.LayoutParams(px(8), 1));
-        row.addView(done, new LinearLayout.LayoutParams(0, -2, 1));
-        bc.addView(row);
-        root.addView(bc); space(12);
-
-        // --- все варианты ---
-        LinearLayout ac = card();
-        ac.addView(tv("Все варианты (можно выбрать любой)", 15, TEXT, true));
-        for (int i = 0; i < total; i++) {
-            final int idx = i; Presets.Variant v = vars.get(i);
-            String mark = i == okIdx ? "  ✓" : (i < curIdx || (i <= lastIdx && i != okIdx) ? "  ·  пробовали" : "");
-            TextView t = tv((i + 1) + ". " + v.title + mark, 14, i == okIdx ? GREEN : TEXT, false);
-            t.setPadding(px(4), px(10), px(4), px(10));
-            t.setOnClickListener(x -> launch(g, idx));
-            ac.addView(t);
+        TextView st = tv(status, 15, ok >= 0 && launched < 0 ? GREEN : TEXT, false);
+        st.setGravity(Gravity.CENTER);
+        root.addView(st);
+        if (fix != null) {
+            final Runnable act = fixAct;
+            TextView f = tv(fix, 14, ACC, false);
+            f.setGravity(Gravity.CENTER); f.setPadding(px(8), px(12), px(8), px(8));
+            f.setOnClickListener(v -> { act.run(); render(); });
+            root.addView(f);
         }
-        root.addView(ac); space(12);
 
-        // --- как это работает ---
-        LinearLayout hc = card();
-        hc.addView(tv("Как это работает", 15, TEXT, true));
-        hc.addView(tv("Ignyx передаёт GameNative временные настройки через его официальный вход для запуска игр. "
-            + "Сохранения игры и вход в Steam не трогает. Разрешений и интернета Ignyx не просит.\n"
-            + "Если игра заработала — выйдите из неё, и на вопрос GameNative нажмите «Сохранить». Если вылетела — «Отменить».\n"
-            + "Гарантии нет: некоторые игры пока не идут на видеокартах Mali вообще.", 13, MUTED, false));
-        root.addView(hc);
+        space(28);
+        TextView help = tv("Если настройки игры в GameNative стали странными: GameNative → игра → меню → «Сбросить контейнер». "
+            + "Это меняет только настройки, сохранения и Steam не трогает.", 12, MUTED, false);
+        help.setGravity(Gravity.CENTER);
+        root.addView(help);
         footer();
     }
 
-
-    // ---------------- действия ----------------
-    private void next(Presets.Game g, int lastIdx, int total) {
-        int n = lastIdx + 1;
-        prefs.edit().putInt("cur_" + g.appId, n).putInt("last_" + g.appId, -1).apply();
-        if (n >= total) { render(); return; }
-        launch(g, n);
+    private void markCrash(int id, int total) {
+        int last = gi("lastIdx", id, 0);
+        prefs.edit().putInt("ok_" + id, -1).putInt("idx_" + id, Math.min(last + 1, total)).putString("result_" + id, "crash").apply();
     }
 
-    private void reset(int id) {
-        prefs.edit().remove("cur_" + id).remove("last_" + id).remove("ok_" + id).apply();
+    private void markOk(int id) {
+        prefs.edit().putInt("ok_" + id, gi("lastIdx", id, 0)).putString("result_" + id, "ok").apply();
+    }
+
+    // ---------------- действия ----------------
+    private void restart(Presets.Game g) {
+        Runnable go = () -> {
+            prefs.edit().remove("idx_" + g.appId).remove("ok_" + g.appId).remove("launched_" + g.appId)
+                .remove("result_" + g.appId).remove("sticky_" + g.appId).apply();
+            render();
+        };
+        if (!prefs.getBoolean("sticky_" + g.appId, false)) { go.run(); return; }
+        new AlertDialog.Builder(this)
+            .setTitle("Сначала один шаг")
+            .setMessage("GameNative мог запомнить последние настройки. Откройте в GameNative эту игру → меню → «Сбросить контейнер». "
+                + "Это меняет только настройки, сохранения и Steam не трогает.")
+            .setPositiveButton("Сделал", (d, w) -> go.run())
+            .setNeutralButton("Открыть GameNative", (d, w) -> openGn())
+            .setNegativeButton("Отмена", null)
+            .show();
     }
 
     private void launch(Presets.Game g, int idx) {
-        if (!backupDone(g.appId)) {
-            new AlertDialog.Builder(this)
-                .setTitle("Сначала резерв?")
-                .setMessage("Один раз сохраните настройки этой игры в GameNative: игра → меню → «Экспортировать конфигурацию». "
-                    + "Тогда при любой проблеме всё можно вернуть.\n\nIgnyx меняет настройки только на один запуск, резерв — на всякий случай.")
-                .setPositiveButton("Открыть GameNative", (d, w) -> openGn())
-                .setNeutralButton("Уже сделал", (d, w) -> { prefs.edit().putBoolean("bk_" + g.appId, true).apply(); doLaunch(g, idx); })
-                .setNegativeButton("Без резерва", (d, w) -> doLaunch(g, idx))
-                .show();
-            return;
-        }
-        doLaunch(g, idx);
-    }
-
-    private void doLaunch(Presets.Game g, int idx) {
         List<Presets.Variant> vars = Presets.ladder(g);
         if (idx < 0 || idx >= vars.size()) return;
         Presets.Variant v = vars.get(idx);
@@ -224,21 +190,13 @@ public class MainActivity extends Activity {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             startActivity(i);
-            SharedPreferences.Editor e = prefs.edit().putInt("last_" + g.appId, idx);
-            if (idx >= cur(g.appId)) e.putInt("cur_" + g.appId, idx);
+            SharedPreferences.Editor e = prefs.edit().putInt("launched_" + g.appId, idx)
+                .putLong("at_" + g.appId, System.currentTimeMillis());
+            if (v.sticky) e.putBoolean("sticky_" + g.appId, true);
             e.apply();
-            toast("Запускаю вариант " + (idx + 1) + ": " + v.title);
         } catch (ActivityNotFoundException | SecurityException e) {
             toast("GameNative не принял запуск. Обновите GameNative из Play Маркета.");
         }
-    }
-
-    private void savedHint() {
-        new AlertDialog.Builder(this)
-            .setTitle("Отлично!")
-            .setMessage("Чтобы игра так запускалась и без Ignyx: выйдите из игры, и когда GameNative спросит «Сохранить конфигурацию контейнера?», нажмите «Сохранить».\n\n"
-                + "Если уже нажали «Отменить» — ничего страшного, просто запускайте через Ignyx кнопкой «Играть».")
-            .setPositiveButton("Понятно", null).show();
     }
 
     private void pickGame() {
@@ -314,6 +272,13 @@ public class MainActivity extends Activity {
     private TextView bigBtn(String t, View.OnClickListener l) {
         TextView b = tv(t, 18, 0xFF000000, true); b.setGravity(Gravity.CENTER); b.setPadding(px(16), px(16), px(16), px(16));
         b.setBackground(round(ACC, 26)); b.setOnClickListener(l); return b;
+    }
+    private TextView hugeBtn(String t, View.OnClickListener l) {
+        TextView b = tv(t, 34, 0xFF000000, true); b.setGravity(Gravity.CENTER);
+        b.setLetterSpacing(0.08f);
+        GradientDrawable g = round(ACC, 36); b.setBackground(g); b.setOnClickListener(l);
+        b.setLayoutParams(new LinearLayout.LayoutParams(-1, px(150)));
+        return b;
     }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 }
