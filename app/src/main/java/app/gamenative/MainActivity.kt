@@ -18,6 +18,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
@@ -286,6 +287,7 @@ class MainActivity : ComponentActivity() {
         PluviaApp.events.on<AndroidEvent.SetAllowedOrientation, Unit>(onSetAllowedOrientation)
         PluviaApp.events.on<AndroidEvent.EndProcess, Unit>(onEndProcess)
 
+        val coldStart = savedInstanceState == null
         setContent {
             var hasNotificationPermission by remember { mutableStateOf(false) }
             val permissionLauncher = rememberLauncherForActivityResult(
@@ -346,7 +348,12 @@ class MainActivity : ComponentActivity() {
                 LocalCoilImageLoader provides imageLoader,
                 LocalSnackbarHostController provides snackbarController,
             ) {
-                PluviaMain()
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    PluviaMain()
+                    // Ignyx Play intro on a cold start
+                    var showIntro by remember { mutableStateOf(coldStart) }
+                    if (showIntro) app.gamenative.ui.components.IgnyxStartIntro(onDone = { showIntro = false })
+                }
             }
         }
     }

@@ -26,3 +26,10 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
   system font for body text. GameNative's Bricolage Grotesque font removed.
 - Loading screen: pixel flame + IGNYX PLAY; tip pointing to gamenative.app removed.
 - Theme community tab (GameNative servers) hidden.
+
+## 0.5
+- Animated intro (pure Compose, no assets): the pixel flame lights up, flickers at 10 fps,
+  sparks fly up, IGNYX PLAY is typed out, "by yompix". Shown on a cold start (~2 s, tap to skip)
+  and on the game loading screen.
+- Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
+  folder from phone storage) with tracked placement and undo. No third-party files are bundled.

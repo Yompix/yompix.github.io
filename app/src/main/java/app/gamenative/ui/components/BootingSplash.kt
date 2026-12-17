@@ -378,52 +378,8 @@ fun BootingSplash(
             ) {
                 Spacer(modifier = Modifier.weight(0.4f))
 
-                // Ignyx Play pixel flame
-                androidx.compose.foundation.Image(
-                    painter = painterResource(R.drawable.ic_logo_color),
-                    contentDescription = null,
-                    modifier = Modifier.size(72.dp).scale(logoScale),
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Logo with glow effect
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.scale(logoScale),
-                ) {
-                    // Glow layer (blurred behind)
-                    Text(
-                        text = "IGNYX PLAY",
-                        style = MaterialTheme.typography.displaySmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 22.sp,
-                            letterSpacing = 1.sp,
-                        ),
-                        color = PluviaTheme.colors.accentCyan.copy(alpha = glowAlpha * 0.6f),
-                        modifier = Modifier
-                            .blur(20.dp)
-                            .padding(20.dp)
-                            .alpha(glowAlpha),
-                    )
-
-                    // Main logo text
-                    Text(
-                        text = "IGNYX PLAY",
-                        style = MaterialTheme.typography.displaySmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 22.sp,
-                            letterSpacing = 1.sp,
-                            shadow = Shadow(
-                                color = PluviaTheme.colors.accentCyan.copy(alpha = 0.5f),
-                                offset = Offset(0f, 0f),
-                                blurRadius = 20f,
-                            ),
-                            brush = Brush.horizontalGradient(
-                                colors = BrandGradient,
-                            ),
-                        ),
-                    )
-                }
+                // Ignyx Play animated intro (pixel flame + IGNYX PLAY)
+                IgnyxIntro()
 
                 Spacer(modifier = Modifier.height(28.dp))
 

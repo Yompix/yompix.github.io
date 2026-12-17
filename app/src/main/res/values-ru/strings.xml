@@ -2380,7 +2380,7 @@ https://gamenative.app
     <string name="export_files_no_container">Запустите игру один раз, чтобы создать её контейнер, затем экспортируйте файлы.</string>
     <string name="export_files_failed_header">Не удалось экспортировать эти файлы:</string>
     <string name="app_filter_vr">VR-игра</string>
-    <string name="option_manage_mods">Управление модами Nexus</string>
+    <string name="option_manage_mods">Моды и свои файлы</string>
     <string name="nexus_search_clear">Очистить поиск</string>
     <string name="nexus_filter_all">Все</string>
     <string name="nexus_filter_downloadable">Можно скачать</string>
@@ -2407,7 +2407,7 @@ https://gamenative.app
     <string name="nexus_oauth_invalid_callback">Ignyx Play отклонил недействительный ответ на вход от Nexus Mods.</string>
     <string name="nexus_oauth_sign_in_required">Подключите учётную запись Nexus Mods, прежде чем использовать онлайн-функции Nexus.</string>
     <string name="nexus_oauth_session_unavailable">Авторизация Nexus временно недоступна. Повторите попытку.</string>
-    <string name="nexus_integration_temporarily_unavailable">Поддержка Nexus Mods временно отключена, пока GameNative проходит регистрацию в Nexus Mods. Уже установленными модами по-прежнему можно управлять.</string>
+    <string name="nexus_integration_temporarily_unavailable">Поиск модов на Nexus Mods в Ignyx Play не подключён. Свои файлы (zip-архив, файлы или папку из памяти телефона) можно добавить здесь.</string>
     <string name="nexus_invalid_nxm_callback">Эта авторизация Nexus недействительна, истекла, уже использована или больше не соответствует активному запросу Ignyx Play. Снова начните загрузку в разделе «Управление модами Nexus».</string>
     <string name="nexus_nxm_callback_received">Авторизация загрузки Nexus получена. Вернитесь в раздел «Управление модами Nexus», если загрузка не возобновится автоматически.</string>
     <string name="nexus_nxm_no_active_target">Откройте раздел «Управление модами Nexus» для нужной игры, затем снова нажмите Mod Manager Download на Nexus Mods.</string>

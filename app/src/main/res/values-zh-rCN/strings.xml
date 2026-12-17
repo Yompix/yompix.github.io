@@ -2433,7 +2433,7 @@
     <string name="export_files_no_container">请先启动一次游戏以创建其容器，然后再导出文件。</string>
     <string name="export_files_failed_header">以下文件无法导出：</string>
     <string name="app_filter_vr">VR 游戏</string>
-    <string name="option_manage_mods">管理 Nexus 模组</string>
+    <string name="option_manage_mods">Mods and own files</string>
     <string name="nexus_search_clear">清除搜索</string>
     <string name="nexus_filter_all">全部</string>
     <string name="nexus_filter_downloadable">可下载</string>
@@ -2460,7 +2460,7 @@
     <string name="nexus_oauth_invalid_callback">Ignyx Play 已拒绝无效的 Nexus Mods 登录响应。</string>
     <string name="nexus_oauth_sign_in_required">使用 Nexus 在线功能前，请先连接 Nexus Mods 账号。</string>
     <string name="nexus_oauth_session_unavailable">Nexus 授权暂时不可用。请重试。</string>
-    <string name="nexus_integration_temporarily_unavailable">在 GameNative 向 Nexus Mods 注册期间，Nexus Mods 支持已暂时停用。仍可继续管理已安装的模组。</string>
+    <string name="nexus_integration_temporarily_unavailable">Nexus Mods search is not connected in Ignyx Play. You can add your own files (a zip, files or a folder from phone storage) here.</string>
     <string name="nexus_invalid_nxm_callback">此 Nexus 授权无效、已过期、已被使用，或不再与有效的 Ignyx Play 请求匹配。请从“管理 Nexus 模组”重新开始下载。</string>
     <string name="nexus_nxm_callback_received">已收到 Nexus 下载授权。如果下载没有自动继续，请返回“管理 Nexus 模组”。</string>
     <string name="nexus_nxm_no_active_target">打开目标游戏的“管理 Nexus 模组”，然后再次点击 Nexus Mods 上的 Mod Manager Download。</string>
