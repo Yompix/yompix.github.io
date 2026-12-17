@@ -31,6 +31,21 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Signing key (from the IGNYX_KEY secret)
+        env:
+          IGNYX_KEY: ${{ secrets.IGNYX_KEY }}
+        run: |
+          if [ -z "$IGNYX_KEY" ]; then
+            echo "::error::IGNYX_KEY secret is missing. Without the same key the update cannot install over the old app." | tee -a build.log
+            exit 1
+          fi
+          umask 077
+          KDIR="$RUNNER_TEMP/ignyxkey"; mkdir -p "$KDIR"
+          printf '%s' "${IGNYX_KEY#*.}" | base64 -d > "$KDIR/ignyx.p12"
+          PASS="${IGNYX_KEY%%.*}"
+          echo "::add-mask::$PASS"
+          echo "IGNYX_STORE=$KDIR/ignyx.p12" >> "$GITHUB_ENV"
+          echo "IGNYX_STORE_PASS=$PASS" >> "$GITHUB_ENV"
       - name: Build
         run: |
           set -o pipefail
@@ -38,6 +53,16 @@ jobs:
           # secrets plugin wants this file; Ignyx Play has no analytics, paywall or API keys
           : > local.properties
           ./gradlew --no-daemon -Pkotlin.daemon.jvmargs=-Xmx4g :app:assembleModernRelease 2>&1 | tee build.log
+      - name: Check the APK is signed with the Ignyx Play key
+        run: |
+          APK=$(ls app/build/outputs/apk/modern/release/*.apk | head -1)
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          if [ -z "$SIGNER" ]; then echo "::warning::apksigner not found, signature not checked"; exit 0; fi
+          GOT=$("$SIGNER" verify --print-certs "$APK" | grep -m1 "SHA-256 digest" | awk '{print $NF}')
+          WANT=$(tr -d ' \n' < yompix/ignyx-play-cert-sha256.txt)
+          echo "cert sha256: $GOT"
+          if [ "$GOT" != "$WANT" ]; then echo "::error::APK signed with a different key ($GOT), it would not install over Ignyx Play" | tee -a build.log; exit 1; fi
+          rm -rf "$RUNNER_TEMP/ignyxkey"
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

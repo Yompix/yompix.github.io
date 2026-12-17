@@ -867,7 +867,7 @@
     <string name="custom_game_importing">ゲームをインポート中…</string>
     <string name="custom_game_import_success">ゲームをインポートしました</string>
     <string name="custom_game_import_failed">インポートに失敗しました</string>
-    <string name="custom_game_import_dialog_message">ゲームが含まれるフォルダーを選択してください。ストレージ権限なしで実行できるように、GameNative のストレージにインポートされます。大きなゲームは数分かかる場合があります。</string>
+    <string name="custom_game_import_dialog_message">ゲームが含まれるフォルダーを選択してください。ストレージ権限なしで実行できるように、Ignyx Play のストレージにインポートされます。大きなゲームは数分かかる場合があります。</string>
     <string name="custom_game_import_remove_original">インポート後に元のファイルを削除</string>
     <string name="base_app_shortcut_created">ショートカットが作成されました</string>
     <string name="base_app_shortcut_failed">ショートカットの作成に失敗しました: %s</string>
@@ -976,7 +976,7 @@
     <string name="anticheat_runtime_download_failed">アンチチートのランタイムを Steam からダウンロードできませんでした。もう一度お試しください。</string>
     <string name="anticheat_incomplete">アンチチートファイルが不完全です。もう一度お試しください。</string>
     <string name="anticheat_warning_title">このゲームはアンチチートを使用しています</string>
-    <string name="anticheat_warning_message">GameNative は、Steam Deck と同じアンチチートコンポーネントを使ってこのゲームを実行できます。このゲームはこのデバイスを公式にはサポートしていないため、アカウントが BAN される可能性があります。GameNative は、BAN やアカウントに対するその他の措置について一切責任を負いません。\n\nアンチチートなしでプレイすることもできます。その場合、オンラインプレイはおそらく動作しません。</string>
+    <string name="anticheat_warning_message">Ignyx Play は、Steam Deck と同じアンチチートコンポーネントを使ってこのゲームを実行できます。このゲームはこのデバイスを公式にはサポートしていないため、アカウントが BAN される可能性があります。Ignyx Play は、BAN やアカウントに対するその他の措置について一切責任を負いません。\n\nアンチチートなしでプレイすることもできます。その場合、オンラインプレイはおそらく動作しません。</string>
     <string name="anticheat_warning_accept">リスクを理解し、同意します</string>
     <string name="anticheat_warning_play_without">アンチチートなしでプレイ</string>
     <string name="steam_starting">Steam を起動中…</string>
@@ -1232,10 +1232,10 @@
     <string name="settings_accounts_store_title">%1$s アカウント</string>
     <string name="store_preparing">%1$s を準備しています…</string>
     <string name="store_launch_failed_title">%1$s がゲームを起動できませんでした</string>
-    <string name="store_install_unsupported">この %1$s のゲームはまだ GameNative にインストールできません。</string>
+    <string name="store_install_unsupported">この %1$s のゲームはまだ Ignyx Play にインストールできません。</string>
     <string name="store_install_sizes_failed">ダウンロードサイズを取得できませんでした。接続を確認してもう一度お試しください。</string>
     <string name="store_library_signed_out">%1$s にサインインしてライブラリを表示</string>
-    <string name="store_unavailable">このバージョンの GameNative では %1$s はまだ利用できません。</string>
+    <string name="store_unavailable">このバージョンの Ignyx Play では %1$s はまだ利用できません。</string>
     <string name="store_sign_in">サインイン</string>
     <string name="store_sign_in_failed">%1$s へのサインインに失敗しました: %2$s</string>
     <string name="store_sign_in_to">%1$sにサインインする</string>
@@ -1434,7 +1434,7 @@
     <string name="settings_info_source_title">ソースコード</string>
     <string name="settings_info_source_subtitle">このプロジェクトのソースコードを表示する</string>
     <string name="settings_info_libraries_title">使用するライブラリ</string>
-    <string name="settings_info_libraries_subtitle">GameNative を可能にするテクノロジーをご覧ください</string>
+    <string name="settings_info_libraries_subtitle">Ignyx Play を可能にするテクノロジーをご覧ください</string>
     <string name="settings_info_privacy_title">プライバシーポリシー</string>
     <string name="settings_info_privacy_subtitle">GameNative\'s プライバシー ポリシーへのリンクを開きます</string>
     <string name="settings_hide_ai_title">AIデバッグの提案を非表示</string>
@@ -1509,10 +1509,10 @@
     <string name="themes_load_more">さらに読み込む</string>
     <string name="themes_store_error">テーマストアを読み込めませんでした: %1$s</string>
     <string name="themes_store_empty">テーマが見つかりません</string>
-    <string name="themes_store_compat_note">SteamOS 向けに作られたテーマです。GameNative はこれらのテーマを調整して使うため、スクリーンショットどおりに見えることを確認しているのは確認済みのテーマだけです。</string>
+    <string name="themes_store_compat_note">SteamOS 向けに作られたテーマです。Ignyx Play はこれらのテーマを調整して使うため、スクリーンショットどおりに見えることを確認しているのは確認済みのテーマだけです。</string>
     <string name="themes_compat_verified">確認済み</string>
     <string name="themes_compat_incompatible">非対応</string>
-    <string name="themes_compat_incompatible_note">このテーマは GameNative にない SteamOS の部分を変更します。</string>
+    <string name="themes_compat_incompatible_note">このテーマは Ignyx Play にない SteamOS の部分を変更します。</string>
     <string name="themes_compat_unverified">未確認</string>
     <string name="themes_compat_unverified_note">スクリーンショットと見た目が異なる場合があります。</string>
     <string name="themes_retry">再試行</string>
@@ -1622,7 +1622,7 @@
     <string name="settings_interface_steam_controller_title">Steam Controller (2026)</string>
     <string name="settings_interface_steam_controller_subtitle">ゲーム開始時に、ペアリング済みの Steam Controller を Bluetooth で接続します。所有していない場合はオフのままにしてください。</string>
     <string name="settings_interface_steam_controller_denied">Steam Controller に対応するには Bluetooth (付近のデバイス) の権限が必要です。</string>
-    <string name="settings_interface_steam_controller_denied_forever">Android は再度確認しません。アプリの権限で GameNative の「付近のデバイス」をオンにしてください。</string>
+    <string name="settings_interface_steam_controller_denied_forever">Android は再度確認しません。アプリの権限で Ignyx Play の「付近のデバイス」をオンにしてください。</string>
     <string name="settings_interface_warn_before_exit_title">終了前に確認する</string>
     <string name="settings_interface_warn_before_exit_subtitle">終了するには戻るボタンを2回押す必要があります（1回目で警告を表示）</string>
     <string name="settings_interface_show_gamepad_hints_title">ゲームパッドのヒントを表示</string>
@@ -1810,7 +1810,7 @@
     <string name="download_failed_message">必要なファイルをダウンロードできませんでした。ネットワーク接続を確認して、もう一度試してください。</string>
     <string name="install_failed_title">インストールに失敗しました</string>
     <string name="container_create_failed_title">ゲームのコンテナを作成できませんでした</string>
-    <string name="container_create_failed_message">GameNative はこのゲームを実行するフォルダーを作成できませんでした。通常はデバイスのストレージ容量が不足していることが原因です。\n\n%1$s</string>
+    <string name="container_create_failed_message">Ignyx Play はこのゲームを実行するフォルダーを作成できませんでした。通常はデバイスのストレージ容量が不足していることが原因です。\n\n%1$s</string>
     <string name="install_failed_message">システムファイルをインストールできませんでした。もう一度試してください。問題が解決しない場合は、別のネットワークを試すか、VPN を使用してください。</string>
 
     <!-- PluviaMain: Session Conflicts -->
@@ -1866,7 +1866,7 @@
 
     <!-- Libraries Dialog -->
     <string name="libraries_title">使用するライブラリ</string>
-    <string name="libraries_message">Pluvia - github.com/oxters168/Pluvia\nJavaSteam - github.com/Longi94/JavaSteam\nWinlator &amp; Vortek - github.com/brunodev85/winlator\nWinlator Cmod - github.com/coffincolors/winlator\nWrapper - https://github.com/leegao/bionic-vulkan-wrapper &amp; https://github.com/pipetto-crypto/\nUbuntu RootFs - releases.ubuntu.com/focal\nGame engine detection rules - SteamDB, github.com/SteamDatabase/FileDetectionRuleSets (MIT)</string>
+    <string name="libraries_message">GameNative (GPL-3.0) - github.com/utkarshdalal/GameNative\nPluvia - github.com/oxters168/Pluvia\nJavaSteam - github.com/Longi94/JavaSteam\nWinlator &amp; Vortek - github.com/brunodev85/winlator\nWinlator Cmod - github.com/coffincolors/winlator\nWrapper - https://github.com/leegao/bionic-vulkan-wrapper &amp; https://github.com/pipetto-crypto/\nUbuntu RootFs - releases.ubuntu.com/focal\nGame engine detection rules - SteamDB, github.com/SteamDatabase/FileDetectionRuleSets (MIT)</string>
 
     <!-- Supporters Dialog -->
     <string name="supporters_art_credits">アートクレジット</string>
@@ -2163,7 +2163,7 @@
     <string name="wine_proton_install_failed">インストールに失敗しました: %s</string>
     <string name="wine_proton_install_error">インストールエラー: %s</string>
     <string name="wine_proton_install_success">%1$s %2$s は正常にインストールされました</string>
-    <string name="wine_proton_glibc_incompatible">この Wine/Proton ビルドには GLIBC コンテナが必要であり、GameNative とは互換性がありません。 ARM64/bionic ビルドのみを使用してください。</string>
+    <string name="wine_proton_glibc_incompatible">この Wine/Proton ビルドには GLIBC コンテナが必要であり、Ignyx Play とは互換性がありません。 ARM64/bionic ビルドのみを使用してください。</string>
     <string name="wine_proton_containers_in_use">このバージョンを使用するコンテナ:</string>
     <string name="wine_proton_no_containers_warning">現在、このバージョンを使用しているコンテナはありません。</string>
     <string name="wine_proton_containers_will_break">続行すると、これらのコンテナは機能しなくなります。</string>
@@ -2278,7 +2278,7 @@
     <!-- App option menu labels -->
     <string name="option_open_store_page">ストアページを開く</string>
     <string name="store_page_open_failed_title">ストアページを開けませんでした</string>
-    <string name="store_page_open_failed_message">GameNative はこのゲームのストアページを開けませんでした。</string>
+    <string name="store_page_open_failed_message">Ignyx Play はこのゲームのストアページを開けませんでした。</string>
     <string name="store_page_link_clipboard_label">ストアページのリンク</string>
     <string name="store_page_link_copied">ストアページのリンクをコピーしました</string>
     <string name="copy_link">リンクをコピー</string>
@@ -2591,27 +2591,27 @@
     <string name="nexus_oauth_disconnect">接続を解除</string>
     <string name="nexus_oauth_disconnecting">Nexus Mods との接続を解除しています…</string>
     <string name="nexus_oauth_disconnect_title">Nexus Mods との接続を解除しますか？</string>
-    <string name="nexus_oauth_disconnect_message">GameNative は、このデバイス上にあるこのアカウントの Nexus トークンを失効させます。インストール済みの MOD とローカルファイルは削除されません。</string>
+    <string name="nexus_oauth_disconnect_message">Ignyx Play は、このデバイス上にあるこのアカウントの Nexus トークンを失効させます。インストール済みの MOD とローカルファイルは削除されません。</string>
     <string name="nexus_oauth_disconnected">Nexus Mods アカウントとの接続を解除しました。</string>
     <string name="nexus_oauth_sign_in_failed">Nexus Mods へのサインインが完了しませんでした。もう一度接続してください。</string>
     <string name="nexus_oauth_disconnect_failed">Nexus Mods アカウントとの接続を解除できませんでした。もう一度お試しください。</string>
     <string name="nexus_oauth_browser_failed">ブラウザで Nexus Mods のサインインを開けませんでした。</string>
-    <string name="nexus_oauth_invalid_callback">GameNative は Nexus Mods からの無効なサインイン応答を拒否しました。</string>
+    <string name="nexus_oauth_invalid_callback">Ignyx Play は Nexus Mods からの無効なサインイン応答を拒否しました。</string>
     <string name="nexus_oauth_sign_in_required">Nexus のオンライン機能を使用する前に、Nexus Mods アカウントへ接続してください。</string>
     <string name="nexus_oauth_session_unavailable">Nexus の認証を一時的に利用できません。もう一度お試しください。</string>
     <string name="nexus_integration_temporarily_unavailable">GameNative を Nexus Mods に登録している間、Nexus Mods サポートは一時的に無効になっています。インストール済みの MOD は引き続き管理できます。</string>
-    <string name="nexus_invalid_nxm_callback">この Nexus 認証は無効か期限切れ、使用済み、または GameNative の有効なリクエストと一致しません。もう一度「Nexus Mods を管理」からダウンロードを開始してください。</string>
+    <string name="nexus_invalid_nxm_callback">この Nexus 認証は無効か期限切れ、使用済み、または Ignyx Play の有効なリクエストと一致しません。もう一度「Nexus Mods を管理」からダウンロードを開始してください。</string>
     <string name="nexus_nxm_callback_received">Nexus のダウンロード認証を受信しました。ダウンロードが自動的に再開しない場合は、「Nexus Mods を管理」に戻ってください。</string>
     <string name="nexus_nxm_no_active_target">対象ゲームの「Nexus Mods を管理」を開き、Nexus Mods でもう一度「Mod Manager Download」をタップしてください。</string>
-    <string name="nexus_nxm_ambiguous_target">複数の MOD ダイアログが開いているため、GameNative は安全に選択できません。余分なダイアログを閉じて、もう一度「Mod Manager Download」をお試しください。</string>
+    <string name="nexus_nxm_ambiguous_target">複数の MOD ダイアログが開いているため、Ignyx Play は安全に選択できません。余分なダイアログを閉じて、もう一度「Mod Manager Download」をお試しください。</string>
     <string name="nexus_nxm_file_not_found">Nexus が認証したファイルは、この MOD では利用できなくなっています。もう一度ダウンロードをリクエストしてください。</string>
-    <string name="nexus_authorize_in_browser">このアカウントでは、Nexus のウェブサイトでの確認が必要です。ブラウザで「Download with Manager」、続いて「Slow Download」を選択してください。GameNative が自動的に再開します。</string>
+    <string name="nexus_authorize_in_browser">このアカウントでは、Nexus のウェブサイトでの確認が必要です。ブラウザで「Download with Manager」、続いて「Slow Download」を選択してください。Ignyx Play が自動的に再開します。</string>
     <string name="nexus_open_browser_failed">ブラウザで Nexus Mods を開けませんでした。</string>
     <string name="nexus_authorization_timed_out">Nexus ウェブサイトでの認証がタイムアウトしました。ファイルを再試行し、ブラウザで「Download with Manager」を完了してください。</string>
     <string name="nexus_authorization_expired">Nexus ウェブサイトのダウンロード認証の有効期限が切れました。Nexus Mods を開き、ファイルを再度認証してください。</string>
-    <string name="nexus_authorization_already_pending">GameNative はすでに、このファイルが Nexus で認証されるのを待っています。ブラウザのダウンロード確認を完了するか、キャンセルして再試行してください。</string>
-    <string name="nexus_authorized_file_received">このファイルは Nexus で認証されました。タップして GameNative でのダウンロードを開始してください。</string>
-    <string name="nexus_authorization_wrong_account">Nexus ウェブサイトでの認証は別のアカウントのものです。ブラウザと GameNative で同じ Nexus アカウントにログインしてください。</string>
+    <string name="nexus_authorization_already_pending">Ignyx Play はすでに、このファイルが Nexus で認証されるのを待っています。ブラウザのダウンロード確認を完了するか、キャンセルして再試行してください。</string>
+    <string name="nexus_authorized_file_received">このファイルは Nexus で認証されました。タップして Ignyx Play でのダウンロードを開始してください。</string>
+    <string name="nexus_authorization_wrong_account">Nexus ウェブサイトでの認証は別のアカウントのものです。ブラウザと Ignyx Play で同じ Nexus アカウントにログインしてください。</string>
     <string name="nexus_waiting_for_nexus">Nexus ウェブサイトでの認証を待機中</string>
     <string name="nexus_resume_requires_website_authorization">このダウンロードは中断されました。「再開」をタップして、Nexus Mods ウェブサイトでもう一度ファイルを認証してください。</string>
     <string name="nexus_waiting_for_website_authorization">コレクション %1$d/%2$d: Nexus Mods で %3$s を認証してください</string>
@@ -2888,10 +2888,10 @@
     <string name="nexus_no_issues_found">問題は見つかりませんでした</string>
     <string name="nexus_no_issues_description">競合とプラグインの警告がここに表示されます。</string>
     <string name="nexus_overwrite_existing_title">既存のファイルを上書きしますか？</string>
-    <string name="nexus_overwrite_existing_message">GameNative は、既存のファイルを置き換える前にバックアップします。</string>
+    <string name="nexus_overwrite_existing_message">Ignyx Play は、既存のファイルを置き換える前にバックアップします。</string>
     <string name="nexus_backup_overwrite">バックアップと上書き</string>
     <string name="nexus_apply_mod_order_title">MODオーダーを適用しますか？</string>
-    <string name="nexus_apply_mod_order_message">GameNative は、有効な MOD を優先度の低いものから高いものに適用し、置換されたファイルをバックアップします。</string>
+    <string name="nexus_apply_mod_order_message">Ignyx Play は、有効な MOD を優先度の低いものから高いものに適用し、置換されたファイルをバックアップします。</string>
     <string name="nexus_backup_apply">バックアップと適用</string>
     <string name="nexus_freed_size">%1$s を解放しました</string>
     <string name="nexus_storage_cleanup_failed">ストレージのクリーンアップに失敗しました</string>
@@ -3085,7 +3085,7 @@
     <string name="lsfg_present_mode">プレゼントモード</string>
     <string name="lsfg_present_mode_desc">Mailbox を推奨します。FIFO は出力フレームレート（fps上限×倍率）が画面のリフレッシュレートと一致する場合にも使えますが、リフレッシュレートを下回ると揺れて見えることがあります。</string>
     <string name="lsfg_backend">バックエンド</string>
-    <string name="lsfg_backend_desc">Legacy はゲーム内で lsfg-vk レイヤーを実行します。Native は GameNative のレンダラーでフレーム生成を実行します。</string>
+    <string name="lsfg_backend_desc">Legacy はゲーム内で lsfg-vk レイヤーを実行します。Native は Ignyx Play のレンダラーでフレーム生成を実行します。</string>
     <string name="lsfg_backend_legacy">Legacy（レイヤー）</string>
     <string name="lsfg_backend_native">Native（レンダラー）</string>
     <string name="lsfg_not_supported">フレーム生成には Bionic コンテナが必要です</string>
@@ -3113,7 +3113,7 @@
     <string name="rec_teaser_title">あなたのデバイスに合うゲームを発見</string>
     <string name="rec_teaser_subtitle">タップしてチェック</string>
     <string name="settings_interface_show_recommendations_title">ゲームのおすすめを表示</string>
-    <string name="settings_interface_show_recommendations_subtitle">パーソナライズされたおすすめを表示します。オンのままにすると GameNative の支援につながります。</string>
+    <string name="settings_interface_show_recommendations_subtitle">パーソナライズされたおすすめを表示します。オンのままにすると Ignyx Play の支援につながります。</string>
     <string name="settings_interface_show_hidden_games_title">非表示のゲームを既定で表示</string>
     <string name="settings_interface_show_hidden_games_subtitle">オフにしない限り、非表示の Steam と GOG のゲームが表示されます。「非表示の Steam」コレクションを選ぶと、非表示の Steam ゲームが常に表示されます。</string>
 
@@ -3213,7 +3213,7 @@
     <string name="local_mod_folder_counts">%1$s、%2$s</string>
     <string name="local_mod_name">MOD 名</string>
     <string name="local_mod_version_optional">バージョン（任意）</string>
-    <string name="local_mod_snapshot_notice">GameNative は非公開のスナップショットをコピーし、信頼できないコンテンツとして扱います。インポート中に実行ファイルやインストーラースクリプトが起動されることはありません。</string>
+    <string name="local_mod_snapshot_notice">Ignyx Play は非公開のスナップショットをコピーし、信頼できないコンテンツとして扱います。インポート中に実行ファイルやインストーラースクリプトが起動されることはありません。</string>
     <string name="local_mod_import">MOD をインポート</string>
     <string name="local_mod_archive_source">ローカルアーカイブ</string>
     <string name="local_mod_files_source">ローカルファイル</string>
@@ -3250,7 +3250,7 @@
     <string name="local_mod_import_status_copying">コピー中</string>
     <string name="local_mod_copied_progress">%2$s 中 %1$s をコピー済み</string>
     <string name="nexus_invalid_source_metadata">この管理対象 MOD はソース情報が不完全なため、再試行できません。</string>
-    <string name="nexus_archive_memory_error">このアーカイブには Android の上限を超えるメモリが必要です。GameNative をアップデートしてから再試行するか、より小さいファイルを選択してください。</string>
+    <string name="nexus_archive_memory_error">このアーカイブには Android の上限を超えるメモリが必要です。Ignyx Play をアップデートしてから再試行するか、より小さいファイルを選択してください。</string>
 
     <!-- Steam achievements -->
     <string name="achievements">実績</string>
@@ -3599,7 +3599,7 @@
     <string name="save_sync_incompatible">このデバイスではクラウドセーブ形式がサポートされていません — 同期を一時停止しました。Android のセーブはローカルに残ります。</string>
     <string name="save_sync_unsupported_game">このゲームは Steam Cloud をサポートしていません</string>
     <string name="html5_opfs_unsupported_falling_back_to_wine">このゲームの HTML5 セーブには Chromium 109 以降が必要です — 代わりに Wine で起動します</string>
-    <string name="html5_angle_override_suggested">このゲームのレンダリングには Android の ANGLE オーバーライドが必要です。adb で settings put global angle_gl_driver_all_angle 1 を実行し、GameNative を再起動してください</string>
+    <string name="html5_angle_override_suggested">このゲームのレンダリングには Android の ANGLE オーバーライドが必要です。adb で settings put global angle_gl_driver_all_angle 1 を実行し、Ignyx Play を再起動してください</string>
     <string name="html5_diagnostic_log_full">診断ログをローテーションしました — 古いトレースをアーカイブしました。</string>
     <string name="html5_diagnostic_write_error">診断ログの書き込みに失敗しました。</string>
     <string name="html5_electron_missing_product_name">HTML5 プロファイル: Electron タイトルの package.json に productName/name がありません</string>

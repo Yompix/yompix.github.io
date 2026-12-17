@@ -33,6 +33,7 @@ object DebugReportApi {
         perfFile: File? = null,
         logcatFile: File? = null,
     ): SubmitResult = withContext(Dispatchers.IO) {
+        if (!app.gamenative.BuildConfig.SHARE_DATA) return@withContext SubmitResult.Failure("Ignyx Play does not send reports to GameNative")
         try {
             val headerString = header.toString()
             val bodyBuilder = MultipartBody.Builder()

@@ -673,7 +673,7 @@ fun SystemMenu(
                             },
                         )
 
-                        SystemMenuItem(
+                        if (app.gamenative.BuildConfig.SHARE_DATA) SystemMenuItem(
                             text = stringResource(R.string.support_title),
                             icon = Icons.Default.SupportAgent,
                             onClick = {

@@ -54,12 +54,18 @@ android {
     }
 
     signingConfigs {
-        // Ignyx Play: test key in the repo (public). Before public release move it to a CI secret.
+        // Ignyx Play: the private key lives only in the CI secret IGNYX_KEY (never in the repo).
+        // CI writes it to a temp file and passes IGNYX_STORE / IGNYX_STORE_PASS. Every build must use
+        // the same key, or the update will not install over the previous one.
         create("ignyxplay") {
-            storeFile = rootProject.file("yompix/ignyx-play-test.jks")
-            storePassword = "ignyxplaytest"
-            keyAlias = "ignyxplay"
-            keyPassword = "ignyxplaytest"
+            val ks = System.getenv("IGNYX_STORE")
+            if (!ks.isNullOrBlank()) {
+                storeFile = file(ks)
+                storeType = "PKCS12"
+                storePassword = System.getenv("IGNYX_STORE_PASS")
+                keyAlias = "ignyxplay"
+                keyPassword = System.getenv("IGNYX_STORE_PASS")
+            }
         }
         create("pluvia") {
             if (keystoreProperties != null) {
@@ -80,8 +86,8 @@ android {
         buildConfigField("boolean", "XR_BUILD", "false")
         buildConfigField("boolean", "MODERN_XR", "false")
 
-        versionCode = 1
-        versionName = "0.1 (GameNative 1.4.2)"
+        versionCode = 2
+        versionName = "0.2 (GameNative 1.4.2)"
 
         buildConfigField("boolean", "GOLD", "false")
         // Ignyx Play: never send code maps or code pages to GameNative servers on its own.

@@ -336,7 +336,7 @@ object RecommendationRepository {
      */
     suspend fun getHero(context: Context): HeroResponse =
         withContext(Dispatchers.IO) {
-            val fetched = if (MOCK_HERO_RESPONSE) parseHero(MOCK_HERO_JSON) else fetchRemote()
+            val fetched = if (!app.gamenative.BuildConfig.SHARE_DATA) null else if (MOCK_HERO_RESPONSE) parseHero(MOCK_HERO_JSON) else fetchRemote()
             if (fetched != null) {
                 val featured = fetched.featured?.takeIf { it.flavors.targetsThisBuild() }
                 val featuredList = fetched.featuredList
