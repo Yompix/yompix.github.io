@@ -24,8 +24,8 @@ jobs:
           sudo mkswap /mnt/swapfile.ci
           sudo swapon /mnt/swapfile.ci
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
+      - name: Submodules (same as upstream CI)
+        run: git submodule update --init --recursive iq80-leveldb/upstream snappy-java/upstream
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -52,13 +52,12 @@ jobs:
           fi
       - name: Save log on failure
         if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git config user.name ci; git config user.email ci@example.com
-          tail -c 120000 build.log > /tmp/ci-build.log 2>/dev/null || echo "no log" > /tmp/ci-build.log
-          grep -n "^e: \|error:\|FAILED\|What went wrong" -A3 build.log | head -200 > /tmp/ci-errors.log 2>/dev/null || true
-          git checkout --orphan ci-log
-          git rm -rf --cached . > /dev/null
-          cp /tmp/ci-build.log /tmp/ci-errors.log .
-          git add ci-build.log ci-errors.log
-          git commit -m "CI log $GITHUB_SHA"
-          git push -f origin ci-log:ignyx-play-ci-log
+          touch build.log
+          tail -c 150000 build.log > ci-build.log
+          grep -n "^e: \|error:\|FAILED\|What went wrong" -A4 build.log | head -300 > ci-errors.log || true
+          echo "step-failed sha=${GITHUB_SHA}" >> ci-errors.log
+          gh release view ignyx-play-ci-log >/dev/null 2>&1 || gh release create ignyx-play-ci-log --prerelease --title "Ignyx Play CI log" --notes "build logs" --target "$GITHUB_SHA"
+          gh release upload ignyx-play-ci-log ci-build.log ci-errors.log --clobber
