@@ -35,6 +35,8 @@ jobs:
         run: |
           set -o pipefail
           chmod +x gradlew
+          # secrets plugin wants this file; Ignyx Play has no analytics, paywall or API keys
+          printf 'POSTHOG_API_KEY=\nSTEAMGRIDDB_API_KEY=\nCLOUD_PROJECT_NUMBER=\n' > local.properties
           ./gradlew --no-daemon -Pkotlin.daemon.jvmargs=-Xmx4g :app:assembleModernRelease 2>&1 | tee build.log
       - name: Publish release
         env:
