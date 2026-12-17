@@ -159,7 +159,7 @@ public final class Presets {
             .put("containerVariant", "bionic").put("wineVersion", wine).put("emulator", emu)
             .put("dxwrapper", "dxvk").put("dxwrapperConfig", dxcfg)
             .put("graphicsDriver", driver).put("graphicsDriverConfig", gcfg)
-            .put("envVars", ENV_MALI).put("audioDriver", "pulseaudio").put("launchRealSteam", false).put("startupSelection", 1)
+            .put("envVars", ENV_MALI).put("audioDriver", "pulseaudio").put("launchRealSteam", true).put("startupSelection", 1)
             .put("videoMemorySize", "2048").put("wincomponents", WINCOMP)
             .put("cpuList", cpus(ncpu, false)).put("cpuListWoW64", cpus(ncpu, true));
         if (g != null && !g.args.isEmpty()) v.put("execArgs", g.args);
@@ -191,7 +191,7 @@ public final class Presets {
     public static Variant restore(Game g, int ncpu) {
         return full("restore", "как было", g, ncpu, PROTON11, "FEXCore", "Wrapper-gamenative",
                 dxFull("async-1.10.3", true, 0, false), gdc("1.3", "mailbox", 0, "auto"))
-            .put("envVars", ENV_DEFAULT).put("fexcorePreset", "INTERMEDIATE").put("box64Version", "0.4.2").put("box64Preset", "PERFORMANCE");
+            .put("envVars", ENV_DEFAULT).put("launchRealSteam", false).put("fexcorePreset", "INTERMEDIATE").put("box64Version", "0.4.2").put("box64Preset", "PERFORMANCE");
     }
 
     /** Файл для «Import config»: тот же JSON, но по строкам, чтобы его можно было прочитать глазами. */

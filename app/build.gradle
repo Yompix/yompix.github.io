@@ -6,8 +6,8 @@ android {
         applicationId 'com.yompix.ignyx'
         minSdk 26          // GameNative работает на Android 8 и новее
         targetSdk 34
-        versionCode 5
-        versionName "1.4"
+        versionCode 6
+        versionName "1.5"
     }
     // Постоянный ключ: новые версии ставятся поверх старых
     signingConfigs {

@@ -186,7 +186,7 @@ public class MainActivity extends Activity {
 
 
     // ---------------- этап 2: глубокая настройка ----------------
-    private static final int DEEP_VERSION = 2;
+    private static final int DEEP_VERSION = 3;
 
     private int ncpu() { return Math.max(1, Runtime.getRuntime().availableProcessors()); }
 
@@ -210,10 +210,19 @@ public class MainActivity extends Activity {
         int id = g.appId, n = d.size();
         // В 1.4 файлы этапа 2 исправлены (Vulkan 1.2, без переменных Adreno). Старый проход начинаем заново,
         // если рабочая настройка ещё не найдена.
-        if (prefs.getInt("dver_" + id, 1) < DEEP_VERSION) {
+        int dver = prefs.getInt("dver_" + id, 1);
+        if (dver < DEEP_VERSION) {
             SharedPreferences.Editor e = prefs.edit().putInt("dver_" + id, DEEP_VERSION);
-            if (gi("dok", id, -1) < 0) e.putInt("didx_" + id, 0).putBoolean("dready_" + id, false)
-                .putString("dresult_" + id, "").putInt("dlaunched_" + id, -1);
+            boolean found = gi("dok", id, -1) >= 0;
+            if (!found && dver < 2) {
+                e.putInt("didx_" + id, 0).putBoolean("dready_" + id, false)
+                    .putString("dresult_" + id, "").putInt("dlaunched_" + id, -1);
+            } else if (!found && "crash".equals(prefs.getString("dresult_" + id, "")) && gi("didx", id, 0) > 0) {
+                // В 1.4 игра дошла до окна «Steam Error» и это засчиталось как вылет.
+                // Возвращаемся к той же настройке: она уже вставлена, теперь запуск идёт со Steam.
+                e.putInt("didx_" + id, gi("didx", id, 0) - 1).putBoolean("dready_" + id, true)
+                    .putString("dresult_" + id, "").putInt("dlaunched_" + id, -1);
+            }
             e.apply();
         }
         judgeDeep(id, n);
@@ -228,7 +237,7 @@ public class MainActivity extends Activity {
         String status; String fix = null; Runnable fixAct = null;
         if (dok >= 0) {
             root.addView(hugeBtn("ИГРАТЬ", v -> launchPlain(g, dok)));
-            status = "Рабочая настройка найдена ✓\nОна уже сохранена в GameNative, можно запускать и оттуда.";
+            status = "Рабочая настройка найдена ✓\nЗапускайте игру этой кнопкой.";
             if ("ok".equals(res)) { fix = "Нет, игра вылетела"; fixAct = () -> {
                 int last = gi("dlast", id, 0);
                 prefs.edit().putInt("dok_" + id, -1).putInt("didx_" + id, Math.min(last + 1, n))
@@ -348,6 +357,9 @@ public class MainActivity extends Activity {
         i.setPackage(GN);
         i.putExtra("app_id", g.appId);
         i.putExtra("game_source", "STEAM");
+        // BioShock проверяет, запущен ли Steam («Steam Error: Application load error 0x02»).
+        // Штатная опция GameNative «Запустить Steam Client»: на этот запуск поднимаем настоящий Steam.
+        i.putExtra("container_config", "{\"launchRealSteam\":true}");
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             startActivity(i);
