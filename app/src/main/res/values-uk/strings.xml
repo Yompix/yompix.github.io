@@ -3795,7 +3795,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_mod_kind_textures">текстури</string>
     <string name="ignyx_mod_kind_other">файли гри</string>
     <string name="ignyx_black_title">Гра довго не показує картинку</string>
-    <string name="ignyx_black_body">Якщо вона просто вантажиться, зачекай. Якщо нічого не змінюється, вийди: наступного разу гра запуститься в безпечному режимі (свій розмір екрана), а журнал надішлеться.</string>
+    <string name="ignyx_black_body">Якщо вона просто вантажиться, зачекай. Якщо нічого не змінюється, вийди: наступного разу гра запуститься в безпечному режимі (свій розмір екрана, відомі виправлення відео-налаштувань гри), а журнал надішлеться.</string>
     <string name="ignyx_black_wait">Зачекати</string>
     <string name="ignyx_black_safe">Вийти, потім безпечно</string>
     <string name="ignyx_black_left">Безпечний режим для цієї гри увімкнено. Натисни «Грати» ще раз.</string>

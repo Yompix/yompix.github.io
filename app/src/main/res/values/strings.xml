@@ -3865,7 +3865,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_mod_kind_textures">textures</string>
     <string name="ignyx_mod_kind_other">game files</string>
     <string name="ignyx_black_title">The game hasn\'t shown a picture for a while</string>
-    <string name="ignyx_black_body">If it\'s just loading, wait. If nothing changes, leave the game: next time it starts in safe mode (its own screen size), and the log is sent.</string>
+    <string name="ignyx_black_body">If it\'s just loading, wait. If nothing changes, leave the game: next time it starts in safe mode (its own screen size, known fixes for its video settings), and the log is sent.</string>
     <string name="ignyx_black_wait">Wait</string>
     <string name="ignyx_black_safe">Leave, start safely next time</string>
     <string name="ignyx_black_left">Safe mode is on for this game. Tap Play again.</string>

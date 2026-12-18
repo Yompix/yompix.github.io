@@ -47,12 +47,16 @@ object LogSender {
     /** Set when the player leaves a game stuck on a black screen: that log goes out however long it ran. */
     @Volatile var forceNextSend = false
 
+    /** What the game's processes were doing when the black screen card came up (this run only). */
+    @Volatile var stuckSnapshot: String = ""
+
     /** The log of the latest run, read on the phone by the crash helper. */
     fun currentLog(forAppId: String): File? = logFile.takeIf { appId == forAppId }
 
     fun markStart(log: File?, id: String) {
         startedAt = System.currentTimeMillis()
         forceNextSend = false
+        stuckSnapshot = ""
         logFile = log
         appId = id
     }
@@ -69,10 +73,14 @@ object LogSender {
         val log = logFile
         val id = appId
         val containerJson = runCatching { container.containerJson }.getOrNull()
+        val stuck = stuckSnapshot
+        stuckSnapshot = ""
+        val rootDir = runCatching { container.rootDir }.getOrNull()
         CoroutineScope(Dispatchers.IO).launch {
             delay(1500) // Wine дописывает журнал после выхода
             runCatching {
-                val report = redact(buildReport(ctx, id, reason, ranMs, frames, log, containerJson))
+                val state = runCatching { ignyxState(container, id) }.getOrElse { "(state unavailable)" }
+                val report = redact(buildReport(ctx, id, reason, ranMs, frames, log, containerJson, state, stuck, rootDir, started))
                 val code = upload(report)
                 if (code != null) {
                     ctx.getSharedPreferences("ignyxplay", Context.MODE_PRIVATE).edit().putString("last_code", code).apply()
@@ -96,7 +104,19 @@ object LogSender {
 
     private fun main(block: () -> Unit) = Handler(Looper.getMainLooper()).post { runCatching(block) }
 
-    private fun buildReport(ctx: Context, id: String, reason: String, ranMs: Long, frames: Long?, log: File?, containerJson: String?): String {
+    private fun buildReport(
+        ctx: Context,
+        id: String,
+        reason: String,
+        ranMs: Long,
+        frames: Long?,
+        log: File?,
+        containerJson: String?,
+        state: String,
+        stuck: String,
+        rootDir: File?,
+        startedAtMs: Long,
+    ): String {
         val sb = StringBuilder()
         val utc = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
         sb.append("=== Ignyx Play ").append(BuildConfig.VERSION_NAME).append(" ===\n")
@@ -114,6 +134,9 @@ object LogSender {
             sb.append("\n=== previous unsent report (short) ===\n").append(old.readText().take(20_000)).append('\n')
             old.delete()
         }
+        sb.append("\n=== ignyx state ===\n").append(state).append('\n')
+        if (stuck.isNotEmpty()) sb.append("\n=== black screen: what the game was doing ===\n").append(stuck).append('\n')
+        sb.append("\n=== game settings files changed this run ===\n").append(changedConfigFiles(rootDir, startedAtMs)).append('\n')
         sb.append("\n=== container ===\n").append(containerJson ?: "(none)").append('\n')
         val diag = runCatching { DiagnosticsLog.file(ctx, id) }.getOrNull()
         sb.append("\n=== vulkan wrapper diag ===\n")
@@ -136,6 +159,82 @@ object LogSender {
         }.onFailure { sb.append("(logcat unavailable)\n") }
         return sb.toString()
     }
+
+    /** Ignyx's own switches for this game, so a log shows how the game was started. */
+    private fun ignyxState(container: Container, id: String): String {
+        val sb = StringBuilder()
+        sb.append("safe_launch: ").append(app.gamenative.utils.IgnyxScreenFit.isSafeLaunch(container)).append('\n')
+        sb.append("screen: ").append(container.screenSize).append(" (stored ").append(container.storedScreenSize).append(")\n")
+        sb.append("fit_screen: ").append(PrefManager.ignyxFitScreen).append(", render_scale: ").append(PrefManager.ignyxRenderScale).append('\n')
+        val fixes = app.gamenative.utils.IgnyxGameFixes.lastApplied
+        sb.append("game_fixes: ").append(fixes.ifEmpty { "none" }).append('\n')
+        if (app.gamenative.utils.ContainerUtils.extractGameSourceFromContainerId(id) == app.gamenative.data.GameSource.STEAM) runCatching {
+            val steamId = app.gamenative.utils.ContainerUtils.extractGameIdFromContainerId(id)
+            val dir = app.gamenative.service.SteamService.getAppDirPath(steamId)
+            val prepared = app.gamenative.utils.MarkerUtils.hasMarker(dir, app.gamenative.enums.Marker.STEAM_CEG_WRAPPED)
+            val needs = app.gamenative.utils.SteamUtils.hasCustomExecutables(steamId)
+            sb.append("steam_exe_prepared: ").append(prepared).append(", needs_prepare: ").append(needs).append('\n')
+        }
+        return sb.toString().trimEnd()
+    }
+
+    private const val CONFIG_MAX_FILES = 15
+    private const val CONFIG_MAX_BYTES = 4096L
+    private const val CONFIG_SHOWN_CHARS = 600
+    private val CONFIG_EXTENSIONS = setOf("cfg", "ini", "xml", "txt", "json")
+    /** Folders never looked into: saves, profiles, store and account data, Wine's own caches. */
+    private val SKIP_DIR_WORDS = listOf(
+        "save", "profile", "steam", "goldberg", "account", "login", "user", "cloud", "auth", "token",
+        "credential", "cookie", "session", "temp", "cache", "microsoft", "epic", "ubisoft", "origin", "ea games",
+    )
+    /** Files never shown, even when small and in a settings folder. */
+    private val SKIP_FILE_WORDS = SKIP_DIR_WORDS + listOf("license", "licence", "key", "password", "secret", "id.txt", "name")
+    /** Lines that could name the player or hold a secret are shown as hidden, the rest as written. */
+    private val HIDE_LINE = Regex(
+        "(?i)(name|user|login|account|mail|pass|token|auth|session|cookie|ticket|serial|key|nick|player|steam|secret|licen|credential|ip_?addr|address|[a-z]:\\\\|/storage/|/sdcard/|/data/)",
+    )
+
+    /**
+     * Small settings files the game wrote in the player's folders during this run: name, size and
+     * the start of the text. Save and profile folders are skipped; personal data is removed later.
+     */
+    private fun changedConfigFiles(rootDir: File?, sinceMs: Long): String = runCatching {
+        val root = rootDir ?: return@runCatching "(none)"
+        val user = File(root, ".wine/drive_c/users/${com.winlator.xenvironment.ImageFs.USER}")
+        val since = sinceMs - 60_000L
+        val out = StringBuilder()
+        var shown = 0
+        var walked = 0
+        val dirs = listOf("AppData/Local", "AppData/Roaming", "Documents").map { File(user, it) }
+        val queue = ArrayDeque<Pair<File, Int>>()
+        val userCanon = user.canonicalFile
+        dirs.filter {
+            it.isDirectory && !java.nio.file.Files.isSymbolicLink(it.toPath()) &&
+                it.canonicalFile.path.startsWith(userCanon.path + File.separator)
+        }.forEach { queue.add(it to 0) }
+        while (queue.isNotEmpty() && shown < CONFIG_MAX_FILES && walked < 6000) {
+            val (dir, depth) = queue.removeFirst()
+            for (f in dir.listFiles().orEmpty()) {
+                if (++walked > 6000) break
+                if (java.nio.file.Files.isSymbolicLink(f.toPath())) continue
+                val lower = f.name.lowercase(Locale.ROOT)
+                if (f.isDirectory) {
+                    if (depth < 5 && SKIP_DIR_WORDS.none { lower.contains(it) }) queue.add(f to depth + 1)
+                    continue
+                }
+                if (f.lastModified() < since || f.extension.lowercase(Locale.ROOT) !in CONFIG_EXTENSIONS) continue
+                if (f.length() > CONFIG_MAX_BYTES || lower.endsWith(".ignyx-tmp")) continue
+                if (SKIP_FILE_WORDS.any { lower.contains(it) }) continue
+                val rel = f.relativeTo(user).invariantSeparatorsPath
+                val text = runCatching { f.readText(Charsets.ISO_8859_1) }.getOrDefault("")
+                    .filter { it == '\n' || it == '\t' || it >= ' ' }.take(CONFIG_SHOWN_CHARS)
+                    .lines().joinToString("\n") { line -> if (HIDE_LINE.containsMatchIn(line)) "<line hidden>" else line }
+                out.append("-- ").append(rel).append(" (").append(f.length()).append(" bytes)\n").append(text).append('\n')
+                if (++shown >= CONFIG_MAX_FILES) break
+            }
+        }
+        out.toString().ifEmpty { "(none)" }
+    }.getOrElse { "(not read)" }
 
     /** Убирает личное: имя аккаунта Steam, его номер, почты, токены и пароли. */
     internal fun redact(text: String): String {

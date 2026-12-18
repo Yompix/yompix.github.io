@@ -199,6 +199,12 @@ internal fun IgnyxBlackScreenWatch(
             if (now - lastProgress < IgnyxBlackScreen.STALL_MS) continue
             if (IgnyxBlackScreen.isDark(window) == false) continue
             Timber.i("Ignyx black screen: no new picture for %d s, frames %d", (now - lastProgress) / 1000, frames)
+            // What the game is doing right now goes into the log, if the player leaves.
+            // Taken before the card shows, so «Leave» always finds it; the sample takes ~1.5 s.
+            val snapshot = app.gamenative.yompix.IgnyxStuckSnapshot.capture()
+            // A picture that came back while sampling means the game was only loading.
+            if (runCatching { currentFrames() }.getOrDefault(frames) != frames) continue
+            app.gamenative.yompix.LogSender.stuckSnapshot = snapshot
             asked++
             visible = true
             snoozeUntil = now + IgnyxBlackScreen.SECOND_ASK_MS

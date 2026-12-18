@@ -4945,6 +4945,13 @@ private fun setupXEnvironment(
                     null
                 }
                 IgnyxScreenFit.syncGameResolution(container, ignyxGameDir, xServer.screenInfo.toString())
+                // Known first-start fixes for games that hang on a black screen (safe launch only).
+                app.gamenative.utils.IgnyxGameFixes.apply(
+                    container,
+                    ignyxGameDir,
+                    xServer.screenInfo.toString(),
+                    IgnyxScreenFit.isSafeLaunch(container),
+                )
             }
             // Hybrid runs the game's files as shipped; the pass rewrites the executable.
             if (container.isLaunchHeadlessSteam && gameSource == GameSource.STEAM && !bootToContainer && !LinuxFexHybrid.isEnabled(container)) {

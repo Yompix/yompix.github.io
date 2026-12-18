@@ -34,6 +34,10 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.8.9
+- safe launch now also applies known first-start fixes for games that hang on a black screen, kept as data and matched by the game's own executable (first one: Mafia II classic, `videoconfig.cfg` reset to windowed defaults at the screen size); the player's original file is kept as `.ignyx-orig` and put back when safe launch is switched off, unless the game or player changed the file since;
+- the crash log tells more: Ignyx switches (safe launch, screen size, fixes, whether Steam prepared the game's executable), what the game's processes were doing when the black screen card came up (busy or waiting, per thread), and small settings files the game wrote this run (save and profile folders skipped, personal data removed).
+
 ## 0.8.8
 
 - Новый отдельный раздел в меню игры: «Перевод и озвучка». Русификатор или озвучку ставят здесь, отдельно от модов: выбрать архив ZIP, 7z или RAR, распакованную папку или файлы, посмотреть, что заменится, и нажать «Установить». Старые файлы игры сохраняются, «Вернуть как было» в одно нажатие.
