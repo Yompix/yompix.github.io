@@ -374,7 +374,7 @@ object ContainerUtils {
 
         return ContainerData(
             name = container.name,
-            screenSize = container.screenSize,
+            screenSize = container.storedScreenSize,
             envVars = container.envVars,
             graphicsDriver = container.graphicsDriver,
             graphicsDriverVersion = container.graphicsDriverVersion,

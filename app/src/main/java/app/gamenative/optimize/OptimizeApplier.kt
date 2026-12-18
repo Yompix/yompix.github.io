@@ -665,7 +665,7 @@ object OptimizeApplier {
 
     internal fun liveValue(container: Container, live: ContainerData, key: String): String? =
         when (key) {
-            "screenSize" -> container.screenSize
+            "screenSize" -> container.storedScreenSize
             in EXTRA_KEYS -> container.getExtra(key, "").takeIf { it.isNotEmpty() }
             else -> configValue(live, key)
         }

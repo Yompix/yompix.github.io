@@ -278,12 +278,25 @@ public class Container {
         this.name = name;
     }
 
+    /** Ignyx Play: screen size for this session only (phone shape); never saved. */
+    private transient String sessionScreenSize = null;
+
     public String getScreenSize() {
-        return screenSize;
+        return sessionScreenSize != null ? sessionScreenSize : screenSize;
     }
 
     public void setScreenSize(String screenSize) {
         this.screenSize = screenSize;
+        this.sessionScreenSize = null;
+    }
+
+    /** The size the user stored, ignoring this session's phone-shape size. */
+    public String getStoredScreenSize() {
+        return screenSize;
+    }
+
+    public void setSessionScreenSize(String size) {
+        this.sessionScreenSize = size;
     }
 
     public String getEnvVars() {

@@ -103,6 +103,17 @@ fun SettingsGroupEmulation() {
                 PrefManager.autoApplyKnownConfig = it
             },
         )
+        var ignyxFitScreen by remember { mutableStateOf(PrefManager.ignyxFitScreen) }
+        SettingsSwitch(
+            colors = settingsTileColorsAlt(),
+            state = ignyxFitScreen,
+            title = { Text(text = stringResource(R.string.ignyx_fit_screen_title)) },
+            subtitle = { Text(text = stringResource(R.string.ignyx_fit_screen_subtitle)) },
+            onCheckedChange = {
+                ignyxFitScreen = it
+                PrefManager.ignyxFitScreen = it
+            },
+        )
         var ignyxPadKeyboard by remember { mutableStateOf(PrefManager.ignyxPadKeyboardForOldGames) }
         SettingsSwitch(
             colors = settingsTileColorsAlt(),

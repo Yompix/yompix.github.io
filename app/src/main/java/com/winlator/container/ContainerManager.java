@@ -174,7 +174,7 @@ public class ContainerManager {
         Container dstContainer = new Container(newId);
         dstContainer.setRootDir(dstDir);
         dstContainer.setName(srcContainer.getName()+" ("+context.getString(R.string.copy)+")");
-        dstContainer.setScreenSize(srcContainer.getScreenSize());
+        dstContainer.setScreenSize(srcContainer.getStoredScreenSize());
         dstContainer.setEnvVars(srcContainer.getEnvVars());
         dstContainer.setCPUList(srcContainer.getCPUList());
         dstContainer.setCPUListWoW64(srcContainer.getCPUListWoW64());

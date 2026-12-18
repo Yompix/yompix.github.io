@@ -425,7 +425,7 @@ object OptimizeController {
                     put("display_server", data.displayServer)
                     put("dxwrapper", data.dxwrapper)
                     put("executable_path", data.executablePath)
-                    put("screen_size", container.screenSize)
+                    put("screen_size", container.storedScreenSize)
                     put("fps_limit", fpsLimit(container))
                     put("emulator", data.emulator)
                     put("fex_preset", data.fexcorePreset)

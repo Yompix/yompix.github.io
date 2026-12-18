@@ -34,6 +34,11 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.8.4
+- The game screen takes the phone's shape: a stock 16:9 or 16:10 size keeps its height and gets the phone's width for the session (1280x720 becomes 1600x720 on a 20:9 phone, about a quarter more pixels). 4:3 and 5:4 sizes stay as they are. The stored size is kept.
+- Games that keep their resolution in an ini file get it set to the game screen before launch: Unreal Engine 1-2.5 [WinDrv.WindowsClient] (fullscreen size, start fullscreen) in the player's config folders and the Steam game folder, Unreal Engine 3 [SystemSettings] only in the player's config folders. Engine templates in the game folder (Default*/Base*/DefUser*.ini) are never edited, except the Unreal 2 Default.ini that a first launch copies. Games from other stores: config folders only. A game resolution that differs from the window left a stale band at the bottom and right in BioShock. The game's own resolution choice is overridden while this is on.
+- Only the changed keys' old values are kept (in the container), written before the file is changed. A key goes back only while it still holds the value Ignyx set. Switch off in Settings → Emulation «Картинка на весь экран телефона», and they go back at the game's next launch.
+
 ## 0.8.3
 - Ready Mali settings without a server: the app reads `yompix/configs/mali.json` from this branch on GitHub (read-only, checked by us, about every 6 hours, last good copy kept offline). They are used on a game's first launch and by «Применить известные настройки». The file is size-limited, versioned, and every config passes the same data-only allowlist; a broken file is ignored and the app keeps its own defaults. The Cloudflare server code stays in `cloud/` for later.
 - Until the server is set up, sharing, ratings, the after-game rating dialog and yompix sign-in for sharing stay hidden, so there are no buttons that lead nowhere.

@@ -161,6 +161,7 @@ import app.gamenative.ui.widget.PerformanceHudView
 import app.gamenative.utils.AssetUtils
 import app.gamenative.utils.AppExitRecorder
 import app.gamenative.utils.ContainerUtils
+import app.gamenative.utils.IgnyxScreenFit
 import app.gamenative.utils.downloader.CoreDriverDownloader
 import app.gamenative.utils.protonFixes.CommonControlsV6
 import app.gamenative.utils.CustomGameScanner
@@ -633,7 +634,7 @@ fun XServerScreen(
     }
 
     val container = remember(appId) {
-        ContainerUtils.getContainer(context, appId)
+        ContainerUtils.getContainer(context, appId).also { IgnyxScreenFit.applySessionScreen(context, it) }
     }
     val launchCancel = remember(appId) { AtomicBoolean(false).also { launchCancelled = it } }
     val ui = remember { XServerScreenState(container, context) }
@@ -4920,6 +4921,19 @@ private fun setupXEnvironment(
                 containerVariantChanged = containerVariantChanged,
                 onError = onGameLaunchError
             )
+            // Ignyx Play: the game's own resolution files follow the game screen.
+            if (!bootToContainer && !testGraphics) {
+                val ignyxGameDir = if (gameSource == GameSource.STEAM) {
+                    runCatching {
+                        File(SteamService.getAppDirPath(ContainerUtils.extractGameIdFromContainerId(appId)))
+                    }.getOrNull()
+                } else {
+                    // Other stores map the game to a drive letter that can also be one of the
+                    // player's own folders, so only the player's config folders are looked at.
+                    null
+                }
+                IgnyxScreenFit.syncGameResolution(container, ignyxGameDir, xServer.screenInfo.toString())
+            }
             // Hybrid runs the game's files as shipped; the pass rewrites the executable.
             if (container.isLaunchHeadlessSteam && gameSource == GameSource.STEAM && !bootToContainer && !LinuxFexHybrid.isEnabled(container)) {
                 runSteamHostCegPass(appId, imageFs, guestProgramLauncherComponent, onGameLaunchError)

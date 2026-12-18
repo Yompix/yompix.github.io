@@ -2003,6 +2003,13 @@ object PrefManager {
     private val AUTO_APPLY_KNOWN_CONFIG = booleanPreferencesKey("auto_apply_known_config")
     private val IGNYX_PAD_INVERT_Y = booleanPreferencesKey("ignyx_pad_invert_y")
 
+    private val IGNYX_FIT_SCREEN = booleanPreferencesKey("ignyx_fit_screen")
+
+    /** Ignyx Play: game screen takes the phone's shape, and games' own resolution files follow it. */
+    var ignyxFitScreen: Boolean
+        get() = getPref(IGNYX_FIT_SCREEN, true)
+        set(value) = setPref(IGNYX_FIT_SCREEN, value)
+
     private val IGNYX_PAD_KEYBOARD_OLD_GAMES = booleanPreferencesKey("ignyx_pad_keyboard_old_games")
 
     /** Ignyx Play: games without gamepad support get the pad as keyboard and mouse. */

@@ -3836,4 +3836,6 @@ https://t.me/yompixgames</string>
     <string name="ignyx_kb_off_tip">To send the pad to the game as is, turn off «Gamepad as keyboard in old games» in Settings → Emulation.</string>
     <string name="ignyx_pad_keyboard_title">Gamepad as keyboard in old games</string>
     <string name="ignyx_pad_keyboard_subtitle">Games without gamepad support: sticks walk and look, triggers click the mouse</string>
+    <string name="ignyx_fit_screen_title">Fill the phone screen</string>
+    <string name="ignyx_fit_screen_subtitle">The game screen takes your phone\'s shape. Games that keep their resolution in a settings file get it set to match (the resolution picked inside the game is replaced while this is on), and the old value is kept. Turn off to put it back at the game\'s next launch.</string>
 </resources>
