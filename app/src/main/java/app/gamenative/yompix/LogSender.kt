@@ -44,11 +44,15 @@ object LogSender {
     @Volatile private var logFile: File? = null
     @Volatile private var appId: String = ""
 
+    /** Set when the player leaves a game stuck on a black screen: that log goes out however long it ran. */
+    @Volatile var forceNextSend = false
+
     /** The log of the latest run, read on the phone by the crash helper. */
     fun currentLog(forAppId: String): File? = logFile.takeIf { appId == forAppId }
 
     fun markStart(log: File?, id: String) {
         startedAt = System.currentTimeMillis()
+        forceNextSend = false
         logFile = log
         appId = id
     }
@@ -59,7 +63,9 @@ object LogSender {
         if (started == 0L) return
         startedAt = 0L
         val ranMs = System.currentTimeMillis() - started
-        if (ranMs > CRASH_WINDOW_MS) return
+        val forced = forceNextSend
+        forceNextSend = false
+        if (ranMs > CRASH_WINDOW_MS && !forced) return
         val log = logFile
         val id = appId
         val containerJson = runCatching { container.containerJson }.getOrNull()

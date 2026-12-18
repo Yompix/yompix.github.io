@@ -120,6 +120,43 @@ object PhysXLayout {
         return RedistInstallerExtractor.expandInstallers(fromSource + layoutInstallers(gameDir))
     }
 
+    private const val SHIPS_SCAN_DEPTH = 3
+    private const val SHIPS_SCAN_MAX_ENTRIES = 6000
+
+    /**
+     * Ignyx Play: a game that brings the old PhysX loader (PhysX 2.x, e.g. Mafia II) or a PhysX
+     * installer in a folder of its own (like "3rd" or "Redist") needs the PhysX runtime too,
+     * even when no install script names it. Without it such games can hang on a black screen.
+     * Only reads names: nothing is run. Breadth first, limited, never follows links.
+     */
+    internal fun shipsPhysX(gameDir: File): Boolean = runCatching {
+        val queue = ArrayDeque<Pair<File, Int>>()
+        queue.add(gameDir to 0)
+        var seen = 0
+        while (queue.isNotEmpty()) {
+            val (dir, depth) = queue.removeFirst()
+            val entries = dir.listFiles() ?: continue
+            for (f in entries) {
+                if (++seen > SHIPS_SCAN_MAX_ENTRIES) return@runCatching false
+                if (java.nio.file.Files.isSymbolicLink(f.toPath())) continue
+                val name = f.name.lowercase()
+                if (f.isFile) {
+                    if (name == "physxloader.dll") {
+                        Timber.i("PhysX loader shipped with the game: ${f.absolutePath}")
+                        return@runCatching true
+                    }
+                    if (name.startsWith("physx") && f.extension.lowercase() in INSTALLER_EXTENSIONS) {
+                        Timber.i("PhysX installer shipped with the game: ${f.absolutePath}")
+                        return@runCatching true
+                    }
+                } else if (f.isDirectory && depth < SHIPS_SCAN_DEPTH) {
+                    queue.add(f to depth + 1)
+                }
+            }
+        }
+        false
+    }.getOrDefault(false)
+
     fun hasInstaller(installers: List<File>): Boolean =
         installers.firstOrNull(::isInstaller)?.also { Timber.d("PhysX installer: ${it.absolutePath}") } != null
 
@@ -132,10 +169,11 @@ object PhysXLayout {
             } else {
                 null
             }
-            if (!hasInstaller(candidateInstallers(source, gameDir, installScript))) return
             val current = container.winComponents.orEmpty()
             val merged = SteamRedistDepots.mergeComponents(current, setOf(COMPONENT))
+            // Already on: no need to walk the game folder again on every launch.
             if (merged == current) return
+            if (!hasInstaller(candidateInstallers(source, gameDir, installScript)) && !shipsPhysX(gameDir)) return
             Timber.i("PhysX redistributable found in ${gameDir.absolutePath}, enabling wincomponents: $merged")
             container.winComponents = merged
             container.saveData()

@@ -3501,6 +3501,18 @@ fun XServerScreen(
         }
 
         IgnyxPadHintHost(ui)
+        IgnyxBlackScreenHost(ui, container.id) {
+            // Leave the stuck game; its log goes out, and the next launch is safe.
+            app.gamenative.yompix.LogSender.forceNextSend = true
+            ui.imeInputReceiver?.hideKeyboard()
+            if (PluviaApp.isOverlayPaused && !neverSuspend) {
+                PluviaApp.xEnvironment?.resumeGameProcesses()
+            }
+            clearOverlayPauseState()
+            app.gamenative.ui.util.SnackbarManager.show(context.getString(R.string.ignyx_black_left))
+            val winHandler = ui.xServerView?.getxServer()?.winHandler
+            exit(winHandler, ui.frameRating, currentAppInfo, container, appId, onExit, navigateBack, "black_screen")
+        }
 
         if (manualResumeMode && PluviaApp.isOverlayPaused && !ui.showQuickMenu && !ui.keepPausedForEditor) {
             ManualResumeOverlay(onResume = ::resumeFromManualButton, immersive = immersiveHooks != null)
@@ -7565,6 +7577,25 @@ private fun ignyxPadIsKeyboard(ui: XServerScreenState): Boolean =
 
 private fun ignyxHasPadLayout(profileId: Int): Boolean =
     profileId != 0 && PluviaApp.inputControlsManager?.getProfile(profileId)?.name == IgnyxGamepad.PROFILE_BIOSHOCK_NAME
+
+/** Ignyx Play: card for a game stuck on a black screen. Kept out of XServerScreen like the pad hint. */
+@Composable
+private fun BoxScope.IgnyxBlackScreenHost(ui: XServerScreenState, containerId: String, onLeaveSafely: () -> Unit) {
+    IgnyxBlackScreenWatch(
+        containerId = containerId,
+        rootWindow = { ui.xServerView?.getxServer()?.windowManager?.rootWindow },
+        totalFrames = { ui.frameRating?.totalFrames ?: 0L },
+        isPaused = {
+            PluviaApp.isOverlayPaused || ui.showQuickMenu || ui.showElementEditor || ui.isEditMode || ui.keepPausedForEditor ||
+                // Frames are counted only while the flat picture is shown; otherwise silence means nothing.
+                ui.xServerView?.getxServer()?.isFlatPresentationEnabled == false
+        },
+        onLeaveSafely = onLeaveSafely,
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .padding(top = 12.dp),
+    )
+}
 
 /** Kept out of XServerScreen so the hint card adds no registers to that huge composable. */
 @Composable

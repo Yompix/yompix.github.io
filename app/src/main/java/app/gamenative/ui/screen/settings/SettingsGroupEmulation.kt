@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -132,6 +133,26 @@ fun SettingsGroupEmulation() {
                 val next = scales[(scales.indexOf(ignyxRenderScale).coerceAtLeast(0) + 1) % scales.size]
                 ignyxRenderScale = next
                 PrefManager.ignyxRenderScale = next
+            },
+        )
+        var ignyxSafeCount by remember { mutableIntStateOf(PrefManager.ignyxSafeLaunchIds.size) }
+        SettingsMenuLink(
+            colors = settingsTileColorsAlt(),
+            title = { Text(text = stringResource(R.string.ignyx_safe_launch_title)) },
+            subtitle = {
+                Text(
+                    text = if (ignyxSafeCount == 0) {
+                        stringResource(R.string.ignyx_safe_launch_none)
+                    } else {
+                        stringResource(R.string.ignyx_safe_launch_some, ignyxSafeCount)
+                    },
+                )
+            },
+            onClick = {
+                if (ignyxSafeCount > 0) {
+                    PrefManager.ignyxSafeLaunchIds = emptySet()
+                    ignyxSafeCount = 0
+                }
             },
         )
         var ignyxPadKeyboard by remember { mutableStateOf(PrefManager.ignyxPadKeyboardForOldGames) }

@@ -70,6 +70,10 @@ object IgnyxScreenFit {
         return "${width}x$h"
     }
 
+    /** Safe launch after a long black screen: this game keeps its own screen and resolution files. */
+    fun isSafeLaunch(container: Container): Boolean =
+        runCatching { container.id in PrefManager.ignyxSafeLaunchIds }.getOrDefault(false)
+
     private fun even(v: Double): Int = ((v / 2.0).roundToInt()) * 2
 
     /** Render scales offered in Settings, percent of the game screen. */
@@ -103,6 +107,11 @@ object IgnyxScreenFit {
             if (container.isPortraitMode) return
             if (!Container.isX11Display(container.containerVariant, container.displayServer)) return
             var size = container.storedScreenSize
+            if (isSafeLaunch(container)) {
+                Timber.i("Ignyx safe launch: %s keeps its own screen %s", container.id, size)
+                container.setSessionScreenSize(null)
+                return
+            }
             if (PrefManager.ignyxFitScreen) {
                 phoneSize(context)?.let { (pw, ph) ->
                     fittedSize(container.storedScreenSize, pw, ph)?.let { fitted ->
@@ -166,7 +175,7 @@ object IgnyxScreenFit {
             val manifestFile = File(rootDir, MANIFEST)
             val files = readManifest(manifestFile)
             // The ini sync also serves the render scale, so games draw at the smaller size too.
-            if (!PrefManager.ignyxFitScreen && PrefManager.ignyxRenderScale >= 100) {
+            if (isSafeLaunch(container) || (!PrefManager.ignyxFitScreen && PrefManager.ignyxRenderScale >= 100)) {
                 if (files.length() > 0) restore(files, manifestFile, rootDir, game)
                 return
             }

@@ -2010,6 +2010,23 @@ object PrefManager {
         get() = getPref(IGNYX_FIT_SCREEN, true)
         set(value) = setPref(IGNYX_FIT_SCREEN, value)
 
+    private val IGNYX_SAFE_LAUNCH = stringPreferencesKey("ignyx_safe_launch")
+
+    /**
+     * Ignyx Play: games (container ids) that start in safe mode after a long black screen:
+     * their own screen size, no phone shape and no render scale. Cleared in Settings → Emulation.
+     */
+    var ignyxSafeLaunchIds: Set<String>
+        get() = getPref(IGNYX_SAFE_LAUNCH, "").split('\n').map { it.trim() }.filter { it.isNotEmpty() && it.length <= 200 }.toSet()
+        set(value) = setPref(
+            IGNYX_SAFE_LAUNCH,
+            value.map { it.trim() }
+                .filter { it.isNotEmpty() && it.length <= 200 && '\n' !in it }
+                .distinct()
+                .takeLast(500)
+                .joinToString("\n"),
+        )
+
     private val IGNYX_RENDER_SCALE = intPreferencesKey("ignyx_render_scale")
 
     /** Ignyx Play: game drawn at this percent of its screen, then sharpened up by FSR (100 = off). */
