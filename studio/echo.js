@@ -43,7 +43,10 @@
   function stopMedia() { if (E.c) { try { ENG().stop(E.c); } catch (e) {} E.c = null; } clearInterval(E.timerT); }
   async function start(next) {
     E.err = ''; E.note = '';
-    if (!can()) { E.err = t('c_nobrowser'); return draw(); }
+    if (!can()) { E.err = t('g_nobr'); return draw(); }
+    // 18 дек: экран Gabbo виден без входа; вход (Google + PIN) спрашиваем только сейчас. Сервер всё равно пускает только с аккаунтом.
+    if (!window.YSocial || !YSocial.prep || !(await YSocial.prep())) { E.need = true; return draw(); }
+    E.need = false;
     if (ENG().busy()) { E.err = t('c_f_busy_me'); return draw(); }
     if (!next) {   // разрешение на микрофон спрашиваем сразу, но сам микрофон тут же выключаем — включится в разговоре
       try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach((x) => x.stop()); } catch (e) { E.err = t('c_nomic'); return draw(); }
@@ -121,9 +124,11 @@
       '<ul class="gb-pills"><li>' + ic('mask') + esc(t('e_p_anon')) + '</li><li>' + ic('lock') + esc(t('e_p_enc')) + '</li><li><b>18+</b></li></ul></div></header>';
   }
   const rulesList = () => '<ul class="gb-rules">' + RULES.map((k, i) => '<li>' + ic(RIC[i]) + '<span>' + esc(t(k)) + '</span></li>').join('') + '</ul>';
+  const noBr = () => (can() ? '' : '<p class="gb-nobr pxc">' + esc(t('g_nobr')) + '</p>');
+  const needBox = () => (E.need ? '<div class="gb-need"><p>' + esc(t('g_need')).replace('%s', esc(t('nav_social'))) + '</p><button type="button" class="btn btn-w" data-ye="login">' + esc(t('g_need_go')) + '</button></div>' : '');
   const msgLine = () => (E.err ? '<p class="sx-err gb-msg">' + esc(E.err) + '</p>' : E.note ? '<p class="gb-msg">' + esc(E.note) + '</p>' : '');
   function rulesView() {
-    return '<div class="gb">' + hero() + '<section class="gb-card pxc">' + rulesList() +
+    return '<div class="gb">' + hero() + noBr() + '<section class="gb-card pxc">' + rulesList() +
       '<label class="gb-chk"><input type="checkbox" id="ye18"><span>' + esc(t('e_18')) + '</span></label>' +
       '<label class="gb-chk"><input type="checkbox" id="yerules"><span>' + esc(t('e_accept')) + '</span></label>' +
       msgLine() + '<button class="gb-go" data-ye="ok">' + esc(t('e_go')) + '</button></section></div>';
@@ -138,10 +143,10 @@
   }
   function idleView() {
     const cur = okLang(E.lang) ? E.lang : uiLang();
-    return '<div class="gb">' + hero() +
+    return '<div class="gb">' + hero() + noBr() +
       '<section class="gb-card pxc"><h4 class="gb-h">' + esc(t('e_lang')) + '</h4>' + langTiles(cur) +
       '<h4 class="gb-h">' + esc(t('e_topic')) + '</h4><div class="gb-topics">' + TOPICS.map((k) => '<button type="button" aria-pressed="' + (E.topic === k) + '" data-yt="' + k + '">' + esc(t('e_t_' + (k || 'any'))) + '</button>').join('') + '</div>' +
-      msgLine() +
+      msgLine() + needBox() +
       '<button class="gb-go" data-ye="start">' + ic('mic') + '<span>' + esc(t('e_find')) + '</span></button>' +
       '<p class="gb-priv">' + ic('lock') + '<span>' + esc(t('e_privacy')) + '</span></p></section>' +
       '<details class="gb-more pxc"><summary>' + esc(t('e_rules_t')) + '</summary>' + rulesList() + '</details></div>';
@@ -217,7 +222,8 @@
     if (a === 'stop') { leave(); return draw(); }
     if (a === 'mute') { E.muted = !E.muted; if (E.c && E.c.stream) E.c.stream.getAudioTracks().forEach((x) => { x.enabled = !E.muted; }); return draw(); }
     if (a === 'friend') { E.iwant = true; send({ t: 'e_friend' }); return draw(); }
-    if (a === 'chat') { const id = b.dataset.id; leave(); if (window.YSocial && YSocial.openChatWith) YSocial.openChatWith(id); return; }
+    if (a === 'chat') { const id = b.dataset.id; leave(); if (window.YSocial && YSocial.openChatWith) { YSocial.openChatWith(id); if (location.hash !== '#social') location.hash = '#social'; } return; }
+    if (a === 'login') { try { sessionStorage.setItem('yg_after', String(Date.now())); } catch (e) {} E.need = false; location.hash = '#social'; return; }
   }
   function onSubmit(e) {
     if (!e.target.closest('[data-yf]')) return;
@@ -238,4 +244,6 @@
     draw();
   }
   window.YEcho = { mount, active: () => E.st === 'wait' || E.st === 'talk', leave, _E: E };
+  // открыли сразу /studio/#gabbo — app.js показал страницу раньше, чем загрузился этот файл
+  if (location.hash === '#gabbo') { const el = document.getElementById('gabbobox'); if (el) mount(el); }
 })();

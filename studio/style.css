@@ -1153,3 +1153,33 @@ a[href="#social"][data-n]:not([data-n=""])::after { content: attr(data-n); posit
 .gb-msgs { max-height: 240px; }
 .gb-ended h3 { font-size: 22px; }
 @media (prefers-reduced-motion: reduce) { .gb-radar i, .gb-wave i, .gb-ava { animation: none; } .gb-radar i { opacity: .3; } }
+
+/* 18 дек (владелец: «Gabbo должен быть виден»): пункт меню, полоска на первом экране, отдельная страница Gabbo */
+.nav a.nav-gb { color: #fff; }
+.nav a.nav-gb::after { content: ""; position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; background: #fff; animation: gbdot 1.6s ease-in-out infinite; }
+@keyframes gbdot { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+.gb-strip { --px: 6px; position: absolute; z-index: 8; left: max(24px, calc((100vw - 1240px) / 2)); bottom: 40px; display: flex; align-items: center; gap: 14px; width: min(540px, calc(100vw - 48px)); padding: 12px 12px 12px 16px; background: rgba(10, 10, 10, .9); box-shadow: inset 0 0 0 1px var(--line2); transition: background .2s ease, transform .2s ease; }
+.gb-strip:hover { background: rgba(26, 26, 26, .95); transform: translateY(-2px); }
+.gb-strip .gb-wave { flex: none; }
+.gbs-t { display: grid; gap: 4px; min-width: 0; }
+.gbs-t b { font: 600 24px/1 Pixel, Inter, sans-serif; letter-spacing: .04em; }
+.gbs-t small { color: #cfcfca; font-size: 13px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gbs-go { --px: 4px; margin-left: auto; flex: none; padding: 10px 14px; background: #fff; color: #000; font: 600 20px/1 Pixel, Inter, sans-serif; letter-spacing: .03em; white-space: nowrap; }
+#hero:not(.solo) .gb-strip { bottom: 108px; }
+.gbwrap { margin: 0 auto; }
+.gb-nobr { --px: 6px; margin: 0; padding: 14px 16px; color: #fff; font-size: 15px; line-height: 1.5; background: rgba(224, 71, 63, .14); box-shadow: inset 0 0 0 1px rgba(224, 71, 63, .6); }
+.gb-need { display: grid; gap: 10px; padding: 14px 16px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line2); }
+.gb-need p { margin: 0; font-size: 15px; line-height: 1.5; color: #e6e6e1; }
+.gb-need .btn { justify-self: start; }
+a.eco-link { display: block; transition: background .2s ease, transform .2s ease; }
+a.eco-link:hover { background: rgba(28, 28, 28, .95); transform: translateY(-2px); }
+@media (max-width: 1000px) {
+  .tabbar { grid-template-columns: repeat(7, 1fr); }
+  .tabbar a.tab-gb { color: #fff; }
+  .gb-strip, #hero:not(.solo) .gb-strip { left: 12px; right: 12px; width: auto; top: 84px; bottom: auto; padding: 10px 10px 10px 12px; gap: 10px; }
+  .gbs-t b { font-size: 21px; }
+  .gbs-go { padding: 9px 11px; font-size: 18px; }
+}
+@media (max-width: 760px) { .tabbar { grid-template-columns: repeat(7, 1fr); } .tabbar a { font-size: 16px; } }
+@media (max-width: 420px) { .gbs-t small { display: none; } }
+@media (prefers-reduced-motion: reduce) { .nav a.nav-gb::after { animation: none; opacity: 1; } }

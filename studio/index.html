@@ -21,7 +21,7 @@
 (function () { var s = (window.devicePixelRatio || 1) < 2 ? 'Solid' : '', h = '', L = '';
   [['Arcade', 'YompixDisplay'], ['Pixel', 'YompixPixel', 'font-weight:100 900;']].forEach(function (f) { var u = 'fonts/' + f[1] + s + '.woff2?v=2'; h += '@font-face{font-family:' + f[0] + ';src:url(' + u + ') format("woff2");' + (f[2] || '') + 'font-display:swap}'; L += '<link rel="preload" href="' + u + '" as="font" type="font/woff2" crossorigin>'; });
   document.write(L + '<style>' + h + '</style>'); })();</script>
-<link rel="stylesheet" href="style.css?v=46">
+<link rel="stylesheet" href="style.css?v=47">
 </head>
 <body>
 
@@ -37,6 +37,7 @@
   <a class="logo" href="#projects" aria-label="YOMP by Yompix"><span class="mark">Y</span><span class="ylogo">YOMP<small>by Yompix</small></span></a>
   <nav class="nav">
     <a href="#projects" data-t="nav_store"></a>
+    <a href="#gabbo" class="nav-gb" data-t="nav_gabbo"></a>
     <a href="#workshop" data-t="nav_ws"></a>
     <a href="#news" data-t="nav_news"></a>
     <a href="#library" data-t="nav_lib"></a>
@@ -60,6 +61,7 @@
   <div class="slides" id="slides"></div>
   <canvas class="wipe" id="wipe" aria-hidden="true"></canvas>
   <div class="thumbs" id="thumbs"></div>
+  <a class="gb-strip pxc" id="gbstrip" href="#gabbo"><span class="gb-wave" aria-hidden="true"><i style="--d:0s"></i><i style="--d:.4s"></i><i style="--d:.8s"></i><i style="--d:.2s"></i><i style="--d:.6s"></i></span><span class="gbs-t"><b>Gabbo</b><small data-t="g_ban_d"></small></span><span class="gbs-go pxc"><span data-t="g_ban_go"></span> →</span></a>
 </section>
 
 <main>
@@ -110,6 +112,10 @@
     </div>
   </section>
 
+  <section class="block" id="gabbo" data-view="gabbo" hidden>
+    <div class="sx gbwrap" id="gabbobox"></div>
+  </section>
+
   <section class="block" id="social" data-view="social" hidden>
     <div class="block-head reveal"><h2 data-t="sx_title"></h2></div>
     <div class="sx" id="socialbox"></div>
@@ -150,6 +156,7 @@
 <!-- 5 дек: нижнее меню на телефоне, как в приложении магазина -->
 <nav class="tabbar" id="tabbar">
   <a href="#projects"><svg viewBox="0 0 9 9" shape-rendering="crispEdges"><path d="M1 0h7v1h1v3H8v5H1V4H0V1h1zm0 2v1h7V2zm1 3v3h2V5zm3 0v1h2V5z"/></svg><span data-t="nav_store"></span></a>
+  <a href="#gabbo" class="tab-gb"><svg viewBox="0 0 9 9" shape-rendering="crispEdges"><path d="M0 3h1v3H0zm2-2h1v7H2zm2 1h1v5H4zm2-2h1v9H6zm2 3h1v3H8z"/></svg><span data-t="nav_gabbo"></span></a>
   <a href="#workshop"><svg viewBox="0 0 9 9" shape-rendering="crispEdges"><path d="M5 0h3v1H7v1H6v1h1V2h1V1h1v3H8v1H6v1H5v1H4v1H3v1H1V8H0V6h1V5h1V4h1V3h1V1h1z"/></svg><span data-t="nav_ws"></span></a>
   <a href="#news"><svg viewBox="0 0 9 9" shape-rendering="crispEdges"><path d="M0 1h8v1h1v6H8v1H1V8H0zm1 1v6h6V2zm1 1h4v1H2zm0 2h4v1H2z"/></svg><span data-t="nav_news"></span></a>
   <a href="#library"><svg viewBox="0 0 9 9" shape-rendering="crispEdges"><path d="M0 0h2v9H0zm3 0h2v9H3zm3 1h1v1h1v2h1v5H7V7H6z"/></svg><span data-t="nav_lib"></span></a>
@@ -177,10 +184,11 @@
 <script src="market-i18n.js?v=6"></script>
 <script src="social-i18n.js?v=8"></script>
 <script src="pro-i18n.js?v=2"></script>
-<script src="app.js?v=49"></script>
+<script src="gabbo-i18n.js?v=1"></script>
+<script src="app.js?v=50"></script>
 <script src="social-crypto.js?v=3"></script>
-<script src="social.js?v=6"></script>
+<script src="social.js?v=7"></script>
 <script src="call.js?v=2"></script>
-<script src="echo.js?v=2"></script>
+<script src="echo.js?v=3"></script>
 </body>
 </html>

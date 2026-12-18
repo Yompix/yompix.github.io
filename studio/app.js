@@ -254,7 +254,8 @@
      Только то, что правда работает: шифр сообщений на устройстве, Gabbo без ника и IP, звонки (тест). */
   function renderEco() {
     const el = $('#eco'); if (!el) return;
-    const card = (ic, k) => '<div class="eco-c pxc"><div class="eco-ic" aria-hidden="true">' + ic + '</div><h3>' + esc(t('eco_' + k)) + '</h3><p>' + esc(t('eco_' + k + '_d')) + '</p></div>';
+    const card = (ic, k) => { const tag = k === 'stray' ? 'a class="eco-c eco-link pxc" href="#gabbo"' : 'div class="eco-c pxc"';
+      return '<' + tag + '><div class="eco-ic" aria-hidden="true">' + ic + '</div><h3>' + esc(t('eco_' + k)) + '</h3><p>' + esc(t('eco_' + k + '_d')) + '</p></' + tag.split(' ')[0] + '>'; };
     el.innerHTML = '<div class="block-head reveal in"><div><span class="kicker">' + esc(t('eco_k')) + '</span><h2>' + esc(t('eco_t')) + '</h2><p class="eco-lead">' + esc(t('eco_lead')) + '</p></div>' +
       '<a class="btn btn-w" href="#social">' + esc(t('eco_go')) + ' →</a></div>' +
       '<div class="eco-grid">' + card('✉', 'msg') + card('🎧', 'stray') + card('📞', 'call') + card('🙈', 'anon') + '</div>';
@@ -1580,7 +1581,7 @@
   addEventListener('scroll', () => { const v = scrollY > 40; if (v !== solid) { solid = v; $('#topbar').classList.toggle('solid', v); } }, { passive: true });
   /* 6 дек (владелец: «людям надоест листать вниз… рассортируй»): каждый раздел — своя страница, как вкладки в Steam.
      Адрес: #workshop, #news, #library, #support; магазин — без адреса или #projects. Кнопка «назад» в браузере работает. */
-  const VIEWS = ['projects', 'workshop', 'news', 'library', 'support', 'publish', 'social'];
+  const VIEWS = ['projects', 'workshop', 'news', 'library', 'support', 'publish', 'social', 'gabbo'];
   // 16 дек: мост для раздела «Друзья» (social.js) — аккаунт, запросы к серверу, аватар, переводы
   // 16 дек: «Друзья» показывают те же карточки игр и новости студии, что и магазин — одна система, а не отдельный сайт
   const yMini = (id) => { const p = typeof id === 'string' && id.indexOf('u-') !== 0 && P(id); return p && !p.preview ? mini(p) : ''; };
@@ -1599,6 +1600,8 @@
     document.body.dataset.page = v;
     if (v === 'publish' && (pb.list === null || changed)) loadMine();
     if (window.YSocial) window.YSocial.show(v === 'social');
+    // 18 дек: Gabbo — отдельная страница. Ушли с неё — разговор и микрофон выключаются (секция скрыта, но остаётся в документе)
+    if (window.YEcho) { if (v === 'gabbo') window.YEcho.mount($('#gabbobox')); else if (window.YEcho.active()) window.YEcho.leave(); }
     if (!keepScroll && (changed || v !== 'projects')) scrollTo({ top: 0, behavior: 'instant' });
     observe();
   }
