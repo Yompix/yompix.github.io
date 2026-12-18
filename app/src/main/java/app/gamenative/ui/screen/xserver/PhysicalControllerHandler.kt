@@ -51,6 +51,8 @@ class PhysicalControllerHandler(
 
     companion object {
         private const val SCROLL_REPEAT_INTERVAL_MS = 90L
+        // Ignyx Play: a quick bumper tap must switch the weapon once, so repeat only when held.
+        private const val SCROLL_REPEAT_FIRST_DELAY_MS = 350L
         private const val UNKNOWN_DEVICE_ID = -1
         private const val SEQUENCE_PRESS_MS = 80L
 
@@ -365,8 +367,22 @@ class PhysicalControllerHandler(
                         if (mouseMoveOffset.x == 0f && mouseMoveOffset.y == 0f) return@synchronized
                         // Look up cursor speed dynamically so it updates when profile changes
                         val cursorSpeed = profile?.cursorSpeed ?: ControlsProfile.DEFAULT_CURSOR_SPEED
-                        val scaledX = mouseMoveOffset.x * 10 * cursorSpeed + mouseMoveRemainder.x
-                        val scaledY = mouseMoveOffset.y * 10 * cursorSpeed + mouseMoveRemainder.y
+                        // Ignyx Play look curve: magnitude^curve keeps the direction and slows small moves.
+                        val lookSpeed = profile?.ignyxLookSpeed ?: 1f
+                        val lookCurve = profile?.ignyxLookCurve ?: 1f
+                        var offsetX = mouseMoveOffset.x
+                        var offsetY = mouseMoveOffset.y
+                        if (lookCurve > 1f) {
+                            val magnitude = Math.hypot(offsetX.toDouble(), offsetY.toDouble()).toFloat()
+                            if (magnitude > 0f) {
+                                val clamped = minOf(magnitude, 1f)
+                                val scale = Math.pow(clamped.toDouble(), lookCurve.toDouble()).toFloat() / magnitude
+                                offsetX *= scale
+                                offsetY *= scale
+                            }
+                        }
+                        val scaledX = offsetX * 10 * cursorSpeed * lookSpeed + mouseMoveRemainder.x
+                        val scaledY = offsetY * 10 * cursorSpeed * lookSpeed + mouseMoveRemainder.y
                         val deltaX = scaledX.toInt()
                         val deltaY = scaledY.toInt()
                         mouseMoveRemainder.set(scaledX - deltaX, scaledY - deltaY)
@@ -465,7 +481,7 @@ class PhysicalControllerHandler(
                 }
                 bindings.forEach { sendScrollPulse(it) }
             }
-        }, SCROLL_REPEAT_INTERVAL_MS, SCROLL_REPEAT_INTERVAL_MS)
+        }, SCROLL_REPEAT_FIRST_DELAY_MS, SCROLL_REPEAT_INTERVAL_MS)
     }
 
     private fun cancelScrollRepeatTimerLocked() {

@@ -69,6 +69,8 @@ object ControlProfileService {
         ControlsProfile.KEY_RIGHT_STICK_DEADZONE_MODE,
         ControlsProfile.KEY_LEFT_STICK_DIGITAL_MODE,
         ControlsProfile.KEY_RIGHT_STICK_DIGITAL_MODE,
+        ControlsProfile.KEY_IGNYX_LOOK_SPEED,
+        ControlsProfile.KEY_IGNYX_LOOK_CURVE,
     )
 
     fun preview(context: Context, profile: ControlsProfile): ControlProfilePreview =
@@ -837,6 +839,8 @@ object ControlProfileService {
         validateOptionalEnum(json, ControlsProfile.KEY_RIGHT_STICK_DEADZONE_MODE, deadzoneModes)
         validateOptionalEnum(json, ControlsProfile.KEY_LEFT_STICK_DIGITAL_MODE, digitalModes)
         validateOptionalEnum(json, ControlsProfile.KEY_RIGHT_STICK_DIGITAL_MODE, digitalModes)
+        optionalFiniteNumber(json, ControlsProfile.KEY_IGNYX_LOOK_SPEED, 0.25, 4.0)
+        optionalFiniteNumber(json, ControlsProfile.KEY_IGNYX_LOOK_CURVE, 1.0, 3.0)
     }
 
     private fun validateOptionalEnum(json: JSONObject, key: String, allowed: Set<String>) {

@@ -1221,7 +1221,7 @@ fun XServerScreen(
             val isMouse = device.supportsSource(InputDevice.SOURCE_MOUSE) || device.supportsSource(InputDevice.SOURCE_MOUSE_RELATIVE) ||
                           device.supportsSource(InputDevice.SOURCE_TOUCHPAD)
             val isExternal = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) device.isExternal else true
-            isMouse && !device.isVirtual && isExternal
+            isMouse && !device.isVirtual && isExternal && !IgnyxGamepad.isPadTouchpad(device)
         }
         val controllerManager = ControllerManager.getInstance()
         controllerManager.autoAssignConnectedDevices()
@@ -1283,9 +1283,10 @@ fun XServerScreen(
                     ui.areControlsVisible = false
                 }
             }
-            val isMouse = device.supportsSource(InputDevice.SOURCE_MOUSE) ||
+            val isMouse = (device.supportsSource(InputDevice.SOURCE_MOUSE) ||
                     device.supportsSource(InputDevice.SOURCE_MOUSE_RELATIVE) ||
-                    device.supportsSource(InputDevice.SOURCE_TOUCHPAD)
+                    device.supportsSource(InputDevice.SOURCE_TOUCHPAD)) &&
+                    !IgnyxGamepad.isPadTouchpad(device)
             if (isMouse) {
                 ui.hasPhysicalMouse = true
                 if (!ui.hasUpdatedScreenGamepad && tryCapturePointer()) {
@@ -1310,6 +1311,7 @@ fun XServerScreen(
                 hideInputControls()
                 ui.areControlsVisible = false
             }
+            ignyxAnnouncePad(ui, device, container.getExtra("profileId", "0").toIntOrNull() ?: 0)
         }
     }
 
@@ -1713,6 +1715,7 @@ fun XServerScreen(
                 ui.physicalControllerHandler?.onInputDeviceRemoved(deviceId)
                 controllerManager.onDeviceDisconnected(deviceId)
                 scanForExternalDevices()
+                ignyxPadRemoved(ui, deviceId, container.getExtra("profileId", "0").toIntOrNull() ?: 0)
             }
 
             override fun onInputDeviceChanged(deviceId: Int) {
@@ -1727,6 +1730,12 @@ fun XServerScreen(
         inputManager.registerInputDeviceListener(deviceListener, null)
         controllerManager.resetSessionActivity()
         scanForExternalDevices()
+        for (id in InputDevice.getDeviceIds()) {
+            val device = InputDevice.getDevice(id) ?: continue
+            if (ExternalController.isGameController(device)) {
+                ignyxAnnouncePad(ui, device, container.getExtra("profileId", "0").toIntOrNull() ?: 0)
+            }
+        }
 
         onDispose {
             inputManager.unregisterInputDeviceListener(deviceListener)
@@ -3479,6 +3488,8 @@ fun XServerScreen(
                     .padding(16.dp),
             )
         }
+
+        IgnyxPadHintHost(ui)
 
         if (manualResumeMode && PluviaApp.isOverlayPaused && !ui.showQuickMenu && !ui.keepPausedForEditor) {
             ManualResumeOverlay(onResume = ::resumeFromManualButton, immersive = immersiveHooks != null)
@@ -7476,4 +7487,38 @@ private fun setImagefsContainerVariant(context: Context, container: Container) {
     val imageFs = ImageFs.find(context)
     val containerVariant = container.containerVariant
     imageFs.createVariantFile(containerVariant)
+}
+
+/** Ignyx Play: show which pad connected, once per pad per session. The first pad plays. */
+private fun ignyxAnnouncePad(ui: XServerScreenState, device: InputDevice, profileId: Int) {
+    if (!ui.ignyxAnnouncedPads.add(device.id)) return
+    val event = if (ui.ignyxAnnouncedPads.size == 1) IgnyxGamepad.Event.CONNECTED else IgnyxGamepad.Event.SECOND
+    ui.ignyxPadHint = IgnyxGamepad.Hint(
+        event, IgnyxGamepad.detect(device), ignyxHasPadLayout(profileId), !ui.areControlsVisible, System.nanoTime(),
+    )
+}
+
+/** Ignyx Play: a pad dropped. Held keys were released by the handler; say so when the last pad is gone. */
+private fun ignyxPadRemoved(ui: XServerScreenState, deviceId: Int, profileId: Int) {
+    if (!ui.ignyxAnnouncedPads.remove(deviceId)) return
+    if (ui.ignyxAnnouncedPads.isNotEmpty()) return
+    val event = if (ui.areControlsVisible) IgnyxGamepad.Event.DISCONNECTED_BUTTONS_BACK else IgnyxGamepad.Event.DISCONNECTED
+    ui.ignyxPadHint = IgnyxGamepad.Hint(event, null, ignyxHasPadLayout(profileId), !ui.areControlsVisible, System.nanoTime())
+}
+
+private fun ignyxHasPadLayout(profileId: Int): Boolean =
+    profileId != 0 && PluviaApp.inputControlsManager?.getProfile(profileId)?.name == IgnyxGamepad.PROFILE_BIOSHOCK_NAME
+
+/** Kept out of XServerScreen so the hint card adds no registers to that huge composable. */
+@Composable
+private fun BoxScope.IgnyxPadHintHost(ui: XServerScreenState) {
+    val hint = ui.ignyxPadHint ?: return
+    if (ui.showQuickMenu || ui.showElementEditor || ui.isEditMode) return
+    IgnyxGamepad.HintCard(
+        hint = hint,
+        onDone = { if (ui.ignyxPadHint?.serial == hint.serial) ui.ignyxPadHint = null },
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .padding(top = 12.dp),
+    )
 }

@@ -67,6 +67,9 @@ internal class XServerScreenState(container: Container, context: Context) {
     var quickMenuWineProcessesLoading by mutableStateOf(false)
     var hasPhysicalController by mutableStateOf(false)
     var controllerSlotStatusVersion by mutableIntStateOf(0)
+    // Ignyx Play: gamepad hint card and the pads it already announced this session.
+    var ignyxPadHint by mutableStateOf<IgnyxGamepad.Hint?>(null)
+    val ignyxAnnouncedPads = mutableSetOf<Int>()
     var keepPausedForEditor by mutableStateOf(false)
     var hasPhysicalKeyboard by mutableStateOf(false)
     var hasPhysicalMouse by mutableStateOf(false)

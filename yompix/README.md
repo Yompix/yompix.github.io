@@ -34,6 +34,12 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.7
+- Gamepads: DualShock 4, DualSense (and Edge), Xbox controllers and other pads. The app shows which pad connected and its button names (Cross/Circle on PlayStation, A/B on Xbox).
+- BioShock gets its own gamepad layout: left stick walks (WASD with diagonals), right stick looks around (mouse, with a soft aim curve and dead zones), R2/RT fire, L2/LT weapon or plasmid, Cross/A jump, Circle/B crouch, Square/X use, Triangle/Y reload, R1/L1 next/previous weapon, d-pad first aid / ammo / audio diary / Enter, Options/Menu game menu, Share/View Ignyx Play menu.
+- On-screen buttons hide when a pad connects and come back when it disconnects; held buttons are released if the pad drops mid-game. With two pads, play with one at a time.
+- A quick bumper tap switches the weapon once (scrolling repeats only when held).
+
 ## 0.6
 - Touch controls like a mobile shooter (BioShock): left thumb anywhere on the left half is a joystick (WASD with diagonals), right thumb drags to look (mouse). Both work at once, and fire/jump work while looking.
 - Few buttons on screen: Меню, Огонь, Прыжок, Смена, Исп., Перез., Присед; the rest is in the «Ещё» wheel (hold, slide, release).

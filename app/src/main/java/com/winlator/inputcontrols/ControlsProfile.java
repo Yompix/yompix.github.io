@@ -100,6 +100,25 @@ public class ControlsProfile implements Comparable<ControlsProfile> {
     private StickDigitalMode leftStickDigitalMode = DEFAULT_STICK_DIGITAL_MODE;
     private StickDigitalMode rightStickDigitalMode = DEFAULT_STICK_DIGITAL_MODE;
     private boolean stickTuningConfigured = false;
+    // Ignyx Play: extra speed and response curve for a stick bound to mouse look.
+    // A curve above 1 keeps small stick moves slow for fine aim and full tilt fast for turning.
+    public static final String KEY_IGNYX_LOOK_SPEED = "ignyxLookSpeed";
+    public static final String KEY_IGNYX_LOOK_CURVE = "ignyxLookCurve";
+    private float ignyxLookSpeed = 1.0f;
+    private float ignyxLookCurve = 1.0f;
+
+    public float getIgnyxLookSpeed() {
+        return ignyxLookSpeed;
+    }
+
+    public float getIgnyxLookCurve() {
+        return ignyxLookCurve;
+    }
+
+    public void setIgnyxLook(float speed, float curve) {
+        this.ignyxLookSpeed = Float.isFinite(speed) ? Mathf.clamp(speed, 0.25f, 4.0f) : 1.0f;
+        this.ignyxLookCurve = Float.isFinite(curve) ? Mathf.clamp(curve, 1.0f, 3.0f) : 1.0f;
+    }
     private final ArrayList<ControlElement> elements = new ArrayList<>();
     private final ArrayList<ExternalController> controllers = new ArrayList<>();
     private final ArrayList<RadialMenu> radialMenus = new ArrayList<>();

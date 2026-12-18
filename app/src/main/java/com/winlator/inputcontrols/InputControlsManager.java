@@ -137,6 +137,15 @@ public class InputControlsManager {
                             ControlsProfile p = loadInstalledProfile(file2);
                             if (p != null && p.getName().equals(originProfile.getName())) {
                                 alreadyExists = true;
+                                // Ignyx Play: the built-in profile moved to another id earlier; refresh
+                                // it in place so new versions (e.g. gamepad layouts) still reach it.
+                                try {
+                                    JSONObject data = new JSONObject(FileUtils.readString(context, assetPath));
+                                    data.put("id", p.id);
+                                    FileUtils.writeString(file2, data.toString());
+                                } catch (Exception e) {
+                                    Log.w("InputControlsManager", "Failed to refresh relocated profile '" + p.getName() + "'", e);
+                                }
                                 break;
                             }
                         }
@@ -358,6 +367,8 @@ public class InputControlsManager {
             ControlsProfile.StickDeadzoneMode rightStickDeadzoneMode = null;
             ControlsProfile.StickDigitalMode leftStickDigitalMode = null;
             ControlsProfile.StickDigitalMode rightStickDigitalMode = null;
+            float ignyxLookSpeed = 1.0f;
+            float ignyxLookCurve = 1.0f;
             boolean listed = true;
             int libraryProfileId = -1;
             int maxReferencedProfileId = -1;
@@ -400,6 +411,12 @@ public class InputControlsManager {
                 }
                 else if (name.equals(ControlsProfile.KEY_RIGHT_STICK_DIGITAL_MODE)) {
                     rightStickDigitalMode = ControlsProfile.StickDigitalMode.fromJsonName(reader.nextString());
+                }
+                else if (name.equals(ControlsProfile.KEY_IGNYX_LOOK_SPEED)) {
+                    ignyxLookSpeed = (float) reader.nextDouble();
+                }
+                else if (name.equals(ControlsProfile.KEY_IGNYX_LOOK_CURVE)) {
+                    ignyxLookCurve = (float) reader.nextDouble();
                 }
                 else if (name.equals("listed")) {
                     listed = reader.nextBoolean();
@@ -445,6 +462,7 @@ public class InputControlsManager {
             if (rightStickDeadzoneMode != null) profile.setRightStickDeadzoneMode(rightStickDeadzoneMode);
             if (leftStickDigitalMode != null) profile.setLeftStickDigitalMode(leftStickDigitalMode);
             if (rightStickDigitalMode != null) profile.setRightStickDigitalMode(rightStickDigitalMode);
+            profile.setIgnyxLook(ignyxLookSpeed, ignyxLookCurve);
             return profile;
         }
         catch (Exception e) {
