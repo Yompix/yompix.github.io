@@ -118,6 +118,7 @@ fun OptionListItem(
     Box(
         modifier = modifier
             .scale(style.scale)
+            .ignyxPress(interactionSource)
             .clip(PluviaTheme.shape(12.dp))
             .background(style.backgroundColor)
             .then(if (isFocused && hasThemedRowFocus) Modifier.themedRowFocus(true, PluviaTheme.shape(12.dp)) else Modifier)
@@ -199,6 +200,7 @@ fun OptionRadioItem(
     Box(
         modifier = modifier
             .scale(style.scale)
+            .ignyxPress(interactionSource)
             .clip(PluviaTheme.shape(12.dp))
             .background(style.backgroundColor)
             .then(if (isFocused && hasThemedRowFocus) Modifier.themedRowFocus(true, PluviaTheme.shape(12.dp)) else Modifier)

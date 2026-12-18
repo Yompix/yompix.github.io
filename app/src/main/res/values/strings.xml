@@ -917,8 +917,8 @@
 
     <!-- System menu platform actions -->
     <string name="steam_sign_in">Sign in to Steam</string>
-    <string name="steam_go_online">Go online (Steam)</string>
-    <string name="steam_go_offline">Go offline (Steam)</string>
+    <string name="steam_go_online">Steam back online</string>
+    <string name="steam_go_offline">Steam without internet</string>
     <string name="steam_sign_out">Sign out of Steam</string>
 
     <!-- Container Configuration: General -->
@@ -1997,7 +1997,7 @@ https://t.me/yompixgames</string>
     <string name="library_installed">Installed</string>
     <string name="library_installing">Installing</string>
     <string name="library_not_installed">Not installed</string>
-    <string name="library_family_shared">Family Shared</string>
+    <string name="library_family_shared">Family shared</string>
     <string name="library_shared_short">Shared</string>
     <string name="library_compatible">Compatible</string>
     <string name="library_gpu_compatible">GPU Compatible</string>
@@ -2122,15 +2122,15 @@ https://t.me/yompixgames</string>
     <string name="play_time">Play Time</string>
 
     <!-- Options Panel -->
-    <string name="options_panel_title">Options</string>
+    <string name="options_panel_title">Library</string>
     <string name="options_panel_close">Close options</string>
     <string name="options_sort_by">Sort By</string>
-    <string name="sort_installed_first">Installed First</string>
-    <string name="sort_name_asc">Name (A-Z)</string>
-    <string name="sort_name_desc">Name (Z-A)</string>
-    <string name="sort_recently_played">Recently Played</string>
-    <string name="sort_size_smallest">Size (Smallest)</string>
-    <string name="sort_size_largest">Size (Largest)</string>
+    <string name="sort_installed_first">Installed first</string>
+    <string name="sort_name_asc">A → Z</string>
+    <string name="sort_name_desc">Z → A</string>
+    <string name="sort_recently_played">Recently played</string>
+    <string name="sort_size_smallest">Smallest first</string>
+    <string name="sort_size_largest">Largest first</string>
     <string name="sort_fps">Expected FPS</string>
     <string name="sort_runs">Successful runs</string>
     <string name="sort_reviews">5-star reviews (device)</string>
@@ -3838,4 +3838,19 @@ https://t.me/yompixgames</string>
     <string name="ignyx_pad_keyboard_subtitle">Games without gamepad support: sticks walk and look, triggers click the mouse</string>
     <string name="ignyx_fit_screen_title">Fill the phone screen</string>
     <string name="ignyx_fit_screen_subtitle">The game screen takes your phone\'s shape. Games that keep their resolution in a settings file get it set to match (the resolution picked inside the game is replaced while this is on), and the old value is kept. Turn off to put it back at the game\'s next launch.</string>
+    <string name="ignyx_stores_title">Game stores</string>
+    <string name="ignyx_profile_title">Profile</string>
+    <string name="ignyx_profile_battery">Battery</string>
+    <string name="ignyx_profile_balance">Balance</string>
+    <string name="ignyx_profile_max">Max</string>
+    <string name="ignyx_profile_desc">Battery 30 FPS, Balance 45, Max %1$d. A fixed cap keeps frames even and the phone cooler.</string>
+    <string name="ignyx_heat_guard">Heat protection</string>
+    <string name="ignyx_heat_guard_desc">When the phone gets hot, FPS goes down a step before it slows itself down hard</string>
+    <string name="ignyx_heat_lowered">Phone is hot: FPS lowered to %1$d</string>
+    <string name="ignyx_screenshot">Screenshot</string>
+    <string name="ignyx_screenshot_saved">Screenshot saved to Gallery</string>
+    <string name="ignyx_screenshot_failed">Could not take a screenshot</string>
+    <string name="ignyx_render_scale_title">Picture scale (FSR)</string>
+    <string name="ignyx_render_scale_off">100%: full size. Tap to make games faster</string>
+    <string name="ignyx_render_scale_on">%1$d%%: the game draws smaller and FSR sharpens it to full screen. More FPS. Works from the next launch</string>
 </resources>

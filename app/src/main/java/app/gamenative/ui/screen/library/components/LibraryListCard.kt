@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import app.gamenative.ui.component.ignyxPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -123,6 +124,7 @@ internal fun ListViewCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
+            .ignyxPress(interactionSource, pressedScale = 0.97f)
             .focusRing(interactionSource, shape),
     ) {
         Card(

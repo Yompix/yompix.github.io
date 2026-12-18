@@ -1854,15 +1854,25 @@ private fun AppDetailsColumn(
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        CommunityCompatibilitySection(
-            gameKey = displayInfo.appId.toString(),
-            summary = communityCompatibility.summary,
-            loading = communityCompatibility.loading,
-            loadError = communityCompatibility.loadError,
-            onRetry = communityCompatibility.onRetry,
-            onViewReports = communityCompatibility.onViewReports,
-        )
-        Spacer(modifier = Modifier.height(16.dp))
+        // Ignyx Play: the block shows only when there is real data for this game. A failed
+        // lookup or a game nobody has reported is not news for the player, so nothing is drawn.
+        androidx.compose.animation.AnimatedVisibility(
+            visible = communityCompatibility.summary.verdictLoaded,
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
+            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically(),
+        ) {
+            Column {
+                CommunityCompatibilitySection(
+                    gameKey = displayInfo.appId.toString(),
+                    summary = communityCompatibility.summary,
+                    loading = communityCompatibility.loading,
+                    loadError = false,
+                    onRetry = communityCompatibility.onRetry,
+                    onViewReports = communityCompatibility.onViewReports,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
 
         if (displayInfo.storeDetails.hasOverview) {
             StoreDetailsSection(

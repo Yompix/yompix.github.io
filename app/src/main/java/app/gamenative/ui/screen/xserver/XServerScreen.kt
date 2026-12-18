@@ -812,7 +812,7 @@ fun XServerScreen(
     }
 
     LaunchedEffect(ui.xServerView?.renderer) {
-        val screenEffectsConfig = loadScreenEffectsConfig(container)
+        val screenEffectsConfig = IgnyxScreenFit.withSessionUpscale(container, loadScreenEffectsConfig(container))
         when (val renderer = ui.xServerView?.renderer) {
             is VulkanRenderer -> {
                 applyScreenEffectsConfig(renderer, screenEffectsConfig)

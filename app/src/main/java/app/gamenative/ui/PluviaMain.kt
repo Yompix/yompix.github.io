@@ -2217,6 +2217,17 @@ fun PluviaMain(
             NavHost(
                 navController = navController,
                 startDestination = startDestination,
+                // Ignyx Play: quick, light screen changes (a short fade with a small rise).
+                enterTransition = {
+                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) +
+                        androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(260)) { it / 24 }
+                },
+                exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)) },
+                popEnterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) },
+                popExitTransition = {
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)) +
+                        androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(200)) { it / 24 }
+                },
             ) {
                 /** Login **/
                 composable(route = PluviaScreen.LoginUser.route) {
@@ -2423,7 +2434,14 @@ fun PluviaMain(
                 } */
 
                 /** Game Screen **/
-                composable(route = PluviaScreen.XServer.route) {
+                composable(
+                    route = PluviaScreen.XServer.route,
+                    // The game surface appears and leaves at once: no animation over a running game.
+                    enterTransition = { androidx.compose.animation.EnterTransition.None },
+                    exitTransition = { androidx.compose.animation.ExitTransition.None },
+                    popEnterTransition = { androidx.compose.animation.EnterTransition.None },
+                    popExitTransition = { androidx.compose.animation.ExitTransition.None },
+                ) {
                     val xServerIsOffline by viewModel.isOffline.collectAsStateWithLifecycle()
                     val launchedAppId = state.launchedAppId
                     val hasContainer = remember(launchedAppId) {

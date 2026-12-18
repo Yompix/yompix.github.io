@@ -28,6 +28,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import app.gamenative.ui.component.ignyxPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -286,6 +287,7 @@ internal fun GridViewCard(
     CoverFrame(frame = frame, modifier = sizeModifier) { frameModifier ->
         Card(
             modifier = frameModifier
+                .ignyxPress(interactionSource, pressedScale = 0.96f)
                 .then(if (ringOutset > 0.dp) Modifier.ringOutset(ringOutset) else Modifier)
                 .focusRing(interactionSource, cardShape)
                 .then(if (ringOutset > 0.dp) Modifier.padding(ringOutset) else Modifier)

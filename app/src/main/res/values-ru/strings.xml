@@ -779,7 +779,7 @@ Ubuntu RootFs - releases.ubuntu.com/focal</string>
     <string name="library_exported">Экспортировано</string>
     <string name="library_failed_to_create_shortcut">Ошибка создания ярлыка: %s</string>
     <string name="library_failed_to_export">Ошибка экспорта: %s</string>
-    <string name="library_family_shared">Семейно общее</string>
+    <string name="library_family_shared">Семейные</string>
     <string name="library_file_count">Файл %1$d из %2$d</string>
     <string name="download_no_wifi">Нет подключения к Wi-Fi/LAN</string>
     <string name="download_paused_wifi">Загрузка приостановлена – ожидание Wi-Fi/LAN</string>
@@ -1019,7 +1019,7 @@ https://t.me/yompixgames</string>
     <string name="physx">PhysX</string>
     <string name="options">Настройки</string>
     <string name="options_panel_close">Закрыть настройки</string>
-    <string name="options_panel_title">Настройки</string>
+    <string name="options_panel_title">Библиотека</string>
     <string name="options_sort_by">Сортировать по</string>
     <string name="other">Другое</string>
     <string name="password_toggle_content_description">Показать пароль</string>
@@ -1639,12 +1639,12 @@ https://t.me/yompixgames</string>
     <string name="size_subtitle">%.2fx</string>
     <string name="slot_number">Слот %1$d</string>
     <string name="snackbar_pane_title">Оповещение</string>
-    <string name="sort_installed_first">Установленные первыми</string>
-    <string name="sort_name_asc">Название (A-Z)</string>
-    <string name="sort_name_desc">Название (Z-A)</string>
-    <string name="sort_recently_played">Недавно сыгранные</string>
-    <string name="sort_size_largest">Размер (самый большой)</string>
-    <string name="sort_size_smallest">Размер (самый маленький)</string>
+    <string name="sort_installed_first">Сначала установленные</string>
+    <string name="sort_name_asc">А → Я</string>
+    <string name="sort_name_desc">Я → А</string>
+    <string name="sort_recently_played">Недавние</string>
+    <string name="sort_size_largest">Сначала большие</string>
+    <string name="sort_size_smallest">Сначала маленькие</string>
     <string name="stability">Стабильность</string>
     <string name="start_with_controls_hidden">Начать со скрытыми экранными управлениями</string>
     <string name="start_with_controls_hidden_description">Экранные управления будут скрыты при запуске игры. Переключать через меню навигации.</string>
@@ -1664,8 +1664,8 @@ https://t.me/yompixgames</string>
     <string name="library_cancel_download_message">Вы уверены, что хотите отменить загрузку приложения?</string>
     <string name="library_container_reset_success">Контейнер сброшен на значения по умолчанию</string>
     <string name="steam_continue">Продолжить</string>
-    <string name="steam_go_offline">Перейти в автономный режим (Steam)</string>
-    <string name="steam_go_online">Перейти в режим онлайн (Steam)</string>
+    <string name="steam_go_offline">Steam без интернета</string>
+    <string name="steam_go_online">Steam снова в сети</string>
     <string name="steam_imagefs_download_install_message">Образ Ubuntu должен быть загружен и установлен перед возможностью редактирования конфигурации. Это может занять несколько минут. Вы хотите продолжить?</string>
     <string name="steam_imagefs_download_install_title">Загрузить и установить ImageFS</string>
     <string name="steam_imagefs_install_failed">Ошибка установки ImageFS: %s</string>
@@ -3678,4 +3678,19 @@ https://t.me/yompixgames</string>
     <string name="ignyx_pad_keyboard_subtitle">Игры без поддержки геймпада: стики ходят и смотрят, курки нажимают мышь</string>
     <string name="ignyx_fit_screen_title">Картинка на весь экран телефона</string>
     <string name="ignyx_fit_screen_subtitle">Экран игры подстраивается под форму телефона. Для игр, которые хранят разрешение в своём файле настроек, оно меняется на такое же (выбор разрешения в самой игре при этом не действует), а прежнее запоминается. Выключите, и прежнее вернётся при следующем запуске игры.</string>
+    <string name="ignyx_stores_title">Магазины игр</string>
+    <string name="ignyx_profile_title">Профиль</string>
+    <string name="ignyx_profile_battery">Батарея</string>
+    <string name="ignyx_profile_balance">Баланс</string>
+    <string name="ignyx_profile_max">Максимум</string>
+    <string name="ignyx_profile_desc">Батарея 30 FPS, Баланс 45, Максимум %1$d. Ровный предел даёт плавные кадры и меньше нагрева.</string>
+    <string name="ignyx_heat_guard">Защита от перегрева</string>
+    <string name="ignyx_heat_guard_desc">Когда телефон греется, FPS снижается на шаг, пока телефон сам резко не сбросил частоты</string>
+    <string name="ignyx_heat_lowered">Телефон греется: FPS снижен до %1$d</string>
+    <string name="ignyx_screenshot">Снимок экрана</string>
+    <string name="ignyx_screenshot_saved">Снимок сохранён в Галерею</string>
+    <string name="ignyx_screenshot_failed">Не получилось сделать снимок</string>
+    <string name="ignyx_render_scale_title">Масштаб картинки (FSR)</string>
+    <string name="ignyx_render_scale_off">100%: полный размер. Нажми, чтобы игры шли быстрее</string>
+    <string name="ignyx_render_scale_on">%1$d%%: игра рисует меньше, а FSR чётко растягивает на весь экран. Больше FPS. Работает со следующего запуска</string>
 </resources>

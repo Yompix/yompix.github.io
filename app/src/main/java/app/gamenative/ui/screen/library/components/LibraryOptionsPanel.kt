@@ -99,7 +99,11 @@ import app.gamenative.ui.theme.themedPanelColor
 import app.gamenative.ui.util.MenuSoundOnOpenChange
 import app.gamenative.ui.util.adaptivePanelWidth
 import java.util.EnumSet
+import androidx.compose.foundation.layout.FlowRow
+import app.gamenative.ui.component.IgnyxChip
+import androidx.compose.ui.focus.focusRequester
 
+@kotlin.OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun LibraryOptionsPanel(
     isOpen: Boolean,
@@ -222,144 +226,112 @@ fun LibraryOptionsPanel(
                                 .verticalScroll(rememberScrollState())
                                 .padding(vertical = 12.dp)
                         ) {
-                            GameStatsKey(modifier = Modifier.padding(horizontal = 8.dp))
-
-                            Spacer(modifier = Modifier.height(20.dp))
-
+                            // Ignyx Play: short pill rows instead of long lists, so the whole panel fits at a glance.
                             OptionSectionHeader(text = stringResource(R.string.options_sort_by))
-                            Column(
+                            FlowRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .focusGroup()
-                                    .padding(horizontal = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    .padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                SortOption.entries.forEachIndexed { index, option ->
-                                    if (!app.gamenative.BuildConfig.SHARE_DATA && option.ignyxNeedsServer()) return@forEachIndexed
-                                    OptionRadioItem(
+                                var first = true
+                                SortOption.entries.forEach { option ->
+                                    if (!app.gamenative.BuildConfig.SHARE_DATA && option.ignyxNeedsServer()) return@forEach
+                                    IgnyxChip(
                                         text = stringResource(option.displayTextRes),
                                         selected = currentSortOption == option,
                                         onClick = { onSortOptionChanged(option) },
                                         icon = option.icon(),
-                                        focusRequester = if (index == 0) firstItemFocusRequester else remember { FocusRequester() },
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = if (first) Modifier.focusRequester(firstItemFocusRequester) else Modifier,
                                     )
+                                    first = false
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(20.dp))
+                            Spacer(modifier = Modifier.height(18.dp))
 
                             OptionSectionHeader(text = stringResource(R.string.library_app_type))
-                            Column(
+                            FlowRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .focusGroup()
-                                    .padding(horizontal = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    .padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                AppFilter.entries.forEach { appFilter ->
-                                    if (appFilter in listOf(
-                                            AppFilter.GAME,
-                                            AppFilter.APPLICATION,
-                                            AppFilter.TOOL,
-                                            AppFilter.DEMO,
-                                            AppFilter.PLAYTEST,
-                                        )
-                                    ) {
-                                        OptionListItem(
-                                            text = stringResource(appFilter.displayTextRes),
-                                            selected = selectedFilters.contains(appFilter),
-                                            onClick = { onFilterChanged(appFilter) },
-                                            icon = appFilter.icon,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
+                                listOf(
+                                    AppFilter.GAME,
+                                    AppFilter.APPLICATION,
+                                    AppFilter.TOOL,
+                                    AppFilter.DEMO,
+                                    AppFilter.PLAYTEST,
+                                ).forEach { appFilter ->
+                                    IgnyxChip(
+                                        text = stringResource(appFilter.displayTextRes),
+                                        selected = selectedFilters.contains(appFilter),
+                                        onClick = { onFilterChanged(appFilter) },
+                                        icon = appFilter.icon,
+                                    )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(20.dp))
+                            Spacer(modifier = Modifier.height(18.dp))
 
                             OptionSectionHeader(text = stringResource(R.string.library_app_status))
-                            Column(
+                            FlowRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .focusGroup()
-                                    .padding(horizontal = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    .padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                AppFilter.entries.forEach { appFilter ->
-                                    val ignyxHidden = !app.gamenative.BuildConfig.SHARE_DATA && appFilter in listOf(
-                                        AppFilter.COMPATIBLE, AppFilter.PLAYABLE, AppFilter.FIVE_STAR,
-                                        AppFilter.FIVE_STAR_GPU, AppFilter.PROVEN_GPU,
+                                val statusFilters = if (app.gamenative.BuildConfig.SHARE_DATA) {
+                                    listOf(
+                                        AppFilter.INSTALLED, AppFilter.SHARED, AppFilter.COMPATIBLE, AppFilter.EXPIRED,
+                                        AppFilter.PLAYABLE, AppFilter.FIVE_STAR, AppFilter.FIVE_STAR_GPU, AppFilter.PROVEN_GPU,
+                                        AppFilter.VR,
                                     )
-                                    if (!ignyxHidden && appFilter in listOf(
-                                            AppFilter.INSTALLED,
-                                            AppFilter.SHARED,
-                                            AppFilter.COMPATIBLE,
-                                            AppFilter.EXPIRED,
-                                            AppFilter.PLAYABLE,
-                                            AppFilter.FIVE_STAR,
-                                            AppFilter.FIVE_STAR_GPU,
-                                            AppFilter.PROVEN_GPU,
-                                            AppFilter.VR,
-                                        )
-                                    ) {
-                                        OptionListItem(
-                                            text = stringResource(appFilter.displayTextRes),
-                                            selected = selectedFilters.contains(appFilter),
-                                            onClick = { onFilterChanged(appFilter) },
-                                            icon = appFilter.icon,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
+                                } else {
+                                    listOf(AppFilter.INSTALLED, AppFilter.SHARED, AppFilter.EXPIRED, AppFilter.VR)
+                                }
+                                statusFilters.forEach { appFilter ->
+                                    IgnyxChip(
+                                        text = stringResource(appFilter.displayTextRes),
+                                        selected = selectedFilters.contains(appFilter),
+                                        onClick = { onFilterChanged(appFilter) },
+                                        icon = appFilter.icon,
+                                    )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(20.dp))
+                            Spacer(modifier = Modifier.height(18.dp))
 
                             OptionSectionHeader(text = stringResource(R.string.library_layout_title))
-                            Column(
+                            FlowRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .focusGroup()
-                                    .padding(horizontal = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    .padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                OptionRadioItem(
-                                    text = stringResource(R.string.library_layout_list),
-                                    selected = currentView == PaneType.LIST,
-                                    onClick = { onViewChanged(PaneType.LIST) },
-                                    icon = Icons.AutoMirrored.Filled.List,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                OptionRadioItem(
-                                    text = stringResource(R.string.library_layout_capsule),
-                                    selected = currentView == PaneType.GRID_CAPSULE,
-                                    onClick = { onViewChanged(PaneType.GRID_CAPSULE) },
-                                    icon = Icons.Default.PhotoAlbum,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                OptionRadioItem(
-                                    text = stringResource(R.string.library_layout_hero),
-                                    selected = currentView == PaneType.GRID_HERO,
-                                    onClick = { onViewChanged(PaneType.GRID_HERO) },
-                                    icon = Icons.Default.PhotoSizeSelectActual,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                OptionRadioItem(
-                                    text = stringResource(R.string.library_layout_carousel),
-                                    selected = currentView == PaneType.CAROUSEL,
-                                    onClick = { onViewChanged(PaneType.CAROUSEL) },
-                                    icon = Icons.Default.ViewCarousel,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                OptionRadioItem(
-                                    text = stringResource(R.string.library_layout_shelf),
-                                    selected = currentView == PaneType.ROW,
-                                    onClick = { onViewChanged(PaneType.ROW) },
-                                    icon = Icons.Default.ViewWeek,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
+                                listOf(
+                                    Triple(PaneType.LIST, R.string.library_layout_list, Icons.AutoMirrored.Filled.List),
+                                    Triple(PaneType.GRID_CAPSULE, R.string.library_layout_capsule, Icons.Default.PhotoAlbum),
+                                    Triple(PaneType.GRID_HERO, R.string.library_layout_hero, Icons.Default.PhotoSizeSelectActual),
+                                    Triple(PaneType.CAROUSEL, R.string.library_layout_carousel, Icons.Default.ViewCarousel),
+                                    Triple(PaneType.ROW, R.string.library_layout_shelf, Icons.Default.ViewWeek),
+                                ).forEach { (pane, label, icon) ->
+                                    IgnyxChip(
+                                        text = stringResource(label),
+                                        selected = currentView == pane,
+                                        onClick = { onViewChanged(pane) },
+                                        icon = icon,
+                                    )
+                                }
                             }
 
                             // Steam collections — local view filter, shown only when Steam is connected.

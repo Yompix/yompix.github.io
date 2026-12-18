@@ -96,6 +96,10 @@ import app.gamenative.ui.component.RingIconButton
 import app.gamenative.ui.component.dialog.SupportersDialog
 import app.gamenative.ui.component.focusOnNavigationKey
 import app.gamenative.ui.component.focusRing
+import app.gamenative.ui.component.IgnyxGroup
+import app.gamenative.ui.component.OptionSectionHeader
+import app.gamenative.ui.component.ignyxPress
+import androidx.compose.ui.text.style.TextOverflow
 import app.gamenative.ui.screen.PluviaScreen
 import app.gamenative.ui.screen.settings.ThemeManagerDialog
 import app.gamenative.ui.screen.support.SupportReplyWatcher
@@ -152,15 +156,16 @@ private fun SystemMenuItem(
 
     val contentColor = when {
         isDestructive && isFocused -> MaterialTheme.colorScheme.error
-        isDestructive -> MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
+        isDestructive -> MaterialTheme.colorScheme.error
         isFocused -> rowFocus?.onFill ?: MaterialTheme.colorScheme.onPrimaryContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
 
     Box(
         modifier = modifier
-            .then(if (rowFocus != null) Modifier.fillMaxWidth() else Modifier)
+            .fillMaxWidth()
             .scale(scale)
+            .ignyxPress(interactionSource)
             .clip(PluviaTheme.shape(16.dp))
             .background(backgroundColor)
             .then(if (rowFocus != null) Modifier.themedFocusRow(rowFocus.copy(ring = null), isFocused, PluviaTheme.shape(16.dp)) else Modifier)
@@ -172,23 +177,37 @@ private fun SystemMenuItem(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(28.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(PluviaTheme.shape(12.dp))
+                    .background(
+                        if (isDestructive) MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
+                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
             Text(
                 text = text,
                 style = MaterialTheme.typography.titleMedium,
                 color = contentColor,
-                fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Normal,
+                fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
             if (badge) {
                 Box(
@@ -651,8 +670,9 @@ fun SystemMenu(
                             .weight(1f)
                             .verticalScroll(rememberScrollState())
                             .focusGroup(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        IgnyxGroup {
                         SystemMenuItem(
                             text = stringResource(R.string.settings_text),
                             icon = Icons.Default.Settings,
@@ -705,15 +725,11 @@ fun SystemMenu(
                             icon = Icons.AutoMirrored.Filled.StarHalf,
                             onClick = { showSupporters = true },
                         )
+                        }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        OptionSectionHeader(text = stringResource(R.string.ignyx_stores_title))
 
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
+                        IgnyxGroup {
                         if (isOffline || !SteamService.isLoggedIn) {
                             val goOnlineLabelRes = if (!SteamService.isLoggedIn) {
                                 R.string.steam_sign_in
@@ -748,14 +764,6 @@ fun SystemMenu(
                                 isDestructive = true,
                             )
                         }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
 
                         // GOG
                         SystemMenuItem(
@@ -833,6 +841,7 @@ fun SystemMenu(
                                 },
                                 isDestructive = signedIn,
                             )
+                        }
                         }
                     }
 

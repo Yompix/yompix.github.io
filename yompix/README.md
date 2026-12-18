@@ -34,6 +34,14 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.8.5
+
+- Новый цельный вид: фильтр библиотеки на кнопках-чипах, меню «Система» двумя аккуратными блоками, короткие подписи.
+- Лёгкие анимации: нажатие кнопок и карточек, переключатели, смена экранов. На игру не влияют.
+- Пустые блоки без данных больше не показываются (совместимость, значки, нули на карточках).
+- Меню в игре: профили «Батарея / Баланс / Максимум» (30 / 45 / 60 FPS), «Защита от перегрева», «Снимок экрана» в Галерею. Убрана вкладка, которая на большинстве телефонов не работала.
+- «Масштаб картинки (FSR)» в Настройки → Эмуляция: игра рисует меньше (85/70/50%), FSR чётко растягивает на весь экран, больше FPS.
+
 ## 0.8.4
 - The game screen takes the phone's shape: a stock 16:9 or 16:10 size keeps its height and gets the phone's width for the session (1280x720 becomes 1600x720 on a 20:9 phone, about a quarter more pixels). 4:3 and 5:4 sizes stay as they are. The stored size is kept.
 - Games that keep their resolution in an ini file get it set to the game screen before launch: Unreal Engine 1-2.5 [WinDrv.WindowsClient] (fullscreen size, start fullscreen) in the player's config folders and the Steam game folder, Unreal Engine 3 [SystemSettings] only in the player's config folders. Engine templates in the game folder (Default*/Base*/DefUser*.ini) are never edited, except the Unreal 2 Default.ini that a first launch copies. Games from other stores: config folders only. A game resolution that differs from the window left a stale band at the bottom and right in BioShock. The game's own resolution choice is overridden while this is on.

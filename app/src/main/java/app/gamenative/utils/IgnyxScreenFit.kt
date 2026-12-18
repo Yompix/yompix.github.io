@@ -72,17 +72,66 @@ object IgnyxScreenFit {
 
     private fun even(v: Double): Int = ((v / 2.0).roundToInt()) * 2
 
+    /** Render scales offered in Settings, percent of the game screen. */
+    val RENDER_SCALES = listOf(100, 85, 70, 50)
+    private const val MIN_SCALED_HEIGHT = 360
+
+    /** Container id whose session was drawn smaller this launch (FSR then scales it up). */
+    @Volatile
+    private var scaledContainerId: String? = null
+
+    /** Game screen drawn at [percent] of [size], both sides even; null when unchanged or too small. */
+    internal fun scaledSize(size: String, percent: Int): String? {
+        if (percent !in RENDER_SCALES || percent >= 100) return null
+        val parts = size.split("x")
+        if (parts.size != 2) return null
+        val w = parts[0].trim().toIntOrNull() ?: return null
+        val h = parts[1].trim().toIntOrNull() ?: return null
+        if (w <= 0 || h <= 0) return null
+        var sh = even(h * percent / 100.0)
+        if (sh < MIN_SCALED_HEIGHT) sh = min(h, MIN_SCALED_HEIGHT)
+        if (sh >= h) return null
+        val sw = even(w.toDouble() * sh / h)
+        if (sw <= 0) return null
+        return "${sw}x$sh"
+    }
+
     /** Sets this session's screen size to the phone's shape. Call before the X server starts. */
     fun applySessionScreen(context: Context, container: Container) {
+        scaledContainerId = null
         runCatching {
-            if (!PrefManager.ignyxFitScreen) return
             if (container.isPortraitMode) return
             if (!Container.isX11Display(container.containerVariant, container.displayServer)) return
-            val (pw, ph) = phoneSize(context) ?: return
-            val fitted = fittedSize(container.storedScreenSize, pw, ph) ?: return
-            container.setSessionScreenSize(fitted)
-            Timber.i("Ignyx screen fit: %s -> %s (phone %dx%d)", container.storedScreenSize, fitted, pw, ph)
+            var size = container.storedScreenSize
+            if (PrefManager.ignyxFitScreen) {
+                phoneSize(context)?.let { (pw, ph) ->
+                    fittedSize(container.storedScreenSize, pw, ph)?.let { fitted ->
+                        Timber.i("Ignyx screen fit: %s -> %s (phone %dx%d)", container.storedScreenSize, fitted, pw, ph)
+                        size = fitted
+                    }
+                }
+            }
+            val scaled = scaledSize(size, PrefManager.ignyxRenderScale)
+            if (scaled != null) {
+                Timber.i("Ignyx render scale %d%%: %s -> %s", PrefManager.ignyxRenderScale, size, scaled)
+                size = scaled
+                scaledContainerId = container.id
+            }
+            container.setSessionScreenSize(if (size != container.storedScreenSize) size else null)
         }.onFailure { Timber.w(it, "Ignyx screen fit failed") }
+    }
+
+    /**
+     * When this session draws smaller, upscale with FSR, unless the player picked a scaling of
+     * their own in the game menu. Session only: the stored effects stay as they were.
+     */
+    fun withSessionUpscale(
+        container: Container?,
+        config: app.gamenative.ui.util.ScreenEffectsConfig,
+    ): app.gamenative.ui.util.ScreenEffectsConfig {
+        if (container == null || scaledContainerId != container.id) return config
+        if (config.scalingMode != app.gamenative.ui.util.ScreenEffectsConfig.SCALING_MODE_NONE) return config
+        return config.copy(scalingMode = app.gamenative.ui.util.ScreenEffectsConfig.SCALING_MODE_FSR_ASPECT)
     }
 
     private fun phoneSize(context: Context): Pair<Int, Int>? {
@@ -116,7 +165,8 @@ object IgnyxScreenFit {
             val game = gameDir?.takeIf { it.isDirectory }?.canonicalFile
             val manifestFile = File(rootDir, MANIFEST)
             val files = readManifest(manifestFile)
-            if (!PrefManager.ignyxFitScreen) {
+            // The ini sync also serves the render scale, so games draw at the smaller size too.
+            if (!PrefManager.ignyxFitScreen && PrefManager.ignyxRenderScale >= 100) {
                 if (files.length() > 0) restore(files, manifestFile, rootDir, game)
                 return
             }

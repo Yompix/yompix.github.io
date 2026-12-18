@@ -114,6 +114,26 @@ fun SettingsGroupEmulation() {
                 PrefManager.ignyxFitScreen = it
             },
         )
+        var ignyxRenderScale by remember { mutableStateOf(PrefManager.ignyxRenderScale) }
+        SettingsMenuLink(
+            colors = settingsTileColorsAlt(),
+            title = { Text(text = stringResource(R.string.ignyx_render_scale_title)) },
+            subtitle = {
+                Text(
+                    text = if (ignyxRenderScale >= 100) {
+                        stringResource(R.string.ignyx_render_scale_off)
+                    } else {
+                        stringResource(R.string.ignyx_render_scale_on, ignyxRenderScale)
+                    },
+                )
+            },
+            onClick = {
+                val scales = app.gamenative.utils.IgnyxScreenFit.RENDER_SCALES
+                val next = scales[(scales.indexOf(ignyxRenderScale).coerceAtLeast(0) + 1) % scales.size]
+                ignyxRenderScale = next
+                PrefManager.ignyxRenderScale = next
+            },
+        )
         var ignyxPadKeyboard by remember { mutableStateOf(PrefManager.ignyxPadKeyboardForOldGames) }
         SettingsSwitch(
             colors = settingsTileColorsAlt(),

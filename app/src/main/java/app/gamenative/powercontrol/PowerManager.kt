@@ -213,11 +213,12 @@ object PowerManager {
         lastPowerCap = null
         startPowerCap()
 
-        if (currentProfile.adaptiveFpsCapEnabled) {
+        if (currentProfile.adaptiveFpsCapEnabled && adaptiveCapReachable()) {
             AdaptiveFpsCapController.start(containerDir, tunerLogDirectory())
         }
 
         appContext.let { PerformanceMetricsCollector.start(it) }
+        runCatching { IgnyxThermalGuard.start(appContext) }
 
         isGameStarted = true
         if (gamescopeSession) {
@@ -340,6 +341,7 @@ object PowerManager {
         saveProfile()
         AdaptiveFpsCapController.stop()
         PerformanceMetricsCollector.stop()
+        IgnyxThermalGuard.stop()
         stopPowerControl()
         (driver as? PServerDriver)?.clearPowerCeilings()
         powerCapSteps = null
@@ -365,6 +367,7 @@ object PowerManager {
         saveProfile()
         AdaptiveFpsCapController.pause()
         PerformanceMetricsCollector.pause()
+        IgnyxThermalGuard.stop()
         stopPowerControl()
     }
 
@@ -383,10 +386,11 @@ object PowerManager {
             // resets the gndrm threads' affinity: place the chain again, off the main thread.
             Thread({ applyCompositorAffinity("activity resume") }, "compositor-affinity").start()
         }
-        if (currentProfile.adaptiveFpsCapEnabled) {
+        if (currentProfile.adaptiveFpsCapEnabled && adaptiveCapReachable()) {
             AdaptiveFpsCapController.start(containerDir, tunerLogDirectory())
         }
         PerformanceMetricsCollector.resume()
+        runCatching { IgnyxThermalGuard.start(appContext) }
     }
 
     /**
@@ -629,7 +633,7 @@ object PowerManager {
             stopAutoTuning()
         }
 
-        if (profile.adaptiveFpsCapEnabled) {
+        if (profile.adaptiveFpsCapEnabled && adaptiveCapReachable()) {
             AdaptiveFpsCapController.start(containerDir, tunerLogDirectory())
         } else {
             AdaptiveFpsCapController.stop()
@@ -806,6 +810,14 @@ object PowerManager {
      * Check if driver is supported
      */
     fun isDriverSupported(): Boolean = driver.isDriverSupported()
+
+    /**
+     * Ignyx Play: the adaptive cap's switch lives on the power tab, which shows only with a
+     * performance driver. Without one it stays off, so a switch turned on in an older build can't
+     * stick on with no way to turn it off (the heat guard covers those phones).
+     */
+    private fun adaptiveCapReachable(): Boolean =
+        ::driver.isInitialized && runCatching { driver.isDriverSupported() }.getOrDefault(false)
 
     fun isGovernorSupported(): Boolean = driver.isGovernorSupported()
 

@@ -729,8 +729,8 @@
 
     <!-- System menu platform actions -->
     <string name="steam_sign_in">Увійти в Steam</string>
-    <string name="steam_go_online">Перейти в мережу (Steam)</string>
-    <string name="steam_go_offline">Перейти в офлайн (Steam)</string>
+    <string name="steam_go_online">Steam знову в мережі</string>
+    <string name="steam_go_offline">Steam без інтернету</string>
     <string name="steam_sign_out">Вийти з Steam</string>
 
     <!-- Container Configuration: General -->
@@ -1640,7 +1640,7 @@ https://t.me/yompixgames</string>
     <string name="library_installed">Інстальовано</string>
     <string name="library_installing">Інсталяція</string>
     <string name="library_not_installed">Не інстальовано</string>
-    <string name="library_family_shared">Сімейна бібліотека</string>
+    <string name="library_family_shared">Сімейні</string>
     <string name="library_shared_short">Спільний доступ</string>
     <string name="library_compatible">Сумісно</string>
     <string name="library_gpu_compatible">Сумісно з GPU</string>
@@ -1751,15 +1751,15 @@ https://t.me/yompixgames</string>
     <string name="play_time">Час гри</string>
 
     <!-- Options Panel -->
-    <string name="options_panel_title">Параметри</string>
+    <string name="options_panel_title">Бібліотека</string>
     <string name="options_panel_close">Закрити параметри</string>
     <string name="options_sort_by">Сортувати за</string>
-    <string name="sort_installed_first">Спочатку встановлені</string>
-    <string name="sort_name_asc">Назва (А–Я)</string>
-    <string name="sort_name_desc">Назва (Я–А)</string>
-    <string name="sort_recently_played">Нещодавно зіграні</string>
-    <string name="sort_size_smallest">Розмір (найменший)</string>
-    <string name="sort_size_largest">Розмір (найбільший)</string>
+    <string name="sort_installed_first">Спершу встановлені</string>
+    <string name="sort_name_asc">А → Я</string>
+    <string name="sort_name_desc">Я → А</string>
+    <string name="sort_recently_played">Нещодавні</string>
+    <string name="sort_size_smallest">Спершу малі</string>
+    <string name="sort_size_largest">Спершу великі</string>
 
     <!-- Game Options Panel -->
     <string name="game_options_title">Параметри</string>
@@ -3768,4 +3768,19 @@ https://t.me/yompixgames</string>
     <string name="ignyx_pad_keyboard_subtitle">Ігри без підтримки геймпада: стіки ходять і дивляться, курки натискають мишу</string>
     <string name="ignyx_fit_screen_title">Картинка на весь екран телефону</string>
     <string name="ignyx_fit_screen_subtitle">Екран гри підлаштовується під форму телефону. Для ігор, які зберігають роздільну здатність у своєму файлі налаштувань, вона змінюється на таку саму (вибір роздільної здатності в самій грі при цьому не діє), а попередня запам\'ятовується. Вимкніть, і попередня повернеться під час наступного запуску гри.</string>
+    <string name="ignyx_stores_title">Магазини ігор</string>
+    <string name="ignyx_profile_title">Профіль</string>
+    <string name="ignyx_profile_battery">Батарея</string>
+    <string name="ignyx_profile_balance">Баланс</string>
+    <string name="ignyx_profile_max">Максимум</string>
+    <string name="ignyx_profile_desc">Батарея 30 FPS, Баланс 45, Максимум %1$d. Рівна межа дає плавні кадри й менше нагрівання.</string>
+    <string name="ignyx_heat_guard">Захист від перегріву</string>
+    <string name="ignyx_heat_guard_desc">Коли телефон гріється, FPS знижується на крок, поки телефон сам різко не скинув частоти</string>
+    <string name="ignyx_heat_lowered">Телефон гріється: FPS знижено до %1$d</string>
+    <string name="ignyx_screenshot">Знімок екрана</string>
+    <string name="ignyx_screenshot_saved">Знімок збережено в Галерею</string>
+    <string name="ignyx_screenshot_failed">Не вдалося зробити знімок</string>
+    <string name="ignyx_render_scale_title">Масштаб картинки (FSR)</string>
+    <string name="ignyx_render_scale_off">100%: повний розмір. Натисни, щоб ігри йшли швидше</string>
+    <string name="ignyx_render_scale_on">%1$d%%: гра малює менше, а FSR чітко розтягує на весь екран. Більше FPS. Працює з наступного запуску</string>
 </resources>

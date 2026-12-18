@@ -168,17 +168,17 @@ fun CommunityCompatibilitySection(
                     )
                     TextButton(
                         onClick = { detailsExpanded = !detailsExpanded },
-                        modifier = Modifier.semantics { stateDescription = expandedDescription },
+                        modifier = Modifier.weight(1f, fill = false).semantics { stateDescription = expandedDescription },
                     ) {
-                        Text(stringResource(R.string.community_compatibility_details))
+                        Text(stringResource(R.string.community_compatibility_details), maxLines = 1)
                         Icon(
                             if (detailsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                             contentDescription = null,
                             modifier = Modifier.padding(start = 4.dp).size(18.dp),
                         )
                     }
-                    TextButton(onClick = onViewReports) {
-                        Text(stringResource(R.string.community_compatibility_view_reports))
+                    TextButton(onClick = onViewReports, modifier = Modifier.weight(1f, fill = false)) {
+                        Text(stringResource(R.string.community_compatibility_view_reports), maxLines = 1)
                     }
                 }
             }

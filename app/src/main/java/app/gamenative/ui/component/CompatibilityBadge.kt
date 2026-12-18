@@ -86,6 +86,8 @@ fun CommunityCompatibilityBadge(
     loadFailed: Boolean = false,
     checking: Boolean = false,
 ) {
+    // No data yet (or no server): show nothing instead of a "?" badge.
+    if (!verdictLoaded) return
     val base = getCommunityBadgeStyle(verdict)
     val style = if (verdictLoaded) {
         base

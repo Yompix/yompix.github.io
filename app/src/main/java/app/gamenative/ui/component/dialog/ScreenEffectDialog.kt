@@ -95,7 +95,8 @@ fun ScreenEffectDialog(
             enableCRT = enableCRT,
             enableNTSC = enableNTSC,
         )
-        applyScreenEffectsConfig(renderer, config)
+        // Ignyx Play: keep this session's FSR upscale (render scale) in the live picture; only the live picture, never persisted.
+        applyScreenEffectsConfig(renderer, app.gamenative.utils.IgnyxScreenFit.withSessionUpscale(container, config))
         delay(300)
         persistScreenEffectsConfig(container, config)
         container?.saveData()

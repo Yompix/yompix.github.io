@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Gamepad
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Monitor
 import androidx.compose.material.icons.filled.Mouse
 import androidx.compose.material.icons.filled.PersonAdd
@@ -621,6 +622,11 @@ fun QuickMenu(
     }
     val nsGameOk = NeuralscaleSettings.gameCanUpscale(NeuralscaleSettings.gameApisCsv(container)) != false
     val hasNeuralscaleTab = !isHtml5 && nsInstalled && nsBionic && nsBackendOn && nsGameOk
+    // Ignyx Play: the power tab drives a vendor performance service; without one (most phones,
+    // Mali ones included) every item there is dead, so it is not shown. Profiles and the heat
+    // guard on the first tab work everywhere.
+    val powerDriverOk = remember { runCatching { PowerManager.isDriverSupported() }.getOrDefault(false) }
+    val hasPowerTab = !isHtml5 && powerDriverOk
     var selectedTab by rememberSaveable {
         mutableIntStateOf(
             when {
@@ -730,7 +736,7 @@ fun QuickMenu(
     val availableTabs = remember(isLsfgAvailable, hasEffectsTab, hasNeuralscaleTab, immersiveControls, inviteMenu, isGamescopeSession, isHtml5) {
         buildList {
             add(QuickMenuTab.HUD)
-            if (!isHtml5) add(QuickMenuTab.POWER)
+            if (hasPowerTab) add(QuickMenuTab.POWER)
             if (isGamescopeSession) add(QuickMenuTab.GAMESCOPE)
             if (hasNeuralscaleTab) add(QuickMenuTab.NEURALSCALE)
             if (!isHtml5 && isLsfgAvailable) add(QuickMenuTab.LSFG)
@@ -937,7 +943,7 @@ fun QuickMenu(
                                     focusRequester = hudTabFocusRequester,
                                 )
                                 // html5 never calls PowerManager.autoStart: no profile, nothing to save to.
-                                if (!isHtml5) {
+                                if (hasPowerTab) {
                                 QuickMenuTabButton(
                                     icon = Icons.Default.BatteryChargingFull,
                                     contentDescriptionResId = R.string.power_control,
@@ -1067,6 +1073,22 @@ fun QuickMenu(
                                     .height(1.dp)
                                     .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)),
                             )
+
+                            // Ignyx Play: screenshot of the game frame, saved to the gallery.
+                            if (!isHtml5) {
+                                val shotContext = LocalContext.current
+                                QuickMenuRailActionButton(
+                                    item = QuickMenuItem(
+                                        id = -1,
+                                        icon = Icons.Default.PhotoCamera,
+                                        labelResId = R.string.ignyx_screenshot,
+                                        accentColor = PluviaTheme.colors.accentPurple,
+                                    ),
+                                    onClick = { app.gamenative.utils.IgnyxScreenshot.take(shotContext) },
+                                    modifier = Modifier.width(56.dp),
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
 
                             QuickMenuRailActionButton(
                                 item = exitGameItem,
@@ -1577,18 +1599,52 @@ private fun PerformanceHudQuickMenuTab(
     ) {
         // html5 has no frame limiter to drive.
         if (!isHtml5) {
-        // ── Ignyx Play: battery saver = a 30 FPS cap through the existing limiter, no root ──
-        val batterySaverOn = fpsLimiterEnabled && fpsLimiterTarget == 30
+        // ── Ignyx Play: one-tap profiles = a steady FPS cap through the existing limiter, no root ──
+        val maxCap = if (fpsLimiterMax >= 60) 60 else fpsLimiterMax
+        val profiles = listOf(
+            R.string.ignyx_profile_battery to 30,
+            R.string.ignyx_profile_balance to 45,
+            R.string.ignyx_profile_max to maxCap,
+        ).distinctBy { it.second }
+        QuickMenuSectionHeader(title = stringResource(R.string.ignyx_profile_title))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            profiles.forEach { (label, cap) ->
+                IgnyxChip(
+                    text = stringResource(label),
+                    selected = fpsLimiterEnabled && fpsLimiterTarget == cap,
+                    onClick = {
+                        onFpsLimiterChanged(cap)
+                        if (!fpsLimiterEnabled) onFpsLimiterEnabledChanged(true)
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Text(
+            text = stringResource(R.string.ignyx_profile_desc, maxCap),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        var heatGuardOn by remember { mutableStateOf(app.gamenative.PrefManager.ignyxThermalGuard) }
+        val heatContext = androidx.compose.ui.platform.LocalContext.current
         QuickMenuToggleRow(
-            title = stringResource(R.string.ignyx_battery_saver),
-            subtitle = stringResource(R.string.ignyx_battery_saver_desc),
-            enabled = batterySaverOn,
+            title = stringResource(R.string.ignyx_heat_guard),
+            subtitle = stringResource(R.string.ignyx_heat_guard_desc),
+            enabled = heatGuardOn,
             onToggle = {
-                if (batterySaverOn) {
-                    onFpsLimiterEnabledChanged(false)
+                heatGuardOn = !heatGuardOn
+                app.gamenative.PrefManager.ignyxThermalGuard = heatGuardOn
+                if (heatGuardOn) {
+                    app.gamenative.powercontrol.IgnyxThermalGuard.start(heatContext)
                 } else {
-                    onFpsLimiterChanged(30)
-                    onFpsLimiterEnabledChanged(true)
+                    app.gamenative.powercontrol.IgnyxThermalGuard.stop()
                 }
             },
             accentColor = accentColor,
@@ -2324,17 +2380,27 @@ private fun QuickMenuTabButton(
         inputBypass.reportActivate(interactionSource, if (isFocused) onSelected else null)
     }
 
+    // Ignyx Play: the tab colour slides between states and the button gives a little on press.
+    val tabBg by androidx.compose.animation.animateColorAsState(
+        targetValue = when {
+            selected -> accentColor.copy(alpha = 0.22f)
+            isFocused -> accentColor.copy(alpha = 0.12f)
+            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        },
+        animationSpec = androidx.compose.animation.core.tween(180),
+        label = "tabBg",
+    )
+    val tabTint by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected || isFocused) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = androidx.compose.animation.core.tween(180),
+        label = "tabTint",
+    )
     Box(
         modifier = modifier
             .size(56.dp)
+            .ignyxPress(interactionSource)
             .clip(shape)
-            .background(
-                when {
-                    selected -> accentColor.copy(alpha = 0.18f)
-                    isFocused -> accentColor.copy(alpha = 0.12f)
-                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                },
-            )
+            .background(tabBg)
             .focusRing(interactionSource, shape, width = 2.dp)
             .then(
                 if (focusRequester != null) {
@@ -2363,10 +2429,7 @@ private fun QuickMenuTabButton(
         Icon(
             imageVector = icon,
             contentDescription = stringResource(contentDescriptionResId),
-            tint = when {
-                selected || isFocused -> accentColor
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            },
+            tint = tabTint,
             modifier = Modifier.size(24.dp),
         )
     }
@@ -2783,6 +2846,7 @@ internal fun QuickMenuToggleRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 2.dp)
+            .ignyxPress(interactionSource, pressedScale = 0.97f)
             .clip(PluviaTheme.shape(14.dp))
             .background(
                 if (isFocused && rowFocus == null) {
@@ -3044,6 +3108,7 @@ private fun QuickMenuItemRow(
         Row(
             modifier = Modifier
                 .weight(1f)
+                .ignyxPress(interactionSource, pressedScale = 0.97f)
                 .clip(shape)
                 .then(
                     if (isFocused && isEnabled && rowFocus == null) {

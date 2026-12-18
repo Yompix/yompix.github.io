@@ -60,6 +60,7 @@ fun GameStatsRow(
     modifier: Modifier = Modifier,
     animate: Boolean = true,
 ) {
+    if (stats == null) return
     Row(
         modifier = modifier
             .fillMaxWidth()

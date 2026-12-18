@@ -2010,6 +2010,20 @@ object PrefManager {
         get() = getPref(IGNYX_FIT_SCREEN, true)
         set(value) = setPref(IGNYX_FIT_SCREEN, value)
 
+    private val IGNYX_RENDER_SCALE = intPreferencesKey("ignyx_render_scale")
+
+    /** Ignyx Play: game drawn at this percent of its screen, then sharpened up by FSR (100 = off). */
+    var ignyxRenderScale: Int
+        get() = getPref(IGNYX_RENDER_SCALE, 100).let { if (it in app.gamenative.utils.IgnyxScreenFit.RENDER_SCALES) it else 100 }
+        set(value) = setPref(IGNYX_RENDER_SCALE, if (value in app.gamenative.utils.IgnyxScreenFit.RENDER_SCALES) value else 100)
+
+    private val IGNYX_THERMAL_GUARD = booleanPreferencesKey("ignyx_thermal_guard")
+
+    /** Ignyx Play: lower the FPS cap a step when the phone runs hot, before it throttles. */
+    var ignyxThermalGuard: Boolean
+        get() = getPref(IGNYX_THERMAL_GUARD, true)
+        set(value) = setPref(IGNYX_THERMAL_GUARD, value)
+
     private val IGNYX_PAD_KEYBOARD_OLD_GAMES = booleanPreferencesKey("ignyx_pad_keyboard_old_games")
 
     /** Ignyx Play: games without gamepad support get the pad as keyboard and mouse. */
