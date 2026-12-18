@@ -17,6 +17,7 @@ enum class AppOptionMenuType(@StringRes val title: Int) {
     UseKnownConfig(R.string.option_use_known_config),
     Optimize(R.string.option_optimize),
     BrowseCommunityConfigs(R.string.option_browse_community_configs),
+    RestoreOwnConfig(R.string.option_restore_own_config),
     ImportConfig(R.string.import_config),
     ExportConfig(R.string.export_config),
     ImportSaves(R.string.option_import_saves),

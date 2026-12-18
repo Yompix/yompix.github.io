@@ -34,6 +34,17 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.8
+- Own online settings base for Mali (Ignyx Cloud, a free Cloudflare Worker): settings that worked for players with the same Mali chip, per game. On first launch the best one is applied by itself (switch in Settings → Emulation), or pick one in the game menu «Настройки игроков на Mali».
+- After a run: rate it (works / playable / broken), tick what went wrong, and share your settings. Sharing needs the optional yompix account (sign in on the site or in the Telegram bot; the app never sees a password). Any setting can be reported; three reports hide it.
+- Settings that can be shared are data only: an allowlist of fields, no programs, file paths, loader variables or «Распаковать файлы». The server checks the same list again.
+- «Вернуть мои прежние настройки» in the game menu: before any setting from the base replaces yours, your own one is kept.
+- Crash helper: after a run that ends within 4 minutes the log is read on the phone and turned into one word from a fixed list (for example vk_device_lost). If other Mali players fixed the same crash, the app offers that setting.
+- «Экономия заряда» in the quick menu: caps the game at 30 frames per second with the built-in limiter (no root).
+- Gamepad fix: in 0.7 the left stick walked backward and the right stick looked up/down the wrong way (Android reports stick-up as a negative value). Both fixed for DualShock 4, DualSense and Xbox.
+- BioShock pad layout now matches the console version: Triangle/Y jump, Cross/A use, Square/X reload, Circle/B first aid, L3 crouch, R3 audio diary, R2/RT fire, L2/LT weapon or plasmid, R1/L1 next/previous weapon, d-pad ammo / audio diary / first aid / Enter. Look: console-like dead zone and curve, and a turn boost when the stick is held at the edge.
+- «Инверсия по вертикали» in Settings → Emulation for the right stick.
+
 ## 0.7
 - Gamepads: DualShock 4, DualSense (and Edge), Xbox controllers and other pads. The app shows which pad connected and its button names (Cross/Circle on PlayStation, A/B on Xbox).
 - BioShock gets its own gamepad layout: left stick walks (WASD with diagonals), right stick looks around (mouse, with a soft aim curve and dead zones), R2/RT fire, L2/LT weapon or plasmid, Cross/A jump, Circle/B crouch, Square/X use, Triangle/Y reload, R1/L1 next/previous weapon, d-pad first aid / ammo / audio diary / Enter, Options/Menu game menu, Share/View Ignyx Play menu.
@@ -48,6 +59,7 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - No calls to GameNative's servers at all (compatibility filters, stats sorts, known configs, uploads, analytics are off).
 
 ## Privacy
-Ignyx Play does not collect analytics and does not send your device, GPU or game data to any server of its own or to GameNative.
+Ignyx Play does not collect analytics and sends nothing to GameNative.
+The Ignyx Cloud settings base gets the game's name and the Mali chip name when it looks up settings (first launch, the players' settings list, the crash helper with its one signature word). Only when you sign in and tap «Поделиться» does it also get your phone model, chip, Android and app version, the allowlisted game settings, your mark, ticked problems and a short note. It never gets your Steam name, Steam login, saves or files.
 Your Steam login stays on your phone and goes only to Steam.
 The only thing that can leave your phone is a game log after a quick crash: it is cleaned of names and paths and posted to paste.rs (or dpaste.com), and you get a short code. Nobody can find the log without that code, and yompix sees it only if you send the code.

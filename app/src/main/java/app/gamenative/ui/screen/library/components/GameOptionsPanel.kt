@@ -382,6 +382,7 @@ private fun getIconForOption(type: AppOptionMenuType): ImageVector {
         AppOptionMenuType.UseKnownConfig -> Icons.Default.Build
         AppOptionMenuType.Optimize -> Icons.Default.Speed
         AppOptionMenuType.BrowseCommunityConfigs -> Icons.Default.Search
+        AppOptionMenuType.RestoreOwnConfig -> Icons.Default.Restore
         AppOptionMenuType.Uninstall -> Icons.Default.Delete
         AppOptionMenuType.VerifyFiles -> Icons.Default.VerifiedUser
         AppOptionMenuType.Update -> Icons.Default.Update
@@ -450,6 +451,7 @@ private fun groupOptions(options: List<AppMenuOption>): Map<OptionCategory, List
             AppOptionMenuType.ResetDrm,
             AppOptionMenuType.UseKnownConfig,
             AppOptionMenuType.BrowseCommunityConfigs,
+            AppOptionMenuType.RestoreOwnConfig,
             AppOptionMenuType.ImportConfig,
             AppOptionMenuType.ExportConfig,
             AppOptionMenuType.ImportFiles,

@@ -82,6 +82,7 @@ object IgnyxGamepad {
         val bottom: String, val right: String, val left: String, val top: String,
         val l1: String, val r1: String, val l2: String, val r2: String,
         val start: String, val select: String,
+        val l3: String = "L3", val r3: String = "R3",
     )
 
     @Composable
@@ -92,7 +93,7 @@ object IgnyxGamepad {
             "L1", "R1", "L2", "R2", "Options",
             if (pad?.brandName == "DualSense" || pad?.brandName == "DualSense Edge") "Create" else "Share",
         )
-        Family.XBOX -> Names("A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Menu", "View")
+        Family.XBOX -> Names("A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Menu", "View", "LS", "RS")
         else -> Names("A", "B", "X", "Y", "L1", "R1", "L2", "R2", "Start", "Select")
     }
 
@@ -140,16 +141,20 @@ object IgnyxGamepad {
                 KeyRow(stringResource(R.string.ignyx_pad_right_stick), stringResource(R.string.ignyx_bs_look))
                 KeyRow(n.r2, stringResource(R.string.ignyx_bs_fire))
                 KeyRow(n.l2, stringResource(R.string.ignyx_bs_switch))
-                KeyRow(n.bottom, stringResource(R.string.ignyx_bs_jump))
-                KeyRow(n.right, stringResource(R.string.ignyx_bs_crouch))
-                KeyRow(n.left, stringResource(R.string.ignyx_bs_use))
-                KeyRow(n.top, stringResource(R.string.ignyx_bs_reload))
+                // Same buttons as BioShock on PS4 / Xbox One.
+                KeyRow(n.top, stringResource(R.string.ignyx_bs_jump))
+                KeyRow(n.bottom, stringResource(R.string.ignyx_bs_use))
+                KeyRow(n.left, stringResource(R.string.ignyx_bs_reload))
+                KeyRow(n.right, stringResource(R.string.ignyx_bs_heal))
+                KeyRow(n.l3, stringResource(R.string.ignyx_bs_crouch))
+                KeyRow(n.r3, stringResource(R.string.ignyx_bs_diary))
                 KeyRow("${n.r1} / ${n.l1}", stringResource(R.string.ignyx_bs_weapons))
                 KeyRow(stringResource(R.string.ignyx_pad_dpad), stringResource(R.string.ignyx_bs_dpad))
                 KeyRow(n.start, stringResource(R.string.ignyx_bs_game_menu))
                 KeyRow(n.select, stringResource(R.string.ignyx_bs_app_menu))
                 Spacer(Modifier.height(2.dp))
                 Line(stringResource(R.string.ignyx_bs_menu_tip, n.r2))
+                Line(stringResource(R.string.ignyx_bs_invert_tip))
             }
         }
     }

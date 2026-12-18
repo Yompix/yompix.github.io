@@ -14,13 +14,13 @@ data class GameFeedbackDialogState(
     companion object {
         // Available tags for game issues
         val AVAILABLE_TAGS = listOf(
-            "controller_issues",
-            "no_graphics",
-            "cloud_saves_missing",
-            "graphics_glitches",
-            "audio_glitches",
-            "does_not_open",
-            "directx_error"
+            "stutter",
+            "crash",
+            "graphics_issue",
+            "audio_issue",
+            "controls_issue",
+            "slow_start",
+            "battery_saver",
         )
 
         val Saver = mapSaver(

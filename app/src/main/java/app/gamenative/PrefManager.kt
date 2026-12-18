@@ -98,6 +98,7 @@ object PrefManager {
     }
 
     fun clearPreferences() {
+        ignyxPadInvertYCache = null
         scope.launch {
             dataStore.edit { it.clear() }
         }
@@ -2000,8 +2001,20 @@ object PrefManager {
 
     // auto-apply known config from BestConfigService on first container creation
     private val AUTO_APPLY_KNOWN_CONFIG = booleanPreferencesKey("auto_apply_known_config")
+    private val IGNYX_PAD_INVERT_Y = booleanPreferencesKey("ignyx_pad_invert_y")
+
+    /** Ignyx Play: invert the vertical look of the right stick in game layouts made for a gamepad. */
+    @Volatile private var ignyxPadInvertYCache: Boolean? = null
+    var ignyxPadInvertY: Boolean
+        // Cached: the game's input code reads this, and the stored read blocks.
+        get() = ignyxPadInvertYCache ?: getPref(IGNYX_PAD_INVERT_Y, false).also { ignyxPadInvertYCache = it }
+        set(value) {
+            ignyxPadInvertYCache = value
+            setPref(IGNYX_PAD_INVERT_Y, value)
+        }
+
     var autoApplyKnownConfig: Boolean
-        get() = app.gamenative.BuildConfig.SHARE_DATA && getPref(AUTO_APPLY_KNOWN_CONFIG, true)
+        get() = getPref(AUTO_APPLY_KNOWN_CONFIG, true)
         set(value) = setPref(AUTO_APPLY_KNOWN_CONFIG, value)
 
     // Game compatibility cache (JSON string)

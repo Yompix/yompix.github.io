@@ -904,7 +904,7 @@
 
     <!--Game Feedback Dialog -->
     <string name="game_feedback_game_run">How did the game run?</string>
-    <string name="game_feedback_issues_question">Select any issues you encountered:</string>
+    <string name="game_feedback_issues_question">Anything wrong? (optional)</string>
 
 
     <!-- Profile & Menu -->
@@ -1279,7 +1279,7 @@
     <string name="allowed_orientations">Allowed Orientations</string>
     <string name="select_wine_debug_channels">Select Wine Debug Channels</string>
     <string name="cpu_label">CPU%d</string>
-    <string name="describe_what_happened">Describe what happened</string>
+    <string name="describe_what_happened">Short note (optional)</string>
     <string name="get_support_on_discord">Get help in Telegram</string>
 
     <!-- Driver Manager -->
@@ -1486,8 +1486,8 @@
     <string name="settings_emulation_default_config_title">Modify Default Config</string>
     <string name="settings_emulation_default_config_subtitle">The initial container settings for each game (does not affect already installed games)</string>
     <string name="settings_emulation_default_config_dialog_title">Default Container Config</string>
-    <string name="settings_emulation_auto_apply_known_config_title">Auto-apply known config</string>
-    <string name="settings_emulation_auto_apply_known_config_subtitle">Automatically apply recommended settings for Steam games on first launch</string>
+    <string name="settings_emulation_auto_apply_known_config_title">Apply settings from the Mali base</string>
+    <string name="settings_emulation_auto_apply_known_config_subtitle">On first launch, use settings that worked for players with the same Mali chip</string>
     <string name="settings_emulation_fex_code_map_upload_title">Upload FEX code data</string>
     <string name="settings_emulation_fex_code_map_upload_subtitle">Sends which code blocks of a game\'s executables ran and the code FEX translated for them, no personal data. Also sends which code pages a game changed while it ran, how a code region was entered, and which parts of that code ran. Usually less than 5 MB per game.</string>
     <string name="settings_emulation_fex_code_cache_use_title">Use FEX code caches (experimental)</string>
@@ -2026,13 +2026,13 @@ https://t.me/yompixgames</string>
     <string name="best_config_missing_components_message">The following required components are not available:\n\n%1$s</string>
     <string name="best_config_apply_anyway">Apply anyway</string>
     <string name="best_config_applied_with_defaults">Config applied with missing components replaced by defaults</string>
-    <string name="community_config_title">Community configs</string>
-    <string name="community_config_close">Close community configs</string>
-    <string name="community_config_refresh">Refresh community configs</string>
+    <string name="community_config_title">Players\' settings on Mali</string>
+    <string name="community_config_close">Close players\' settings</string>
+    <string name="community_config_refresh">Refresh players\' settings</string>
     <string name="community_config_retry">Retry</string>
     <string name="community_config_unknown_error">Unknown error</string>
     <string name="community_config_unknown">Unknown</string>
-    <string name="community_config_load_failed">Could not load community configs: %1$s</string>
+    <string name="community_config_load_failed">Couldn\'t load players\' settings: %1$s</string>
     <string name="community_config_game_not_found">No compatibility entry was found for %1$s</string>
     <string name="community_config_gpu_unknown">GPU unavailable</string>
     <plurals name="community_config_result_count">
@@ -2053,7 +2053,7 @@ https://t.me/yompixgames</string>
     <string name="community_config_rating_value">%1$d/5</string>
     <string name="community_config_fps_value">%1$s FPS</string>
     <string name="community_config_details_title">Config details</string>
-    <string name="community_config_other_gpu_warning">This result uses another GPU. GPU-specific driver and wrapper settings will not be applied.</string>
+    <string name="community_config_other_gpu_warning">This result comes from another Mali chip. Chip-specific settings won\'t be applied.</string>
     <string name="community_config_run_details">Test run</string>
     <string name="community_config_rating">Rating</string>
     <string name="community_config_average_fps">Average FPS</string>
@@ -2394,7 +2394,7 @@ https://t.me/yompixgames</string>
     <string name="option_edit_container">Edit container</string>
     <string name="option_reset_to_defaults">Reset container</string>
     <string name="option_get_support">Help in Telegram</string>
-    <string name="option_submit_feedback">Submit feedback</string>
+    <string name="option_submit_feedback">Rate this game</string>
     <string name="option_add_to_favorites">Favorite</string>
     <string name="option_remove_from_favorites">Unfavorite</string>
     <string name="favorite_add_named">Favorite %1$s</string>
@@ -2404,8 +2404,8 @@ https://t.me/yompixgames</string>
     <string name="favorite_removed">Removed from favorites</string>
     <string name="favorite_removed_named">Removed %1$s from favorites</string>
     <string name="option_reset_drm">Reset DRM</string>
-    <string name="option_use_known_config">Use known config</string>
-    <string name="option_browse_community_configs">Browse community configs</string>
+    <string name="option_use_known_config">Settings from the Mali base</string>
+    <string name="option_browse_community_configs">Players\' settings on Mali</string>
     <string name="option_import_saves">Import saves</string>
     <string name="option_export_saves">Export saves</string>
     <string name="option_restore_save_backup">Restore save backup</string>
@@ -3602,7 +3602,7 @@ https://t.me/yompixgames</string>
     <string name="community_compatibility_fps_gpu">%1$s using your GPU.</string>
     <string name="community_compatibility_fps_family">%1$s using compatible GPUs.</string>
     <string name="community_compatibility_view_reports">Browse Configs</string>
-    <string name="community_config_install_before_apply">Install this game before applying a community configuration.</string>
+    <string name="community_config_install_before_apply">Install the game before applying players\' settings.</string>
     <string name="debug_prerun_instruction">What to do in this run: %1$s</string>
     <plurals name="debug_prerun_min_minutes">
         <item quantity="one">Keep the game open for at least %1$d minute before you quit.</item>
@@ -3772,8 +3772,59 @@ https://t.me/yompixgames</string>
     <string name="ignyx_bs_use">Use, take, hack</string>
     <string name="ignyx_bs_reload">Reload</string>
     <string name="ignyx_bs_weapons">Next / previous weapon</string>
-    <string name="ignyx_bs_dpad">↑ first aid  ↓ ammo  ← audio diary  → Enter</string>
+    <string name="ignyx_bs_dpad">↑ ammo  ↓ audio diary  ← first aid  → Enter</string>
     <string name="ignyx_bs_game_menu">Game menu</string>
     <string name="ignyx_bs_app_menu">Ignyx Play menu</string>
     <string name="ignyx_bs_menu_tip">In game menus the right stick moves the cursor and %1$s clicks.</string>
+    <string name="ignyx_fb_works">Works great</string>
+    <string name="ignyx_fb_playable">Playable</string>
+    <string name="ignyx_fb_broken">Doesn\'t work</string>
+    <string name="ignyx_tag_stutter">Stutters</string>
+    <string name="ignyx_tag_crash">Crashes</string>
+    <string name="ignyx_tag_audio_issue">Sound problems</string>
+    <string name="ignyx_tag_graphics_issue">Graphics glitches</string>
+    <string name="ignyx_tag_controls_issue">Controls problems</string>
+    <string name="ignyx_tag_slow_start">Slow to start</string>
+    <string name="ignyx_tag_battery_saver">Fine in power saving</string>
+    <string name="ignyx_fb_share_on">Your game settings go to the shared Ignyx base for %1$s. Nothing about Steam is sent.</string>
+    <string name="ignyx_fb_share_off">To share your settings with other Mali players, sign in with a yompix account. It\'s optional.</string>
+    <string name="ignyx_fb_share">Share</string>
+    <string name="ignyx_fb_signin_share">Sign in and share</string>
+    <string name="ignyx_fb_later">Not now</string>
+    <string name="ignyx_fb_sent">Thanks! Your settings are in the shared base.</string>
+    <string name="ignyx_fb_not_set_up">The shared base isn\'t switched on yet.</string>
+    <string name="ignyx_fb_failed">Couldn\'t send. Check the internet and try later.</string>
+    <string name="ignyx_fb_too_often">Too many shares today, try tomorrow.</string>
+    <string name="ignyx_login_title">Sign in with yompix</string>
+    <string name="ignyx_login_text">The same account as on the yompix site and in Friends. Approve the sign-in on the site or in Telegram, then come back here.</string>
+    <string name="ignyx_login_site">Approve on the yompix site</string>
+    <string name="ignyx_login_tg">Approve in Telegram</string>
+    <string name="ignyx_login_wait">Waiting for your approval…</string>
+    <string name="ignyx_login_ok">Signed in</string>
+    <string name="ignyx_login_expired">The sign-in link expired. Try again.</string>
+    <string name="ignyx_login_error">Couldn\'t reach yompix. Check the internet.</string>
+    <string name="ignyx_login_again">Try again</string>
+    <string name="ignyx_login_cancel">Cancel</string>
+    <string name="ignyx_login_safety">Your Steam sign-in data stays only on this phone.</string>
+    <string name="option_restore_own_config">Bring back my previous settings</string>
+    <string name="ignyx_restore_own_done">Your previous settings are back</string>
+    <string name="ignyx_restore_own_failed">Couldn\'t bring back the previous settings</string>
+    <string name="ignyx_report_config">Report</string>
+    <string name="ignyx_report_done">Thanks, we\'ll check it</string>
+    <string name="ignyx_cloud_not_ready">The Mali base isn\'t online yet. Try later.</string>
+    <string name="ignyx_battery_saver">Battery saver</string>
+    <string name="ignyx_battery_saver_desc">Caps the game at 30 frames per second: the phone stays cooler and lasts longer</string>
+    <string name="ignyx_crash_title">The game closed early</string>
+    <string name="ignyx_crash_text">Players with the same Mali chip had this same crash and fixed it with one setting. Players it helped: %1$d. Use it?</string>
+    <string name="ignyx_crash_undo_note">Your current settings are kept: the game menu has «Bring back my previous settings».</string>
+    <string name="ignyx_crash_apply">Use it</string>
+    <string name="ignyx_crash_applied">Setting applied. Start the game again.</string>
+    <string name="ignyx_crash_apply_failed">Couldn\'t apply the setting</string>
+    <string name="ignyx_signout_title">Sign out of yompix</string>
+    <string name="ignyx_signout_subtitle">Sharing settings will ask you to sign in again</string>
+    <string name="ignyx_bs_heal">First aid</string>
+    <string name="ignyx_bs_diary">Audio diary</string>
+    <string name="ignyx_bs_invert_tip">Camera upside down? Turn on «Invert look up/down» in Settings → Emulation.</string>
+    <string name="ignyx_pad_invert_y_title">Invert look up/down</string>
+    <string name="ignyx_pad_invert_y_subtitle">Gamepad: pushing the right stick up looks down, like in flight games</string>
 </resources>

@@ -137,9 +137,9 @@ async function compatibility(env, url) {
     if (key) {
       where.push('r.gpu_key = ?' + (args.length + 1));
       args.push(key);
-    } else if (/^family:arm:g\d$/.test(gpu)) {
+    } else if (/^family:arm:g\d_{0,3}$/.test(gpu)) {
       where.push('r.gpu_key LIKE ?' + (args.length + 1));
-      args.push(gpu.slice(7) + '%');
+      args.push(gpu.slice(7));
     }
   }
   const w = where.join(' AND ');
@@ -153,15 +153,23 @@ async function compatibility(env, url) {
 
 async function crashHelp(env, url) {
   const sig = String(url.searchParams.get('sig') || '');
-  const gameId = int(url.searchParams.get('gameId'), 0);
+  let gameId = int(url.searchParams.get('gameId'), 0);
+  if (gameId <= 0) {
+    const gameNorm = norm(String(url.searchParams.get('gameName') || '').slice(0, 200));
+    if (gameNorm) {
+      const g = await env.DB.prepare('SELECT id FROM games WHERE norm = ?1').bind(gameNorm).first();
+      if (g) gameId = g.id;
+    }
+  }
   const key = gpuKey(url.searchParams.get('gpu') || '');
   if (!/^[a-z0-9_]{3,40}$/.test(sig) || gameId <= 0 || !key) return json({ runs: [] });
   const rows = await env.DB.prepare(
     'SELECT r.*, d.model, d.gpu, d.android, d.soc, COUNT(DISTINCT c.author) AS helped FROM crash_fixes c ' +
       'JOIN runs r ON r.id = c.run_id JOIN devices d ON d.id = r.device_id ' +
       'WHERE c.sig = ?1 AND c.game_id = ?2 AND c.gpu_key LIKE ?3 AND r.hidden = 0 ' +
-      'GROUP BY r.id ORDER BY (r.gpu_key = ?4) DESC, helped DESC, r.rating DESC LIMIT 3',
-  ).bind(sig, gameId, key.slice(0, 6) + '%', key).all();
+      // Two different accounts must have had it help before it is offered to others.
+      'GROUP BY r.id HAVING helped >= 2 ORDER BY (r.gpu_key = ?4) DESC, helped DESC, r.rating DESC LIMIT 3',
+  ).bind(sig, gameId, familyLike(key), key).all();
   return json({ runs: (rows.results || []).map((r) => Object.assign(runOut(r), { helped: r.helped })) });
 }
 
@@ -181,7 +189,7 @@ async function bestConfig(env, body) {
   let row = await pick('r.gpu_key = ?2', key);
   let matchType = 'exact_gpu_match';
   if (!row && /^arm:g\d/.test(key)) {
-    row = await pick('r.gpu_key LIKE ?2', key.slice(0, 6) + '%');
+    row = await pick('r.gpu_key LIKE ?2', familyLike(key));
     matchType = 'gpu_family_match';
   }
   if (!row) return none;
@@ -289,13 +297,13 @@ async function authorOf(env, request, ipKey) {
 
 // ---------- config allowlist ----------
 
-const SAFE = /^[A-Za-z0-9 ._,=:;+\-]*$/;
+const SAFE = /^[A-Za-z0-9 ._,=:;+|\-]*$/;
 const WORD = /^[A-Za-z0-9._\-]*$/;
 const BOOL = /^(true|false|0|1)$/;
 const FIELDS = {
   graphicsDriver: [64, WORD],
   graphicsDriverVersion: [64, WORD],
-  graphicsDriverConfig: [1024, SAFE],
+  graphicsDriverConfig: [4096, SAFE],
   dxwrapper: [32, WORD],
   dxwrapperConfig: [1024, SAFE],
   startupSelection: [4, /^\d*$/],
@@ -326,7 +334,8 @@ const FIELDS = {
 
 const ENV_PREFIXES = ['DXVK_', 'VKD3D_', 'BOX64_', 'FEX_', 'MESA_', 'ZINK_', 'GALLIUM_'];
 const ENV_EXACT = new Set(['WINEESYNC', 'WINEFSYNC', 'WINEDLLOVERRIDES', 'WINEDEBUG', 'WINE_DISABLE_FULLSCREEN_HACK']);
-const ENV_BANNED = /(_PATH|_FILE|_DIR|_DIRS|_LIB|_LIBRARY|_LOG|_CONFIG_FILE|_ICD|_LAYER|_LAYERS|_TRACE|_DUMP)$|LD_|PRELOAD|_BASH$|_EXEC|_SHADER_CACHE/;
+const ENV_BANNED = /(_PATH|_FILE|_DIR|_DIRS|_LIB|_LIBRARY|_LOG|_CONFIG_FILE|_ICD|_LAYER|_LAYERS|_TRACE|_DUMP)$|LD_|PRELOAD|_BASH$|_EXEC|_SHADER_CACHE|_ENV\d*$|_ARGS$|LIBS$|RCFILE|ROOTFS|THUNK|_LOCATION$|_OVERRIDE$/;
+const ENV_BAD_VALUE = /LD_|PRELOAD|ICD/i;
 
 function cleanEnv(value) {
   if (typeof value !== 'string' || value.length > 2048 || /[\u0000\r\n]/.test(value)) return '';
@@ -342,6 +351,7 @@ function cleanEnv(value) {
     if (ENV_BANNED.test(name)) continue;
     const re = name === 'WINEDLLOVERRIDES' ? /^[A-Za-z0-9_,=;.*\-]{0,256}$/ : /^[A-Za-z0-9_.,=:+\-]{0,256}$/;
     if (!re.test(val)) continue;
+    if (ENV_BAD_VALUE.test(val)) continue;
     out.push(name + '=' + val);
     if (out.length >= 32) break;
   }
@@ -364,6 +374,7 @@ function cleanConfig(cfg) {
       continue;
     }
     if (!rule[1].test(v)) continue;
+    if (rule[1] === BOOL) v = v === '1' || v === 'true' ? 'true' : 'false';
     out[k] = v;
   }
   // The same minimum the app needs to start a game.
@@ -412,6 +423,11 @@ function gpuKey(v) {
   if (m) return 'arm:' + m[2];
   if (/^arm:[a-z]\d+$/.test(s)) return s;
   return '';
+}
+
+// "arm:g720" -> "arm:g7__": same generation and same number length (G720 / G715 / G710, not G71 or G76).
+function familyLike(key) {
+  return key.slice(0, 6) + '_'.repeat(Math.max(0, key.length - 6));
 }
 
 function storeName(v) {

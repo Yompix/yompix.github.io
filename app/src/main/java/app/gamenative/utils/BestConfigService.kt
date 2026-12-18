@@ -34,7 +34,7 @@ import timber.log.Timber
  * Service for fetching best configurations for games from GameNative API.
  */
 object BestConfigService {
-    private const val API_BASE_URL = "https://api.gamenative.app/api/best-config"
+    // Ignyx Play: the address comes from our own Mali base (IgnyxCloud).
     private val httpClient = Net.http
 
     // In-memory cache keyed by "${gameName}_${gpuName}"
@@ -114,65 +114,53 @@ object BestConfigService {
             return@withContext it
         }
 
+        // Our base only knows Mali GPUs; nothing to ask for others, and nothing when it isn't set up.
+        if (!gpuName.contains("mali", ignoreCase = true) && !gpuName.contains("immortalis", ignoreCase = true)) {
+            return@withContext null
+        }
+        val apiUrl = app.gamenative.api.IgnyxCloud.endpoint("api/best-config") ?: return@withContext null
+
         try {
             val requestBody = JSONObject().apply {
                 put("gameName", gameName)
                 put("gpuName", gpuName)
                 put("game_store", gameStore)
-                // Modern build can't run glibc containers — server should pick a config that
-                // doesn't require glibc when this is true.
+                // Only what the base needs to pick settings: no phone model, chip name or memory.
                 put("modernBuild", BuildConfig.MODERN_ANDROID)
-                HardwareUtils.getSOCName()?.let { put("socModel", it) }
-                put("manufacturer", Build.MANUFACTURER)
-                put("model", Build.MODEL)
-                put("androidSdk", Build.VERSION.SDK_INT)
-                put("androidVersion", Build.VERSION.RELEASE)
-                put("appVersionCode", BuildConfig.VERSION_CODE)
-                val memInfo = ActivityManager.MemoryInfo()
-                (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.getMemoryInfo(memInfo)
-                if (memInfo.totalMem > 0) put("ramTotalMb", memInfo.totalMem / (1024L * 1024L))
-                GPUInformation.getVersion(context)?.takeIf { it.isNotBlank() }?.let { put("gpuDriverVersion", it) }
             }
 
-            PlayIntegrity.signingCertSha256?.let { requestBody.put("signingCertSha256", it) }
-
-            val attestation = KeyAttestationHelper.getAttestationFields("https://api.gamenative.app")
-            if (attestation != null) {
-                requestBody.put("nonce", attestation.first)
-                requestBody.put("attestationChain", org.json.JSONArray(attestation.second))
-            }
-
+            // No signing certificate, attestation or integrity token: our base needs none of it.
             val mediaType = "application/json".toMediaType()
             val bodyString = requestBody.toString()
             val body = bodyString.toRequestBody(mediaType)
 
-            val integrityToken = PlayIntegrity.requestToken(bodyString.toByteArray())
-
-            val requestBuilder = Request.Builder()
-                .url(API_BASE_URL)
+            val request = Request.Builder()
+                .url(apiUrl)
                 .post(body)
                 .header("Content-Type", "application/json")
-            if (integrityToken != null) {
-                requestBuilder.header("X-Integrity-Token", integrityToken)
-            }
-            val request = requestBuilder.build()
+                .build()
 
-            httpClient.newCall(request).execute().use { response ->
+            app.gamenative.api.IgnyxCloud.http.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     Timber.tag("BestConfigService")
                         .w("API request failed - HTTP ${response.code}")
                     return@withContext null
                 }
 
-                val responseBody = response.body?.string() ?: return@withContext null
+                val responseBody = response.body?.string()?.takeIf { it.length <= 64 * 1024 } ?: return@withContext null
                 val jsonResponse = JSONObject(responseBody)
 
-                val bestConfigResponse = parseBestConfigResponse(jsonResponse, gameStore)
+                val parsed = parseBestConfigResponse(jsonResponse, gameStore)
+                // Same allowlist as the base: data only, never paths, programs or loader variables.
+                val bestConfigResponse = parsed.copy(
+                    bestConfig = app.gamenative.api.sanitizeCommunityConfig(parsed.bestConfig),
+                )
 
                 // Ignyx Play (Mali build): a "known" config from another GPU family (Adreno) broke
                 // BioShock on Mali, so only take configs that were made on a Mali GPU.
-                if (gpuName.contains("mali", ignoreCase = true) &&
-                    !bestConfigResponse.matchedGpu.contains("mali", ignoreCase = true)
+                if (bestConfigResponse.matchType != "no_match" &&
+                    !bestConfigResponse.matchedGpu.contains("mali", ignoreCase = true) &&
+                    !bestConfigResponse.matchedGpu.contains("immortalis", ignoreCase = true)
                 ) {
                     Timber.tag("BestConfigService").i("Ignyx Play: ignoring non-Mali config (${bestConfigResponse.matchedGpu})")
                     return@withContext null

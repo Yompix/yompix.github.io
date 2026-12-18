@@ -5,6 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -92,7 +93,7 @@ fun SettingsGroupEmulation() {
             onClick = { showConfigDialog = true },
         )
         var autoApplyKnownConfig by rememberSaveable { mutableStateOf(PrefManager.autoApplyKnownConfig) }
-        if (app.gamenative.BuildConfig.SHARE_DATA) SettingsSwitch(
+        SettingsSwitch(
             colors = settingsTileColorsAlt(),
             state = autoApplyKnownConfig,
             title = { Text(text = stringResource(R.string.settings_emulation_auto_apply_known_config_title)) },
@@ -100,6 +101,27 @@ fun SettingsGroupEmulation() {
             onCheckedChange = {
                 autoApplyKnownConfig = it
                 PrefManager.autoApplyKnownConfig = it
+            },
+        )
+        var ignyxPadInvertY by remember { mutableStateOf(PrefManager.ignyxPadInvertY) }
+        SettingsSwitch(
+            colors = settingsTileColorsAlt(),
+            state = ignyxPadInvertY,
+            title = { Text(text = stringResource(R.string.ignyx_pad_invert_y_title)) },
+            subtitle = { Text(text = stringResource(R.string.ignyx_pad_invert_y_subtitle)) },
+            onCheckedChange = {
+                ignyxPadInvertY = it
+                PrefManager.ignyxPadInvertY = it
+            },
+        )
+        var ignyxSignedIn by remember { mutableStateOf(app.gamenative.api.IgnyxCloud.isSignedIn) }
+        if (ignyxSignedIn) SettingsMenuLink(
+            colors = settingsTileColors(),
+            title = { Text(text = stringResource(R.string.ignyx_signout_title)) },
+            subtitle = { Text(text = stringResource(R.string.ignyx_signout_subtitle)) },
+            onClick = {
+                app.gamenative.api.IgnyxCloud.signOut()
+                ignyxSignedIn = false
             },
         )
         var fexCodeMapUploadEnabled by rememberSaveable { mutableStateOf(PrefManager.fexCodeMapUploadEnabled) }

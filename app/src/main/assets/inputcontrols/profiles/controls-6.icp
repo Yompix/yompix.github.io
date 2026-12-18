@@ -6,23 +6,23 @@
  "leftStickDeadzoneMode": "circular",
  "leftStickDigitalMode": "eight_way",
  "leftStickSensitivity": 1.0,
- "rightStickDeadzone": 0.1,
+ "rightStickDeadzone": 0.13,
  "rightStickDeadzoneMode": "circular",
  "rightStickDigitalMode": "unrestricted",
  "rightStickSensitivity": 1.0,
- "ignyxLookSpeed": 1.5,
- "ignyxLookCurve": 1.8,
+ "ignyxLookSpeed": 1.6,
+ "ignyxLookCurve": 2.0,
  "controllers": [
   {
    "id": "*",
    "name": "Wildcard Controller",
    "controllerBindings": [
     {
-     "keyCode": -3,
+     "keyCode": -4,
      "binding": "KEY_W"
     },
     {
-     "keyCode": -4,
+     "keyCode": -3,
      "binding": "KEY_S"
     },
     {
@@ -34,11 +34,11 @@
      "binding": "KEY_D"
     },
     {
-     "keyCode": -7,
+     "keyCode": -8,
      "binding": "MOUSE_MOVE_UP"
     },
     {
-     "keyCode": -8,
+     "keyCode": -7,
      "binding": "MOUSE_MOVE_DOWN"
     },
     {
@@ -58,20 +58,28 @@
      "binding": "MOUSE_RIGHT_BUTTON"
     },
     {
-     "keyCode": 96,
+     "keyCode": 100,
      "binding": "KEY_SPACE"
     },
     {
-     "keyCode": 97,
-     "binding": "KEY_C"
-    },
-    {
-     "keyCode": 99,
+     "keyCode": 96,
      "binding": "KEY_E"
     },
     {
-     "keyCode": 100,
+     "keyCode": 99,
      "binding": "KEY_R"
+    },
+    {
+     "keyCode": 97,
+     "binding": "KEY_F"
+    },
+    {
+     "keyCode": 106,
+     "binding": "KEY_C"
+    },
+    {
+     "keyCode": 107,
+     "binding": "KEY_T"
     },
     {
      "keyCode": 103,
@@ -83,15 +91,15 @@
     },
     {
      "keyCode": 19,
-     "binding": "KEY_F"
-    },
-    {
-     "keyCode": 20,
      "binding": "KEY_Q"
     },
     {
-     "keyCode": 21,
+     "keyCode": 20,
      "binding": "KEY_T"
+    },
+    {
+     "keyCode": 21,
+     "binding": "KEY_F"
     },
     {
      "keyCode": 22,

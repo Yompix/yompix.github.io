@@ -86,6 +86,7 @@ class MainViewModel @Inject constructor(
         private const val MIN_WARM_PITCH_SESSION_MS = 7 * 60 * 1000L
         private const val WARM_PITCH_COOLDOWN_MS = 3 * 24 * 60 * 60 * 1000L
         private const val SHORT_SESSION_MS = 90 * 1000L
+        private const val IGNYX_CRASH_WINDOW_MS = 4 * 60 * 1000L
         private const val AI_DEBUG_OFFER_INTERVAL_MS = 3 * 24 * 60 * 60 * 1000L
         private const val BOOT_GAME_SEEN_GRACE_MS = 15_000L
         private const val LOW_RATING_MAX = 3
@@ -137,6 +138,7 @@ class MainViewModel @Inject constructor(
         data class SteamDisconnected(val isTerminal: Boolean) : MainUiEvent()
         data object ShowDiscordSupportDialog : MainUiEvent()
         data class ShowGameFeedbackDialog(val appId: String) : MainUiEvent()
+        data class ShowCrashHelp(val appId: String, val fix: app.gamenative.utils.IgnyxCrashHelper.Fix) : MainUiEvent()
         data class ShowMembershipPitch(val appId: String, val trigger: String) : MainUiEvent()
         data class ShowDebugReportDialog(val appId: String) : MainUiEvent()
         data class ShowAiDebugOffer(val appId: String, val trigger: String) : MainUiEvent()
@@ -852,6 +854,38 @@ class MainViewModel @Inject constructor(
                     if (ubisoftOutcome != null) {
                         _uiEvent.send(MainUiEvent.UbisoftExit(appId, ubisoftOutcome))
                         return@launch
+                    }
+                }
+
+                // Ignyx Play crash helper: a short run is read on the phone and matched against fixes
+                // that worked for other Mali players. Only a fixed signature word leaves the phone.
+                if (ContainerUtils.extractGameSourceFromContainerId(appId) != GameSource.CUSTOM_GAME) {
+                    if (sessionLengthMs in 1 until IGNYX_CRASH_WINDOW_MS) {
+                        // Give the log writer a moment to put the last lines on disk.
+                        kotlinx.coroutines.delay(1500)
+                        val sig = withContext(Dispatchers.IO) {
+                            app.gamenative.utils.IgnyxCrashHelper.signature(app.gamenative.yompix.LogSender.currentLog(appId), null)
+                        }
+                        // A plain early exit with nothing in the log may just be the player quitting.
+                        val fix = if (sig != "early_exit") {
+                            withContext(Dispatchers.IO) { app.gamenative.utils.IgnyxCrashHelper.markCrash(context, appId, sig) }
+                            app.gamenative.utils.IgnyxCrashHelper.lookup(context, appId, sig)
+                        } else {
+                            null
+                        }
+                        if (fix != null) {
+                            _uiEvent.send(MainUiEvent.ShowCrashHelp(appId, fix))
+                            return@launch
+                        }
+                    } else if (sessionLengthMs >= IGNYX_CRASH_WINDOW_MS) {
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                val c = ContainerUtils.getContainer(context, appId)
+                                if (c.getExtra("config_changed", "false") == "true") {
+                                    app.gamenative.utils.IgnyxCrashHelper.promoteAfterGoodRun(context, appId)
+                                }
+                            }
+                        }
                     }
                 }
 

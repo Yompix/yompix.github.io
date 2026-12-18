@@ -183,10 +183,7 @@ fun CommunityConfigsDialog(
             throw error
         } catch (error: Exception) {
             if (generation == requestGeneration) {
-                errorMessage = context.getString(
-                    R.string.community_config_load_failed,
-                    error.message ?: context.getString(R.string.community_config_unknown_error),
-                )
+                errorMessage = ignyxCloudError(context, error)
                 loading = false
             }
         }
@@ -238,10 +235,7 @@ fun CommunityConfigsDialog(
             throw error
         } catch (error: Exception) {
             if (generation == requestGeneration) {
-                errorMessage = context.getString(
-                    R.string.community_config_load_failed,
-                    error.message ?: context.getString(R.string.community_config_unknown_error),
-                )
+                errorMessage = ignyxCloudError(context, error)
             }
         } finally {
             if (generation == requestGeneration) loading = false
@@ -300,10 +294,7 @@ fun CommunityConfigsDialog(
                 throw error
             } catch (error: Exception) {
                 if (requestIsCurrent()) {
-                    errorMessage = context.getString(
-                        R.string.community_config_load_failed,
-                        error.message ?: context.getString(R.string.community_config_unknown_error),
-                    )
+                    errorMessage = ignyxCloudError(context, error)
                 }
             } finally {
                 if (requestIsCurrent()) loadingMore = false
@@ -776,6 +767,23 @@ private fun CommunityConfigPreviewDialog(
     var dependencyCheckFailed by remember(run.id) { mutableStateOf(false) }
     var applyLaunchArguments by remember(run.id) { mutableStateOf(false) }
     var applyEnvironmentVariables by remember(run.id) { mutableStateOf(false) }
+    var reported by remember(run.id) { mutableStateOf(false) }
+    var showLogin by remember(run.id) { mutableStateOf(false) }
+    val reportScope = rememberCoroutineScope()
+    val sendReport: () -> Unit = {
+        reportScope.launch {
+            when (app.gamenative.api.IgnyxCloud.reportRun(run.id)) {
+                app.gamenative.api.IgnyxCloud.Result.Ok -> {
+                    reported = true
+                    app.gamenative.ui.util.SnackbarManager.show(context.getString(R.string.ignyx_report_done))
+                }
+                app.gamenative.api.IgnyxCloud.Result.NeedLogin -> showLogin = true
+                app.gamenative.api.IgnyxCloud.Result.NotSetUp ->
+                    app.gamenative.ui.util.SnackbarManager.show(context.getString(R.string.ignyx_cloud_not_ready))
+                else -> app.gamenative.ui.util.SnackbarManager.show(context.getString(R.string.ignyx_fb_failed))
+            }
+        }
+    }
 
     LaunchedEffect(run.id, matchType) {
         dependencyNames = null
@@ -968,14 +976,30 @@ private fun CommunityConfigPreviewDialog(
             }
         },
         dismissButton = {
-            RingTextButton(onClick = onDismissRequest) {
-                Text(stringResource(R.string.cancel))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (!reported) {
+                    RingTextButton(onClick = { sendReport() }) {
+                        Text(stringResource(R.string.ignyx_report_config))
+                    }
+                }
+                RingTextButton(onClick = onDismissRequest) {
+                    Text(stringResource(R.string.cancel))
+                }
             }
         },
         containerColor = PluviaTheme.dialogContainerColor,
         titleContentColor = PluviaTheme.dialogTitleColor,
         textContentColor = PluviaTheme.dialogTextColor,
     )
+    if (showLogin) {
+        IgnyxLoginDialog(
+            onDismiss = { showLogin = false },
+            onSignedIn = {
+                showLogin = false
+                sendReport()
+            },
+        )
+    }
 }
 
 @Composable
@@ -1101,3 +1125,14 @@ private fun formatCommunityConfigDate(value: String): String {
             .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
     }.getOrDefault(value.substringBefore('T'))
 }
+
+/** Ignyx Play: never show raw English server text; explain in the user's language. */
+private fun ignyxCloudError(context: android.content.Context, error: Exception): String =
+    if (error.message?.contains("not set up", ignoreCase = true) == true) {
+        context.getString(R.string.ignyx_cloud_not_ready)
+    } else {
+        context.getString(
+            R.string.community_config_load_failed,
+            context.getString(R.string.community_config_unknown_error),
+        )
+    }

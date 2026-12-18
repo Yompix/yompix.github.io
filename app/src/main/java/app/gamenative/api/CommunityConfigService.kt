@@ -57,6 +57,7 @@ enum class CommunityConfigSort(val apiValue: String) {
 internal enum class CommunityGpuCompatibility {
     ADRENO_STANDARD,
     ADRENO_ELITE,
+    MALI,
     OTHER,
     UNKNOWN,
 }
@@ -197,11 +198,10 @@ internal class CommunityRequestThrottle(
 
 class CommunityConfigService internal constructor(
     private val client: OkHttpClient = Net.http,
-    private val baseUrl: String = DEFAULT_BASE_URL,
+    private val baseUrl: String? = null,
     private val requestThrottle: CommunityRequestThrottle = CommunityRequestThrottle(),
 ) {
     companion object {
-        private const val DEFAULT_BASE_URL = "https://api.gamenative.app"
         private const val MAX_RESPONSE_BYTES = 4L * 1024 * 1024
 
         val shared: CommunityConfigService by lazy { CommunityConfigService() }
@@ -364,10 +364,8 @@ class CommunityConfigService internal constructor(
             compatibility = currentCompatibility,
         )
         configPageCache.get(cacheKey)?.let { return@withContext it }
-        val gpuQuery = "Adreno".takeIf {
-            currentCompatibility == CommunityGpuCompatibility.ADRENO_STANDARD ||
-                currentCompatibility == CommunityGpuCompatibility.ADRENO_ELITE
-        }
+        val currentFamily = communityMaliFamily(currentGpu)
+        val gpuQuery = currentFamily?.let { "family:$it" }
         val result = fetchConfigPage(
             gameId = gameId,
             gpu = gpuQuery,
@@ -377,7 +375,9 @@ class CommunityConfigService internal constructor(
             deviceId = null,
         )
         val compatibleRuns = sortCommunityRuns(
-            result.runs.filter { communityGpuCompatibility(it.device.gpu) == currentCompatibility },
+            result.runs.filter {
+                currentFamily != null && communityMaliFamily(it.device.gpu) == currentFamily
+            },
             sort,
         )
         CommunityConfigPage(
@@ -470,7 +470,9 @@ class CommunityConfigService internal constructor(
         }
     }
 
-    private fun endpoint(path: String) = baseUrl
+    // Ignyx Play: our own Mali base (IgnyxCloud), never the old public service.
+    private fun endpoint(path: String) = (baseUrl ?: IgnyxCloud.apiBase()
+        ?: throw CommunityConfigApiException("Ignyx Cloud is not set up yet"))
         .toHttpUrlOrNull()
         ?.newBuilder()
         ?.addPathSegments(path)
@@ -727,8 +729,8 @@ internal fun communityConfigMatchType(currentGpu: String, configGpu: String): St
     return when {
         current.isNotEmpty() && current == candidate -> "exact_gpu_match"
         currentCompatibility == candidateCompatibility &&
-            (currentCompatibility == CommunityGpuCompatibility.ADRENO_STANDARD ||
-                currentCompatibility == CommunityGpuCompatibility.ADRENO_ELITE) -> "gpu_family_match"
+            currentCompatibility == CommunityGpuCompatibility.MALI &&
+            communityMaliFamily(currentGpu) == communityMaliFamily(configGpu) -> "gpu_family_match"
         else -> "fallback_match"
     }
 }
@@ -741,8 +743,20 @@ internal fun communityGpuCompatibility(value: String): CommunityGpuCompatibility
             gpu == "adreno:a12" || gpu.matches(Regex("adreno:8[3-5][0-9]")) -> {
                 CommunityGpuCompatibility.ADRENO_ELITE
             }
+            gpu.matches(Regex("arm:[a-z]\\d+")) -> CommunityGpuCompatibility.MALI
             else -> CommunityGpuCompatibility.OTHER
         }
+    }
+}
+
+/**
+ * Mali generation family, e.g. Mali-G720 / G715 / G710 -> "arm:g7__" (one "_" per further digit, as in
+ * SQL LIKE), so the old Mali-G71 or G76 never count as the same family as the G720. Null for non-Mali GPUs.
+ */
+internal fun communityMaliFamily(value: String): String? {
+    val gpu = canonicalCommunityGpu(value)
+    return Regex("^arm:([a-z])(\\d)(\\d*)$").find(gpu)?.let {
+        "arm:${it.groupValues[1]}${it.groupValues[2]}" + "_".repeat(it.groupValues[3].length.coerceAtMost(3))
     }
 }
 
@@ -806,6 +820,39 @@ private fun canonicalCommunityDeviceModel(value: String): String = value
     .lowercase(Locale.ENGLISH)
     .replace(Regex("[^a-z0-9]+"), "")
 
+// Ignyx Play: the same limits as the Ignyx Cloud server (cloud/src/worker.js FIELDS).
+private val communitySafeValue = Regex("[A-Za-z0-9 ._,=:;+|\\-]*")
+private val communityWordValue = Regex("[A-Za-z0-9._\\-]*")
+private val communityBoolValue = Regex("true|false")
+private val communityFieldRules: Map<String, Pair<Int, Regex>> = mapOf(
+    "graphicsDriver" to (64 to communityWordValue),
+    "graphicsDriverVersion" to (64 to communityWordValue),
+    "graphicsDriverConfig" to (4096 to communitySafeValue),
+    "dxwrapper" to (32 to communityWordValue),
+    "dxwrapperConfig" to (1024 to communitySafeValue),
+    "startupSelection" to (4 to Regex("\\d*")),
+    "box64Version" to (64 to communityWordValue),
+    "box64Preset" to (64 to communityWordValue),
+    "containerVariant" to (8 to Regex("bionic|glibc", RegexOption.IGNORE_CASE)),
+    "wineVersion" to (64 to communityWordValue),
+    "emulator" to (32 to communityWordValue),
+    "fexcoreVersion" to (64 to communityWordValue),
+    "fexcoreTSOMode" to (32 to communityWordValue),
+    "fexcoreX87Mode" to (32 to communityWordValue),
+    "fexcoreMultiBlock" to (32 to communityWordValue),
+    "fexcorePreset" to (64 to communityWordValue),
+    "useLegacyDRM" to (5 to communityBoolValue),
+    "launchRealSteam" to (5 to communityBoolValue),
+    "launchBionicSteam" to (5 to communityBoolValue),
+    "steamOfflineMode" to (5 to communityBoolValue),
+    "suspendPolicy" to (32 to communityWordValue),
+    "cpuList" to (64 to Regex("[0-9,]*")),
+    "cpuListWoW64" to (64 to Regex("[0-9,]*")),
+    "audioDriver" to (32 to communityWordValue),
+    "wincomponents" to (1024 to Regex("[A-Za-z0-9_=,.\\-]*")),
+    "videoMemorySize" to (6 to Regex("\\d*")),
+)
+
 private val communityConfigAllowedKeys = setOf(
     "graphicsDriver",
     "graphicsDriverVersion",
@@ -827,10 +874,7 @@ private val communityConfigAllowedKeys = setOf(
     "launchRealSteam",
     "launchBionicSteam",
     "steamOfflineMode",
-    "epicOfflineMode",
-    "unpackFiles",
     "suspendPolicy",
-    "executablePath",
     "cpuList",
     "cpuListWoW64",
     "audioDriver",
@@ -872,26 +916,48 @@ private fun isProtectedCommunityEnvironmentName(name: String): Boolean {
         normalized.startsWith("BOX86_LD_")
 }
 
+// Ignyx Play: same allowlist as the Ignyx Cloud server. Only tuning knobs for the graphics and
+// CPU layers; nothing that names a file, folder, library, loader or program to run.
+private val communityEnvironmentPrefixes = listOf("DXVK_", "VKD3D_", "BOX64_", "FEX_", "MESA_", "ZINK_", "GALLIUM_")
+private val communityEnvironmentExact = setOf(
+    "WINEESYNC", "WINEFSYNC", "WINEDLLOVERRIDES", "WINEDEBUG", "WINE_DISABLE_FULLSCREEN_HACK",
+)
+private val communityEnvironmentBanned = Regex(
+    "(_PATH|_FILE|_DIR|_DIRS|_LIB|_LIBRARY|_LOG|_CONFIG_FILE|_ICD|_LAYER|_LAYERS|_TRACE|_DUMP)$|LD_|PRELOAD|_BASH$|_EXEC|_SHADER_CACHE" +
+        // Box64 reads more variables from BOX64_ENV / BOX64_ENVn and rc files; block those doors too.
+        "|_ENV\\d*$|_ARGS$|LIBS$|RCFILE|ROOTFS|THUNK|_LOCATION$|_OVERRIDE$",
+)
+private val communityEnvironmentBadValue = Regex("LD_|PRELOAD|ICD", RegexOption.IGNORE_CASE)
+private val communityEnvironmentStrictName = Regex("[A-Z][A-Z0-9_]{1,63}")
+private val communityEnvironmentValue = Regex("[A-Za-z0-9_.,=:+\\-]{0,256}")
+private val communityDllOverridesValue = Regex("[A-Za-z0-9_,=;.*\\-]{0,256}")
+
 internal fun sanitizeCommunityEnvironmentVariables(value: String): String {
+    if (value.length > 2048) return ""
     val environmentVariables = EnvVars(value)
     val sanitized = EnvVars()
     var accepted = 0
     for (name in environmentVariables) {
         val variableValue = environmentVariables.get(name)
-        if (accepted >= MAX_ENVIRONMENT_VARIABLES) break
+        if (accepted >= 32) break
         if (!communityEnvironmentNamePattern.matches(name) ||
-            name.length > MAX_ENVIRONMENT_NAME_CHARS ||
-            variableValue.length > MAX_ENVIRONMENT_VALUE_CHARS ||
-            variableValue.any { it == '\u0000' || it == '\r' || it == '\n' } ||
-            isProtectedCommunityEnvironmentName(name)
+            !communityEnvironmentStrictName.matches(name) ||
+            isProtectedCommunityEnvironmentName(name) ||
+            communityEnvironmentBanned.containsMatchIn(name) ||
+            !(name in communityEnvironmentExact || communityEnvironmentPrefixes.any { name.startsWith(it) })
         ) {
             continue
         }
+        val valuePattern = if (name == "WINEDLLOVERRIDES") communityDllOverridesValue else communityEnvironmentValue
+        if (!valuePattern.matches(variableValue)) continue
+        if (communityEnvironmentBadValue.containsMatchIn(variableValue)) continue
         sanitized.put(name, variableValue)
         accepted++
     }
     return sanitized.toString()
 }
+
+private val communityLaunchArguments = Regex("([+\\-][A-Za-z0-9_.=+\\-]*( [+\\-][A-Za-z0-9_.=+\\-]*)*)?")
 
 internal fun sanitizeCommunityConfig(config: JsonObject): JsonObject = JsonObject(
     buildMap {
@@ -899,23 +965,20 @@ internal fun sanitizeCommunityConfig(config: JsonObject): JsonObject = JsonObjec
             if (key !in communityConfigAllowedKeys || value !is JsonPrimitive) return@forEach
             val content = value.contentOrNull ?: return@forEach
             if (content.length > MAX_CONFIG_VALUE_CHARS) return@forEach
+            if (key != "envVars" && key != "graphicsDriverConfig" && content.length > 1024) return@forEach
+            if (content.any { it.code < 0x20 || it == '\u007f' }) return@forEach
 
             when (key) {
-                "execArgs" -> content
-                    .takeIf {
-                        it.length <= MAX_LAUNCH_ARGUMENT_CHARS &&
-                            it.none { char -> char == '\u0000' || char == '\r' || char == '\n' }
-                    }
-                    ?.trim()
+                "execArgs" -> content.trim()
+                    .takeIf { it.length <= 128 && communityLaunchArguments.matches(it) }
                     ?.takeIf { it.isNotEmpty() }
                     ?.let { put(key, JsonPrimitive(it)) }
                 "envVars" -> sanitizeCommunityEnvironmentVariables(content)
                     .takeIf { it.isNotEmpty() }
                     ?.let { put(key, JsonPrimitive(it)) }
-                "executablePath" -> content.trim()
-                    .takeIf { isSafeCommunityExecutablePath(it) }
-                    ?.let { put(key, JsonPrimitive(it)) }
-                else -> put(key, value)
+                else -> communityFieldRules[key]
+                    ?.takeIf { (maxLength, pattern) -> content.trim().length <= maxLength && pattern.matches(content.trim()) }
+                    ?.let { put(key, JsonPrimitive(content.trim())) }
             }
         }
     },

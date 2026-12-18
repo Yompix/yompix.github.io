@@ -44,6 +44,9 @@ object LogSender {
     @Volatile private var logFile: File? = null
     @Volatile private var appId: String = ""
 
+    /** The log of the latest run, read on the phone by the crash helper. */
+    fun currentLog(forAppId: String): File? = logFile.takeIf { appId == forAppId }
+
     fun markStart(log: File?, id: String) {
         startedAt = System.currentTimeMillis()
         logFile = log

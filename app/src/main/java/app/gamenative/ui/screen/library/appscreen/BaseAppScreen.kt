@@ -730,6 +730,27 @@ abstract class BaseAppScreen {
         )
     }
 
+    /** Ignyx Play: put back the game's own settings that were kept before a base setting replaced them. */
+    @Composable
+    protected open fun getRestoreOwnConfigOption(
+        context: Context,
+        libraryItem: LibraryItem,
+    ): AppMenuOption? {
+        if (!app.gamenative.utils.IgnyxConfigUndo.has(context, libraryItem.appId)) return null
+        val scope = rememberCoroutineScope()
+        return AppMenuOption(
+            optionType = AppOptionMenuType.RestoreOwnConfig,
+            onClick = {
+                scope.launch(Dispatchers.IO) {
+                    val ok = app.gamenative.utils.IgnyxConfigUndo.restore(context, libraryItem.appId)
+                    SnackbarManager.show(
+                        context.getString(if (ok) R.string.ignyx_restore_own_done else R.string.ignyx_restore_own_failed),
+                    )
+                }
+            },
+        )
+    }
+
     @Composable
     protected open fun getBrowseCommunityConfigsOption(
         context: Context,
@@ -870,9 +891,10 @@ abstract class BaseAppScreen {
     ): List<AppMenuOption> {
         val configOptions = if (supportsContainerConfig()) {
             listOfNotNull(
-                if (app.gamenative.BuildConfig.SHARE_DATA) getUseKnownConfigOption(context, libraryItem) else null,
+                getUseKnownConfigOption(context, libraryItem),
                 if (app.gamenative.BuildConfig.SHARE_DATA) getOptimizeOption(context, libraryItem) else null,
-                if (app.gamenative.BuildConfig.SHARE_DATA) getBrowseCommunityConfigsOption(context, libraryItem) else null,
+                getBrowseCommunityConfigsOption(context, libraryItem),
+                getRestoreOwnConfigOption(context, libraryItem),
                 getExportConfigOption(context, libraryItem),
                 getImportConfigOption(context, libraryItem),
             )
@@ -1178,6 +1200,7 @@ abstract class BaseAppScreen {
                                 matchedGpu = bestConfig.matchedGpu,
                             )
                             if (!forced.isNullOrEmpty()) {
+                                app.gamenative.utils.IgnyxConfigUndo.backup(context, appId)
                                 val c = ContainerUtils.getOrCreateContainer(context, appId)
                                 val cd = ContainerUtils.toContainerData(c)
                                 val updated = ContainerUtils.applyBestConfigMapToContainerData(cd, forced)
@@ -1194,6 +1217,7 @@ abstract class BaseAppScreen {
                     }
                 }
             } else if (parsedConfig.isNotEmpty()) {
+                app.gamenative.utils.IgnyxConfigUndo.backup(context, appId)
                 val container = ContainerUtils.getOrCreateContainer(context, appId)
                 val currentData = ContainerUtils.toContainerData(container)
                 val updatedData = ContainerUtils.applyBestConfigMapToContainerData(
@@ -1286,6 +1310,7 @@ abstract class BaseAppScreen {
                                     preserveConfigValues = true,
                                 )
                                 if (!forced.isNullOrEmpty()) {
+                                    app.gamenative.utils.IgnyxConfigUndo.backup(context, appId)
                                     val container = ContainerUtils.getOrCreateContainer(context, appId)
                                     val currentData = ContainerUtils.toContainerData(container)
                                     val updatedData = ContainerUtils.applyBestConfigMapToContainerData(currentData, forced)
@@ -1312,6 +1337,7 @@ abstract class BaseAppScreen {
                 false
             } else if (parsedConfig.isNotEmpty()) {
                 withContext(Dispatchers.IO) {
+                    app.gamenative.utils.IgnyxConfigUndo.backup(context, appId)
                     val container = ContainerUtils.getOrCreateContainer(context, appId)
                     val currentData = ContainerUtils.toContainerData(container)
                     val updatedData = ContainerUtils.applyBestConfigMapToContainerData(currentData, parsedConfig)
@@ -1421,7 +1447,7 @@ abstract class BaseAppScreen {
         if (!libraryItem.isRecommended) {
             menuOptions.add(getFavoriteOption(libraryItem))
         }
-        if (app.gamenative.BuildConfig.SHARE_DATA) menuOptions.add(getSubmitFeedbackOption(context, libraryItem))
+        menuOptions.add(getSubmitFeedbackOption(context, libraryItem))
         menuOptions.add(getGetSupportOption(context))
 
         // Add any source-specific options

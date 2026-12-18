@@ -132,6 +132,8 @@ class PhysicalControllerHandler(
 
     init {
         ExternalController.setStickTuning(profile, this)
+        // Ignyx Play: warm the cached invert-Y setting off the input thread.
+        Thread { try { app.gamenative.PrefManager.ignyxPadInvertY } catch (_: Exception) {} }.start()
     }
 
     fun setProfile(profile: ControlsProfile?) {
@@ -350,12 +352,17 @@ class PhysicalControllerHandler(
         gamepadStateSender(profile?.gamepadState)
     }
 
+    /** Ignyx Play: when the look stick reached its edge (0 = not at the edge). */
+    @Volatile private var lookEdgeSince = 0L
+
     /**
      * Create a timer for continuous mouse movement injection.
      * Runs at 60 FPS, injecting mouse deltas based on mouseMoveOffset.
      */
     private fun createMouseMoveTimer() {
         if (profile != null && mouseMoveTimer == null) {
+            // Read once per timer: the preference read blocks, too slow for a 60 Hz loop.
+            val invertY = try { app.gamenative.PrefManager.ignyxPadInvertY } catch (e: Exception) { false }
             mouseMoveTimer = Timer()
             mouseMoveTimer?.schedule(object : TimerTask() {
                 override fun run() {
@@ -364,7 +371,10 @@ class PhysicalControllerHandler(
                         // across ticks instead of silently discarding low-sensitivity movement.
                         if (mouseMoveOffset.x == 0f) mouseMoveRemainder.x = 0f
                         if (mouseMoveOffset.y == 0f) mouseMoveRemainder.y = 0f
-                        if (mouseMoveOffset.x == 0f && mouseMoveOffset.y == 0f) return@synchronized
+                        if (mouseMoveOffset.x == 0f && mouseMoveOffset.y == 0f) {
+                            lookEdgeSince = 0L
+                            return@synchronized
+                        }
                         // Look up cursor speed dynamically so it updates when profile changes
                         val cursorSpeed = profile?.cursorSpeed ?: ControlsProfile.DEFAULT_CURSOR_SPEED
                         // Ignyx Play look curve: magnitude^curve keeps the direction and slows small moves.
@@ -372,7 +382,10 @@ class PhysicalControllerHandler(
                         val lookCurve = profile?.ignyxLookCurve ?: 1f
                         var offsetX = mouseMoveOffset.x
                         var offsetY = mouseMoveOffset.y
+                        var accel = 1f
                         if (lookCurve > 1f) {
+                            // Ignyx game profile: optional invert Y, set by the player in Settings.
+                            if (invertY) offsetY = -offsetY
                             val magnitude = Math.hypot(offsetX.toDouble(), offsetY.toDouble()).toFloat()
                             if (magnitude > 0f) {
                                 val clamped = minOf(magnitude, 1f)
@@ -380,8 +393,19 @@ class PhysicalControllerHandler(
                                 offsetX *= scale
                                 offsetY *= scale
                             }
+                            // Console-style turn boost: with the stick held at the edge, turning speeds
+                            // up after a short moment (up to +70%), like shooters on PS4/Xbox.
+                            val now = android.os.SystemClock.uptimeMillis()
+                            if (magnitude >= 0.92f) {
+                                if (lookEdgeSince == 0L) lookEdgeSince = now
+                                val held = now - lookEdgeSince - 180L
+                                if (held > 0) accel = 1f + 0.7f * minOf(1f, held / 450f)
+                            } else {
+                                lookEdgeSince = 0L
+                            }
                         }
-                        val scaledX = offsetX * 10 * cursorSpeed * lookSpeed + mouseMoveRemainder.x
+                        val scaledX = offsetX * 10 * cursorSpeed * lookSpeed * accel + mouseMoveRemainder.x
+                        // The boost turns left/right only, like console shooters; up/down stays steady.
                         val scaledY = offsetY * 10 * cursorSpeed * lookSpeed + mouseMoveRemainder.y
                         val deltaX = scaledX.toInt()
                         val deltaY = scaledY.toInt()
@@ -429,6 +453,7 @@ class PhysicalControllerHandler(
             }
             onMouseMovementChanged?.invoke(this, mouseMoveOffset.x != 0f || mouseMoveOffset.y != 0f)
             if (mouseMoveContributions.isEmpty()) {
+                lookEdgeSince = 0L
                 mouseMoveRemainder.set(0f, 0f)
                 mouseMoveTimer?.cancel()
                 mouseMoveTimer = null
@@ -440,6 +465,7 @@ class PhysicalControllerHandler(
         synchronized(mouseMoveLock) {
             onMouseMovementChanged?.invoke(this, false)
             mouseMoveContributions.clear()
+            lookEdgeSince = 0L
             mouseMoveOffset.set(0f, 0f)
             mouseMoveRemainder.set(0f, 0f)
             mouseMoveTimer?.cancel()

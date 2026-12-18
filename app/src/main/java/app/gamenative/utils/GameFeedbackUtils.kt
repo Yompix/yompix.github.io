@@ -4,7 +4,6 @@ import app.gamenative.service.store.StoreGames
 import android.content.Context
 import android.os.Build
 import app.gamenative.BuildConfig
-import app.gamenative.api.ApiResult
 import app.gamenative.api.GameRunApi
 import app.gamenative.data.GameSource
 import app.gamenative.service.SteamService
@@ -25,15 +24,13 @@ object GameFeedbackUtils {
         rating: Int,
         tags: List<String>,
         notes: String?,
-    ): Boolean = withContext(Dispatchers.IO) {
+    ): GameRunApi.Outcome = withContext(Dispatchers.IO) {
         Timber.d("GameFeedbackUtils: Starting submitGameFeedback method with rating=$rating")
         try {
             val gameSource = ContainerUtils.extractGameSourceFromContainerId(appId)
             val gameId = ContainerUtils.extractGameIdFromContainerId(appId)
             val container = ContainerUtils.getContainer(context, appId)
             val configJson = JSONObject(container.containerJson)
-            Timber.d("config string is: " + container.containerJson)
-            Timber.d("configJson: $configJson")
 
             // Get the game name from container or use a fallback
             val gameName = when (gameSource) {
@@ -71,7 +68,7 @@ object GameFeedbackUtils {
 
             if (gameName.isEmpty()) {
                 Timber.e("SubmitGameFeedback: Could not get game name for appId $appId")
-                return@withContext false
+                return@withContext GameRunApi.Outcome.FAILED
             }
             Timber.d("GameFeedbackUtils: Game name: $gameName")
 
@@ -126,6 +123,9 @@ object GameFeedbackUtils {
 
             Timber.i("GameFeedbackUtils: Submitting game feedback: game=$gameName, device=${Build.MODEL}, rating=$rating, tags=${tags.joinToString()}, avgFps=$avgFps, sessionLengthSec=$sessionLengthSec")
 
+            // Crash helper: when a setting from the base fixed a crash, the base learns that too.
+            val fixedCrashSig = container.getExtra("ignyx_crash_fix_sig", "").takeIf { it.isNotBlank() }
+
             val result = GameRunApi.submit(
                 gameName = gameName,
                 deviceModel = Build.MODEL,
@@ -140,25 +140,18 @@ object GameFeedbackUtils {
                 notes = notes,
                 avgFps = avgFps,
                 sessionLengthSec = sessionLengthSec,
+                gameStore = gameSource.name.lowercase(),
+                fixedCrashSig = fixedCrashSig,
             )
-
-            when (result) {
-                is ApiResult.Success -> {
-                    Timber.i("GameFeedbackUtils: Game feedback submitted successfully (id=${result.data.id})")
-                    true
-                }
-                is ApiResult.HttpError -> {
-                    Timber.e("GameFeedbackUtils: HTTP error ${result.code}: ${result.message}")
-                    false
-                }
-                is ApiResult.NetworkError -> {
-                    Timber.e(result.exception, "GameFeedbackUtils: Network error during submission")
-                    false
-                }
+            if (result == GameRunApi.Outcome.OK && fixedCrashSig != null) {
+                container.putExtra("ignyx_crash_fix_sig", "")
+                container.saveData()
             }
+            Timber.i("GameFeedbackUtils: submit outcome $result")
+            result
         } catch (e: Exception) {
             Timber.e(e, "GameFeedbackUtils: Failed to prepare game feedback: ${e.message}")
-            false
+            GameRunApi.Outcome.FAILED
         }
     }
 }

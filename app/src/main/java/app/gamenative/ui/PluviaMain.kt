@@ -482,6 +482,8 @@ fun PluviaMain(
     val setMessageDialogState: (MessageDialogState) -> Unit = { msgDialogState = it }
     var membershipPitchTrigger by rememberSaveable { mutableStateOf("launch") }
 
+    var ignyxCrashHelp by remember { mutableStateOf<Pair<String, app.gamenative.utils.IgnyxCrashHelper.Fix>?>(null) }
+
     var gameFeedbackState by rememberSaveable(stateSaver = GameFeedbackDialogState.Saver) {
         mutableStateOf(GameFeedbackDialogState(false))
     }
@@ -866,7 +868,11 @@ fun PluviaMain(
                     )
                 }
 
-                is MainViewModel.MainUiEvent.ShowGameFeedbackDialog -> if (app.gamenative.BuildConfig.SHARE_DATA) {
+                is MainViewModel.MainUiEvent.ShowCrashHelp -> {
+                    ignyxCrashHelp = event.appId to event.fix
+                }
+
+                is MainViewModel.MainUiEvent.ShowGameFeedbackDialog -> {
                     gameFeedbackState = GameFeedbackDialogState(
                         visible = true,
                         appId = event.appId,
@@ -1090,7 +1096,7 @@ fun PluviaMain(
 
     // Listen for game feedback request
     val onShowGameFeedback: (AndroidEvent.ShowGameFeedback) -> Unit = { event ->
-        if (app.gamenative.BuildConfig.SHARE_DATA) gameFeedbackState = GameFeedbackDialogState(
+        gameFeedbackState = GameFeedbackDialogState(
             visible = true,
             appId = event.appId,
         )
@@ -1724,8 +1730,16 @@ fun PluviaMain(
                 }
             }
 
-            // Ignyx Play: game ratings would go to GameNative's database, so the dialog is off.
-            if (app.gamenative.BuildConfig.SHARE_DATA) GameFeedbackDialog(
+            ignyxCrashHelp?.let { (crashAppId, crashFix) ->
+                app.gamenative.ui.component.dialog.IgnyxCrashHelpDialog(
+                    appId = crashAppId,
+                    fix = crashFix,
+                    onDismiss = { ignyxCrashHelp = null },
+                )
+            }
+
+            // Ignyx Play: ratings and settings go to our own Mali base (Ignyx Cloud), only after a yompix sign-in.
+            GameFeedbackDialog(
                 state = gameFeedbackState,
                 onStateChange = { gameFeedbackState = it },
                 onSubmit = { feedbackState ->
@@ -1756,21 +1770,25 @@ fun PluviaMain(
                                 )
 
                                 Timber.d("GameFeedback: Submission returned $result")
-                                if (result) {
-                                    Timber.d("GameFeedback: Showing success snackbar")
-                                    SnackbarManager.show("Thank you for your feedback!")
-                                } else {
-                                    Timber.d("GameFeedback: Showing failure snackbar")
-                                    SnackbarManager.show("Failed to submit feedback")
-                                }
+                                SnackbarManager.show(
+                                    context.getString(
+                                        when (result) {
+                                            app.gamenative.api.GameRunApi.Outcome.OK -> R.string.ignyx_fb_sent
+                                            app.gamenative.api.GameRunApi.Outcome.NOT_SET_UP -> R.string.ignyx_fb_not_set_up
+                                            app.gamenative.api.GameRunApi.Outcome.RATE_LIMITED -> R.string.ignyx_fb_too_often
+                                            app.gamenative.api.GameRunApi.Outcome.NEED_LOGIN -> R.string.ignyx_fb_share_off
+                                            else -> R.string.ignyx_fb_failed
+                                        },
+                                    ),
+                                )
                             } catch (e: Exception) {
                                 Timber.e(e, "GameFeedback: Error submitting game feedback")
-                                SnackbarManager.show("Error submitting feedback")
+                                SnackbarManager.show(context.getString(R.string.ignyx_fb_failed))
                             }
                         }
                     } catch (e: Exception) {
                         Timber.e(e, "GameFeedback: Error preparing game feedback")
-                        SnackbarManager.show("Failed to submit feedback")
+                        SnackbarManager.show(context.getString(R.string.ignyx_fb_failed))
                     } finally {
                         // Close the dialog regardless of success
                         Timber.d("GameFeedback: Closing dialog")

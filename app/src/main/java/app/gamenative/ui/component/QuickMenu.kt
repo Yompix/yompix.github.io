@@ -1577,6 +1577,24 @@ private fun PerformanceHudQuickMenuTab(
     ) {
         // html5 has no frame limiter to drive.
         if (!isHtml5) {
+        // ── Ignyx Play: battery saver = a 30 FPS cap through the existing limiter, no root ──
+        val batterySaverOn = fpsLimiterEnabled && fpsLimiterTarget == 30
+        QuickMenuToggleRow(
+            title = stringResource(R.string.ignyx_battery_saver),
+            subtitle = stringResource(R.string.ignyx_battery_saver_desc),
+            enabled = batterySaverOn,
+            onToggle = {
+                if (batterySaverOn) {
+                    onFpsLimiterEnabledChanged(false)
+                } else {
+                    onFpsLimiterChanged(30)
+                    onFpsLimiterEnabledChanged(true)
+                }
+            },
+            accentColor = accentColor,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+
         // ── FPS Limiter (topmost) ────────────────────────────────────────
         val lsfgActive = lsfgMultiplier >= 2
         QuickMenuToggleRow(
