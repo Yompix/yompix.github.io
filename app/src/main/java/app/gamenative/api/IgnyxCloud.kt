@@ -111,6 +111,9 @@ object IgnyxCloud {
 
     fun endpoint(path: String): String? = apiBase()?.let { "$it/${path.trimStart('/')}" }
 
+    /** True once our server is set up. Until then sharing, ratings and sign-in stay hidden (no dead buttons). */
+    val serverReady: Boolean get() = cachedApiBase() != null
+
     // ---------------------------------------------------------------- yompix account
 
     val isSignedIn: Boolean get() = prefs?.getString("acct_id", null) != null

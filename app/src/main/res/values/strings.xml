@@ -1487,7 +1487,7 @@
     <string name="settings_emulation_default_config_subtitle">The initial container settings for each game (does not affect already installed games)</string>
     <string name="settings_emulation_default_config_dialog_title">Default Container Config</string>
     <string name="settings_emulation_auto_apply_known_config_title">Apply settings from the Mali base</string>
-    <string name="settings_emulation_auto_apply_known_config_subtitle">On first launch, use settings that worked for players with the same Mali chip</string>
+    <string name="settings_emulation_auto_apply_known_config_subtitle">On first launch, use checked settings for your Mali chip, when there are some for the game</string>
     <string name="settings_emulation_fex_code_map_upload_title">Upload FEX code data</string>
     <string name="settings_emulation_fex_code_map_upload_subtitle">Sends which code blocks of a game\'s executables ran and the code FEX translated for them, no personal data. Also sends which code pages a game changed while it ran, how a code region was entered, and which parts of that code ran. Usually less than 5 MB per game.</string>
     <string name="settings_emulation_fex_code_cache_use_title">Use FEX code caches (experimental)</string>

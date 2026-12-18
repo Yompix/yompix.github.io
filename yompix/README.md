@@ -34,6 +34,10 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.8.3
+- Ready Mali settings without a server: the app reads `yompix/configs/mali.json` from this branch on GitHub (read-only, checked by us, about every 6 hours, last good copy kept offline). They are used on a game's first launch and by «Применить известные настройки». The file is size-limited, versioned, and every config passes the same data-only allowlist; a broken file is ignored and the app keeps its own defaults. The Cloudflare server code stays in `cloud/` for later.
+- Until the server is set up, sharing, ratings, the after-game rating dialog and yompix sign-in for sharing stay hidden, so there are no buttons that lead nowhere.
+
 ## 0.8.2
 - Console-like stick feel out of the box (BioShock layout and the keyboard-and-mouse pad layout for old games): smaller dead zones (look 0.10, move 0.16), softer look curve (1.8) and a bit faster turning, the turn boost at the stick's edge starts sooner (150 ms) and reaches +80%. The pad's camera now updates about 120 times a second instead of 60, same speed, quicker and smoother response. Games with their own gamepad support keep their own console-style controls; the app adds no dead zone or delay there.
 - In an old game played with the keyboard-and-mouse pad layout, «Настройки физического контроллера» in the game menu now changes that layout's sensitivity and dead zones. Stick settings a player changes in a built-in Ignyx layout are kept when the app updates. Players with a worn stick that drifts can raise the dead zone there.

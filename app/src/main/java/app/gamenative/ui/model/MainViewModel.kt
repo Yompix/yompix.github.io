@@ -898,7 +898,8 @@ class MainViewModel @Inject constructor(
                 try {
                     // Show feedback for all stores except custom games.
                     val feedbackGameSource = ContainerUtils.extractGameSourceFromContainerId(appId)
-                    if (feedbackGameSource != GameSource.CUSTOM_GAME) {
+                    // Ignyx Play: the rating goes to our server; without it, no dialog with nowhere to send.
+                    if (feedbackGameSource != GameSource.CUSTOM_GAME && app.gamenative.api.IgnyxCloud.serverReady) {
                         val container = ContainerUtils.getContainer(context, appId)
 
                         val shown = container.getExtra("discord_support_prompt_shown", "false") == "true"

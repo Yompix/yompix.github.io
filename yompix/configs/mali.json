@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "updated": "2026-12-18",
+  "about": "Ignyx Play: checked settings for Mali GPUs. Read by the app by itself. Data only, no programs. gpu: exact chip like arm:g720, or a family like arm:g7__ (one _ per further digit).",
+  "configs": []
+}

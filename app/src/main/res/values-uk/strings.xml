@@ -1231,7 +1231,7 @@
     <string name="settings_emulation_default_config_subtitle">Стандартні налаштування контейнера для кожної гри (не впливає на вже інстальовані ігри)</string>
     <string name="settings_emulation_default_config_dialog_title">Стандартні налаштування контейнера</string>
     <string name="settings_emulation_auto_apply_known_config_title">Брати налаштування з бази Mali</string>
-    <string name="settings_emulation_auto_apply_known_config_subtitle">Під час першого запуску ставити налаштування, які спрацювали в гравців з таким самим чипом Mali</string>
+    <string name="settings_emulation_auto_apply_known_config_subtitle">Під час першого запуску ставити перевірені налаштування для твого чипа Mali, якщо вони є для гри</string>
 	<string name="settings_emulation_fex_code_map_upload_title">Надсилати дані коду FEX</string>
 	<string name="settings_emulation_fex_code_map_upload_subtitle">Надсилає відомості про те, які блоки коду виконуваних файлів гри виконувалися, і код, який FEX для них транслював, без особистих даних. Також надсилає, які сторінки коду гра змінила під час роботи, як виконувався вхід в область коду і які частини цього коду виконувалися. Зазвичай менше 5 МБ на гру.</string>
 	<string name="settings_emulation_fex_code_cache_use_title">Використовувати кеш коду FEX (експериментально)</string>

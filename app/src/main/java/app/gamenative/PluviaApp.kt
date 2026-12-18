@@ -109,6 +109,13 @@ class PluviaApp : SplitCompatApplication() {
         // Init our datastore preferences.
         PrefManager.init(this)
         app.gamenative.api.IgnyxCloud.init(this)
+        app.gamenative.api.IgnyxStaticBase.init(this)
+        // Ignyx Play: look up the server address and the ready Mali settings once, off the main thread,
+        // so menus know whether the server is set up and a first game launch never waits on the network.
+        Thread {
+            runCatching { app.gamenative.api.IgnyxCloud.apiBase() }
+            runCatching { app.gamenative.api.IgnyxStaticBase.prefetch() }
+        }.start()
         app.gamenative.theme.ThemeManager.init(this) { spec -> app.gamenative.ui.theme.preloadThemeFont(spec.fontFile) }
         app.gamenative.theme.sound.SoundPackManager.init(this)
         PlayBilling.init(this)

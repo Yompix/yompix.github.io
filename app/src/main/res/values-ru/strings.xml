@@ -1229,7 +1229,7 @@ https://t.me/yompixgames</string>
     <string name="settings_download_slow">Медленный</string>
     <string name="settings_download_speed">Скорость загрузки</string>
     <string name="settings_downloads_title">Загрузки</string>
-    <string name="settings_emulation_auto_apply_known_config_subtitle">При первом запуске ставить настройки, которые сработали у игроков с таким же чипом Mali</string>
+    <string name="settings_emulation_auto_apply_known_config_subtitle">При первом запуске ставить проверенные настройки для твоего чипа Mali, если они есть для игры</string>
 	<string name="settings_emulation_fex_code_map_upload_title">Отправлять данные кода FEX</string>
 	<string name="settings_emulation_fex_code_map_upload_subtitle">Отправляет сведения о том, какие блоки кода исполняемых файлов игры выполнялись, и код, который FEX для них транслировал, без личных данных. Также отправляет, какие страницы кода игра изменила во время работы, как выполнялся вход в область кода и какие части этого кода выполнялись. Обычно менее 5 МБ на игру.</string>
 	<string name="settings_emulation_fex_code_cache_use_title">Использовать кэш кода FEX (экспериментально)</string>

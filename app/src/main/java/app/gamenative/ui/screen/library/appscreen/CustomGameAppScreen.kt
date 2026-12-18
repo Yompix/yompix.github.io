@@ -415,7 +415,7 @@ class CustomGameAppScreen : BaseAppScreen() {
         return listOfNotNull(
             if (app.gamenative.BuildConfig.SHARE_DATA) getUseKnownConfigOption(context, libraryItem) else null,
             if (app.gamenative.BuildConfig.SHARE_DATA) getOptimizeOption(context, libraryItem) else null,
-            if (app.gamenative.BuildConfig.SHARE_DATA) getBrowseCommunityConfigsOption(context, libraryItem) else null,
+            if (app.gamenative.BuildConfig.SHARE_DATA && app.gamenative.api.IgnyxCloud.serverReady) getBrowseCommunityConfigsOption(context, libraryItem) else null,
             getExportConfigOption(context, libraryItem),
             getImportConfigOption(context, libraryItem),
         )

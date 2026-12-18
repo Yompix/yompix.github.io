@@ -118,7 +118,9 @@ object BestConfigService {
         if (!gpuName.contains("mali", ignoreCase = true) && !gpuName.contains("immortalis", ignoreCase = true)) {
             return@withContext null
         }
-        val apiUrl = app.gamenative.api.IgnyxCloud.endpoint("api/best-config") ?: return@withContext null
+        // Without our server (not set up yet), use the ready Mali settings we publish on GitHub.
+        val apiUrl = app.gamenative.api.IgnyxCloud.endpoint("api/best-config")
+            ?: return@withContext staticBestConfig(gameName, gpuName, gameStore, cacheKey)
 
         try {
             val requestBody = JSONObject().apply {
@@ -144,7 +146,7 @@ object BestConfigService {
                 if (!response.isSuccessful) {
                     Timber.tag("BestConfigService")
                         .w("API request failed - HTTP ${response.code}")
-                    return@withContext null
+                    return@withContext staticBestConfig(gameName, gpuName, gameStore, cacheKey)
                 }
 
                 val responseBody = response.body?.string()?.takeIf { it.length <= 64 * 1024 } ?: return@withContext null
@@ -166,6 +168,11 @@ object BestConfigService {
                     return@withContext null
                 }
 
+                // Nothing shared by players yet: fall back to our own published settings.
+                if (bestConfigResponse.matchType == "no_match") {
+                    staticBestConfig(gameName, gpuName, gameStore, cacheKey)?.let { return@withContext it }
+                }
+
                 cache[cacheKey] = bestConfigResponse
 
                 Timber.tag("BestConfigService")
@@ -176,8 +183,33 @@ object BestConfigService {
         } catch (e: Exception) {
             Timber.tag("BestConfigService")
                 .e(e, "Error fetching best config: ${e.message}")
+            staticBestConfig(gameName, gpuName, gameStore, cacheKey)
+        }
+    }
+
+    /**
+     * Ignyx Play: ready Mali settings from our GitHub file. "no_match" (not cached, so new entries show up)
+     * when the file has nothing for this game; null only when the file can't be read at all.
+     */
+    private fun staticBestConfig(
+        gameName: String,
+        gpuName: String,
+        gameStore: String,
+        cacheKey: String,
+    ): BestConfigResponse? = try {
+        app.gamenative.api.IgnyxStaticBase.bestConfigJson(gameName, gpuName, gameStore)?.let { json ->
+            val parsed = parseBestConfigResponse(json, gameStore)
+            parsed.copy(bestConfig = app.gamenative.api.sanitizeCommunityConfig(parsed.bestConfig))
+                .takeIf { it.bestConfig.isNotEmpty() }
+                ?.also { cache[cacheKey] = it }
+        } ?: if (app.gamenative.api.IgnyxStaticBase.hasFile()) {
+            BestConfigResponse(JsonObject(emptyMap()), "no_match", "", null, gameStore)
+        } else {
             null
         }
+    } catch (e: Throwable) {
+        Timber.tag("BestConfigService").w(e, "Ready Mali settings could not be read")
+        null
     }
 
     /**

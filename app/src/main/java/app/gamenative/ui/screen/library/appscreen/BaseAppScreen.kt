@@ -893,7 +893,7 @@ abstract class BaseAppScreen {
             listOfNotNull(
                 getUseKnownConfigOption(context, libraryItem),
                 if (app.gamenative.BuildConfig.SHARE_DATA) getOptimizeOption(context, libraryItem) else null,
-                getBrowseCommunityConfigsOption(context, libraryItem),
+                if (app.gamenative.api.IgnyxCloud.serverReady) getBrowseCommunityConfigsOption(context, libraryItem) else null,
                 getRestoreOwnConfigOption(context, libraryItem),
                 getExportConfigOption(context, libraryItem),
                 getImportConfigOption(context, libraryItem),
@@ -1447,7 +1447,8 @@ abstract class BaseAppScreen {
         if (!libraryItem.isRecommended) {
             menuOptions.add(getFavoriteOption(libraryItem))
         }
-        menuOptions.add(getSubmitFeedbackOption(context, libraryItem))
+        // Ignyx Play: feedback goes to our server; hidden until it is set up.
+        if (app.gamenative.api.IgnyxCloud.serverReady) menuOptions.add(getSubmitFeedbackOption(context, libraryItem))
         menuOptions.add(getGetSupportOption(context))
 
         // Add any source-specific options
