@@ -1,0 +1,89 @@
+name: Ignyx Cloud (settings server)
+
+# Deploys the free Cloudflare Worker + D1 database behind shared Mali settings.
+# Needs two repository secrets: CLOUDFLARE_API_TOKEN (Workers + D1 edit) and CLOUDFLARE_ACCOUNT_ID.
+# Without them the job only says so and stops.
+
+on:
+  push:
+    branches: [ignyx-play]
+    paths: ['cloud/**', '.github/workflows/ignyx-cloud.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # only to put cloud.json (the server address) on the ignyx-play release
+
+concurrency:
+  group: ignyx-cloud
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: github.repository == 'Yompix/yompix.github.io'
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      AUTHOR_SALT: ${{ secrets.IGNYX_AUTHOR_SALT }}
+    steps:
+      - name: Check secrets
+        id: check
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Cloudflare secrets are not set yet; nothing deployed."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.ready == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.ready == 'true'
+        with:
+          node-version: 20
+
+      - name: Install wrangler
+        if: steps.check.outputs.ready == 'true'
+        run: npm i -g wrangler@3
+
+      - name: workers.dev name
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
+          sub=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api" | jq -r '.result.subdomain // empty' || true)
+          if [ -z "$sub" ]; then
+            sub="yompix-$(echo "$CLOUDFLARE_ACCOUNT_ID" | cut -c1-6)"
+            curl -fsS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'content-type: application/json' \
+              --data "{\"subdomain\":\"$sub\"}" "$api" > /dev/null || echo "Could not set a workers.dev name; open Workers & Pages once in Cloudflare."
+          fi
+          echo "workers.dev name: $sub"
+
+      - name: Database
+        if: steps.check.outputs.ready == 'true'
+        working-directory: cloud
+        run: |
+          id=$(wrangler d1 list --json | jq -r '.[] | select(.name=="ignyx-cloud") | .uuid' | head -1)
+          if [ -z "$id" ]; then
+            wrangler d1 create ignyx-cloud
+            id=$(wrangler d1 list --json | jq -r '.[] | select(.name=="ignyx-cloud") | .uuid' | head -1)
+          fi
+          test -n "$id"
+          sed -i "s/__D1_ID__/$id/" wrangler.toml
+          wrangler d1 execute ignyx-cloud --remote --file schema.sql
+
+      - name: Deploy
+        if: steps.check.outputs.ready == 'true'
+        working-directory: cloud
+        run: |
+          wrangler deploy | tee deploy.log
+          if [ -n "$AUTHOR_SALT" ]; then printf '%s' "$AUTHOR_SALT" | wrangler secret put AUTHOR_SALT; fi
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          echo "Ignyx Cloud URL: $url"
+          test -n "$url"
+          curl -fsS "$url/health"
+          echo "{\"api\":\"$url\"}" > cloud.json
+          gh release upload ignyx-play cloud.json --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

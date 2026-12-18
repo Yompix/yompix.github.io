@@ -1,0 +1,13 @@
+name = "ignyx-cloud"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[triggers]
+crons = ["17 3 * * *"]
+
+# database_id is filled in by the deploy workflow (.github/workflows/ignyx-cloud.yml).
+[[d1_databases]]
+binding = "DB"
+database_name = "ignyx-cloud"
+database_id = "__D1_ID__"

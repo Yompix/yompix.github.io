@@ -2,6 +2,7 @@ name: Ignyx Play — build APK
 on:
   push:
     branches: [ ignyx-play ]
+    paths-ignore: [ 'cloud/**', '.github/workflows/ignyx-cloud.yml' ]
   workflow_dispatch:
 permissions:
   contents: write
