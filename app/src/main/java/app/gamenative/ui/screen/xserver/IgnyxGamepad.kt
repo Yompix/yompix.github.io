@@ -44,10 +44,15 @@ object IgnyxGamepad {
     data class Pad(val family: Family, val brandName: String?, val nameRes: Int)
 
     /** [hasLayout]: the game's profile has its own gamepad layout; [buttonsHidden]: the touch overlay is hidden. */
-    data class Hint(val event: Event, val pad: Pad?, val hasLayout: Boolean, val buttonsHidden: Boolean, val serial: Long)
+    data class Hint(
+        val event: Event, val pad: Pad?, val hasLayout: Boolean, val buttonsHidden: Boolean, val serial: Long,
+        /** The game has no gamepad support; the pad plays it as keyboard and mouse. */
+        val keyboardLayout: Boolean = false,
+    )
 
     /** Built-in profiles with their own gamepad layout and hint card, by name (ids can move). */
     const val PROFILE_BIOSHOCK_NAME = "BioShock (Ignyx Play)"
+    const val PROFILE_KEYBOARD_NAME = "Геймпад как клавиатура и мышь (Ignyx Play)"
 
     /** DualShock 4 / DualSense touchpads are separate mouse-like devices; they are part of the pad. */
     fun isPadTouchpad(device: InputDevice?): Boolean =
@@ -107,8 +112,9 @@ object IgnyxGamepad {
     @Composable
     fun HintCard(hint: Hint, onDone: () -> Unit, modifier: Modifier = Modifier) {
         val showsLayout = hint.event == Event.CONNECTED && hint.hasLayout
+        val showsKeyboard = hint.event == Event.CONNECTED && !hint.hasLayout && hint.keyboardLayout
         LaunchedEffect(hint.serial) {
-            delay(if (showsLayout) 9000L else 4000L)
+            delay(if (showsKeyboard) 14000L else if (showsLayout) 9000L else 4000L)
             onDone()
         }
         val n = names(hint.pad)
@@ -132,8 +138,25 @@ object IgnyxGamepad {
                 Event.DISCONNECTED_BUTTONS_BACK -> Line(stringResource(R.string.ignyx_pad_buttons_back))
                 else -> Unit
             }
-            if (hint.event == Event.CONNECTED && !showsLayout) {
+            if (hint.event == Event.CONNECTED && !showsLayout && !showsKeyboard) {
                 Line(stringResource(R.string.ignyx_pad_passthrough))
+            }
+            if (showsKeyboard) {
+                // A game made for keyboard and mouse only: the usual PC shooter keys.
+                Line(stringResource(R.string.ignyx_kb_intro))
+                Spacer(Modifier.height(4.dp))
+                KeyRow(stringResource(R.string.ignyx_pad_left_stick), "W A S D")
+                KeyRow(stringResource(R.string.ignyx_pad_right_stick), stringResource(R.string.ignyx_kb_mouse))
+                KeyRow("${n.r2} / ${n.l2}", stringResource(R.string.ignyx_kb_clicks))
+                KeyRow("${n.bottom} / ${n.right}", stringResource(R.string.ignyx_kb_space_ctrl))
+                KeyRow("${n.left} / ${n.top}", "E / R")
+                KeyRow("${n.r1} / ${n.l1}", stringResource(R.string.ignyx_kb_wheel))
+                KeyRow("${n.l3} / ${n.r3}", "Shift / Enter")
+                KeyRow(stringResource(R.string.ignyx_pad_dpad), stringResource(R.string.ignyx_kb_arrows))
+                KeyRow(n.start, "Esc")
+                KeyRow(n.select, stringResource(R.string.ignyx_bs_app_menu))
+                Spacer(Modifier.height(2.dp))
+                Line(stringResource(R.string.ignyx_kb_off_tip))
             }
             if (showsLayout) {
                 Spacer(Modifier.height(4.dp))

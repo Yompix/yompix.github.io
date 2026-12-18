@@ -193,6 +193,7 @@ import app.gamenative.utils.RedistInstallerExtractor
 import app.gamenative.utils.WinComponentInstall
 import app.gamenative.utils.BrightnessManager
 import app.gamenative.utils.SteamTokenLogin
+import app.gamenative.enums.ControllerSupport
 import app.gamenative.enums.Marker
 import app.gamenative.utils.MarkerUtils
 import app.gamenative.utils.OpenALRedist
@@ -2915,8 +2916,9 @@ fun XServerScreen(
                     PluviaApp.radialMenuCoordinator?.setProfile(targetProfile)
 
                     val radialMenuCoordinator = PluviaApp.radialMenuCoordinator
+                    val ignyxKeyboardProfile = ignyxKeyboardPadProfile(appId, customProfile)
                     ui.physicalControllerHandler = PhysicalControllerHandler(
-                        targetProfile,
+                        ignyxKeyboardProfile ?: targetProfile,
                         xServerView.getxServer(),
                         gameBack,
                         onShowKeyboard = {
@@ -2934,6 +2936,14 @@ fun XServerScreen(
                         },
                         onMouseMovementChanged = { source, moving -> setPhysicalMouseMoving(source, moving) },
                     )
+                    if (ignyxKeyboardProfile != null) {
+                        // Keep the pad on keyboard and mouse when other code hands it the default touch profile.
+                        // Another profile the player picks (or an edited copy, which gets its own id) still wins.
+                        val defaultId = targetProfile.id
+                        ui.physicalControllerHandler?.profileOverride = { p ->
+                            if (p != null && p.id == defaultId) ignyxKeyboardProfile else p
+                        }
+                    }
                     radialMenuCoordinator?.bindPhysicalControllerHandler(ui.physicalControllerHandler)
 
                     // Steam Controller (2026 "Triton") driver over BLE. Opt-in (Settings) and only once the
@@ -7495,6 +7505,7 @@ private fun ignyxAnnouncePad(ui: XServerScreenState, device: InputDevice, profil
     val event = if (ui.ignyxAnnouncedPads.size == 1) IgnyxGamepad.Event.CONNECTED else IgnyxGamepad.Event.SECOND
     ui.ignyxPadHint = IgnyxGamepad.Hint(
         event, IgnyxGamepad.detect(device), ignyxHasPadLayout(profileId), !ui.areControlsVisible, System.nanoTime(),
+        keyboardLayout = ignyxPadIsKeyboard(ui),
     )
 }
 
@@ -7505,6 +7516,28 @@ private fun ignyxPadRemoved(ui: XServerScreenState, deviceId: Int, profileId: In
     val event = if (ui.areControlsVisible) IgnyxGamepad.Event.DISCONNECTED_BUTTONS_BACK else IgnyxGamepad.Event.DISCONNECTED
     ui.ignyxPadHint = IgnyxGamepad.Hint(event, null, ignyxHasPadLayout(profileId), !ui.areControlsVisible, System.nanoTime())
 }
+
+/**
+ * Ignyx Play: a Steam game that Steam lists with no gamepad support, played with the default profile,
+ * gets its pad as keyboard and mouse (sticks = WASD and mouse look). The touch layout stays as it is.
+ * Games with gamepad support keep getting the pad as an Xbox controller. Returns null to keep the usual profile.
+ */
+private fun ignyxKeyboardPadProfile(appId: String, customProfile: ControlsProfile?): ControlsProfile? {
+    if (customProfile != null) return null
+    return runCatching {
+        if (!PrefManager.ignyxPadKeyboardForOldGames) return@runCatching null
+        if (ContainerUtils.extractGameSourceFromContainerId(appId) != GameSource.STEAM) return@runCatching null
+        val gameId = ContainerUtils.extractGameIdFromContainerId(appId)
+        val steamApp = SteamService.getAppInfoOf(gameId) ?: return@runCatching null
+        if (steamApp.controllerSupport != ControllerSupport.none) return@runCatching null
+        PluviaApp.inputControlsManager?.getProfiles(false)
+            ?.firstOrNull { it.name == IgnyxGamepad.PROFILE_KEYBOARD_NAME }
+    }.getOrNull()
+}
+
+/** Ignyx Play: true when the pad really plays as keyboard and mouse right now. */
+private fun ignyxPadIsKeyboard(ui: XServerScreenState): Boolean =
+    ui.physicalControllerHandler?.currentProfile?.name == IgnyxGamepad.PROFILE_KEYBOARD_NAME
 
 private fun ignyxHasPadLayout(profileId: Int): Boolean =
     profileId != 0 && PluviaApp.inputControlsManager?.getProfile(profileId)?.name == IgnyxGamepad.PROFILE_BIOSHOCK_NAME

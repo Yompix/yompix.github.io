@@ -136,7 +136,17 @@ class PhysicalControllerHandler(
         Thread { try { app.gamenative.PrefManager.ignyxPadInvertY } catch (_: Exception) {} }.start()
     }
 
-    fun setProfile(profile: ControlsProfile?) {
+    /**
+     * Ignyx Play: lets the screen keep the pad on its own profile (keyboard-and-mouse layout for old games)
+     * when other code hands the touch profile to the pad.
+     */
+    @Volatile var profileOverride: ((ControlsProfile?) -> ControlsProfile?)? = null
+
+    /** The profile the pad uses right now. */
+    val currentProfile: ControlsProfile? get() = profile
+
+    fun setProfile(newProfile: ControlsProfile?) {
+        val profile = profileOverride?.invoke(newProfile) ?: newProfile
         releaseActiveBindings(activeButtonBindings)
         releaseActiveBindings(activeTriggerBindings, fromMotion = true)
         releaseGyroModifierSources()

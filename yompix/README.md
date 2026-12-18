@@ -34,6 +34,9 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.8.1
+- Gamepad in other games. Games with gamepad support get the pad as an Xbox controller, as before (that path was never inverted). Steam games that Steam lists without gamepad support, played with the default controls, now get the pad as keyboard and mouse: left stick WASD, right stick mouse look, R2/RT and L2/LT mouse buttons, Cross/A Space, Circle/B Ctrl, Square/X E, Triangle/Y R, R1/L1 mouse wheel, L3 Shift, R3 Enter, d-pad arrows, Options/Menu Esc. The touch layout is not changed. Switch «Геймпад как клавиатура в старых играх» in Settings → Emulation. A controls profile the player picks or edits for the game always wins (then the pad follows that profile). Games outside Steam keep the usual pad; pick the profile «Геймпад как клавиатура и мышь (Ignyx Play)» by hand if one needs it.
+
 ## 0.8
 - Own online settings base for Mali (Ignyx Cloud, a free Cloudflare Worker): settings that worked for players with the same Mali chip, per game. On first launch the best one is applied by itself (switch in Settings → Emulation), or pick one in the game menu «Настройки игроков на Mali».
 - After a run: rate it (works / playable / broken), tick what went wrong, and share your settings. Sharing needs the optional yompix account (sign in on the site or in the Telegram bot; the app never sees a password). Any setting can be reported; three reports hide it.

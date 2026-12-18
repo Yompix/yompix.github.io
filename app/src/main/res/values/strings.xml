@@ -3827,4 +3827,13 @@ https://t.me/yompixgames</string>
     <string name="ignyx_bs_invert_tip">Camera upside down? Turn on «Invert look up/down» in Settings → Emulation.</string>
     <string name="ignyx_pad_invert_y_title">Invert look up/down</string>
     <string name="ignyx_pad_invert_y_subtitle">Gamepad: pushing the right stick up looks down, like in flight games</string>
+    <string name="ignyx_kb_intro">Steam doesn\'t list gamepad support for this game, so the pad plays it as keyboard and mouse.</string>
+    <string name="ignyx_kb_mouse">Mouse (look around)</string>
+    <string name="ignyx_kb_clicks">Left / right mouse button</string>
+    <string name="ignyx_kb_space_ctrl">Space / Ctrl</string>
+    <string name="ignyx_kb_wheel">Mouse wheel</string>
+    <string name="ignyx_kb_arrows">Arrow keys</string>
+    <string name="ignyx_kb_off_tip">To send the pad to the game as is, turn off «Gamepad as keyboard in old games» in Settings → Emulation.</string>
+    <string name="ignyx_pad_keyboard_title">Gamepad as keyboard in old games</string>
+    <string name="ignyx_pad_keyboard_subtitle">Games without gamepad support: sticks walk and look, triggers click the mouse</string>
 </resources>

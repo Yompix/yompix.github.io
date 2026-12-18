@@ -2003,8 +2003,16 @@ object PrefManager {
     private val AUTO_APPLY_KNOWN_CONFIG = booleanPreferencesKey("auto_apply_known_config")
     private val IGNYX_PAD_INVERT_Y = booleanPreferencesKey("ignyx_pad_invert_y")
 
-    /** Ignyx Play: invert the vertical look of the right stick in game layouts made for a gamepad. */
+    private val IGNYX_PAD_KEYBOARD_OLD_GAMES = booleanPreferencesKey("ignyx_pad_keyboard_old_games")
+
+    /** Ignyx Play: games without gamepad support get the pad as keyboard and mouse. */
+    var ignyxPadKeyboardForOldGames: Boolean
+        get() = getPref(IGNYX_PAD_KEYBOARD_OLD_GAMES, true)
+        set(value) = setPref(IGNYX_PAD_KEYBOARD_OLD_GAMES, value)
+
     @Volatile private var ignyxPadInvertYCache: Boolean? = null
+
+    /** Ignyx Play: invert the vertical look of the right stick in game layouts made for a gamepad. */
     var ignyxPadInvertY: Boolean
         // Cached: the game's input code reads this, and the stored read blocks.
         get() = ignyxPadInvertYCache ?: getPref(IGNYX_PAD_INVERT_Y, false).also { ignyxPadInvertYCache = it }

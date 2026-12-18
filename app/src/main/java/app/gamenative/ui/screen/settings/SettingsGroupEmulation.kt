@@ -103,6 +103,17 @@ fun SettingsGroupEmulation() {
                 PrefManager.autoApplyKnownConfig = it
             },
         )
+        var ignyxPadKeyboard by remember { mutableStateOf(PrefManager.ignyxPadKeyboardForOldGames) }
+        SettingsSwitch(
+            colors = settingsTileColorsAlt(),
+            state = ignyxPadKeyboard,
+            title = { Text(text = stringResource(R.string.ignyx_pad_keyboard_title)) },
+            subtitle = { Text(text = stringResource(R.string.ignyx_pad_keyboard_subtitle)) },
+            onCheckedChange = {
+                ignyxPadKeyboard = it
+                PrefManager.ignyxPadKeyboardForOldGames = it
+            },
+        )
         var ignyxPadInvertY by remember { mutableStateOf(PrefManager.ignyxPadInvertY) }
         SettingsSwitch(
             colors = settingsTileColorsAlt(),
