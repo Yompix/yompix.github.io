@@ -3582,7 +3582,7 @@ https://t.me/yompixgames</string>
     <string name="base_game_uninstall_dependents">%1$s нужна для: %2$s. Они не запустятся, пока вы её не переустановите.</string>
     <string name="ignyx_based_on_title">Основано на GameNative</string>
     <string name="ignyx_based_on_subtitle">Ignyx Play сделан на основе GameNative (GPL-3.0). Открывает исходный проект</string>
-    <string name="ignyx_tip_mali_1">Совет: Ignyx Play сделан для Mali. Он использует родной драйвер Mali в твоём телефоне, ничего качать не нужно.</string>
+    <string name="ignyx_tip_mali_1">Совет: Ignyx Play сделан для Mali. Он работает на родном драйвере Mali в твоём телефоне, другой драйвер не нужен.</string>
     <string name="ignyx_tip_mali_2">Совет: на Mali игры на DirectX 9, 10 и 11 лучше всего идут через DXVK. Игры на DirectX 12 пока могут не запуститься.</string>
     <string name="ignyx_tip_mali_3">Совет: если игра сразу закрылась, Ignyx Play сам отправит журнал и скопирует короткий код. Пришли этот код yompix.</string>
     <string name="ignyx_tip_mali_4">Совет: телефон греется? Снизь разрешение или ограничь FPS в быстром меню. Чипы Mali замедляются, когда горячие.</string>

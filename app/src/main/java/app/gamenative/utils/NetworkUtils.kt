@@ -54,8 +54,11 @@ object Net {
      */
     val ignyxGuard: okhttp3.Interceptor = okhttp3.Interceptor { chain ->
         val host = chain.request().url.host
-        if (!app.gamenative.BuildConfig.SHARE_DATA && (host == "gamenative.app" || host.endsWith(".gamenative.app"))) {
-            throw java.io.IOException("GameNative servers are off in Ignyx Play")
+        // downloads.gamenative.app only hosts open-source runtime files (Wine, DXVK, Box64...); nothing about the phone is sent there.
+        if (!app.gamenative.BuildConfig.SHARE_DATA && host != "downloads.gamenative.app" &&
+            (host == "gamenative.app" || host.endsWith(".gamenative.app"))
+        ) {
+            throw java.io.IOException("not available in Ignyx Play")
         }
         chain.proceed(chain.request())
     }
@@ -63,6 +66,7 @@ object Net {
     val http: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .addInterceptor(ignyxGuard)
+            .addNetworkInterceptor(ignyxGuard)
             .dns(fallbackDns)
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)

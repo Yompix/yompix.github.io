@@ -44,7 +44,8 @@ val EPIC_Fix_7f6bb22e14044be880ba254f683cd928: KeyedGameFix = object : KeyedGame
                 }
             }
 
-            if (container.graphicsDriver != "turnip") {
+            // Ignyx Play: Turnip is Adreno only, so a Mali build never switches to it.
+            if (app.gamenative.BuildConfig.SHARE_DATA && container.graphicsDriver != "turnip") {
                 container.graphicsDriver = "turnip"
                 container.graphicsDriverVersion = "25.1.0"
                 changed = true

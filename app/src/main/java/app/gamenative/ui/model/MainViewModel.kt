@@ -353,7 +353,7 @@ class MainViewModel @Inject constructor(
                 recovered.await()
                 if (DebugReportUtils.recovery === recovered) DebugReportUtils.recovery = null
             }
-            withContext(Dispatchers.IO) { DebugReportUtils.takePendingOffer(appContext) }
+            if (app.gamenative.BuildConfig.SHARE_DATA) withContext(Dispatchers.IO) { DebugReportUtils.takePendingOffer(appContext) }
                 ?.let { _uiEvent.send(MainUiEvent.ShowDebugReportDialog(it)) }
         }
 
@@ -908,6 +908,8 @@ class MainViewModel @Inject constructor(
     }
 
     private suspend fun maybeOfferAiDebugRun(context: Context, appId: String, sessionLengthMs: Long): Boolean {
+        // Ignyx Play: no AI help service; crash logs go out through our own paste.rs code instead.
+        if (!app.gamenative.BuildConfig.SHARE_DATA) return false
         val trigger = when {
             !gameWindowSeen -> "no_window"
             sessionLengthMs in 1 until SHORT_SESSION_MS -> "short_session"

@@ -866,7 +866,7 @@ fun PluviaMain(
                     )
                 }
 
-                is MainViewModel.MainUiEvent.ShowGameFeedbackDialog -> {
+                is MainViewModel.MainUiEvent.ShowGameFeedbackDialog -> if (app.gamenative.BuildConfig.SHARE_DATA) {
                     gameFeedbackState = GameFeedbackDialogState(
                         visible = true,
                         appId = event.appId,
@@ -1090,7 +1090,7 @@ fun PluviaMain(
 
     // Listen for game feedback request
     val onShowGameFeedback: (AndroidEvent.ShowGameFeedback) -> Unit = { event ->
-        gameFeedbackState = GameFeedbackDialogState(
+        if (app.gamenative.BuildConfig.SHARE_DATA) gameFeedbackState = GameFeedbackDialogState(
             visible = true,
             appId = event.appId,
         )
@@ -1787,7 +1787,8 @@ fun PluviaMain(
                 },
             )
 
-            val openDiscordConnect: () -> Unit = {
+            val openDiscordConnect: () -> Unit = connect@{
+                if (!app.gamenative.BuildConfig.SHARE_DATA) return@connect
                 val nonce = ByteArray(16).also { SecureRandom().nextBytes(it) }
                     .joinToString("") { "%02x".format(it) }
                 PrefManager.discordOauthNonce = nonce

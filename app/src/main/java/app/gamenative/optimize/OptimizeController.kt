@@ -1319,6 +1319,8 @@ object OptimizeController {
      * Returns the session's perf_verdict.card value ("shown" or "suppressed:<reason>"), null when judging failed.
      */
     suspend fun afterExit(context: Context?, appId: String, container: Container, props: Map<String, Any>): String? = withContext(Dispatchers.IO) {
+        // Ignyx Play: Optimize needs GameNative's server and account, so it never offers a card here.
+        if (!app.gamenative.BuildConfig.SHARE_DATA) return@withContext null
         try {
             val store = OptimizeStore(container.rootDir)
             val sessionRung = (props["optimize_state"] as? Map<*, *>)?.get("template_id") as? String
