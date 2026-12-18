@@ -1175,7 +1175,8 @@ a.eco-link { display: block; transition: background .2s ease, transform .2s ease
 a.eco-link:hover { background: rgba(28, 28, 28, .95); transform: translateY(-2px); }
 .langs [data-lt] { white-space: nowrap; }
 .top .langs, .top .pass-chip, .top .login-chip { flex: none; }
-@media (min-width: 1181px) and (max-width: 1500px) { .nav { gap: 2px; } .nav a { padding-left: 10px; padding-right: 10px; } .nav a::before { left: 10px; right: 10px; } }
+@media (min-width: 1001px) and (max-width: 1300px) { .top { gap: 10px; } .nav { gap: 0; } .nav a { font-size: 19px; padding-left: 7px; padding-right: 7px; } .nav a::before { left: 7px; right: 7px; } .nav .nav-cta { font-size: 19px; } }
+@media (min-width: 1301px) and (max-width: 1500px) { .nav { gap: 2px; } .nav a { padding-left: 10px; padding-right: 10px; } .nav a::before { left: 10px; right: 10px; } }
 @media (max-width: 1000px) {
   .tabbar { grid-template-columns: repeat(7, 1fr); }
   .tabbar a.tab-gb { color: #fff; }
