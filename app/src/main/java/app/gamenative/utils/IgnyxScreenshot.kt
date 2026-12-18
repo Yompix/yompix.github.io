@@ -11,7 +11,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.view.PixelCopy
 import android.view.SurfaceView
-import android.widget.Toast
+import app.gamenative.ui.util.SnackbarManager
 import app.gamenative.PluviaApp
 import app.gamenative.R
 import java.text.SimpleDateFormat
@@ -33,7 +33,7 @@ object IgnyxScreenshot {
         val app = context.applicationContext
         val surface = PluviaApp.xServerView as? SurfaceView
         if (surface == null || surface.width <= 0 || surface.height <= 0 || !surface.holder.surface.isValid) {
-            toast(app, app.getString(R.string.ignyx_screenshot_failed))
+            toast(app.getString(R.string.ignyx_screenshot_failed))
             return
         }
         if (!busy.compareAndSet(false, true)) return
@@ -44,17 +44,17 @@ object IgnyxScreenshot {
             Timber.w(t, "screenshot bitmap failed")
             worker.quitSafely()
             busy.set(false)
-            toast(app, app.getString(R.string.ignyx_screenshot_failed))
+            toast(app.getString(R.string.ignyx_screenshot_failed))
             return
         }
         try {
             PixelCopy.request(surface, bitmap, { result ->
                 try {
                     if (result == PixelCopy.SUCCESS && save(app, bitmap)) {
-                        toast(app, app.getString(R.string.ignyx_screenshot_saved))
+                        toast(app.getString(R.string.ignyx_screenshot_saved))
                     } else {
                         Timber.w("screenshot copy result %d", result)
-                        toast(app, app.getString(R.string.ignyx_screenshot_failed))
+                        toast(app.getString(R.string.ignyx_screenshot_failed))
                     }
                 } finally {
                     bitmap.recycle()
@@ -67,7 +67,7 @@ object IgnyxScreenshot {
             bitmap.recycle()
             worker.quitSafely()
             busy.set(false)
-            toast(app, app.getString(R.string.ignyx_screenshot_failed))
+            toast(app.getString(R.string.ignyx_screenshot_failed))
         }
     }
 
@@ -100,9 +100,9 @@ object IgnyxScreenshot {
         true
     }.onFailure { Timber.w(it, "screenshot save failed") }.getOrDefault(false)
 
-    private fun toast(context: Context, text: String) {
+    private fun toast(text: String) {
         Handler(Looper.getMainLooper()).post {
-            runCatching { Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
+            runCatching { SnackbarManager.show(text) }
         }
     }
 }

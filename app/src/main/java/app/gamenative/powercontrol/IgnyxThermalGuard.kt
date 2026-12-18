@@ -5,7 +5,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.PowerManager as AndroidPowerManager
-import android.widget.Toast
+import app.gamenative.ui.util.SnackbarManager
 import app.gamenative.PrefManager
 import app.gamenative.R
 import app.gamenative.powercontrol.metrics.ThermalHeadroom
@@ -124,7 +124,7 @@ object IgnyxThermalGuard {
         if (!PowerManager.applyFpsCapToEngines(next)) return
         guardCap = next
         Timber.tag(TAG).i("phone hot, cap %d -> %d", current, next)
-        toast(ctx, ctx.getString(R.string.ignyx_heat_lowered, next))
+        toast(ctx.getString(R.string.ignyx_heat_lowered, next))
     }
 
     private fun restoreUserCap() {
@@ -138,9 +138,9 @@ object IgnyxThermalGuard {
         guardCap = 0
     }
 
-    private fun toast(ctx: Context, text: String) {
+    private fun toast(text: String) {
         Handler(Looper.getMainLooper()).post {
-            runCatching { Toast.makeText(ctx, text, Toast.LENGTH_SHORT).show() }
+            runCatching { SnackbarManager.show(text) }
         }
     }
 }
