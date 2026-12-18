@@ -1117,7 +1117,7 @@ fun PluviaMain(
         DialogType.DISCORD -> {
             onConfirmClick = {
                 setMessageDialogState(MessageDialogState(false))
-                uriHandler.openUri("https://discord.gg/2hKv4VfZfE")
+                uriHandler.openUri("https://t.me/yompixgames")
             }
             onDismissClick = {
                 setMessageDialogState(MessageDialogState(false))
@@ -1783,7 +1783,7 @@ fun PluviaMain(
                     viewModel.onGameFeedbackResolved(context, null)
                 },
                 onDiscordSupport = {
-                    uriHandler.openUri("https://discord.gg/2hKv4VfZfE")
+                    uriHandler.openUri("https://t.me/yompixgames")
                 },
             )
 

@@ -2817,6 +2817,31 @@ fun XServerScreen(
                     container.putExtra("ignyxAutoProfile", "1")
                     container.saveData()
                 }
+                // Ignyx Play 0.6: mobile-shooter touch for BioShock, applied once.
+                // Left thumb = floating joystick on W/A/S/D, right thumb = drag to look
+                // (mouse), both at once; the user can change it later in the shooter settings.
+                if (ContainerUtils.extractGameSourceFromContainerId(appId) == GameSource.STEAM &&
+                    gameId == 7670 &&
+                    container.getExtra("ignyxShooterCfg", "").isEmpty()
+                ) {
+                    val cfg = ShooterModeConfig(
+                        movementType = ShooterModeConfig.MOVEMENT_WASD,
+                        lookType = ShooterModeConfig.LOOK_MOUSE,
+                        lookSensitivityX = 1.2f,
+                        lookSensitivityY = 1.2f,
+                        movementJoystickBehavior = ShooterModeConfig.JOYSTICK_FLOATING,
+                        movementJoystickSize = 1.1f,
+                        showRuntimeToggle = true,
+                        movementZoneSplit = 0.5f,
+                        buttonLookThroughEnabled = true,
+                    )
+                    container.setShooterMode(true)
+                    container.setShooterConfig(cfg.toJson())
+                    container.putExtra("ignyxShooterCfg", "1")
+                    container.saveData()
+                    ui.currentShooterConfig = cfg
+                    ui.isShooterModeActive = true
+                }
             }.onFailure { Timber.w(it, "Ignyx Play: BioShock profile not applied") }
             RadialMenuCoordinator.install(
                 context = context,

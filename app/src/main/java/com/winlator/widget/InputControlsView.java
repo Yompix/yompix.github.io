@@ -1153,7 +1153,7 @@ public class InputControlsView extends View {
 
         // Background
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(ColorUtils.setAlphaComponent(containerShooterModeRuntime ? 0xFF0277BD : 0xFF616161,
+        paint.setColor(ColorUtils.setAlphaComponent(containerShooterModeRuntime ? 0xFFFF3B5C : 0xFF616161,
                         (int)(overlayOpacity * 200)));
         canvas.drawRoundRect(rect, radius, radius, paint);
 

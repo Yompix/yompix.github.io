@@ -1099,7 +1099,12 @@ object PrefManager {
             val defaultFilter = EnumSet.of(AppFilter.GAME, AppFilter.SHARED)
             if (BuildConfig.XR_BUILD) defaultFilter.add(AppFilter.VR)
             val value = getPref(LIBRARY_FILTER, AppFilter.toFlags(defaultFilter))
-            return AppFilter.fromFlags(value)
+            val set = AppFilter.fromFlags(value)
+            if (!BuildConfig.SHARE_DATA) {
+                // Ignyx Play: these filters need GameNative's server; drop them so the library never goes empty.
+                set.removeAll(listOf(AppFilter.COMPATIBLE, AppFilter.PLAYABLE, AppFilter.FIVE_STAR, AppFilter.FIVE_STAR_GPU, AppFilter.PROVEN_GPU))
+            }
+            return set
         }
         set(value) {
             setPref(LIBRARY_FILTER, AppFilter.toFlags(value))
@@ -1996,7 +2001,7 @@ object PrefManager {
     // auto-apply known config from BestConfigService on first container creation
     private val AUTO_APPLY_KNOWN_CONFIG = booleanPreferencesKey("auto_apply_known_config")
     var autoApplyKnownConfig: Boolean
-        get() = getPref(AUTO_APPLY_KNOWN_CONFIG, true)
+        get() = app.gamenative.BuildConfig.SHARE_DATA && getPref(AUTO_APPLY_KNOWN_CONFIG, true)
         set(value) = setPref(AUTO_APPLY_KNOWN_CONFIG, value)
 
     // Game compatibility cache (JSON string)
@@ -2069,14 +2074,14 @@ object PrefManager {
 
     private val USAGE_ANALYTICS_ENABLED = booleanPreferencesKey("usage_analytics_enabled")
     var usageAnalyticsEnabled: Boolean
-        get() = getPref(USAGE_ANALYTICS_ENABLED, true)
+        get() = app.gamenative.BuildConfig.SHARE_DATA && getPref(USAGE_ANALYTICS_ENABLED, true)
         set(value) { setPref(USAGE_ANALYTICS_ENABLED, value) }
 
     // FEX code maps: record which code FEX translated and upload it (FexCodeMaps). The key is the one of the
     // earlier single FEX code cache switch, so a player who turned that off stays off.
     private val FEX_CODE_MAP_UPLOAD_ENABLED = booleanPreferencesKey("fex_code_cache_enabled")
     var fexCodeMapUploadEnabled: Boolean
-        get() = getPref(FEX_CODE_MAP_UPLOAD_ENABLED, true)
+        get() = app.gamenative.BuildConfig.SHARE_DATA && getPref(FEX_CODE_MAP_UPLOAD_ENABLED, true)
         set(value) {
             setPref(FEX_CODE_MAP_UPLOAD_ENABLED, value)
             if (!value) setPref(FEX_CODE_CACHE_USE_ENABLED, false)

@@ -286,7 +286,8 @@ private fun rememberContainerConfigDialogStaticData(): ContainerConfigDialogStat
         emulatorEntries = stringArrayResource(R.array.emulator_entries).toList(),
         bionicGraphicsDrivers = stringArrayResource(R.array.bionic_graphics_driver_entries).toList(),
         baseWrapperVersions = ManifestComponentHelper.bundledGraphicsDriverBase(
-            stringArrayResource(R.array.wrapper_graphics_driver_version_entries).toList(),
+            stringArrayResource(R.array.wrapper_graphics_driver_version_entries).toList()
+                .filter { app.gamenative.BuildConfig.SHARE_DATA || it == "System" },
         ),
         languages = listOf(
             "arabic", "bulgarian", "schinese", "tchinese", "czech", "danish", "dutch", "english",
@@ -440,7 +441,12 @@ fun ContainerConfigDialog(
 
         val staticData = rememberContainerConfigDialogStaticData()
         val screenSizes = staticData.screenSizes
-        val baseGraphicsDrivers = staticData.baseGraphicsDrivers
+        // Ignyx Play: Mali only, so Adreno/Turnip drivers are hidden unless this container already uses one.
+        val baseGraphicsDrivers = staticData.baseGraphicsDrivers.filter {
+            app.gamenative.BuildConfig.SHARE_DATA ||
+                !(it.contains("Adreno") || it.contains("Turnip") || it.contains("SD 8")) ||
+                StringUtils.parseIdentifier(it) == config.graphicsDriver
+        }
 
         // the html5 controller tab saves to WebViewContainer, which the ContainerData dirty check can't see;
         // this drives the * indicator and unsaved-changes prompt instead.
@@ -531,7 +537,7 @@ fun ContainerConfigDialog(
         val manifestBox64 = manifestData.items[ManifestContentTypes.BOX64].orEmpty()
         val manifestWowBox64 = manifestData.items[ManifestContentTypes.WOWBOX64].orEmpty()
         val manifestFexcore = manifestData.items[ManifestContentTypes.FEXCORE].orEmpty()
-        val manifestDrivers = manifestData.items[ManifestContentTypes.DRIVER].orEmpty()
+        val manifestDrivers = if (app.gamenative.BuildConfig.SHARE_DATA) manifestData.items[ManifestContentTypes.DRIVER].orEmpty() else emptyList()
         val manifestWine = manifestData.items[ManifestContentTypes.WINE].orEmpty()
         val manifestProton = manifestData.items[ManifestContentTypes.PROTON].orEmpty()
 

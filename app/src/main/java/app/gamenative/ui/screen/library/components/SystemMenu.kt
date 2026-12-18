@@ -696,11 +696,11 @@ fun SystemMenu(
                             text = stringResource(R.string.help_and_support),
                             icon = Icons.AutoMirrored.Filled.Help,
                             onClick = {
-                                uriHandler.openUri("https://discord.gg/2hKv4VfZfE")
+                                uriHandler.openUri("https://t.me/yompixgames")
                             },
                         )
 
-                        SystemMenuItem(
+                        if (app.gamenative.BuildConfig.SHARE_DATA) SystemMenuItem(
                             text = stringResource(R.string.hall_of_fame),
                             icon = Icons.AutoMirrored.Filled.StarHalf,
                             onClick = { showSupporters = true },

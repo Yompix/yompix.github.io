@@ -413,9 +413,9 @@ class CustomGameAppScreen : BaseAppScreen() {
         libraryItem: LibraryItem,
     ): List<AppMenuOption> {
         return listOfNotNull(
-            getUseKnownConfigOption(context, libraryItem),
-            getOptimizeOption(context, libraryItem),
-            getBrowseCommunityConfigsOption(context, libraryItem),
+            if (app.gamenative.BuildConfig.SHARE_DATA) getUseKnownConfigOption(context, libraryItem) else null,
+            if (app.gamenative.BuildConfig.SHARE_DATA) getOptimizeOption(context, libraryItem) else null,
+            if (app.gamenative.BuildConfig.SHARE_DATA) getBrowseCommunityConfigsOption(context, libraryItem) else null,
             getExportConfigOption(context, libraryItem),
             getImportConfigOption(context, libraryItem),
         )

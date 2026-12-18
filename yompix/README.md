@@ -33,3 +33,15 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
   and on the game loading screen.
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
+
+## 0.6
+- Touch controls like a mobile shooter (BioShock): left thumb anywhere on the left half is a joystick (WASD with diagonals), right thumb drags to look (mouse). Both work at once, and fire/jump work while looking.
+- Few buttons on screen: Меню, Огонь, Прыжок, Смена, Исп., Перез., Присед; the rest is in the «Ещё» wheel (hold, slide, release).
+- Sensitivity and invert Y: in the game quick menu, «Режим стрельбы» → gear. The top button switches to a cursor for game menus.
+- Mali only: Adreno/Turnip drivers and options hidden, loading tips rewritten for Mali, Discord links replaced with Telegram.
+- No calls to GameNative's servers at all (compatibility filters, stats sorts, known configs, uploads, analytics are off).
+
+## Privacy
+Ignyx Play does not collect analytics and does not send your device, GPU or game data to any server of its own or to GameNative.
+Your Steam login stays on your phone and goes only to Steam.
+The only thing that can leave your phone is a game log after a quick crash: it is cleaned of names and paths and posted to paste.rs (or dpaste.com), and you get a short code. Nobody can find the log without that code, and yompix sees it only if you send the code.

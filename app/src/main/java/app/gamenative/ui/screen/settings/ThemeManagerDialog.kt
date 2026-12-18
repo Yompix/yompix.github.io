@@ -1065,7 +1065,7 @@ private fun InstalledThemeCard(
             }
             if (theme.custom) {
                 // themes made here show Upload by name; the others keep the icon
-                TextButton(
+                if (app.gamenative.BuildConfig.SHARE_DATA) TextButton(
                     onClick = onShare,
                     modifier = Modifier.focusOutline(CircleShape),
                 ) {
@@ -1083,7 +1083,7 @@ private fun InstalledThemeCard(
                     Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.themes_rename))
                 }
             } else {
-                IconButton(
+                if (app.gamenative.BuildConfig.SHARE_DATA) IconButton(
                     onClick = onShare,
                     modifier = Modifier.focusOutline(CircleShape),
                 ) {

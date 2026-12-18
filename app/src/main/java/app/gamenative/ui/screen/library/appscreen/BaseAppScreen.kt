@@ -678,7 +678,7 @@ abstract class BaseAppScreen {
         val gameId = getGameId(libraryItem)
         val gameSource = getGameSource(libraryItem).name
         val gameName = getGameName(context, libraryItem)
-        val uri = "gamenative://run?appid=$gameId&gamesource=$gameSource"
+        val uri = "ignyxplay://run?appid=$gameId&gamesource=$gameSource"
         val labelText = context.getString(R.string.app_name) + " $gameName"
         val clipboardManager = LocalClipboard.current
         val scope = rememberCoroutineScope()
@@ -870,9 +870,9 @@ abstract class BaseAppScreen {
     ): List<AppMenuOption> {
         val configOptions = if (supportsContainerConfig()) {
             listOfNotNull(
-                getUseKnownConfigOption(context, libraryItem),
-                getOptimizeOption(context, libraryItem),
-                getBrowseCommunityConfigsOption(context, libraryItem),
+                if (app.gamenative.BuildConfig.SHARE_DATA) getUseKnownConfigOption(context, libraryItem) else null,
+                if (app.gamenative.BuildConfig.SHARE_DATA) getOptimizeOption(context, libraryItem) else null,
+                if (app.gamenative.BuildConfig.SHARE_DATA) getBrowseCommunityConfigsOption(context, libraryItem) else null,
                 getExportConfigOption(context, libraryItem),
                 getImportConfigOption(context, libraryItem),
             )
@@ -1019,7 +1019,7 @@ abstract class BaseAppScreen {
             onClick = {
                 val browserIntent = Intent(
                     Intent.ACTION_VIEW,
-                    ("https://discord.gg/2hKv4VfZfE").toUri(),
+                    ("https://t.me/yompixgames").toUri(),
                 )
                 context.startActivity(browserIntent)
             },
@@ -1399,7 +1399,7 @@ abstract class BaseAppScreen {
             getRunContainerOption(context, libraryItem, onClickPlay)?.let { menuOptions.add(it) }
             getTestGraphicsOption(context, libraryItem, onTestGraphics)?.let { menuOptions.add(it) }
             getPlayWithDiagnosticsOption(context, libraryItem, onPlayWithDiagnostics)?.let { menuOptions.add(it) }
-            getAiDebugRunOption(context, libraryItem, onAiDebugRun)?.let { menuOptions.add(it) }
+            if (app.gamenative.BuildConfig.SHARE_DATA) getAiDebugRunOption(context, libraryItem, onAiDebugRun)?.let { menuOptions.add(it) }
             getShareDiagnosticsOption(context, libraryItem)?.let { menuOptions.add(it) }
             getExportRunMetricsOption(context, libraryItem)?.let { menuOptions.add(it) }
             getResetContainerOption(context, libraryItem)?.let { menuOptions.add(it) }
@@ -1421,7 +1421,7 @@ abstract class BaseAppScreen {
         if (!libraryItem.isRecommended) {
             menuOptions.add(getFavoriteOption(libraryItem))
         }
-        menuOptions.add(getSubmitFeedbackOption(context, libraryItem))
+        if (app.gamenative.BuildConfig.SHARE_DATA) menuOptions.add(getSubmitFeedbackOption(context, libraryItem))
         menuOptions.add(getGetSupportOption(context))
 
         // Add any source-specific options

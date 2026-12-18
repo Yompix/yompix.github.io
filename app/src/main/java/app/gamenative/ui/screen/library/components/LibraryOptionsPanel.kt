@@ -235,6 +235,7 @@ fun LibraryOptionsPanel(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 SortOption.entries.forEachIndexed { index, option ->
+                                    if (!app.gamenative.BuildConfig.SHARE_DATA && option.ignyxNeedsServer()) return@forEachIndexed
                                     OptionRadioItem(
                                         text = stringResource(option.displayTextRes),
                                         selected = currentSortOption == option,
@@ -287,7 +288,11 @@ fun LibraryOptionsPanel(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 AppFilter.entries.forEach { appFilter ->
-                                    if (appFilter in listOf(
+                                    val ignyxHidden = !app.gamenative.BuildConfig.SHARE_DATA && appFilter in listOf(
+                                        AppFilter.COMPATIBLE, AppFilter.PLAYABLE, AppFilter.FIVE_STAR,
+                                        AppFilter.FIVE_STAR_GPU, AppFilter.PROVEN_GPU,
+                                    )
+                                    if (!ignyxHidden && appFilter in listOf(
                                             AppFilter.INSTALLED,
                                             AppFilter.SHARED,
                                             AppFilter.COMPATIBLE,

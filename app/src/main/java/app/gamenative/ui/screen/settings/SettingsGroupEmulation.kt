@@ -92,7 +92,7 @@ fun SettingsGroupEmulation() {
             onClick = { showConfigDialog = true },
         )
         var autoApplyKnownConfig by rememberSaveable { mutableStateOf(PrefManager.autoApplyKnownConfig) }
-        SettingsSwitch(
+        if (app.gamenative.BuildConfig.SHARE_DATA) SettingsSwitch(
             colors = settingsTileColorsAlt(),
             state = autoApplyKnownConfig,
             title = { Text(text = stringResource(R.string.settings_emulation_auto_apply_known_config_title)) },
@@ -104,7 +104,7 @@ fun SettingsGroupEmulation() {
         )
         var fexCodeMapUploadEnabled by rememberSaveable { mutableStateOf(PrefManager.fexCodeMapUploadEnabled) }
         var fexCodeCacheUseEnabled by rememberSaveable { mutableStateOf(PrefManager.fexCodeCacheUseEnabled) }
-        SettingsSwitch(
+        if (app.gamenative.BuildConfig.SHARE_DATA) SettingsSwitch(
             colors = settingsTileColorsAlt(),
             state = fexCodeMapUploadEnabled,
             title = { Text(text = stringResource(R.string.settings_emulation_fex_code_map_upload_title)) },
@@ -116,7 +116,7 @@ fun SettingsGroupEmulation() {
                 if (!it) fexCodeCacheUseEnabled = false
             },
         )
-        SettingsSwitch(
+        if (app.gamenative.BuildConfig.SHARE_DATA) SettingsSwitch(
             colors = settingsTileColorsAlt(),
             enabled = fexCodeMapUploadEnabled,
             state = fexCodeCacheUseEnabled,
@@ -139,7 +139,7 @@ fun SettingsGroupEmulation() {
             subtitle = { Text(text = stringResource(R.string.fexcore_presets_description)) },
             onClick = { showFexcorePresetsDialog = true },
         )
-        SettingsMenuLink(
+        if (app.gamenative.BuildConfig.SHARE_DATA) SettingsMenuLink(
             colors = settingsTileColors(),
             title = { Text(text = stringResource(R.string.settings_emulation_driver_manager_title)) },
             subtitle = { Text(text = stringResource(R.string.settings_emulation_driver_manager_subtitle)) },

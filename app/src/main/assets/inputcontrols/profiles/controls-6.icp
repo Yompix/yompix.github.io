@@ -112,57 +112,6 @@
  ],
  "elements": [
   {
-   "type": "SHOOTER_MODE",
-   "shape": "CIRCLE",
-   "bindings": [
-    "NONE",
-    "NONE",
-    "NONE",
-    "NONE"
-   ],
-   "scale": 0.9,
-   "x": 0.05,
-   "y": 0.1,
-   "toggleSwitch": false,
-   "text": "БОЙ",
-   "iconId": 0,
-   "shooterMovementType": "wasd",
-   "shooterLookSensitivity": 1.5,
-   "shooterJoystickSize": 1.0
-  },
-  {
-   "type": "D_PAD",
-   "shape": "CIRCLE",
-   "bindings": [
-    "KEY_UP",
-    "KEY_RIGHT",
-    "KEY_DOWN",
-    "KEY_LEFT"
-   ],
-   "scale": 0.7,
-   "x": 0.07,
-   "y": 0.36,
-   "toggleSwitch": false,
-   "text": "",
-   "iconId": 0
-  },
-  {
-   "type": "BUTTON",
-   "shape": "CIRCLE",
-   "bindings": [
-    "KEY_ENTER",
-    "NONE",
-    "NONE",
-    "NONE"
-   ],
-   "scale": 0.8,
-   "x": 0.15,
-   "y": 0.1,
-   "toggleSwitch": false,
-   "text": "Ввод",
-   "iconId": 0
-  },
-  {
    "type": "BUTTON",
    "shape": "CIRCLE",
    "bindings": [
@@ -171,8 +120,8 @@
     "NONE",
     "NONE"
    ],
-   "scale": 0.8,
-   "x": 0.96,
+   "scale": 0.7,
+   "x": 0.04,
    "y": 0.08,
    "toggleSwitch": false,
    "text": "Меню",
@@ -182,96 +131,16 @@
    "type": "BUTTON",
    "shape": "CIRCLE",
    "bindings": [
-    "KEY_F",
+    "OPEN_RADIAL_MENU",
     "NONE",
     "NONE",
     "NONE"
    ],
    "scale": 0.8,
-   "x": 0.62,
-   "y": 0.08,
+   "x": 0.95,
+   "y": 0.1,
    "toggleSwitch": false,
-   "text": "Аптечка",
-   "iconId": 0
-  },
-  {
-   "type": "BUTTON",
-   "shape": "CIRCLE",
-   "bindings": [
-    "KEY_Q",
-    "NONE",
-    "NONE",
-    "NONE"
-   ],
-   "scale": 0.8,
-   "x": 0.72,
-   "y": 0.08,
-   "toggleSwitch": false,
-   "text": "Патроны",
-   "iconId": 0
-  },
-  {
-   "type": "BUTTON",
-   "shape": "CIRCLE",
-   "bindings": [
-    "KEY_T",
-    "NONE",
-    "NONE",
-    "NONE"
-   ],
-   "scale": 0.8,
-   "x": 0.82,
-   "y": 0.08,
-   "toggleSwitch": false,
-   "text": "Запись",
-   "iconId": 0
-  },
-  {
-   "type": "BUTTON",
-   "shape": "CIRCLE",
-   "bindings": [
-    "MOUSE_SCROLL_UP",
-    "NONE",
-    "NONE",
-    "NONE"
-   ],
-   "scale": 0.8,
-   "x": 0.96,
-   "y": 0.3,
-   "toggleSwitch": false,
-   "text": "След.",
-   "iconId": 0
-  },
-  {
-   "type": "BUTTON",
-   "shape": "CIRCLE",
-   "bindings": [
-    "MOUSE_SCROLL_DOWN",
-    "NONE",
-    "NONE",
-    "NONE"
-   ],
-   "scale": 0.8,
-   "x": 0.88,
-   "y": 0.3,
-   "toggleSwitch": false,
-   "text": "Пред.",
-   "iconId": 0
-  },
-  {
-   "type": "BUTTON",
-   "shape": "CIRCLE",
-   "bindings": [
-    "MOUSE_RIGHT_BUTTON",
-    "MOUSE_RIGHT_BUTTON",
-    "NONE",
-    "NONE"
-   ],
-   "scale": 0.9,
-   "x": 0.96,
-   "y": 0.5,
-   "toggleSwitch": false,
-   "text": "Смена",
+   "text": "Ещё",
    "iconId": 0
   },
   {
@@ -283,9 +152,9 @@
     "NONE",
     "NONE"
    ],
-   "scale": 1.3,
+   "scale": 1.4,
    "x": 0.87,
-   "y": 0.62,
+   "y": 0.64,
    "toggleSwitch": false,
    "text": "Огонь",
    "iconId": 0
@@ -300,10 +169,26 @@
     "NONE"
    ],
    "scale": 0.9,
-   "x": 0.95,
-   "y": 0.78,
+   "x": 0.96,
+   "y": 0.44,
    "toggleSwitch": false,
    "text": "Прыжок",
+   "iconId": 0
+  },
+  {
+   "type": "BUTTON",
+   "shape": "CIRCLE",
+   "bindings": [
+    "MOUSE_RIGHT_BUTTON",
+    "MOUSE_RIGHT_BUTTON",
+    "NONE",
+    "NONE"
+   ],
+   "scale": 0.85,
+   "x": 0.77,
+   "y": 0.47,
+   "toggleSwitch": false,
+   "text": "Смена",
    "iconId": 0
   },
   {
@@ -316,8 +201,8 @@
     "NONE"
    ],
    "scale": 1.0,
-   "x": 0.78,
-   "y": 0.8,
+   "x": 0.74,
+   "y": 0.79,
    "toggleSwitch": false,
    "text": "Исп.",
    "iconId": 0
@@ -332,8 +217,8 @@
     "NONE"
    ],
    "scale": 0.8,
-   "x": 0.87,
-   "y": 0.91,
+   "x": 0.96,
+   "y": 0.86,
    "toggleSwitch": false,
    "text": "Перез.",
    "iconId": 0
@@ -347,12 +232,48 @@
     "NONE",
     "NONE"
    ],
-   "scale": 0.8,
-   "x": 0.69,
-   "y": 0.91,
+   "scale": 0.75,
+   "x": 0.63,
+   "y": 0.9,
    "toggleSwitch": false,
    "text": "Присед",
    "iconId": 0
+  }
+ ],
+ "radialMenus": [
+  {
+   "id": "default",
+   "name": "BioShock",
+   "slots": [
+    {
+     "label": "Аптечка",
+     "binding": "KEY_F"
+    },
+    {
+     "label": "Патроны",
+     "binding": "KEY_Q"
+    },
+    {
+     "label": "След. оружие",
+     "binding": "MOUSE_SCROLL_UP"
+    },
+    {
+     "label": "Пред. оружие",
+     "binding": "MOUSE_SCROLL_DOWN"
+    },
+    {
+     "label": "Запись",
+     "binding": "KEY_T"
+    },
+    {
+     "label": "Ввод",
+     "binding": "KEY_ENTER"
+    },
+    {
+     "label": "Клавиатура",
+     "binding": "SHOW_KEYBOARD"
+    }
+   ]
   }
  ]
 }

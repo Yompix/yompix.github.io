@@ -23,9 +23,14 @@ enum class SortOption(
     COMPATIBILITY(displayTextRes = R.string.sort_compatibility, key = "compatibility"),
     ;
 
+    /** Sorts built on GameNative's server stats; Ignyx Play has no such server, so they are hidden. */
+    fun ignyxNeedsServer(): Boolean =
+        this == FPS_HIGH || this == RUNS_HIGH || this == REVIEWS_HIGH || this == REVIEWS_GPU_HIGH || this == COMPATIBILITY
+
     companion object {
         fun fromKey(key: String): SortOption {
-            return entries.find { it.key == key } ?: INSTALLED_FIRST
+            val found = entries.find { it.key == key } ?: INSTALLED_FIRST
+            return if (!app.gamenative.BuildConfig.SHARE_DATA && found.ignyxNeedsServer()) INSTALLED_FIRST else found
         }
 
         @Deprecated("Use fromKey for stable persistence", replaceWith = ReplaceWith("fromKey(key)"))

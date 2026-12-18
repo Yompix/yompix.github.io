@@ -138,10 +138,10 @@ private data class CardTile(
 )
 
 /** Where a game with no safe change yet can be reported, the same server the rest of the app links to. */
-private const val DISCORD_INVITE_URL = "https://discord.gg/2hKv4VfZfE"
+private const val DISCORD_INVITE_URL = "https://t.me/yompixgames"
 
 /** The same report by email, for players not on Discord. */
-private const val SUPPORT_EMAIL = "support@gamenative.app"
+private const val SUPPORT_EMAIL = "yompixgames@users.noreply.github.com"
 
 private data class CardAction(val text: String, val subtitle: String? = null, val onClick: () -> Unit)
 

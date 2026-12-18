@@ -48,8 +48,21 @@ object Net {
         }
     }
 
+    /**
+     * Ignyx Play: nothing goes to GameNative's servers (no device/GPU info, no stats, no uploads).
+     * A call to *.gamenative.app fails like a dropped connection, so every caller takes its offline path.
+     */
+    val ignyxGuard: okhttp3.Interceptor = okhttp3.Interceptor { chain ->
+        val host = chain.request().url.host
+        if (!app.gamenative.BuildConfig.SHARE_DATA && (host == "gamenative.app" || host.endsWith(".gamenative.app"))) {
+            throw java.io.IOException("GameNative servers are off in Ignyx Play")
+        }
+        chain.proceed(chain.request())
+    }
+
     val http: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .addInterceptor(ignyxGuard)
             .dns(fallbackDns)
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)

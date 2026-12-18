@@ -464,7 +464,7 @@ fun SettingsGroupInterface(
         )
 
         var hideAiFeatures by rememberSaveable { mutableStateOf(PrefManager.hideAiFeatures) }
-        SettingsSwitch(
+        if (app.gamenative.BuildConfig.SHARE_DATA) SettingsSwitch(
             colors = settingsTileColorsAlt(),
             title = { Text(text = stringResource(R.string.settings_hide_ai_title)) },
             subtitle = { Text(text = stringResource(R.string.settings_hide_ai_subtitle)) },
@@ -476,7 +476,7 @@ fun SettingsGroupInterface(
         )
 
         var bootScreenAds by rememberSaveable { mutableStateOf(PrefManager.bootScreenAdsEnabled) }
-        SettingsSwitch(
+        if (app.gamenative.BuildConfig.SHARE_DATA) SettingsSwitch(
             colors = settingsTileColorsAlt(),
             title = { Text(text = stringResource(R.string.settings_info_boot_ads_title)) },
             subtitle = { Text(text = stringResource(R.string.settings_info_boot_ads_subtitle)) },
@@ -488,7 +488,7 @@ fun SettingsGroupInterface(
         )
 
         var bootScreenRecs by rememberSaveable { mutableStateOf(PrefManager.bootScreenRecommendationsEnabled) }
-        SettingsSwitch(
+        if (app.gamenative.BuildConfig.SHARE_DATA) SettingsSwitch(
             colors = settingsTileColorsAlt(),
             title = { Text(text = stringResource(R.string.settings_info_boot_recs_title)) },
             subtitle = { Text(text = stringResource(R.string.settings_info_boot_recs_subtitle)) },

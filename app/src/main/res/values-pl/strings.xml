@@ -732,7 +732,7 @@
 
 
     <!-- Profile & Menu -->
-    <string name="help_and_support">Pomoc i wsparcie</string>
+    <string name="help_and_support">Help in Telegram</string>
     <string name="hall_of_fame">Aleja Sław</string>
     <string name="go_online">Przejdź online</string>
     <string name="go_offline">Przejdź offline</string>
@@ -763,7 +763,7 @@
     <string name="pulseaudio_suspend_behavior_thread">Zawieszenie przez wątek (Domyślne)</string>
     <string name="pulseaudio_suspend_behavior_pactl">Zawieszenie przez Pactl (Oszczędzanie energii)</string>
     <string name="pulseaudio_low_latency">Tryb niskiego opóźnienia PulseAudio</string>
-    <string name="gnaudio_low_latency">Tryb niskiego opóźnienia GNAudio</string>
+    <string name="gnaudio_low_latency">Low latency audio</string>
     <string name="microphone_input">Wejście mikrofonu</string>
     <string name="microphone_input_description">Udostępnia mikrofon urządzenia Wine/Proton jako urządzenie nagrywające. Wymaga uprawnienia do mikrofonu.</string>
     <string name="show_fps">Pokaż FPS</string>
@@ -828,7 +828,7 @@
     <string name="exposed_vulkan_extensions">Dostępne rozszerzenia Vulkan</string>
     <string name="max_device_memory">Maksymalna pamięć urządzenia</string>
     <string name="frame_synchronization">Synchronizacja klatek</string>
-    <string name="use_adrenotools_turnip">Użyj Adrenotools Turnip</string>
+    <string name="use_adrenotools_turnip">Extra driver loader</string>
     <string name="vulkan_version">Wersja Vulkan</string>
     <string name="image_cache_size">Rozmiar pamięci podręcznej obrazu</string>
     <string name="dx_wrapper">Wrapper DX</string>
@@ -880,8 +880,8 @@
     <string name="touchscreen_mode_description">Dla powieści wizualnych i gier RTS</string>
     <string name="shooter_mode_toggle">Tryb strzelanki</string>
     <string name="shooter_mode_toggle_description">Zamień drążki na dynamiczne joysticki</string>
-    <string name="shooter_mode_on">Włącz mysz</string>
-    <string name="shooter_mode_off">Włącz drążki</string>
+    <string name="shooter_mode_on">Cursor</string>
+    <string name="shooter_mode_off">Back to game</string>
 
     <!-- Gesture Settings Dialog -->
     <string name="gesture_settings">Ustawienia gestów</string>
@@ -1033,7 +1033,7 @@
     <string name="select_wine_debug_channels">Wybierz kanały debugowania Wine</string>
     <string name="cpu_label">CPU%d</string>
     <string name="describe_what_happened">Opisz co się stało</string>
-    <string name="get_support_on_discord">Uzyskaj pomoc na Discordzie</string>
+    <string name="get_support_on_discord">Get help in Telegram</string>
 
     <!-- Driver Manager -->
     <string name="driver_manager">Menedżer sterowników</string>
@@ -1289,7 +1289,7 @@
     <string name="settings_info_libraries_title">Użyte biblioteki</string>
     <string name="settings_info_libraries_subtitle">Zobacz, jakie technologie umożliwiają działanie Ignyx Play</string>
     <string name="settings_info_privacy_title">Polityka prywatności</string>
-    <string name="settings_info_privacy_subtitle">Otwiera link do polityki prywatności GameNative</string>
+    <string name="settings_info_privacy_subtitle">What Ignyx Play sends and what stays on your phone</string>
     <string name="settings_info_usage_analytics_title">Analityka użytkowania</string>
     <string name="settings_info_usage_analytics_subtitle">Nigdy nie śledzimy danych osobowych. Wyłączenie tego zatrzymuje nieistotne analizy, jednak podstawowe dane o wydajności gier są nadal zbierane jako uzasadniony interes w celu poprawy kompatybilności.</string>
 
@@ -1391,8 +1391,8 @@
     <string name="themes_share_based_on">Na podstawie %1$s autorstwa %2$s</string>
     <string name="themes_share_blocked_empty">Ten motyw jeszcze niczego nie zmienia. Najpierw zmień kilka kolorów lub opcji.</string>
     <string name="themes_share_blocked_too_large">Ten motyw jest za duży, aby go udostępnić.</string>
-    <string name="themes_sign_in_title">Wymagane konto GameNative</string>
-    <string name="themes_sign_in_message">Zaloguj się do konta GameNative, aby udostępniać i zgłaszać motywy oraz widzieć swoje przesłane motywy.</string>
+    <string name="themes_sign_in_title">Account needed</string>
+    <string name="themes_sign_in_message">Sharing themes is not available yet.</string>
     <string name="themes_tab_sounds">Dźwięki</string>
     <string name="themes_sounds_interface">Dźwięki interfejsu</string>
     <string name="themes_sounds_interface_subtitle">Odtwarza dźwięki podczas poruszania się i naciskania przycisków w menu</string>
@@ -1546,17 +1546,18 @@
 
     <!-- PluviaMain: Crash & Support -->
     <string name="main_recent_crash_title">Ostatnia awaria</string>
-    <string name="main_recent_crash_message">Przykro nam!\nDobrze byłoby wiedzieć o ostatnim problemie, który wystąpił.\nMożesz zobaczyć i wyeksportować log ostatniej awarii w ustawieniach aplikacji i dołączyć go jako zgłoszenie w repozytorium projektu na Githubie.\nLink do repozytorium Github znajduje się również w ustawieniach!</string>
+    <string name="main_recent_crash_message">Sorry about that!\nIgnyx Play closed unexpectedly last time.\nYou can view and export the crash log in Settings and send it to yompix in Telegram: t.me/yompixgames</string>
     <string name="main_thank_you_title">Podoba Ci się GameNative?</string>
     <string name="main_thank_you_message">Zostań członkiem już dziś. Członkowie otrzymują:\n\n• Optymalizuj: gry działają lepiej, dostrojone do Twojego urządzenia i stylu gry\n• Pomoc AI w uruchamianiu gier\n• Wcześniejszy dostęp do nowych buildów\n• Role premium i ekskluzywne kanały na Discordzie\n• …i więcej\n\nOd 5 $/mies.</string>
     <string name="main_join_kofi">Zostań członkiem</string>
     <string name="pitch_session_title">Podoba Ci się %1$s?</string>
     <string name="pitch_five_star_title">Świetnie, że %1$s działa doskonale!</string>
     <string name="main_share">Udostępnij</string>
-    <string name="main_share_text">Sprawdź GameNative - graj w gry Steam z PC na Androidzie, z pełnym wsparciem zapisów w chmurze!\nhttps://gamenative.app\nDołącz do społeczności: https://discord.gg/2hKv4VfZfE</string>
+    <string name="main_share_text">Ignyx Play: PC games on Android phones with Mali graphics.
+https://t.me/yompixgames</string>
     <string name="main_discord_support_title">Czy gra zadziałała?</string>
-    <string name="main_discord_support_message">Dołącz do Discorda, aby uzyskać pomoc w naprawie gry lub poprawie wydajności.</string>
-    <string name="main_open_discord">Otwórz Discord</string>
+    <string name="main_discord_support_message">Write to yompix in Telegram to get help with your game.</string>
+    <string name="main_open_discord">Open Telegram</string>
     <string name="main_downloading_entry">Pobieranie %s</string>
 
     <!-- PluviaMain: Game Launch -->
@@ -2042,7 +2043,7 @@
     <string name="option_open_container">Otwórz kontener</string>
     <string name="option_edit_container">Edytuj kontener</string>
     <string name="option_reset_to_defaults">Zresetuj kontener</string>
-    <string name="option_get_support">Uzyskaj pomoc</string>
+    <string name="option_get_support">Help in Telegram</string>
     <string name="option_submit_feedback">Wyślij opinię</string>
     <string name="option_reset_drm">Zresetuj DRM</string>
     <string name="option_use_known_config">Użyj znanej konfiguracji</string>
@@ -2312,7 +2313,7 @@
 
     <!-- LSFG-VK frame generation -->
     <string name="lsfg_tab_title">LSFG-VK</string>
-    <string name="lsfg_description">Generuj pośrednie klatki przy użyciu warstwy Vulkan z Lossless Scaling. Wiadomo, że działa tylko na Adreno 6xx i nowszych.</string>
+    <string name="lsfg_description">Generate intermediate frames using Lossless Scaling\'s Vulkan layer. May not work on every Mali GPU.</string>
     <string name="lsfg_enable">Włącz generowanie klatek LSFG-VK</string>
     <string name="lsfg_multiplier">Mnożnik klatek</string>
     <string name="lsfg_flow_scale">Skala przepływu</string>
@@ -2325,7 +2326,7 @@
     <string name="lsfg_backend_legacy">Legacy (warstwa)</string>
     <string name="lsfg_backend_native">Native (renderer)</string>
     <string name="lsfg_not_supported">Generowanie klatek wymaga kontenera Bionic</string>
-    <string name="lsfg_install_prompt">Lossless Scaling nie jest zainstalowany. Dotknij, aby zainstalować. Wiadomo, że działa tylko na Adreno 6xx i nowszych.</string>
+    <string name="lsfg_install_prompt">Lossless Scaling not installed. Tap to install. May not work on every Mali GPU.</string>
     <string name="lsfg_not_in_library">Lossless Scaling nie jest w Twojej bibliotece Steam</string>
     <string name="lsfg_install_title">Zainstalować Lossless Scaling?</string>
     <string name="lsfg_install_message">Spowoduje to pobranie Lossless Scaling ze Steam, aby umożliwić generowanie klatek.</string>
@@ -2338,7 +2339,7 @@
     <string name="game_launch_tip_4">Wskazówka: Jeśli występuje błąd DirectX, spróbuj użyć DXVK 1.11.1-sarek i sterownika System na Bionic.</string>
     <string name="game_launch_tip_5">Wskazówka: Jeśli gry się u Ciebie nie uruchamiają, sprawdź \"%s\" pod kołem zębatym ustawień — powinieneś zobaczyć obracający się sześcian.</string>
     <string name="game_launch_tip_6">Wskazówka: Używaj DXVK do gier DirectX 8/9/10/11, a VKD3D do gier DirectX 12.</string>
-    <string name="game_launch_tip_7">Wskazówka: Używaj sterowników Turnip, aby grać w gry DirectX 12. Obsługa DirectX 12 dla urządzeń, które nie obsługują Turnip, jest obecnie ograniczona.</string>
+    <string name="game_launch_tip_7">Tip: DirectX 12 games may not start on Mali yet.</string>
     <string name="game_launch_tip_8">Wskazówka: Jeśli sterowanie nie działa, włącz Steam Input i sprawdź, czy Twoja aplikacja nie jest zainstalowana w przestrzeni prywatnej.</string>
     <string name="game_launch_tip_9">Wskazówka: Aby dodać pliki do gry, umieść je w folderze Downloads na swoim urządzeniu, naciśnij \"%s\", a znajdą się na dysku D: drive.</string>
     <string name="game_launch_tip_10">Wskazówka: Zaimportuj konfigurację z gamenative.app/compatibility dla swojego GPU lub rodziny GPU, jeśli nie możesz uruchomić swojej gry.</string>
@@ -2348,8 +2349,8 @@
     <string name="game_launch_tip_14">Wskazówka: Możesz wywołać klawiaturę za pomocą przycisku wstecz na urządzeniu.</string>
     <string name="game_launch_tip_15">Wskazówka: Możesz dotknąć dwoma palcami wewnątrz kontenera, aby kliknąć prawym przyciskiem myszy.</string>
     <string name="game_launch_tip_16">Wskazówka: Jeśli używasz kontrolera ekranowego, możesz wyłączyć mysz, aby zapobiec przypadkowym dotknięciom.</string>
-    <string name="game_launch_tip_17">Wskazówka: Zgłaszaj problemy na Discordzie, abyśmy mogli je naprawić.</string>
-    <string name="game_launch_tip_18">Wskazówka: Użyj sterownika Turnip Gen8 V25/V30 lub MrPurple T26, jeśli masz urządzenie 8 Elite.</string>
+    <string name="game_launch_tip_17">Tip: Report problems to yompix in Telegram.</string>
+    <string name="game_launch_tip_18">Tip: If a game is slow, lower the resolution in the game settings.</string>
     <string name="game_launch_tip_19">Wskazówka: Obniż rozdzielczość i użyj FSR z szybkiego menu w grze, aby zwiększyć wydajność.</string>
     <string name="game_launch_tip_20">Wskazówka: Jeśli cała aplikacja ulega awarii po załadowaniu gry, Twojemu urządzeniu kończy się RAM.</string>
     <string name="game_launch_tip_21">Wskazówka: Wypróbuj renderer SurfaceFlinger, aby poprawić FPS i opóźnienia.</string>
@@ -3551,7 +3552,7 @@
     <string name="support_reply_ready">Odpowiedź Pomocy AI jest gotowa</string>
     <string name="support_reply_open">Otwórz</string>
     <string name="support_wait_channel_name">Status odpowiedzi Pomocy AI</string>
-    <string name="support_wait_channel_description">Wyświetlane, gdy GameNative czeka na odpowiedź na Twój raport.</string>
+    <string name="support_wait_channel_description">Shows while Ignyx Play waits for a reply.</string>
     <string name="support_replies_channel_name">Odpowiedzi Pomocy AI</string>
     <string name="support_replies_channel_description">Informuje, gdy odpowiedź na Twój raport jest gotowa.</string>
     <string name="support_wait_title">Oczekiwanie na odpowiedź Pomocy AI</string>
@@ -3637,7 +3638,7 @@
     <string name="neuralscale_backend_gpu_full">FSR 4.1 Full (GPU)</string>
     <string name="neuralscale_backend_npu">FSR 4.1 Lite (NPU)</string>
     <string name="neuralscale_backend_npu_full">FSR 4.1 Full (NPU)</string>
-    <string name="neuralscale_npu_unavailable">To urządzenie nie może połączyć się z węzłem obliczeniowym Hexagon, więc opcje NPU są ukryte.</string>
+    <string name="neuralscale_npu_unavailable">This phone has no supported NPU, so the NPU options are hidden.</string>
     <string name="neuralscale_full_gpu_withdrawn">FSR 4.1 Full został wycofany na tym urządzeniu, więc używany jest FSR 4.1 Lite.</string>
     <string name="neuralscale_no_game_api">Nie znaleziono wywołania DLSS, XeSS ani FSR, więc natywny skaler nie jest dostępny w tej grze.</string>
     <string name="neuralscale_sharpness">Ostrość</string>

@@ -90,17 +90,6 @@
                 <data android:scheme="nxm" />
             </intent-filter>
             <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <!-- Relay redirects here after the user links their Discord account. -->
-                <data
-                    android:host="discord-linked"
-                    android:scheme="gamenative" />
-            </intent-filter>
-            <intent-filter>
                 <action android:name="com.yompix.ignyxplay.LAUNCH_GAME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
@@ -108,7 +97,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="gamenative" android:host="run" />
+                <data android:scheme="ignyxplay" android:host="run" />
             </intent-filter>
 
             <!--Allows app window to be resized on Oculus Quest VR headsets-->

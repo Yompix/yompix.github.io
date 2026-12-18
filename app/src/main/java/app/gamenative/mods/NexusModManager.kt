@@ -1212,12 +1212,12 @@ object NexusModManager {
             }
             if (install.status == ModInstallStatus.APPLIED.name) {
                 if (recipes.none { it.enabled }) {
-                    add(ModHealthSeverity.ERROR, "Applied mod has no placement recipe", "GameNative cannot verify or safely remove deployed files.", install)
+                    add(ModHealthSeverity.ERROR, "Applied mod has no placement recipe", "Ignyx Play cannot verify or safely remove deployed files.", install)
                 } else if (ownership == null) {
                     add(
                         ModHealthSeverity.WARNING,
                         "Finish tracking installed files",
-                        "This mod was installed before file tracking was added. Verify the files already in place so GameNative can disable or remove the mod safely. No files will be moved or replaced.",
+                        "This mod was installed before file tracking was added. Verify the files already in place so Ignyx Play can disable or remove the mod safely. No files will be moved or replaced.",
                         install,
                         ModHealthAction.ADOPT_OWNERSHIP,
                     )
@@ -1308,7 +1308,7 @@ object NexusModManager {
             add(
                 ModHealthSeverity.ERROR,
                 "Unsafe backup records",
-                "$unsafeBackupCount backup record(s) point outside GameNative's backup folder.\n${unsafeBackupExamples.joinToString("\n")}",
+                "$unsafeBackupCount backup record(s) point outside Ignyx Play's backup folder.\n${unsafeBackupExamples.joinToString("\n")}",
             )
         }
         if (missingBackupCount > 0) {

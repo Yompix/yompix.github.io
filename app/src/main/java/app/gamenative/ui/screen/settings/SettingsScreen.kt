@@ -164,7 +164,7 @@ private fun SettingsScreenContent(
                     SettingsGroupEmulation()
                 }
 
-                SettingsSection(
+                if (app.gamenative.BuildConfig.SHARE_DATA) SettingsSection(
                     title = stringResource(R.string.gamenative_account_title),
                     icon = Icons.Default.AccountCircle,
                     iconTint = PluviaTheme.colors.accentPurple,

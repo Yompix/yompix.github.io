@@ -392,7 +392,7 @@ private fun SupportSignedOut(onBack: () -> Unit, signInFocus: FocusRequester, ba
         Spacer(modifier = Modifier.height(12.dp))
         val discordInteraction = remember { MutableInteractionSource() }
         TextButton(
-            onClick = { uriHandler.openUri("https://discord.gg/2hKv4VfZfE") },
+            onClick = { uriHandler.openUri("https://t.me/yompixgames") },
             interactionSource = discordInteraction,
             modifier = Modifier.focusRing(discordInteraction, RoundedCornerShape(12.dp), width = 2.dp),
         ) {

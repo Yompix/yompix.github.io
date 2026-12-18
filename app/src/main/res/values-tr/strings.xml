@@ -812,7 +812,7 @@
     <string name="connection_retry">Yeniden dene</string>
     <string name="game_feedback_game_run">Oyun nasıl çalıştı?</string>
     <string name="game_feedback_issues_question">Karşılaştığınız sorunları seçin:</string>
-    <string name="help_and_support">Yardım ve Destek</string>
+    <string name="help_and_support">Help in Telegram</string>
     <string name="hall_of_fame">Onur listesi</string>
     <string name="go_online">Çevrimiçi ol</string>
     <string name="go_offline">Çevrimdışı ol</string>
@@ -839,7 +839,7 @@
     <string name="pulseaudio_suspend_behavior_thread">İş parçacığıyla askıya al (varsayılan)</string>
     <string name="pulseaudio_suspend_behavior_pactl">Pactl ile askıya al (güç tasarrufu)</string>
     <string name="pulseaudio_low_latency">PulseAudio düşük gecikme modu</string>
-    <string name="gnaudio_low_latency">GNAudio düşük gecikme modu</string>
+    <string name="gnaudio_low_latency">Low latency audio</string>
     <string name="microphone_input">Mikrofon girişi</string>
     <string name="microphone_input_description">Cihaz mikrofonunu Wine/Proton’a kayıt aygıtı olarak sunar. Mikrofon izni gerekir.</string>
     <string name="show_fps">FPS göster</string>
@@ -901,7 +901,7 @@
     <string name="exposed_vulkan_extensions">Açık Vulkan uzantıları</string>
     <string name="max_device_memory">En fazla aygıt belleği</string>
     <string name="frame_synchronization">Kare eşitleme</string>
-    <string name="use_adrenotools_turnip">Adrenotools Turnip kullan</string>
+    <string name="use_adrenotools_turnip">Extra driver loader</string>
     <string name="vulkan_version">Vulkan sürümü</string>
     <string name="image_cache_size">Görüntü önbellek boyutu</string>
     <string name="dx_wrapper">DX sarmalayıcı</string>
@@ -987,8 +987,8 @@
     <string name="touchscreen_mode">Dokunmatik ekran modu</string>
     <string name="shooter_mode_toggle">Nişancı modu</string>
     <string name="shooter_mode_toggle_description">Çubuk öğelerini dinamik joysticklerle otomatik değiştirir</string>
-    <string name="shooter_mode_on">Fareyi aç</string>
-    <string name="shooter_mode_off">Çubukları aç</string>
+    <string name="shooter_mode_on">Cursor</string>
+    <string name="shooter_mode_off">Back to game</string>
     <string name="vibration_intensity">Titreşim şiddeti</string>
     <string name="gesture_settings_title">Dokunma hareketi ayarları</string>
     <string name="gesture_section_single_finger">Tek parmak</string>
@@ -1095,7 +1095,7 @@
     <string name="select_wine_debug_channels">Wine hata ayıklama kanallarını seç</string>
     <string name="cpu_label">CPU%d</string>
     <string name="describe_what_happened">Ne olduğunu anlatın</string>
-    <string name="get_support_on_discord">Discord’da destek alın</string>
+    <string name="get_support_on_discord">Get help in Telegram</string>
     <string name="driver_manager">Sürücü yöneticisi</string>
     <string name="select_a_driver">Bir sürücü seçin</string>
     <string name="import_zip_from_device">Cihazdan ZIP içe aktar</string>
@@ -1332,7 +1332,7 @@
     <string name="settings_info_libraries_title">Kullanılan kütüphaneler</string>
     <string name="settings_info_libraries_subtitle">Ignyx Play’i mümkün kılan teknolojileri görün</string>
     <string name="settings_info_privacy_title">Gizlilik ilkesi</string>
-    <string name="settings_info_privacy_subtitle">GameNative gizlilik ilkesinin bağlantısını açar</string>
+    <string name="settings_info_privacy_subtitle">What Ignyx Play sends and what stays on your phone</string>
     <string name="settings_hide_ai_title">YZ hata ayıklama tekliflerini gizle</string>
     <string name="settings_hide_ai_subtitle">Otomatik teklifleri durdurur. \"YZ yardımı al\" oyun menüsünde kalır</string>
     <string name="settings_info_boot_ads_title">Sponsorlu yükleme ekranları</string>
@@ -1461,8 +1461,8 @@
     <string name="themes_share_based_on">%2$s tarafından yapılan %1$s temel alındı</string>
     <string name="themes_share_blocked_empty">Bu tema henüz hiçbir şeyi değiştirmiyor. Önce bazı renkleri veya seçenekleri değiştir.</string>
     <string name="themes_share_blocked_too_large">Bu tema paylaşmak için çok büyük.</string>
-    <string name="themes_sign_in_title">GameNative hesabı gerekli</string>
-    <string name="themes_sign_in_message">Tema paylaşmak, tema bildirmek ve yüklemelerini görmek için GameNative hesabına giriş yap.</string>
+    <string name="themes_sign_in_title">Account needed</string>
+    <string name="themes_sign_in_message">Sharing themes is not available yet.</string>
     <string name="themes_tab_sounds">Sesler</string>
     <string name="themes_sounds_interface">Arayüz sesleri</string>
     <string name="themes_sounds_interface_subtitle">Menülerde gezinirken ve düğmelere basarken ses çalar</string>
@@ -1652,7 +1652,7 @@
     <string name="launch_dependency_failed_title">Başlatma bağımlılığı indirilemedi</string>
     <string name="launch_dependency_failed_message">Gerekli bir bileşen indirilemedi. Lütfen daha sonra tekrar deneyin.</string>
     <string name="main_recent_crash_title">Yakın zamandaki çökme</string>
-    <string name="main_recent_crash_message">Bunun için üzgünüz!\nYaşadığınız son sorunu bilmek isteriz.\nEn son çökme günlüğünü uygulamanın ayarlarından görüntüleyip dışa aktarabilir ve projenin deposuna GitHub sorunu olarak ekleyebilirsiniz.\nGitHub deposunun bağlantısı da ayarlarda!</string>
+    <string name="main_recent_crash_message">Sorry about that!\nIgnyx Play closed unexpectedly last time.\nYou can view and export the crash log in Settings and send it to yompix in Telegram: t.me/yompixgames</string>
     <string name="main_thank_you_title">GameNative’i beğeniyor musunuz?</string>
     <string name="main_thank_you_message_play">Bugün üye olun. Üyeler şunları alır:\n\n• Optimize et: oyunlar cihazınıza ve oyun tarzınıza göre ayarlanıp daha iyi çalışır\n• Oyunlarınızı çalıştırmak için YZ yardımı\n• Yeni derlemelere erken erişim\n• Discord’da premium roller ve özel kanallar\n• …ve daha fazlası\n\nAyda %1$s tutarından</string>
     <string name="main_thank_you_message">Bugün üye olun. Üyeler şunları alır:\n\n• Optimize et: oyunlar cihazınıza ve oyun tarzınıza göre ayarlanıp daha iyi çalışır\n• Oyunlarınızı çalıştırmak için YZ yardımı\n• Yeni derlemelere erken erişim\n• Discord’da premium roller ve özel kanallar\n• …ve daha fazlası\n\nAyda 5 $ tutarından</string>
@@ -1660,10 +1660,11 @@
     <string name="pitch_session_title">%1$s hoşunuza gidiyor mu?</string>
     <string name="pitch_five_star_title">%1$s harika çalıştığına sevindik!</string>
     <string name="main_share">Paylaş</string>
-    <string name="main_share_text">GameNative’e göz atın - PC Steam oyunlarınızı Android’de, bulut kayıt desteğiyle oynayın!\nhttps://gamenative.app\nTopluluğa katılın: https://discord.gg/2hKv4VfZfE</string>
+    <string name="main_share_text">Ignyx Play: PC games on Android phones with Mali graphics.
+https://t.me/yompixgames</string>
     <string name="main_discord_support_title">Oyun çalıştı mı?</string>
-    <string name="main_discord_support_message">Oyununuzu düzeltmek veya performansı artırmak için Discord’a katılın.</string>
-    <string name="main_open_discord">Discord’u aç</string>
+    <string name="main_discord_support_message">Write to yompix in Telegram to get help with your game.</string>
+    <string name="main_open_discord">Open Telegram</string>
     <string name="main_downloading_entry">%s indiriliyor</string>
     <string name="main_downloading_steam">Steam indiriliyor...</string>
     <string name="steam_update_required_title">Güncelleme gerekli</string>
@@ -2097,7 +2098,7 @@
     <string name="option_open_container">Konteyneri aç</string>
     <string name="option_edit_container">Konteyneri düzenle</string>
     <string name="option_reset_to_defaults">Konteyneri sıfırla</string>
-    <string name="option_get_support">Destek al</string>
+    <string name="option_get_support">Help in Telegram</string>
     <string name="option_submit_feedback">Geri bildirim gönder</string>
     <string name="option_add_to_favorites">Favorile</string>
     <string name="option_remove_from_favorites">Favoriden çıkar</string>
@@ -2897,7 +2898,7 @@
     <string name="review_mostly_negative">Çoğunlukla olumsuz</string>
     <string name="review_overwhelmingly_negative">Ezici çoğunlukla olumsuz</string>
     <string name="lsfg_tab_title">LSFG-VK</string>
-    <string name="lsfg_description">Lossless Scaling’in Vulkan katmanıyla ara kareler üretir. Yalnızca Adreno 6xx ve üzerinde çalıştığı bilinir.</string>
+    <string name="lsfg_description">Generate intermediate frames using Lossless Scaling\'s Vulkan layer. May not work on every Mali GPU.</string>
     <string name="lsfg_enable">LSFG-VK kare üretimini aç</string>
     <string name="lsfg_multiplier">Kare çarpanı</string>
     <string name="lsfg_flow_scale">Akış ölçeği</string>
@@ -2910,7 +2911,7 @@
     <string name="lsfg_backend_legacy">Eski (katman)</string>
     <string name="lsfg_backend_native">Yerel (oluşturucu)</string>
     <string name="lsfg_not_supported">Kare üretimi bir Bionic konteyner gerektirir</string>
-    <string name="lsfg_install_prompt">Lossless Scaling yüklü değil. Yüklemek için dokunun. Yalnızca Adreno 6xx ve üzerinde çalıştığı bilinir.</string>
+    <string name="lsfg_install_prompt">Lossless Scaling not installed. Tap to install. May not work on every Mali GPU.</string>
     <string name="lsfg_not_in_library">Lossless Scaling Steam kütüphanenizde yok</string>
     <string name="lsfg_install_title">Lossless Scaling yüklensin mi?</string>
     <string name="lsfg_install_message">Kare üretimini açmak için Lossless Scaling Steam’den indirilecek.</string>
@@ -2981,7 +2982,7 @@
     <string name="game_launch_tip_4">İpucu: DirectX hatası alıyorsanız Bionic’te DXVK 1.11.1-sarek ve Sistem sürücüsünü deneyin.</string>
     <string name="game_launch_tip_5">İpucu: Oyunlar açılmıyorsa ayar dişlisinin altındaki \"%s\" bölümüne bakın; dönen bir küp görmelisiniz.</string>
     <string name="game_launch_tip_6">İpucu: DirectX 8/9/10/11 oyunları için DXVK, DirectX 12 oyunları için VKD3D kullanın.</string>
-    <string name="game_launch_tip_7">İpucu: DirectX 12 oyunları oynamak için Turnip sürücülerini kullanın. Turnip desteklemeyen cihazlarda DirectX 12 desteği şu anda sınırlıdır.</string>
+    <string name="game_launch_tip_7">Tip: DirectX 12 games may not start on Mali yet.</string>
     <string name="game_launch_tip_8">İpucu: Kontroller çalışmıyorsa Steam Input’u açın ve uygulamanın gizli bir alana yüklenmediğini kontrol edin.</string>
     <string name="game_launch_tip_9">İpucu: Oyuna dosya eklemek için onları cihazınızın İndirilenler klasörüne koyun, \"%s\" düğmesine basın; D: sürücüsünde olurlar.</string>
     <string name="game_launch_tip_10">İpucu: Oyun çalışmıyorsa GPU’nuz veya GPU aileniz için gamenative.app/compatibility adresinden bir yapılandırma içe aktarın.</string>
@@ -2991,8 +2992,8 @@
     <string name="game_launch_tip_14">İpucu: Klavyeyi cihazınızın geri tuşuyla açabilirsiniz.</string>
     <string name="game_launch_tip_15">İpucu: Sağ tıklamak için konteynerin içinde iki parmakla dokunabilirsiniz.</string>
     <string name="game_launch_tip_16">İpucu: Ekran kontrolcüsü kullanıyorsanız yanlışlıkla dokunmaları önlemek için fareyi kapatabilirsiniz.</string>
-    <string name="game_launch_tip_17">İpucu: Düzeltebilmemiz için sorunları Discord’da bildirin.</string>
-    <string name="game_launch_tip_18">İpucu: 8 Elite cihazdaysanız Turnip Gen8 V25/V30 veya MrPurple T26 sürücüsünü kullanın.</string>
+    <string name="game_launch_tip_17">Tip: Report problems to yompix in Telegram.</string>
+    <string name="game_launch_tip_18">Tip: If a game is slow, lower the resolution in the game settings.</string>
     <string name="game_launch_tip_19">İpucu: Performansı artırmak için çözünürlüğü düşürün ve oyun içi hızlı menüden FSR kullanın.</string>
     <string name="game_launch_tip_20">İpucu: Bir oyun yüklendikten sonra tüm uygulama çöküyorsa cihazınızın RAM’i bitiyordur.</string>
     <string name="game_launch_tip_21">İpucu: FPS ve gecikmeyi iyileştirmek için SurfaceFlinger oluşturucusunu deneyin.</string>
@@ -3358,7 +3359,7 @@
     <string name="support_reply_ready">YZ Yardım yanıtınız hazır</string>
     <string name="support_reply_open">Aç</string>
     <string name="support_wait_channel_name">YZ Yardım yanıt durumu</string>
-    <string name="support_wait_channel_description">GameNative raporunuzun yanıtını beklerken gösterilir.</string>
+    <string name="support_wait_channel_description">Shows while Ignyx Play waits for a reply.</string>
     <string name="support_replies_channel_name">YZ Yardım yanıtları</string>
     <string name="support_replies_channel_description">Raporunuzun yanıtı hazır olunca haber verir.</string>
     <string name="support_wait_title">YZ Yardım yanıtı bekleniyor</string>
@@ -3438,7 +3439,7 @@
     <string name="neuralscale_backend_gpu_full">FSR 4.1 Full (GPU)</string>
     <string name="neuralscale_backend_npu">FSR 4.1 Lite (NPU)</string>
     <string name="neuralscale_backend_npu_full">FSR 4.1 Full (NPU)</string>
-    <string name="neuralscale_npu_unavailable">Bu cihaz bir Hexagon hesaplama düğümüne ulaşamıyor, bu yüzden NPU seçenekleri gizleniyor.</string>
+    <string name="neuralscale_npu_unavailable">This phone has no supported NPU, so the NPU options are hidden.</string>
     <string name="neuralscale_full_gpu_withdrawn">FSR 4.1 Full bu cihazda geri çekildi, bu yüzden yerine FSR 4.1 Lite kullanılıyor.</string>
     <string name="neuralscale_no_game_api">DLSS, XeSS veya FSR çağrısı bulunamadı, bu yüzden yerleşik ölçekleyici bu oyunda kullanılamıyor.</string>
     <string name="neuralscale_sharpness">Keskinlik</string>

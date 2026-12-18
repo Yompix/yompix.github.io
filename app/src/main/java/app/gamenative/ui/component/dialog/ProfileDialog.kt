@@ -170,13 +170,13 @@ fun ProfileDialog(
                                     Text(text = stringResource(R.string.settings_text))
                                 }
 
-                                RingFilledTonalButton(modifier = Modifier.fillMaxWidth(), onClick = { uriHandler.openUri("https://discord.gg/2hKv4VfZfE") }, colors = PluviaTheme.tonalButtonColors()) {
+                                RingFilledTonalButton(modifier = Modifier.fillMaxWidth(), onClick = { uriHandler.openUri("https://t.me/yompixgames") }, colors = PluviaTheme.tonalButtonColors()) {
                                     Icon(imageVector = Icons.AutoMirrored.Filled.Help, contentDescription = null)
                                     Spacer(modifier = Modifier.size(ButtonDefaults.IconSize))
                                     Text(text = stringResource(R.string.help_and_support))
                                 }
 
-                                RingFilledTonalButton(modifier = Modifier.fillMaxWidth(), onClick = { showSupporters = true }, colors = PluviaTheme.tonalButtonColors()) {
+                                if (app.gamenative.BuildConfig.SHARE_DATA) RingFilledTonalButton(modifier = Modifier.fillMaxWidth(), onClick = { showSupporters = true }, colors = PluviaTheme.tonalButtonColors()) {
                                     Icon(imageVector = Icons.AutoMirrored.Filled.StarHalf, contentDescription = null)
                                     Spacer(modifier = Modifier.size(ButtonDefaults.IconSize))
                                     Text(text = stringResource(R.string.hall_of_fame))

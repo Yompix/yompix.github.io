@@ -88,7 +88,7 @@ fun SettingsGroupInfo() {
         )
 
         var usageAnalytics by rememberSaveable { mutableStateOf(PrefManager.usageAnalyticsEnabled) }
-        SettingsSwitch(
+        if (app.gamenative.BuildConfig.SHARE_DATA) SettingsSwitch(
             colors = settingsTileColorsAlt(),
             state = usageAnalytics,
             title = { Text(stringResource(R.string.settings_info_usage_analytics_title)) },

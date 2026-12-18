@@ -132,7 +132,7 @@ private fun DriverRows(state: ContainerConfigState, isBionic: Boolean) {
             colors = settingsTileColors(),
             title = { Text(text = stringResource(R.string.graphics_driver)) },
             value = state.bionicDriverIndex.value,
-            items = state.bionicGraphicsDrivers,
+            items = state.bionicGraphicsDrivers.map { if (it.equals("Wrapper-gamenative", true)) "Wrapper-Ignyx" else it },
             onItemSelected = { idx ->
                 state.bionicDriverIndex.value = idx
                 state.config.value = config.copy(graphicsDriver = StringUtils.parseIdentifier(state.bionicGraphicsDrivers[idx]))
@@ -637,7 +637,7 @@ private fun AdvancedRows(state: ContainerConfigState, isBionic: Boolean, vortek:
         }
     }
     if (isBionic) {
-        SettingsSwitch(
+        if (app.gamenative.BuildConfig.SHARE_DATA) SettingsSwitch(
             colors = settingsTileColorsAlt(),
             title = { Text(text = stringResource(R.string.use_adrenotools_turnip)) },
             state = state.adrenotoolsTurnipChecked.value,
