@@ -3608,7 +3608,11 @@ fun XServerScreen(
         // Get profile from container settings, not from InputControlsView
         // (InputControlsView.profile is null when on-screen controls are hidden)
         val manager = PluviaApp.inputControlsManager ?: InputControlsManager(context)
-        val profile = try {
+        // Ignyx Play: in an old game the pad plays as keyboard and mouse on its own shared profile,
+        // so stick settings (sensitivity, dead zones) change that profile, not the touch layout.
+        val ignyxPadProfile = ui.physicalControllerHandler?.currentProfile
+            ?.takeIf { ui.physicalControllerDialogMode == PHYSICAL_CONTROLLER_DIALOG_SETTINGS && ignyxPadIsKeyboard(ui) }
+        val profile = if (ignyxPadProfile != null) ignyxPadProfile else try {
             ControlProfileService.ensureWorkingProfile(context, container, manager)
         } catch (e: Exception) {
             Timber.e(e, "Failed to create working controls profile for ${container.name}")
@@ -3671,6 +3675,12 @@ fun XServerScreen(
                             if (!profile.save()) {
                                 Timber.e("Failed to save physical controller stick settings for ${profile.name}")
                                 return@saveSettings false
+                            }
+                            com.winlator.inputcontrols.InputControlsManager.markIgnyxUserTuned(profile.name)
+                            if (ignyxPadProfile != null) {
+                                ui.physicalControllerHandler?.setProfile(profile)
+                                ui.physicalControllerDialogMode = PHYSICAL_CONTROLLER_DIALOG_NONE
+                                return@saveSettings true
                             }
                             PluviaApp.inputControlsView?.setProfilePreservingOverlayVisibility(profile)
                             PluviaApp.radialMenuCoordinator?.setProfile(profile)

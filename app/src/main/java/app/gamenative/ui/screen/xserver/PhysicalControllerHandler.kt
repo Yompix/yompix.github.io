@@ -365,18 +365,28 @@ class PhysicalControllerHandler(
     /** Ignyx Play: when the look stick reached its edge (0 = not at the edge). */
     @Volatile private var lookEdgeSince = 0L
 
+    /** Ignyx Play: time of the last look tick, so speed stays the same whatever the tick rate. */
+    private var lastLookTickNanos = 0L
+
     /**
      * Create a timer for continuous mouse movement injection.
-     * Runs at 60 FPS, injecting mouse deltas based on mouseMoveOffset.
+     * Ignyx Play: runs at about 120 Hz (was 60) for a quicker, smoother response; each step is scaled by the
+     * real time since the last one, so the turn speed is the same as at 60 Hz.
      */
     private fun createMouseMoveTimer() {
         if (profile != null && mouseMoveTimer == null) {
             // Read once per timer: the preference read blocks, too slow for a 60 Hz loop.
             val invertY = try { app.gamenative.PrefManager.ignyxPadInvertY } catch (e: Exception) { false }
             mouseMoveTimer = Timer()
+            lastLookTickNanos = 0L
             mouseMoveTimer?.schedule(object : TimerTask() {
                 override fun run() {
                     synchronized(mouseMoveLock) {
+                        val nowNanos = System.nanoTime()
+                        // 1.0 = one 60 Hz frame. First tick: half a frame. Capped so a stall can't jump the view.
+                        val frames = if (lastLookTickNanos == 0L) 0.5f
+                            else ((nowNanos - lastLookTickNanos) / 16_666_667f).coerceIn(0f, 2f)
+                        lastLookTickNanos = nowNanos
                         // Tuning already applies the user's chosen deadzone. Preserve sub-pixel input
                         // across ticks instead of silently discarding low-sensitivity movement.
                         if (mouseMoveOffset.x == 0f) mouseMoveRemainder.x = 0f
@@ -404,19 +414,19 @@ class PhysicalControllerHandler(
                                 offsetY *= scale
                             }
                             // Console-style turn boost: with the stick held at the edge, turning speeds
-                            // up after a short moment (up to +70%), like shooters on PS4/Xbox.
+                            // up after a short moment (up to +80%), like shooters on PS4/Xbox.
                             val now = android.os.SystemClock.uptimeMillis()
                             if (magnitude >= 0.92f) {
                                 if (lookEdgeSince == 0L) lookEdgeSince = now
-                                val held = now - lookEdgeSince - 180L
-                                if (held > 0) accel = 1f + 0.7f * minOf(1f, held / 450f)
+                                val held = now - lookEdgeSince - 150L
+                                if (held > 0) accel = 1f + 0.8f * minOf(1f, held / 350f)
                             } else {
                                 lookEdgeSince = 0L
                             }
                         }
-                        val scaledX = offsetX * 10 * cursorSpeed * lookSpeed * accel + mouseMoveRemainder.x
+                        val scaledX = offsetX * 10 * cursorSpeed * lookSpeed * accel * frames + mouseMoveRemainder.x
                         // The boost turns left/right only, like console shooters; up/down stays steady.
-                        val scaledY = offsetY * 10 * cursorSpeed * lookSpeed + mouseMoveRemainder.y
+                        val scaledY = offsetY * 10 * cursorSpeed * lookSpeed * frames + mouseMoveRemainder.y
                         val deltaX = scaledX.toInt()
                         val deltaY = scaledY.toInt()
                         mouseMoveRemainder.set(scaledX - deltaX, scaledY - deltaY)
@@ -425,7 +435,7 @@ class PhysicalControllerHandler(
                         }
                     }
                 }
-            }, 0, 1000 / 60)
+            }, 0, 8)
         }
     }
 

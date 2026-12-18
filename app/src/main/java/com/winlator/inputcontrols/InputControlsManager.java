@@ -123,7 +123,10 @@ public class InputControlsManager {
                 }
 
                 if (targetFile != null) {
+                    // Ignyx Play: keep the stick settings the player changed in a built-in layout.
+                    JSONObject userTuning = ignyxUserTuning(originProfile.getName(), targetFile);
                     FileUtils.copy(context, assetPath, targetFile);
+                    if (userTuning != null) ignyxRestoreTuning(targetFile, userTuning);
                 } else if (originProfile != null) {
                     // New asset profile — add if not already present
                     File defaultFile = new File(profilesDir, assetFile);
@@ -493,5 +496,44 @@ public class InputControlsManager {
             return null;
         }
         return profile;
+    }
+
+    /** Ignyx Play: stick settings a player may change in a built-in layout; kept when the app updates it. */
+    private static final String[] IGNYX_TUNING_KEYS = {
+            "leftStickDeadzone", "rightStickDeadzone", "leftStickSensitivity", "rightStickSensitivity",
+            "leftStickDeadzoneMode", "rightStickDeadzoneMode", "ignyxLookSpeed", "ignyxLookCurve"
+    };
+
+    /** Ignyx Play: remember that the player changed the stick settings of this built-in layout. */
+    public static void markIgnyxUserTuned(String profileName) {
+        if (profileName == null || !profileName.endsWith("(Ignyx Play)")) return;
+        try { PrefManager.putBoolean("ignyx_user_tuned:" + profileName, true); } catch (Exception ignored) {}
+    }
+
+    private static JSONObject ignyxUserTuning(String profileName, File installed) {
+        try {
+            if (profileName == null || !PrefManager.getBoolean("ignyx_user_tuned:" + profileName, false)) return null;
+            JSONObject current = new JSONObject(FileUtils.readString(installed));
+            JSONObject kept = new JSONObject();
+            for (String key : IGNYX_TUNING_KEYS) {
+                if (current.has(key)) kept.put(key, current.get(key));
+            }
+            return kept.length() > 0 ? kept : null;
+        } catch (Exception e) {
+            Log.w("InputControlsManager", "Could not read stick settings to keep", e);
+            return null;
+        }
+    }
+
+    private static void ignyxRestoreTuning(File target, JSONObject kept) {
+        try {
+            JSONObject fresh = new JSONObject(FileUtils.readString(target));
+            for (String key : IGNYX_TUNING_KEYS) {
+                if (kept.has(key)) fresh.put(key, kept.get(key));
+            }
+            FileUtils.writeString(target, fresh.toString());
+        } catch (Exception e) {
+            Log.w("InputControlsManager", "Could not keep stick settings", e);
+        }
     }
 }
