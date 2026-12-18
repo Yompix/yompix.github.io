@@ -3783,4 +3783,15 @@ https://t.me/yompixgames</string>
     <string name="ignyx_render_scale_title">Масштаб картинки (FSR)</string>
     <string name="ignyx_render_scale_off">100%: повний розмір. Натисни, щоб ігри йшли швидше</string>
     <string name="ignyx_render_scale_on">%1$d%%: гра малює менше, а FSR чітко розтягує на весь екран. Більше FPS. Працює з наступного запуску</string>
+    <string name="ignyx_mod_found_place">Ignyx Play сам знайшов, куди класти файли</string>
+    <string name="ignyx_mod_summary">%1$s. Замінить файлів гри: %2$d, нових файлів: %3$d.</string>
+    <string name="ignyx_mod_unplaced">Для файлів (%1$d) місце не знайдено, їх не чіпаю.</string>
+    <string name="ignyx_mod_undo_note">Старі файли гри спершу зберігаються, повернути все можна будь-коли.</string>
+    <string name="ignyx_mod_no_match">Не знайшов, куди в цій грі класти ці файли, тому нічого не змінював. Перевір, що архів зроблено для цієї гри.</string>
+    <string name="ignyx_mod_installer_only">Усередині лише інсталятор (.exe). Ignyx Play не запускає інсталятори. Розпакуй його на комп\'ютері й вибери теку або архів з файлами.</string>
+    <string name="ignyx_mod_kind_text">переклад тексту</string>
+    <string name="ignyx_mod_kind_voice">озвучення і звук</string>
+    <string name="ignyx_mod_kind_video">відеоролики</string>
+    <string name="ignyx_mod_kind_textures">текстури</string>
+    <string name="ignyx_mod_kind_other">файли гри</string>
 </resources>

@@ -79,6 +79,8 @@ import app.gamenative.mods.FomodEnvironmentSnapshot
 import app.gamenative.mods.ModArchiveEntry
 import app.gamenative.mods.ModInstallPlan
 import app.gamenative.mods.ModOwnershipManifest
+import app.gamenative.mods.ModContentKind
+import app.gamenative.mods.ModPlainSummary
 import app.gamenative.mods.ModOwnershipPlanDiffer
 import app.gamenative.mods.ModReconfigurationDiff
 import app.gamenative.mods.ModPlacementPreset
@@ -145,6 +147,7 @@ internal fun PlacementSection(
     presetOptions: List<PlacementPresetOption>,
     automaticPlacement: AutomaticPlacementResult,
     automaticPlanLoading: Boolean,
+    plainSummary: ModPlainSummary? = null,
     selectedAutomaticOptions: Map<String, String>,
     onAutomaticOptionSelected: (String, String) -> Unit,
     riskyAutomaticPlanApproved: Boolean,
@@ -294,6 +297,10 @@ internal fun PlacementSection(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+
+                if (placementChoice == PlacementChoice.AUTOMATIC && !automaticPlanLoading && plainSummary != null) {
+                    IgnyxModSummaryCard(plainSummary)
                 }
 
                 if (placementChoice == PlacementChoice.AUTOMATIC && automaticPlanLoading) {
@@ -2159,6 +2166,67 @@ private fun DropdownField(
                     },
                     colors = PluviaTheme.menuItemColors(),
                 )
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun IgnyxModSummaryCard(summary: ModPlainSummary) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            when {
+                summary.installerOnly -> Text(
+                    stringResource(R.string.ignyx_mod_installer_only),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                !summary.hasPlacement -> Text(
+                    stringResource(R.string.ignyx_mod_no_match),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                else -> {
+                    val kindNames = summary.kinds.map { kind ->
+                        stringResource(
+                            when (kind) {
+                                ModContentKind.TEXT -> R.string.ignyx_mod_kind_text
+                                ModContentKind.VOICE -> R.string.ignyx_mod_kind_voice
+                                ModContentKind.VIDEO -> R.string.ignyx_mod_kind_video
+                                ModContentKind.TEXTURES -> R.string.ignyx_mod_kind_textures
+                                ModContentKind.OTHER -> R.string.ignyx_mod_kind_other
+                            },
+                        )
+                    }
+                    val what = kindNames.joinToString(", ").replaceFirstChar { it.titlecase() }
+                    Text(
+                        stringResource(R.string.ignyx_mod_found_place),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        stringResource(R.string.ignyx_mod_summary, what, summary.replacedFiles, summary.addedFiles),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (summary.unplacedFiles > 0) {
+                        Text(
+                            stringResource(R.string.ignyx_mod_unplaced, summary.unplacedFiles),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.ignyx_mod_undo_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }

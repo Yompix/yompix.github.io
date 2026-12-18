@@ -88,6 +88,9 @@ import app.gamenative.mods.AuthorizedNexusWebsiteDownload
 import app.gamenative.mods.AutomaticPlacementPlanner
 import app.gamenative.mods.AutomaticPlacementCandidate
 import app.gamenative.mods.AutomaticPlacementContext
+import app.gamenative.mods.GameFileSnapshot
+import app.gamenative.mods.ModArchiveIndex
+import app.gamenative.mods.ModPlainSummary
 import app.gamenative.mods.AutomaticPlacementResult
 import app.gamenative.mods.BrowserFirstNexusWebsiteDownload
 import app.gamenative.mods.FomodInstaller
@@ -922,6 +925,7 @@ fun NexusModsDialog(
     var configurationDraftLoaded by remember { mutableStateOf(false) }
     var automaticPlacementResult by remember { mutableStateOf<AutomaticPlacementResult?>(null) }
     var automaticPlacementLoading by remember { mutableStateOf(false) }
+    var automaticPlainSummary by remember { mutableStateOf<ModPlainSummary?>(null) }
     var selectedOwnership by remember { mutableStateOf<app.gamenative.mods.ModOwnershipManifest?>(null) }
     var selectedPreviousOwnership by remember { mutableStateOf<app.gamenative.mods.ModOwnershipManifest?>(null) }
     var placementOwnershipManifests by remember(libraryItem.appId) { mutableStateOf<List<ModOwnershipManifest>>(emptyList()) }
@@ -949,6 +953,7 @@ fun NexusModsDialog(
         val install = selectedInstall
         if (install == null || archiveEntries.isEmpty()) {
             automaticPlacementResult = null
+            automaticPlainSummary = null
             automaticPlacementLoading = false
             return@LaunchedEffect
         }
@@ -969,6 +974,12 @@ fun NexusModsDialog(
                     candidate.copy(plan = candidate.plan.withRiskyRootApproval(riskyAutomaticPlanApproved))
                 },
             )
+        }
+        automaticPlainSummary = withContext(Dispatchers.Default) {
+            runCatching {
+                val plan = placement.recommended?.plan ?: ModInstallPlan(files = emptyList())
+                ModPlainSummary.from(plan, ModArchiveIndex.build(archiveEntries), automaticPlacementContext.gameFiles)
+            }.getOrNull()
         }
         automaticPlacementResult = placement
         automaticPlacementLoading = false
@@ -1307,6 +1318,7 @@ fun NexusModsDialog(
             val existingGameDirectories = gameRootDir?.listFiles().orEmpty()
                 .filter { it.isDirectory }
                 .mapTo(linkedSetOf()) { it.name }
+            val gameFiles = runCatching { GameFileSnapshot.scan(gameRootDir) }.getOrElse { GameFileSnapshot() }
             BethesdaPluginManager.detectGame(libraryItem.name)?.let { game ->
                 val draft = RecipeDraft(
                     targetRoot = ModTargetRoot.GAME_DIR.name,
@@ -1318,6 +1330,7 @@ fun NexusModsDialog(
                     defaultTargetRelativePath = draft.targetRelativePath,
                     defaultTargetIsProven = true,
                     existingGameDirectories = existingGameDirectories,
+                    gameFiles = gameFiles,
                 )
             }
             val pathDetection = ModPathDetector.detect(gameRootDir, winePrefix, libraryItem.name)
@@ -1346,6 +1359,7 @@ fun NexusModsDialog(
                 defaultTargetRelativePath = draft.targetRelativePath,
                 defaultTargetIsProven = detectedDir != null && relative.isNotBlank(),
                 existingGameDirectories = existingGameDirectories,
+                gameFiles = gameFiles,
             )
         }
         detectedDefaultDraft = detected.first
@@ -3836,6 +3850,7 @@ fun NexusModsDialog(
                                     presetOptions = presetOptions,
                                     automaticPlacement = automaticPlacement,
                                     automaticPlanLoading = automaticPlacementLoading,
+                                    plainSummary = automaticPlainSummary,
                                     selectedAutomaticOptions = automaticOptionSelections,
                                     onAutomaticOptionSelected = { groupId, sourceDirectory ->
                                         placementApplyStatusMessage = null

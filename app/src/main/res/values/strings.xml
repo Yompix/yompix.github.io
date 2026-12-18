@@ -3853,4 +3853,15 @@ https://t.me/yompixgames</string>
     <string name="ignyx_render_scale_title">Picture scale (FSR)</string>
     <string name="ignyx_render_scale_off">100%: full size. Tap to make games faster</string>
     <string name="ignyx_render_scale_on">%1$d%%: the game draws smaller and FSR sharpens it to full screen. More FPS. Works from the next launch</string>
+    <string name="ignyx_mod_found_place">Ignyx Play found where these files go</string>
+    <string name="ignyx_mod_summary">%1$s. Replaces game files: %2$d, new files: %3$d.</string>
+    <string name="ignyx_mod_unplaced">No place found for %1$d files, they stay untouched.</string>
+    <string name="ignyx_mod_undo_note">Replaced game files are saved first, so you can undo at any time.</string>
+    <string name="ignyx_mod_no_match">Could not find where these files go in this game, so nothing was changed. Check that the archive is made for this game.</string>
+    <string name="ignyx_mod_installer_only">This archive only has an installer (.exe). Ignyx Play does not run installers. Unpack it on a computer and pick the folder or archive with the files.</string>
+    <string name="ignyx_mod_kind_text">text translation</string>
+    <string name="ignyx_mod_kind_voice">voice-over and sound</string>
+    <string name="ignyx_mod_kind_video">videos</string>
+    <string name="ignyx_mod_kind_textures">textures</string>
+    <string name="ignyx_mod_kind_other">game files</string>
 </resources>

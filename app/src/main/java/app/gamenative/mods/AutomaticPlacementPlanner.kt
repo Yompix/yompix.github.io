@@ -25,6 +25,7 @@ data class AutomaticPlacementContext(
     val defaultTargetRelativePath: String = "",
     val defaultTargetIsProven: Boolean = false,
     val existingGameDirectories: Set<String> = emptySet(),
+    val gameFiles: GameFileSnapshot = GameFileSnapshot(),
 )
 
 object AutomaticPlacementPlanner {
@@ -70,6 +71,7 @@ object AutomaticPlacementPlanner {
             bethesdaCandidate(gameName, index)?.let(::add)
             frameworkCandidates(gameName, index).let(::addAll)
             existingGameLayoutCandidate(index, context)?.let(::add)
+            gameFileMatchCandidate(index, context)?.let(::add)
             provenPackageDirectoryCandidate(index, optionGroups, validSelections, context)?.let(::add)
         }
         val combined = generated.takeIf { candidates -> candidates.size > 1 }
@@ -328,6 +330,57 @@ object AutomaticPlacementPlanner {
             evidence = listOf("Matched existing game folders: ${matchingRoots.joinToString { it.displayPath }}"),
         )
     }
+
+    private fun gameFileMatchCandidate(
+        index: ModArchiveIndex,
+        context: AutomaticPlacementContext,
+    ): AutomaticPlacementCandidate? {
+        val match = GameFileMatchPlanner.plan(index, context.gameFiles) ?: return null
+        val evidence = buildList {
+            add("Matched ${match.placedFiles} file(s) against the game's own files (${match.replacedFiles} replace existing)")
+            if (match.strippedWrappers.isNotEmpty()) add("Skipped wrapper folder(s): ${match.strippedWrappers.take(3).joinToString()}")
+        }
+        val raw = candidateFromDrafts(
+            id = "rules:game-file-match-v1",
+            label = "Match the game's own files",
+            description = "Places each file where the same file or folder already exists in the game.",
+            drafts = match.drafts,
+            index = index,
+            origin = PlacementOrigin.GAME_RULE,
+            evidence = evidence,
+        )
+        // Leftovers are skipped, never dumped into the game: installers are never run or copied,
+        // and when almost everything matched the rest is most likely extras (fonts for other
+        // languages, screenshots, notes). With a weak match they stay unresolved for review.
+        val installable = raw.plan.files.count { it.status != PlannedFileStatus.INTENTIONALLY_IGNORED }
+        val placed = raw.plan.files.count { it.status == PlannedFileStatus.PLACED }
+        val strongMatch = installable > 0 && placed * 10 >= installable * 8
+        val files = raw.plan.files.map { file ->
+            val extension = file.sourceRelativePath.substringAfterLast('.', "").lowercase(Locale.ROOT)
+            val installer = extension in installerExtensions
+            if (file.status == PlannedFileStatus.UNSUPPORTED && (installer || strongMatch)) {
+                file.copy(
+                    status = PlannedFileStatus.INTENTIONALLY_IGNORED,
+                    targetRoot = null,
+                    targetRelativePath = null,
+                    normalizedTargetKey = null,
+                    risk = PlacementRisk.SAFE,
+                    reason = if (installer) "Installers are never run or copied" else "Not part of the game's layout",
+                )
+            } else {
+                file
+            }
+        }
+        val stillUnsupported = files.any { it.status == PlannedFileStatus.UNSUPPORTED }
+        val blockers = raw.plan.blockingIssues.filterNot { issue ->
+            !stillUnsupported && issue == "Some installable files have no proven destination"
+        }
+        val plan = PlacementRiskPolicy.enforce(raw.plan.copy(files = files, blockingIssues = blockers))
+        val score = (plan.coverage * 1_000).toInt() + raw.evidence.size * 25 - plan.blockingIssues.size * 250
+        return raw.copy(plan = plan, score = score)
+    }
+
+    private val installerExtensions = setOf("exe", "msi", "bat", "cmd", "ps1", "vbs", "scr", "com")
 
     private fun provenPackageDirectoryCandidate(
         index: ModArchiveIndex,
