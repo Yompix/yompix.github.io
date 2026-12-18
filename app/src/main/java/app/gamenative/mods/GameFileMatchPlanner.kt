@@ -105,6 +105,8 @@ internal object GameFileMatchPlanner {
         val placedFiles: Int,
         val replacedFiles: Int,
         val strippedWrappers: List<String>,
+        /** Archive display path -> where that file goes in the game (real case, '/' separators). */
+        val targets: Map<String, String> = emptyMap(),
     )
 
     private const val MAX_ROUNDS = 8
@@ -219,7 +221,13 @@ internal object GameFileMatchPlanner {
         if (looseMatches.isNotEmpty()) drafts += fileDrafts(looseMatches, targets)
         if (targets.isEmpty()) return null
         val replaced = targets.values.count { it.lowercase(Locale.ROOT) in gameFiles }
-        return Result(drafts, targets.size, replaced, stripped.distinct())
+        return Result(
+            drafts,
+            targets.size,
+            replaced,
+            stripped.distinct(),
+            targets.entries.associate { (file, target) -> file.displayPath to target },
+        )
     }
 
     /** Groups files by destination folder; a file source keeps its own name inside that folder. */

@@ -212,6 +212,7 @@ abstract class BaseAppScreen {
         private val importFilesRequests = mutableStateMapOf<String, Boolean>()
         private val exportFilesRequests = mutableStateMapOf<String, Boolean>()
         private val manageModsRequests = mutableStateMapOf<String, Boolean>()
+        private val translationRequests = mutableStateMapOf<String, Boolean>()
         private val communityConfigRequests = mutableStateMapOf<String, CommunityHardwareScope>()
         private val knownConfigInstallStates = mutableStateMapOf<Int, KnownConfigInstallState>()
 
@@ -317,6 +318,14 @@ abstract class BaseAppScreen {
 
         fun requestManageMods(appId: String) {
             manageModsRequests[appId] = true
+        }
+
+        fun requestTranslation(appId: String) {
+            translationRequests[appId] = true
+        }
+
+        fun clearTranslationRequest(appId: String) {
+            translationRequests.remove(appId)
         }
 
         fun clearManageModsRequest(appId: String) {
@@ -931,6 +940,18 @@ abstract class BaseAppScreen {
         },
     )
 
+    /** Ignyx Play: the player's own translation or voice-over, kept apart from mods. */
+    @Composable
+    protected open fun getTranslationOption(
+        context: Context,
+        libraryItem: LibraryItem,
+    ): AppMenuOption = AppMenuOption(
+        optionType = AppOptionMenuType.Translation,
+        onClick = {
+            requestTranslation(libraryItem.appId)
+        },
+    )
+
     @Composable
     protected open fun getManageModsOption(
         context: Context,
@@ -947,6 +968,11 @@ abstract class BaseAppScreen {
         libraryItem: LibraryItem,
         gameRootDir: File?,
     ) {
+        // Ignyx Play: kept copies from «Перевод и озвучка» are of no use once the game is gone.
+        // Only once the game folder is really gone, so a folder that stays keeps its undo.
+        withContext(Dispatchers.IO) {
+            if (gameRootDir == null || !gameRootDir.exists()) app.gamenative.mods.IgnyxTranslation.forget(context, libraryItem.appId)
+        }
         runCatching {
             NexusModManager.deleteInstallsForApp(
                 context = context,
@@ -1455,6 +1481,7 @@ abstract class BaseAppScreen {
         menuOptions.addAll(getSourceSpecificMenuOptions(context, libraryItem, onEditContainer, onBack, onClickPlay, isInstalled))
 
         if (isInstalled) {
+            menuOptions.add(getTranslationOption(context, libraryItem))
             menuOptions.add(getManageModsOption(context, libraryItem))
         }
 
@@ -2010,6 +2037,8 @@ abstract class BaseAppScreen {
                 }
         }
 
+        val translationRequested = translationRequests[appId] == true
+
         var communityConfigsRequested by remember(appId) {
             mutableStateOf(shouldBrowseCommunityConfigs(appId))
         }
@@ -2155,7 +2184,7 @@ abstract class BaseAppScreen {
             onBack = onBack,
             achievements = achievementsState,
             optionsMenu = optionsMenu,
-            dialogOpen = showConfigDialog || communityConfigsRequested || manageModsRequested || importFilesRequested || exportFilesRequested || failedStorePageUrl != null,
+            dialogOpen = showConfigDialog || communityConfigsRequested || manageModsRequested || translationRequested || importFilesRequested || exportFilesRequested || failedStorePageUrl != null,
             communityCompatibility = app.gamenative.ui.screen.library.CommunityCompatibilityUiState(
                 summary = communityCompatibilityWithRatings,
                 loading = communityCompatibilityLoading,
@@ -2364,6 +2393,15 @@ abstract class BaseAppScreen {
                 onDismissRequest = {
                     clearExportFilesRequest(appId)
                 },
+            )
+        }
+
+        if (translationRequested) {
+            app.gamenative.ui.component.dialog.IgnyxTranslationDialog(
+                appId = libraryItem.appId,
+                gameName = libraryItem.name,
+                gameRootDir = getInstallPath(context, libraryItem)?.let { File(it) },
+                onDismissRequest = { clearTranslationRequest(appId) },
             )
         }
 

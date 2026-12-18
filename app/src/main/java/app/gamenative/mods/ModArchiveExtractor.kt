@@ -145,10 +145,31 @@ object ModArchiveExtractor {
         archiveFile: File,
         destination: File,
         onProgress: (ModArchiveExtractionProgress) -> Unit,
+    ): List<ModArchiveEntry> =
+        try {
+            extractZipWith(archiveFile, destination, Charsets.UTF_8, onProgress)
+        } catch (e: Exception) {
+            // Ignyx Play: ZIPs made by Windows tools often keep Cyrillic names in the old DOS code
+            // page without the UTF-8 flag, which the UTF-8 reader refuses. Read those names as CP866.
+            val badName = e is IllegalArgumentException ||
+                (e is java.util.zip.ZipException && (e.message.orEmpty().contains("entry name", ignoreCase = true) ||
+                    e.message.orEmpty().contains("MALFORMED", ignoreCase = true)))
+            if (!badName) throw e
+            val dosNames = runCatching { java.nio.charset.Charset.forName("IBM866") }.getOrNull() ?: throw e
+            Timber.i("Zip names are not UTF-8, retrying as CP866")
+            destination.listFiles()?.forEach { it.deleteRecursively() }
+            extractZipWith(archiveFile, destination, dosNames, onProgress)
+        }
+
+    private fun extractZipWith(
+        archiveFile: File,
+        destination: File,
+        charset: java.nio.charset.Charset,
+        onProgress: (ModArchiveExtractionProgress) -> Unit,
     ): List<ModArchiveEntry> {
         val entries = mutableListOf<ModArchiveEntry>()
         var expandedBytes = 0L
-        ZipFile(archiveFile).use { zip ->
+        ZipFile(archiveFile, charset).use { zip ->
             val totalEntries = zip.size()
             if (totalEntries > MAX_ENTRIES) throw IOException("Archive has too many entries")
             var totalBytes = 0L

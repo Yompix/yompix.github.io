@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Face4
 import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.FileDownload
@@ -408,6 +409,7 @@ private fun getIconForOption(type: AppOptionMenuType): ImageVector {
         AppOptionMenuType.ImportFiles -> Icons.Default.UploadFile
         AppOptionMenuType.ExportFiles -> Icons.Default.FileDownload
         AppOptionMenuType.ManageMods -> Icons.Default.Extension
+        AppOptionMenuType.Translation -> Icons.Default.Translate
         AppOptionMenuType.ChangeBranch -> Icons.AutoMirrored.Filled.CallSplit
         AppOptionMenuType.ChangePreferredCopy -> Icons.Filled.Face4
         AppOptionMenuType.AddToFavorites -> Icons.Filled.StarOutline
@@ -426,6 +428,7 @@ private fun groupOptions(options: List<AppMenuOption>): Map<OptionCategory, List
         when (option.optionType) {
             // Quick Actions
             AppOptionMenuType.Optimize,
+            AppOptionMenuType.Translation,
             AppOptionMenuType.EditContainer,
             AppOptionMenuType.RunContainer,
             AppOptionMenuType.AiDebugRun,
