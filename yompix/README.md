@@ -34,6 +34,9 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.7
+- root cause found for Steam's per-account executable pass failing (same as a known Black Ops case): shell commands, which run Steam's client for that pass, had none of the network setup a game launch gets. Shell commands now get the Android DNS server (ANDROID_RESOLV_DNS, WINE_NEW_NDIS), the IPv4-mapped DNS preload and the TLS bundle (SSL_CERT_FILE, SSL_CERT_DIR, OPENSSL_CONF, WINE_ADDITIONAL_CERTS_DIR).
+
 ## 0.9.6
 - if the Android Steam client try leaves a per-account game black (under 300 frames), the next launch makes one last try: the headless Windows client again on the player's Wine, with Wine's in-process sync (esync/fsync/ntsync) off for the preparing pass only (extra ignyxCegNoSync); the Wine server is restarted first so it uses the same setting;
 - the log shows the last lines of the Android Steam client host (account, id and sign-in lines left out).

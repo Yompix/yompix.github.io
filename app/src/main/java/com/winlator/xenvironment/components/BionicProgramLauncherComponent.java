@@ -1213,9 +1213,22 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
 
         if (new File(sysvPath).exists()) ld_preload += sysvPath;
 
+        // Ignyx Play: shell commands also run Steam's client (the per-account executable pass). It
+        // needs the same network setup a game launch gets (DNS for Android, the IPv4-mapped DNS shim,
+        // and the TLS certificate bundle), or it cannot reach Steam and gives up during setup.
+        String dnsV4MappedPath = context.getApplicationInfo().nativeLibraryDir + "/libgamenative_dns_v4mapped.so";
+        if (new File(dnsV4MappedPath).exists()) {
+            ld_preload += (ld_preload.isEmpty() ? "" : ":") + dnsV4MappedPath;
+        }
         if (replacePath != null) ld_preload += ":" + replacePath;
 
         envVars.put("LD_PRELOAD", ld_preload);
+        envVars.put("OPENSSL_CONF", rootDir.getPath() + "/usr/etc/tls/openssl.cnf");
+        envVars.put("SSL_CERT_FILE", rootDir.getPath() + "/usr/etc/tls/cert.pem");
+        envVars.put("SSL_CERT_DIR", rootDir.getPath() + "/usr/etc/tls/certs");
+        envVars.put("WINE_ADDITIONAL_CERTS_DIR", rootDir.getPath() + "/usr/etc/tls/cert.pem");
+        envVars.put("ANDROID_RESOLV_DNS", primaryDns(context));
+        envVars.put("WINE_NEW_NDIS", "1");
 
         if (this.envVars != null) envVars.putAll(this.envVars);
         try {
