@@ -328,6 +328,18 @@ object LogSender {
                 val text = cleanCegText(f.readText()).replace('\n', ' ').take(300)
                 sb.append(name).append(": ").append(text.ifBlank { "(empty)" }).append('\n')
             }
+            // When the helper gave up, the texts inside its own program around that word (and the
+            // STEAMHOST_ settings it reads) say what it checked. Only the program's built-in texts.
+            val result = runCatching { File(steamDir, "steamhost_ceg_result").readText().trim() }.getOrDefault("") +
+                " " + runCatching { File(steamDir, "steamhost_status").readText().trim() }.getOrDefault("")
+            val word = Regex("failed\\s+([A-Za-z_]+)").find(result)?.groupValues?.get(1)
+            if (word != null) {
+                val hits = helperTexts(steamDir, word)
+                if (hits.isNotEmpty()) {
+                    sb.append("steam_helper_texts (").append(word).append("):\n")
+                    hits.forEach { sb.append("  ").append(it).append('\n') }
+                }
+            }
         }
         // What Steam's Android client host wrote (Android Steam client mode only): the last lines,
         // without lines that carry account, id or sign-in details.
@@ -388,6 +400,39 @@ object LogSender {
         }
         out.toString().ifEmpty { "(no Steam log lines)" }
     }.getOrElse { "(not read)" }
+
+    /**
+     * Printable texts (plain and UTF-16) built into the Steam helper programs in [steamDir] that
+     * contain [word], "STEAMHOST_" or "environment". At most 60, each up to 160 characters.
+     */
+    private fun helperTexts(steamDir: File, word: String): List<String> = runCatching {
+        val files = steamDir.listFiles { f ->
+            f.isFile && f.name.lowercase(Locale.ROOT).let { it == "steam.exe" || (it.startsWith("steamhost") && it.endsWith(".exe")) } &&
+                f.length() in 1..48_000_000L && !java.nio.file.Files.isSymbolicLink(f.toPath())
+        }.orEmpty()
+        val keys = listOf(word.lowercase(Locale.ROOT), "steamhost_", "environment", "gamenative", "/data/", "getenv")
+        val out = LinkedHashSet<String>()
+        for (f in files) {
+            val bytes = f.readBytes()
+            fun take(t: String) {
+                if (t.length >= 6 && keys.any { t.lowercase(Locale.ROOT).contains(it) }) out.add(f.name + ": " + t.take(160))
+            }
+            val ascii = StringBuilder()
+            for (b in bytes) {
+                val c = b.toInt() and 0xff
+                if (c in 0x20..0x7e) ascii.append(c.toChar()) else { if (ascii.length >= 6) take(ascii.toString()); ascii.setLength(0) }
+                if (out.size >= 60) break
+            }
+            val wide = StringBuilder()
+            var i = 0
+            while (i + 1 < bytes.size && out.size < 60) {
+                val c = (bytes[i].toInt() and 0xff) or ((bytes[i + 1].toInt() and 0xff) shl 8)
+                if (c in 0x20..0x7e) wide.append(c.toChar()) else { if (wide.length >= 6) take(wide.toString()); wide.setLength(0) }
+                i += 2
+            }
+        }
+        out.toList().take(60)
+    }.getOrDefault(emptyList())
 
     private const val CONFIG_MAX_FILES = 15
     private const val CONFIG_MAX_BYTES = 4096L

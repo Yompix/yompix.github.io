@@ -4686,6 +4686,21 @@ private fun runSteamHostCegPass(
     try {
         Timber.i("Running steamhost CEG pass for $steamAppId")
         app.gamenative.yompix.IgnyxTimeline.mark("steam prepare pass started" + (if (noSync) " (wine sync off)" else ""))
+        // Which settings the helper gets: names of its STEAMHOST_ settings (never their values) and the
+        // folders it works in, so a «failed environment» can be traced to a missing one.
+        runCatching {
+            val env = (launcher as? BionicProgramLauncherComponent)?.buildShellEnvVars(null, null)
+            if (env != null) {
+                val names = env.toStringArray().map { it.substringBefore('=') }
+                app.gamenative.yompix.IgnyxTimeline.mark(
+                    "pass settings: " + names.filter { it.startsWith("STEAMHOST_") || it.startsWith("Steam") }.sorted().joinToString(",") +
+                        "; WINEPREFIX=" + env.get("WINEPREFIX").ifEmpty { "(unset)" } +
+                        "; HOME=" + env.get("HOME").ifEmpty { "(unset)" } +
+                        "; TMPDIR=" + env.get("TMPDIR").ifEmpty { "(unset)" } +
+                        "; LC_ALL=" + env.get("LC_ALL").ifEmpty { "(unset)" },
+                )
+            }
+        }
         val output = launcher.execShellCommand("wine cmd /c C:\\steamhost_ceg.bat")
         // Ignyx Play: logcat and the crash report are shared publicly, so only a cleaned copy is kept
         // (account names, sign-in lines and long token-like strings left out).

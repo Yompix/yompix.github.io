@@ -26,7 +26,7 @@ object IgnyxTimeline {
 
     /** Adds a step; the same text twice in a row is kept once. */
     fun mark(text: String?) {
-        val t = text?.trim()?.replace('\n', ' ')?.take(240) ?: return
+        val t = text?.trim()?.replace('\n', ' ')?.take(600) ?: return
         if (t.isEmpty()) return
         synchronized(this) {
             if (t == last) return
