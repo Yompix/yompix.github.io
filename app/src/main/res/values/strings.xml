@@ -3924,4 +3924,5 @@ https://t.me/yompixgames</string>
     <string name="ignyx_ceg_offline">The first start of this game needs the internet: Steam prepares its file for your account once. Turn off “Steam Offline Mode”, connect to the internet and start it again.</string>
     <string name="ignyx_black_gone_title">The game closed on its own</string>
     <string name="ignyx_black_gone_body">The game closed right after starting, and only a black window is left. Leave: the log is sent, and next time the game starts in safe mode.</string>
+    <string name="ignyx_ceg_real_steam">This game runs only through the Steam client, which prepares its file for your account once. It is now on for this game: the first start takes longer and needs the internet.</string>
 </resources>

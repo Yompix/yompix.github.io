@@ -34,6 +34,10 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.1
+- a Steam game whose depot ships a per-account executable (Steam prepares it for the player's own account; Mafia II classic is one) is switched once to the headless Steam client before launch, because in the Steam emulator mode the unprepared file opens its window and closes itself; the player is told, and can switch it back in the game's settings (Ignyx never switches it again for that game); not done on an offline start or an intent's temporary settings; nothing is bypassed: the file comes from Steam for the player's own account;
+- crash log shows which Steam mode the game ran in.
+
 ## 0.9.0
 - when Steam can't prepare a game's own executable for the player's account (games that ship a per-account executable, like Mafia II classic), the player is now told right away and on the black screen card, with what to do; before, the error went only to the developer log and the game closed itself behind a black window; offline mode on first start says the internet is needed once;
 - the black screen card says when the game program itself has closed and only its window is left;

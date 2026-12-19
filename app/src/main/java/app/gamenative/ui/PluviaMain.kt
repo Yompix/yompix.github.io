@@ -2974,6 +2974,34 @@ fun preLaunchApp(
             return@launch
         }
 
+        // Ignyx Play: a Steam game whose depot ships a per-account executable (Steam prepares it for the
+        // player's own account, e.g. Mafia II classic) runs only through the real Steam client. In the
+        // Steam emulator mode the unprepared file starts, opens its window and closes itself. So such
+        // a game is switched to the headless real Steam client, which prepares the file once. Nothing
+        // is bypassed: the file comes from Steam for the player's own account. The player can switch it
+        // back in the game's settings; the switch is made only once per game. Not offline (the client
+        // can't be downloaded or prepare the file then; the next online start switches) and not for an
+        // intent's temporary override (saveData would write the override to disk as the game's config).
+        if (!bootToContainer && !isOffline && !useTemporaryOverride && gameSource == GameSource.STEAM && !container.isLaunchRealSteam &&
+            !container.isLaunchBionicSteam && container.getExtra("ignyxCegRealSteam").isNullOrEmpty()
+        ) {
+            val needsSteamPrepare = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = SteamService.getAppDirPath(gameId)
+                    !app.gamenative.utils.MarkerUtils.hasMarker(dir, app.gamenative.enums.Marker.STEAM_CEG_WRAPPED) &&
+                        SteamUtils.hasCustomExecutables(gameId)
+                }.getOrDefault(false)
+            }
+            if (needsSteamPrepare) {
+                Timber.tag("preLaunchApp").i("Ignyx: per-account executable for %d, switching to the real Steam client", gameId)
+                container.setLaunchRealSteam(true)
+                container.setSteamType(Container.STEAM_TYPE_HEADLESS)
+                container.putExtra("ignyxCegRealSteam", "1")
+                container.saveData()
+                withContext(Dispatchers.Main) { SnackbarManager.show(context.getString(R.string.ignyx_ceg_real_steam)) }
+            }
+        }
+
         try {
             LaunchDependencies().ensureLaunchDependencies(
                 context = context,

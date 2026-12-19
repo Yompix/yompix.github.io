@@ -246,6 +246,16 @@ object LogSender {
         sb.append("safe_launch: ").append(app.gamenative.utils.IgnyxScreenFit.isSafeLaunch(container)).append('\n')
         sb.append("screen: ").append(container.screenSize).append(" (stored ").append(container.storedScreenSize).append(")\n")
         sb.append("fit_screen: ").append(PrefManager.ignyxFitScreen).append(", render_scale: ").append(PrefManager.ignyxRenderScale).append('\n')
+        // Same order as the start command: the bridge wins when both switches are on.
+        val mode = when {
+            container.isLaunchBionicSteam -> "steam bridge"
+            container.isLaunchHeadlessSteam -> "steam client (headless)"
+            container.isLaunchRealSteam -> "steam client"
+            else -> "steam emulator"
+        }
+        sb.append("steam_mode: ").append(mode)
+            .append(if (container.getExtra("ignyxCegRealSteam").isNotEmpty()) " (switched by Ignyx for a per-account executable)" else "")
+            .append('\n')
         sb.append("steam_prepare_pass: ").append(ceg).append('\n')
         if (cegOut.isNotBlank()) sb.append("steam_prepare_output: ").append(cegOut.replace('\n', ' ').take(1500)).append('\n')
         val fixes = app.gamenative.utils.IgnyxGameFixes.lastApplied
