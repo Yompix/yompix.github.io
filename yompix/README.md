@@ -34,6 +34,10 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.3
+- when Steam's one-time preparing of a per-account executable fails on the arm64ec Wine (Steam's own client can crash there), the next launch switches that game once to the x86_64 Wine (Proton 9.0 x86_64, downloaded by the usual launch step); the old Wine is remembered and the player can change it back in the game's settings;
+- the Steam failure dialog no longer suggests offline mode when the real problem is the preparing step (offline, Steam never prepares the file).
+
 ## 0.9.2
 - Steam's one-time preparing of a game's per-account executable no longer waits forever: when Steam's helper writes nothing for 2.5 minutes (or its stage stops changing for 4, or 20 minutes pass), the pass is stopped and the player is told what to do; the log records the timeout and Steam's last stage;
 - the start screen shows its progress in the player's language by default (the detailed progress lines; the old short lines were English only); steps that write their own line on it (Steam start, shader and code caches) are no longer overwritten by the previous step's line.

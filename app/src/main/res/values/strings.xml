@@ -3920,12 +3920,13 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nomatch">None of these files match this game\'s files. Check that the translation is for this game and this version.</string>
     <string name="ignyx_tr_err_no_game">The game\'s files were not found. Is the game installed?</string>
     <string name="ignyx_tr_err_nothing">Nothing to undo.</string>
-    <string name="ignyx_ceg_failed">Steam didn\'t prepare this game\'s file for your account, and without it the game closes itself. Check the internet and that you\'re signed in to Steam, then start the game again.</string>
+    <string name="ignyx_ceg_failed">Steam didn\'t prepare this game\'s file for your account, and without it the game closes itself. Start the game again with the internet on: if Steam\'s client can\'t run on this Wine, the app tries another one for this game by itself.</string>
     <string name="ignyx_ceg_offline">The first start of this game needs the internet: Steam prepares its file for your account once. Turn off “Steam Offline Mode”, connect to the internet and start it again.</string>
     <string name="ignyx_black_gone_title">The game closed on its own</string>
     <string name="ignyx_black_gone_body">The game closed right after starting, and only a black window is left. Leave: the log is sent, and next time the game starts in safe mode.</string>
     <string name="ignyx_ceg_real_steam">This game runs only through the Steam client, which prepares its file for your account once. It is now on for this game: the first start takes longer and needs the internet.</string>
-    <string name="ignyx_ceg_timeout">Steam didn\'t answer for several minutes while preparing this game\'s file, so I stopped waiting. Check the internet and start the game again. If it repeats, sign out of Steam in the app and sign in again.</string>
+    <string name="ignyx_ceg_timeout">Steam didn\'t answer for several minutes while preparing this game\'s file, so I stopped waiting. Start the game again with the internet on: if Steam\'s client can\'t run on this Wine, the app tries another one for this game by itself.</string>
     <string name="ignyx_log_sent">Log sent: %1$s\nThe code is copied, paste it into the chat.</string>
     <string name="ignyx_log_not_sent">The log wasn\'t sent: no internet? It\'s saved and goes out after the next crash.</string>
+    <string name="ignyx_ceg_x86">Steam\'s client didn\'t start on this game\'s Wine last time, so I switched this game to the x86_64 Wine. The first start downloads it and takes longer. You can change it back in the game\'s settings.</string>
 </resources>

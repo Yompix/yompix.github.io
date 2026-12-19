@@ -15,6 +15,8 @@ enum class Marker(val fileName: String ) {
     DOTNET_FRAMEWORK_40_RUN(".dotnet_framework_40_run"),
     DOTNET_FRAMEWORK_RUN(".dotnet_framework_run"),
     STEAM_CEG_WRAPPED(".steam_ceg_wrapped"),
+    /** Ignyx Play: Steam's one-time preparing of the per-account executable failed on the last launch. */
+    IGNYX_CEG_FAILED(".ignyx_ceg_failed"),
     PHYSX_INSTALLED(".physx_installed"),
     OPENAL_INSTALLED(".openal_installed"),
     XNA_INSTALLED(".xna_installed"),

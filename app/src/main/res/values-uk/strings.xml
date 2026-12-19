@@ -3850,12 +3850,12 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nomatch">Жоден файл не підійшов до файлів цієї гри. Перевірте, що переклад для цієї гри й цієї версії.</string>
     <string name="ignyx_tr_err_no_game">Не знайдено файлів гри. Гру встановлено?</string>
     <string name="ignyx_tr_err_nothing">Нічого повертати.</string>
-    <string name="ignyx_ceg_failed">Steam не підготував файл цієї гри під твій акаунт, а без нього гра сама закривається. Перевір інтернет і вхід у Steam, потім запусти гру ще раз.</string>
+    <string name="ignyx_ceg_failed">Steam не підготував файл цієї гри під твій акаунт, а без нього гра сама закривається. Запусти гру ще раз з інтернетом: якщо клієнт Steam не працює на цій версії Wine, застосунок сам спробує для гри іншу.</string>
     <string name="ignyx_ceg_offline">Перший запуск цієї гри потрібен з інтернетом: Steam один раз готує її файл під твій акаунт. Вимкни «Режим Офлайн Steam», підключи інтернет і запусти ще раз.</string>
     <string name="ignyx_black_gone_title">Гра закрилася сама</string>
     <string name="ignyx_black_gone_body">Гра закрилася одразу після запуску, лишилося тільки чорне вікно. Вийди: журнал надішлеться, а наступного разу гра запуститься в безпечному режимі.</string>
     <string name="ignyx_ceg_real_steam">Ця гра запускається тільки через клієнт Steam: він один раз готує її файл під твій акаунт. Увімкнув його для цієї гри: перший запуск довший і потрібен інтернет.</string>
-    <string name="ignyx_ceg_timeout">Steam кілька хвилин не відповідав, поки готував файл цієї гри, і я перестав чекати. Перевір інтернет і запусти гру ще раз. Якщо повториться, вийди зі Steam у застосунку й увійди знову.</string>
+    <string name="ignyx_ceg_timeout">Steam кілька хвилин не відповідав, поки готував файл цієї гри, і я перестав чекати. Запусти гру ще раз з інтернетом: якщо клієнт Steam не працює на цій версії Wine, застосунок сам спробує для гри іншу.</string>
     <string name="ignyx_log_sent">Журнал надіслано: %1$s\nКод скопійовано, встав його в чат.</string>
     <string name="ignyx_log_not_sent">Журнал не надіслався: немає інтернету? Він збережений, надішлю після наступного вильоту.</string>
     <string name="library_uninstall_failed">Не вдалося видалити: %1$s</string>
@@ -3940,4 +3940,5 @@ https://t.me/yompixgames</string>
     <string name="support_component_hash_mismatch">Завантажено не той файл. Нічого не змінено.</string>
     <string name="support_component_failed">Не вдалося встановити збірку. %1$s</string>
     <string name="support_component_restore_failed">Не вдалося повернути попередню версію. %1$s</string>
+    <string name="ignyx_ceg_x86">Клієнт Steam минулого разу не запустився на версії Wine цієї гри, тому я увімкнув для неї Wine x86_64. Перший запуск завантажить його й буде довшим. Повернути можна в налаштуваннях гри.</string>
 </resources>

@@ -4681,7 +4681,10 @@ private fun runSteamHostCegPass(
         "ran: '$cleanResult'" + (if (stage.isNotEmpty()) ", last Steam stage: '$stage'" else "")
     if (result == "ok") {
         MarkerUtils.addMarker(appDirPath, Marker.STEAM_CEG_WRAPPED)
+        MarkerUtils.removeMarker(appDirPath, Marker.IGNYX_CEG_FAILED)
     } else {
+        // Ignyx Play: remembered, so the next launch can try the other Wine for this game.
+        MarkerUtils.addMarker(appDirPath, Marker.IGNYX_CEG_FAILED)
         // Ignyx Play: this error used to go only to the developer log; the player saw a black screen.
         app.gamenative.yompix.IgnyxLaunchNotice.cegFailed(offline = false, timedOut = timedOut.get())
         onGameLaunchError?.invoke("Steam could not prepare the game executable (${cleanResult.ifEmpty { "steamhost gave no result" }})")

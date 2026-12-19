@@ -3002,6 +3002,31 @@ fun preLaunchApp(
             }
         }
 
+        // Ignyx Play: Steam's own client can crash on the arm64ec Wine (seen on Mali phones), so the
+        // one-time preparing of a per-account executable never finishes and the game closes itself.
+        // After such a failure the game is switched once to the x86_64 Wine, which runs Steam's client
+        // through the other emulator. The old Wine is remembered (extra ignyxCegX86) and the player can
+        // pick any Wine again in the game's settings; Ignyx never switches that game a second time.
+        if (!bootToContainer && !isOffline && !useTemporaryOverride && gameSource == GameSource.STEAM &&
+            container.isLaunchHeadlessSteam && container.containerVariant.equals(Container.BIONIC, ignoreCase = true) &&
+            container.wineVersion.contains("arm64ec") && container.getExtra("ignyxCegX86").isNullOrEmpty()
+        ) {
+            val prepareFailed = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = SteamService.getAppDirPath(gameId)
+                    app.gamenative.utils.MarkerUtils.hasMarker(dir, app.gamenative.enums.Marker.IGNYX_CEG_FAILED) &&
+                        !app.gamenative.utils.MarkerUtils.hasMarker(dir, app.gamenative.enums.Marker.STEAM_CEG_WRAPPED)
+                }.getOrDefault(false)
+            }
+            if (prepareFailed) {
+                Timber.tag("preLaunchApp").i("Ignyx: Steam prepare failed on %s, trying the x86_64 Wine for %d", container.wineVersion, gameId)
+                container.putExtra("ignyxCegX86", container.wineVersion)
+                container.wineVersion = "proton-9.0-x86_64"
+                container.saveData()
+                withContext(Dispatchers.Main) { SnackbarManager.show(context.getString(R.string.ignyx_ceg_x86)) }
+            }
+        }
+
         try {
             LaunchDependencies().ensureLaunchDependencies(
                 context = context,

@@ -30,6 +30,9 @@ object SteamHostStatusWatch {
         status.trim().split(' ').firstOrNull { it.startsWith("status=") }?.substringAfter('=')?.toIntOrNull()
 
     private fun failureMessage(context: Context, status: String): String {
+        // Ignyx Play: when Steam couldn't prepare a per-account executable, offline mode would not help
+        // (offline, Steam never prepares it), so the player gets what really happened instead.
+        app.gamenative.yompix.IgnyxLaunchNotice.blackScreenText()?.let { return context.getString(it) }
         val offlineMode = context.getString(R.string.steam_offline_mode)
         return when (failureReason(status)) {
             FailureReason.CONNECTION -> context.getString(R.string.steam_launch_failed_connection, offlineMode)
