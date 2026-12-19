@@ -26,12 +26,19 @@ object IgnyxCegPlan {
         val own = Attempt(label = "own settings")
         if (!arm64ec) return listOf(own, Attempt(label = "sync off", noSync = true))
         val fexSmcOff = Attempt(label = "FEX, SMC checks off", emulator = "FEXCore", env = mapOf("FEX_SMCCHECKS" to "none"))
+        // Suggested by an outside reviewer: FEX with SMC checks and TSO emulation both off (a looser,
+        // faster mode); FEX_* variables override the strict per-program files for this try only.
+        val fexLoose = Attempt(
+            label = "FEX, SMC and TSO off",
+            emulator = "FEXCore",
+            env = mapOf("FEX_SMCCHECKS" to "none", "FEX_TSOENABLED" to "0", "FEX_VECTORTSOENABLED" to "0"),
+        )
         val box64 = Attempt(label = "Box64 for 32-bit", emulator = "Box64")
         val box64NoSync = Attempt(label = "Box64 for 32-bit, sync off", emulator = "Box64", noSync = true)
         return if (emulator.equals("Box64", ignoreCase = true)) {
-            listOf(own, fexSmcOff, box64NoSync)
+            listOf(own, fexSmcOff, fexLoose, box64NoSync)
         } else {
-            listOf(own, fexSmcOff, box64, box64NoSync)
+            listOf(own, fexSmcOff, fexLoose, box64, box64NoSync)
         }
     }
 }

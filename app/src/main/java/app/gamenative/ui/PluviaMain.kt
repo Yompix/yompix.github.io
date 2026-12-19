@@ -2980,6 +2980,7 @@ fun preLaunchApp(
                 "steam=${when { container.isLaunchBionicSteam -> "android client"; container.isLaunchHeadlessSteam -> "headless client"; container.isLaunchRealSteam -> "client"; else -> "emulator" }} " +
                 "offline=$isOffline",
         )
+        app.gamenative.yompix.IgnyxTimeline.mark("fex version: ${container.getFEXCoreVersion()}, box64 version: ${container.getBox64Version()}")
         // Ignyx Play: the automatic tries for a per-account executable are counted per fix level. When
         // a newer app brings new fixes (IGNYX_CEG_FIX_LEVEL goes up), a game that is still not prepared
         // starts the tries again from the player's own Wine, emulator and the headless client, instead

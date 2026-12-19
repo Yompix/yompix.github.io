@@ -34,6 +34,9 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.12
+- one more try in the same launch, suggested by an outside reviewer: FEX with SMC checks and TSO emulation off; the launch steps name the FEX and Box64 versions.
+
 ## 0.9.11
 - new strategy for Steam's per-account preparing: one press runs every try inside one launch (yompix/IgnyxCegPlan: own settings, FEX with SMC checks off as in FEX issue 6197, Box64 for 32-bit, Box64 with sync off; x86_64 Wine: own settings, sync off), stops at the first that prepares the file, and writes the result of each try into the log. The player's Wine, emulator and Steam mode are never switched any more; fix level 11 puts back any settings older builds switched;
 - Steam's 32-bit helper steamhost32.exe gets the same strict FEX options as steam.exe (TSO on, multiblock off).
