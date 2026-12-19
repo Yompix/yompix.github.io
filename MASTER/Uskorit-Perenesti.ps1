@@ -4,7 +4,7 @@
 # пока ты сам не проверишь и не скажешь удалить.
 
 param([switch]$Check, [switch]$Zamer, [string]$Action = '')
-$KitVersion = '2026-12-17.2'
+$KitVersion = '2026-12-19.1'
 $ErrorActionPreference = 'Continue'
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -682,6 +682,9 @@ function Undo-Menu {
         elseif ($e.type -eq 'service') { Info ("{0}) Служба {1} (было {2}), {3}" -f ($i + 1), $e.name, $e.old, $e.when) }
         elseif ($e.type -eq 'ekran') { Info ("{0}) Экран: настройки против мигания, {1}" -f ($i + 1), $e.when) }
         elseif ($e.type -eq 'light') { Info ("{0}) Реклама и советы Windows выключены, {1}" -f ($i + 1), $e.when) }
+        elseif ($e.type -eq 'wallpaper') { Info ("{0}) Обои рабочего стола, {1}" -f ($i + 1), $e.when) }
+        elseif ($e.type -eq 'gamedvr') { Info ("{0}) Запись игр Xbox Game Bar выключена, {1}" -f ($i + 1), $e.when) }
+        elseif ($e.type -eq 'trim') { Info ("{0}) TRIM для SSD включён, {1}" -f ($i + 1), $e.when) }
         else { Info ("{0}) Перенос: {1} → {2}, {3}" -f ($i + 1), $e.src, $e.dst, $e.when) }
     }
     $n = Read-Host 'Номер (Enter — выход)'
@@ -771,6 +774,10 @@ function Undo-Menu {
         if (Test-Path $ek) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ek -Undo } else { Bad 'Нет файла Ekran-Migaet.ps1 рядом с программой.'; Pause-Key }
         return
     }
+    if ($e.type -in 'wallpaper', 'gamedvr', 'trim') {
+        if (Ask 'Вернуть как было?') { Undo-One $e; Good 'вернул'; $list = @($list | Where-Object { $_ -ne $e }); Save-Undo $list }
+        Pause-Key; return
+    }
     if ($e.type -eq 'power') {
         if (Ask 'Вернуть прежнюю схему питания?') { powercfg /setactive $e.old; Good 'вернул'; $list = @($list | Where-Object { $_ -ne $e }); Save-Undo $list }
         Pause-Key; return
@@ -800,6 +807,31 @@ function Undo-Menu {
 
 
 # ---- Лишнее в автозагрузке (то же, что «Отключить» в Диспетчере задач) ----
+# ---- Обои: только стандартные картинки самой Windows, ничего не качаю ----
+function Default-Wallpaper {
+    $w = Join-Path $env:SystemRoot 'Web\Wallpaper'
+    $f = Join-Path $w 'Windows\img0.jpg'
+    if (Test-Path -LiteralPath $f) { return $f }
+    $x = Get-ChildItem -LiteralPath (Join-Path $w 'Windows') -Filter '*.jpg' -File -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $x) { $x = Get-ChildItem -LiteralPath $w -Filter '*.jpg' -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1 }
+    if ($x) { return $x.FullName }
+    return ''
+}
+function Set-Wallpaper([string]$path) {
+    if (-not ('TunevoWp' -as [type])) {
+        Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public static class TunevoWp { [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool SystemParametersInfo(int a, int b, string c, int d); }' -ErrorAction Stop
+    }
+    return [TunevoWp]::SystemParametersInfo(20, 0, $path, 3)   # 20 = обои рабочего стола, 3 = сохранить и сообщить системе
+}
+function Wallpaper-State {
+    $d = Get-ItemProperty 'HKCU:\Control Panel\Desktop' -ErrorAction SilentlyContinue
+    $pol = "$((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction SilentlyContinue).Wallpaper)$((Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction SilentlyContinue).Wallpaper)"
+    $cur = "$($d.Wallpaper)"
+    $has = $cur -and (Test-Path -LiteralPath $cur)
+    $bg = "$((Get-ItemProperty 'HKCU:\Control Panel\Colors' -ErrorAction SilentlyContinue).Background)"
+    $dark = $true; if ($bg -match '^\s*(\d+)\s+(\d+)\s+(\d+)') { $dark = ([int]$Matches[1] + [int]$Matches[2] + [int]$Matches[3]) -lt 120 }
+    return [pscustomobject]@{ Has = [bool]$has; Policy = [bool]$pol; Dark = ($dark -or ($cur -and -not $has)) }
+}
 function Get-JunkStartup {
     $pat = 'Steam|EpicGames|Discord|Spotify|Skype|Teams|uTorrent|BitTorrent|qBittorrent|Origin|EADesktop|EA Desktop|Battle\.net|Ubisoft|Uplay|GalaxyClient|BrowserAssistant|Browser Assistant|BrowserAutoLaunch|EdgeAutoLaunch|YandexBrowser|AdobeGCInvoker|Adobe Creative Cloud|CCleaner|iTunesHelper|Lightshot|Zoom'
     $res = @()
@@ -865,6 +897,25 @@ function Get-Health {
     $video = [bool](Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'Basic Display|Базовый видеоадаптер|Microsoft Basic' -and $_.Status -eq 'OK' })
     return [pscustomobject]@{ badDev = ($bad -join '; '); badN = $bad.Count; net = $net; audio = $audio; video = $video }
 }
+function Set-OrDrop([string]$key, [string]$name, $val, [string]$type = 'DWord') {
+    if ($null -eq $val -or "$val" -eq '') { Remove-ItemProperty $key -Name $name -ErrorAction SilentlyContinue }
+    else { if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null }; if ($type -eq 'String') { Set-ItemProperty $key -Name $name -Value "$val" } else { Set-ItemProperty $key -Name $name -Value ([int]$val) -Type DWord } }
+}
+function Undo-One($e) {
+    switch ($e.type) {
+        'wallpaper' {
+            $dk = 'HKCU:\Control Panel\Desktop'
+            Set-OrDrop $dk 'WallpaperStyle' $e.style 'String'; Set-OrDrop $dk 'TileWallpaper' $e.tile 'String'
+            try { [void](Set-Wallpaper "$($e.old)") } catch {}
+        }
+        'gamedvr' {
+            Set-OrDrop 'HKCU:\System\GameConfigStore' 'GameDVR_Enabled' $e.g
+            Set-OrDrop 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' 'AppCaptureEnabled' $e.a
+            Set-OrDrop 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' 'HistoricalCaptureEnabled' $e.h
+        }
+        'trim' { fsutil behavior set DisableDeleteNotify ([int]$e.old) 2>$null | Out-Null }
+    }
+}
 # Свои изменения программы — безопасный откат без вопросов
 function Undo-Auto {
     $list = @(Load-Undo); $keep = @()
@@ -876,6 +927,7 @@ function Undo-Auto {
             'startupapp' { foreach ($it in @($e.items)) { if ("$($it.old)") { $b = [byte[]]@(for ($j = 0; $j -lt "$($it.old)".Length; $j += 2) { [Convert]::ToByte("$($it.old)".Substring($j, 2), 16) }); Set-ItemProperty $it.key -Name $it.name -Value $b -Type Binary } else { Remove-ItemProperty $it.key -Name $it.name -ErrorAction SilentlyContinue } } }
             'faststart' { $pk = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power'; if ([int]$e.hb -ge 0) { Set-ItemProperty $pk -Name HiberbootEnabled -Value ([int]$e.hb) -Type DWord } else { Remove-ItemProperty $pk -Name HiberbootEnabled -ErrorAction SilentlyContinue }; if (-not $e.hib) { powercfg /hibernate off 2>$null | Out-Null } }
             'bcdtimeout' { bcdedit /timeout ([int]$e.old) | Out-Null }
+            { $_ -in 'wallpaper', 'gamedvr', 'trim' } { Undo-One $e }
             default { $done = $false }
         }
         if (-not $done) { $keep += $e }
@@ -1117,7 +1169,22 @@ function Check-PC {
     Progress 1 15 'Память'
     # Память
     $ram = [math]::Round($cs.TotalPhysicalMemory / 1GB, 1)
-    $inst = [math]::Round((Get-CimInstance Win32_PhysicalMemory -ErrorAction SilentlyContinue | Measure-Object Capacity -Sum).Sum / 1GB, 1)
+    $mods = @(Get-CimInstance Win32_PhysicalMemory -ErrorAction SilentlyContinue)
+    $inst = [math]::Round(($mods | Measure-Object Capacity -Sum).Sum / 1GB, 1)
+    # Частота памяти: планки умеют больше, чем выставлено в BIOS? Только подсказка, сам BIOS не трогаю.
+    $script:ramBios = ''
+    try {
+        $rated = [int](($mods | Where-Object { $_.Speed -gt 0 } | Measure-Object Speed -Minimum).Minimum)
+        $conf = [int](($mods | Where-Object { $_.ConfiguredClockSpeed -gt 0 } | Measure-Object ConfiguredClockSpeed -Minimum).Minimum)
+        if ($rated -gt 0 -and $rated -lt 800) { $rated *= 2 }; if ($conf -gt 0 -and $conf -lt 800) { $conf *= 2 }   # старые DDR3 отдают половину
+        $target = $rated
+        if ($cpu.Name -match 'Phenom II|Athlon II' -and $target -gt 1333) { $target = 1333 }   # эти процессоры надёжно держат до 1333
+        if ($conf -gt 0 -and $target -ge $conf + 100) {
+            Rep 2 "Память работает на $conf МГц, а может на $target. Это включается в BIOS: ПК станет немного быстрее."
+            $script:ramBios = "DRAM Frequency (частота памяти) → $target"
+            Fix 'bios' 'Ускорить плату: покажу, что переключить в BIOS' $true
+        }
+    } catch {}
     if (-not $inst) { $inst = $ram }
     $used = [math]::Round(100 - $os.FreePhysicalMemory * 100 / $os.TotalVisibleMemorySize)
     Info "Память: установлено $inst ГБ, Windows видит $ram ГБ"
@@ -1251,6 +1318,30 @@ function Check-PC {
     $junkN = @(BgGet 'appx' 20)[0]; if ($junkN -isnot [int]) { $junkN = 0 }
     if ($junkN -ge 3 -and (Test-Path $light)) { Rep 1 "Лишних предустановленных приложений и рекламы: $junkN."; Fix 'light' 'Убрать рекламу и лишние приложения' $true }
 
+    # Настройки пользователя (обои, запись игр) меняю, только если Tunevo запущена от того же пользователя, что сидит за ПК
+    $sameUser = $true; try { $su = Shell-User; if ($su -and $su -ne $env:USERNAME) { $sameUser = $false } } catch {}
+    # Фоновая запись игр (Xbox Game Bar): на слабом процессоре отнимает кадры в играх
+    $script:dvr = $null
+    if ($sameUser -and [Environment]::OSVersion.Version.Major -ge 10) {
+        $gc = Get-ItemProperty 'HKCU:\System\GameConfigStore' -ErrorAction SilentlyContinue
+        $gd = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -ErrorAction SilentlyContinue
+        if (($gc -and $gc.GameDVR_Enabled -ne 0) -or ($gd -and ($gd.AppCaptureEnabled -eq 1 -or $gd.HistoricalCaptureEnabled -eq 1))) {
+            $script:dvr = [pscustomobject]@{ g = $(if ($gc) { $gc.GameDVR_Enabled } else { $null }); a = $(if ($gd) { $gd.AppCaptureEnabled } else { $null }); h = $(if ($gd) { $gd.HistoricalCaptureEnabled } else { $null }) }
+            Rep 1 'Включена запись игр Xbox Game Bar — в играх чуть меньше кадров.'; Fix 'gamedvr' 'Выключить запись игр Xbox Game Bar (больше кадров в играх)' $true
+        }
+    }
+    # TRIM для SSD
+    $script:trimOld = $null
+    $fq = (fsutil behavior query DisableDeleteNotify 2>$null) -join ' '
+    if ($fq -match 'NTFS\s+DisableDeleteNotify\s*=\s*1') { $script:trimOld = 1; Rep 2 'TRIM для SSD выключен — SSD со временем медленнее.'; Fix 'trim' 'Включить TRIM для SSD' $true }
+    # Обои: чёрный рабочий стол без картинки
+    $script:wpOff = $false
+    $ws = $null; try { $ws = Wallpaper-State } catch {}
+    if ($sameUser -and $ws -and -not $ws.Has -and -not $ws.Policy -and (Default-Wallpaper)) {
+        Rep 1 'На рабочем столе нет обоев.'; Fix 'wallpaper' 'Поставить стандартные обои Windows' $true
+        if (-not $ws.Dark) { $script:wpOff = $true }   # человек сам выбрал цветной фон — галочку не ставлю
+    }
+
     Progress 14 15 'Скорость включения'
     # Скорость включения
     $postS = 0; $bootS = @(BgGet 'boot' 15)[0]
@@ -1281,7 +1372,7 @@ function Check-PC {
     if ($bm -match '(?im)^\s*timeout\s+(\d+)' -and [int]$Matches[1] -gt 3 -and $nLoaders -gt 1) { $script:bmOld = [int]$Matches[1]; Rep 1 "При включении меню выбора системы ждёт $($script:bmOld) сек."; Fix 'bootmenu' 'Сократить ожидание меню выбора системы до 3 секунд' $true }
 
     # Слабый ПК
-    if ($ram -lt 8 -or $sysHDDc) { Fix 'visual' 'Выключить лишние анимации и эффекты (быстрее на слабом ПК)' $true }
+    if ($ram -lt 8 -or $sysHDDc -or $cores -le 2) { Fix 'visual' 'Выключить лишние анимации и эффекты (быстрее на слабом ПК)' $true }
     Fix 'clean' 'Почистить временные файлы' $true
 
     # Перезагрузка
@@ -1308,7 +1399,7 @@ function Check-PC {
     if ($env:MK_GUI -eq '1') {
         # окно: список с галочками, всё отмечено — сними, что не надо
         Section 'Что исправлю'
-        for ($i = 0; $i -lt $fixes.Count; $i++) { $f = $fixes[$i]; $note = ''; $on = '1'; if ($f.Id -eq 'sysfiles') { $note = '15-30 минут' }; if ($f.Id -eq 'updclean') { $note = '10-30 минут' }; if ($f.Id -eq 'clean') { $note = 'только старше суток' }; if ($f.Id -eq 'light') { $note = 'удалённые приложения потом ставятся из Store'; $on = '0' }; MkSend 'FIX' @("$($i + 1)", $f.T, $note, $on) }
+        for ($i = 0; $i -lt $fixes.Count; $i++) { $f = $fixes[$i]; $note = ''; $on = '1'; if ($f.Id -eq 'sysfiles') { $note = '15-30 минут' }; if ($f.Id -eq 'updclean') { $note = '10-30 минут' }; if ($f.Id -eq 'clean') { $note = 'только старше суток' }; if ($f.Id -eq 'light') { $note = 'удалённые приложения потом ставятся из Store'; $on = '0' }; if ($f.Id -eq 'wallpaper' -and $script:wpOff) { $on = '0' }; if ($f.Id -eq 'gamedvr') { $note = 'Win+G для записи видео не будет работать' }; MkSend 'FIX' @("$($i + 1)", $f.T, $note, $on) }
         $ans = Checklist 'Сними галочки с ненужного. Перед изменениями сделаю точку восстановления.'
         if ($ans -eq '0' -or -not $ans) { return }
     } else {
@@ -1324,7 +1415,7 @@ function Check-PC {
     if ($ans -imatch '^(м|m|v)$') { return }
     }
     $sel = @()
-    if (-not $ans -or $ans -imatch '^(все|всі|all|д|да)$') { $sel = @($fixes | Where-Object { $_.Id -ne 'light' }) } else { foreach ($n in ($ans -split '[,\s]+' | Where-Object { $_ -match '^\d+$' })) { if ([int]$n -ge 1 -and [int]$n -le $fixes.Count) { $sel += $fixes[[int]$n - 1] } } }
+    if (-not $ans -or $ans -imatch '^(все|всі|all|д|да)$') { $sel = @($fixes | Where-Object { $_.Id -ne 'light' -and -not ($_.Id -eq 'wallpaper' -and $script:wpOff) }) } else { foreach ($n in ($ans -split '[,\s]+' | Where-Object { $_ -match '^\d+$' })) { if ([int]$n -ge 1 -and [int]$n -le $fixes.Count) { $sel += $fixes[[int]$n - 1] } } }
     if (-not $sel.Count) { return }
     if ((Make-RestorePoint) -eq $false) { return }
     Ensure-Recovery | Out-Null
@@ -1363,6 +1454,33 @@ function Check-PC {
             }
             'update' { try { Start-Process "$env:SystemRoot\System32\UsoClient.exe" -ArgumentList 'StartScan' -WindowStyle Hidden -ErrorAction Stop; Good 'обновления ищутся и ставятся в фоне' } catch { Start-Process 'ms-settings:windowsupdate'; Info 'Нажми «Проверить наличие обновлений».' } }
             'bios' { }
+            'wallpaper' {
+                $img = Default-Wallpaper
+                if (-not $img) { Bad 'Стандартных обоев в этой Windows нет.' }
+                else {
+                    $dk = 'HKCU:\Control Panel\Desktop'; $o = Get-ItemProperty $dk -ErrorAction SilentlyContinue
+                    Add-Undo ([pscustomobject]@{ type = 'wallpaper'; old = "$($o.Wallpaper)"; style = "$($o.WallpaperStyle)"; tile = "$($o.TileWallpaper)"; when = (Get-Date).ToString('s') })
+                    Set-ItemProperty $dk -Name WallpaperStyle -Value '10'; Set-ItemProperty $dk -Name TileWallpaper -Value '0'
+                    $okW = $false; try { $okW = Set-Wallpaper $img } catch {}
+                    if ($okW) { Good 'обои поставлены' } else { Bad 'Windows не дала поменять обои (бывает на неактивированной Windows).' }
+                }
+            }
+            'gamedvr' {
+                $d = $script:dvr
+                Add-Undo ([pscustomobject]@{ type = 'gamedvr'; g = $d.g; a = $d.a; h = $d.h; when = (Get-Date).ToString('s') })
+                if (-not (Test-Path 'HKCU:\System\GameConfigStore')) { New-Item -Path 'HKCU:\System\GameConfigStore' -Force | Out-Null }
+                Set-ItemProperty 'HKCU:\System\GameConfigStore' -Name GameDVR_Enabled -Value 0 -Type DWord
+                $gk = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR'
+                if (-not (Test-Path $gk)) { New-Item -Path $gk -Force | Out-Null }
+                Set-ItemProperty $gk -Name AppCaptureEnabled -Value 0 -Type DWord; Set-ItemProperty $gk -Name HistoricalCaptureEnabled -Value 0 -Type DWord
+                Good 'запись игр выключена'
+            }
+            'trim' {
+                Add-Undo ([pscustomobject]@{ type = 'trim'; old = 1; when = (Get-Date).ToString('s') })
+                fsutil behavior set DisableDeleteNotify 0 2>$null | Out-Null
+                Get-Volume -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter -and $_.DriveType -eq 'Fixed' } | ForEach-Object { Optimize-Volume -DriveLetter $_.DriveLetter -ReTrim -ErrorAction SilentlyContinue }
+                Good 'TRIM включён'
+            }
             'visual' {
                 $vk = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects'
                 if (-not (Test-Path $vk)) { New-Item -Path $vk -Force | Out-Null }
@@ -1440,6 +1558,7 @@ function Check-PC {
         Write-Host '     1. Fast Boot (Быстрая загрузка) → Enabled' -ForegroundColor Yellow
         Write-Host '     2. Boot Option #1 → SSD, остальные → Disabled' -ForegroundColor Yellow
         Write-Host '     3. Network / PXE / LAN Boot → Disabled' -ForegroundColor Yellow
+        if ($script:ramBios) { Write-Host ("     5. " + $script:ramBios + "   (не запустится — выключи и вынь батарейку платы на минуту, BIOS вернётся как было)") -ForegroundColor Yellow }
         if ($script:ahciPrep) { Write-Host '     4. Storage Configuration → SATA Mode → AHCI   (самое важное)' -ForegroundColor Yellow }
         Write-Host '     Потом F10 → Yes (сохранить и выйти).' -ForegroundColor Yellow
         if ($script:ahciPrep) { Write-Host '   Синий экран? Верни SATA Mode на IDE.' -ForegroundColor DarkGray }
