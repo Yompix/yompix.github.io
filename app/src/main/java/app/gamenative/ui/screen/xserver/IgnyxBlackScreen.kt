@@ -153,6 +153,8 @@ internal fun IgnyxBlackScreenWatch(
     var visible by remember { mutableStateOf(false) }
     var asked by remember { mutableIntStateOf(0) }
     var leaving by remember { mutableStateOf(false) }
+    // The game program itself is gone (it closed on its own) while its window stays black.
+    var gameGone by remember { mutableStateOf(false) }
 
     LaunchedEffect(containerId) {
         var windowId = -1
@@ -205,6 +207,7 @@ internal fun IgnyxBlackScreenWatch(
             // A picture that came back while sampling means the game was only loading.
             if (runCatching { currentFrames() }.getOrDefault(frames) != frames) continue
             app.gamenative.yompix.LogSender.stuckSnapshot = snapshot
+            gameGone = app.gamenative.yompix.IgnyxStuckSnapshot.lastGameRunning == false
             asked++
             visible = true
             snoozeUntil = now + IgnyxBlackScreen.SECOND_ASK_MS
@@ -221,8 +224,12 @@ internal fun IgnyxBlackScreenWatch(
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(stringResource(R.string.ignyx_black_title), color = CardAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.ignyx_black_body), color = Color(0xFFE6E6EE), fontSize = 12.sp)
+            val title = if (gameGone) R.string.ignyx_black_gone_title else R.string.ignyx_black_title
+            // What really happened comes first: Steam not preparing the game, then the game gone.
+            val body = app.gamenative.yompix.IgnyxLaunchNotice.blackScreenText()
+                ?: if (gameGone) R.string.ignyx_black_gone_body else R.string.ignyx_black_body
+            Text(stringResource(title), color = CardAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(body), color = Color(0xFFE6E6EE), fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CardButton(stringResource(R.string.ignyx_black_wait), primary = false) { visible = false }
                 CardButton(stringResource(R.string.ignyx_black_safe), primary = true) {

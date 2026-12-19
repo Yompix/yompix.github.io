@@ -3920,4 +3920,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nomatch">None of these files match this game\'s files. Check that the translation is for this game and this version.</string>
     <string name="ignyx_tr_err_no_game">The game\'s files were not found. Is the game installed?</string>
     <string name="ignyx_tr_err_nothing">Nothing to undo.</string>
+    <string name="ignyx_ceg_failed">Steam didn\'t prepare this game\'s file for your account, and without it the game closes itself. Check the internet and that you\'re signed in to Steam, then start the game again.</string>
+    <string name="ignyx_ceg_offline">The first start of this game needs the internet: Steam prepares its file for your account once. Turn off “Steam Offline Mode”, connect to the internet and start it again.</string>
+    <string name="ignyx_black_gone_title">The game closed on its own</string>
+    <string name="ignyx_black_gone_body">The game closed right after starting, and only a black window is left. Leave: the log is sent, and next time the game starts in safe mode.</string>
 </resources>

@@ -50,6 +50,10 @@ object LogSender {
     /** What the game's processes were doing when the black screen card came up (this run only). */
     @Volatile var stuckSnapshot: String = ""
 
+    /** How Steam's preparing of the game's own executable went this launch (this run only). */
+    @Volatile var cegNote: String = "not run"
+    @Volatile var cegOutput: String = ""
+
     /** The log of the latest run, read on the phone by the crash helper. */
     fun currentLog(forAppId: String): File? = logFile.takeIf { appId == forAppId }
 
@@ -57,6 +61,9 @@ object LogSender {
         startedAt = System.currentTimeMillis()
         forceNextSend = false
         stuckSnapshot = ""
+        cegNote = "not run"
+        cegOutput = ""
+        IgnyxLaunchNotice.reset()
         logFile = log
         appId = id
     }
@@ -75,11 +82,13 @@ object LogSender {
         val containerJson = runCatching { container.containerJson }.getOrNull()
         val stuck = stuckSnapshot
         stuckSnapshot = ""
+        val ceg = cegNote
+        val cegOut = cegOutput
         val rootDir = runCatching { container.rootDir }.getOrNull()
         CoroutineScope(Dispatchers.IO).launch {
             delay(1500) // Wine дописывает журнал после выхода
             runCatching {
-                val state = runCatching { ignyxState(container, id) }.getOrElse { "(state unavailable)" }
+                val state = runCatching { ignyxState(container, id, ceg, cegOut) }.getOrElse { "(state unavailable)" }
                 val report = redact(buildReport(ctx, id, reason, ranMs, frames, log, containerJson, state, stuck, rootDir, started))
                 val code = upload(report)
                 if (code != null) {
@@ -152,20 +161,93 @@ object LogSender {
         } else sb.append("(no log file)\n")
         sb.append("\n=== app logcat (own process, last lines) ===\n")
         runCatching {
-            val p = ProcessBuilder("logcat", "-d", "-t", "1200", "--pid=" + android.os.Process.myPid()).redirectErrorStream(true).start()
-            val out = p.inputStream.bufferedReader().readText()
-            p.waitFor(5, TimeUnit.SECONDS)
-            sb.append(out.takeLast(150_000))
+            val p = ProcessBuilder("logcat", "-d", "-t", "6000", "--pid=" + android.os.Process.myPid()).redirectErrorStream(true).start()
+            // logcat -d normally ends by itself; if it ever hangs, it is stopped so the report still goes out.
+            val killer = Thread {
+                try {
+                    Thread.sleep(LOGCAT_MAX_MS)
+                    p.destroy()
+                } catch (ignored: InterruptedException) {
+                }
+            }.apply { isDaemon = true; start() }
+            // Lines that repeat many times a second would push the useful ones out; they are counted instead.
+            // Only the newest LOGCAT_KEEP chars are held, so memory stays small however long the lines are.
+            var dropped = 0
+            val kept = ArrayDeque<String>()
+            var keptChars = 0
+            try {
+                runCatching {
+                    p.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach { raw ->
+                            if (NOISY_LOGCAT.any { raw.contains(it) }) {
+                                dropped++
+                            } else {
+                                val line = raw.take(LOGCAT_LINE_MAX)
+                                kept.addLast(line)
+                                keptChars += line.length + 1
+                                while (keptChars > LOGCAT_KEEP && kept.size > 1) keptChars -= kept.removeFirst().length + 1
+                            }
+                        }
+                    }
+                }
+                p.waitFor(2, TimeUnit.SECONDS)
+            } finally {
+                killer.interrupt()
+                p.destroy()
+            }
+            if (dropped > 0) sb.append("(").append(dropped).append(" repeated lines left out)\n")
+            kept.forEach { sb.append(it).append('\n') }
         }.onFailure { sb.append("(logcat unavailable)\n") }
         return sb.toString()
     }
 
+    private val NOISY_LOGCAT = listOf("missing shm for slot", "QueueBuffer time out")
+    private const val LOGCAT_MAX_MS = 10_000L
+    private const val LOGCAT_LINE_MAX = 1_000
+    private const val LOGCAT_KEEP = 150_000
+
+    /**
+     * Steam's helper output from the "prepare the game's executable" pass, made safe for a public
+     * paste: lines that mention accounts, sign-in or keys are dropped (only counted), long hex or
+     * base64 runs (sealed tokens, tickets) are hidden, and the player's own names and tokens are
+     * replaced. redact() runs again on the whole report afterwards.
+     */
+    fun cleanCegText(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        val secrets = runCatching {
+            listOf(PrefManager.username, PrefManager.steamUserName, PrefManager.refreshToken, PrefManager.accessToken)
+        }.getOrDefault(emptyList()).filter { it.length >= 3 }
+        var hidden = 0
+        val sb = StringBuilder()
+        for (rawLine in raw.lineSequence()) {
+            val line = rawLine.trim()
+            if (line.isEmpty()) continue
+            if (CEG_SENSITIVE.containsMatchIn(line) || secrets.any { line.contains(it, ignoreCase = true) }) {
+                hidden++
+                continue
+            }
+            val safe = CEG_LONG_B64.replace(CEG_LONG_HEX.replace(line, "<hidden>"), "<hidden>")
+            sb.append(safe.take(300)).append('\n')
+        }
+        if (hidden > 0) sb.append("(").append(hidden).append(" lines with account or key details left out)\n")
+        return sb.toString().takeLast(2000)
+    }
+
+    private val CEG_SENSITIVE = Regex(
+        "(?i)(token|ticket|passw|secret|auth|cookie|session|refresh|account|login|logon|user|persona|" +
+            "steamid|guard|credential|key|sign|email|@)",
+    )
+    private val CEG_LONG_HEX = Regex("[0-9A-Fa-f]{20,}")
+    private val CEG_LONG_B64 = Regex("[A-Za-z0-9+/_=-]{32,}")
+
     /** Ignyx's own switches for this game, so a log shows how the game was started. */
-    private fun ignyxState(container: Container, id: String): String {
+    private fun ignyxState(container: Container, id: String, ceg: String, cegOut: String): String {
         val sb = StringBuilder()
         sb.append("safe_launch: ").append(app.gamenative.utils.IgnyxScreenFit.isSafeLaunch(container)).append('\n')
         sb.append("screen: ").append(container.screenSize).append(" (stored ").append(container.storedScreenSize).append(")\n")
         sb.append("fit_screen: ").append(PrefManager.ignyxFitScreen).append(", render_scale: ").append(PrefManager.ignyxRenderScale).append('\n')
+        sb.append("steam_prepare_pass: ").append(ceg).append('\n')
+        if (cegOut.isNotBlank()) sb.append("steam_prepare_output: ").append(cegOut.replace('\n', ' ').take(1500)).append('\n')
         val fixes = app.gamenative.utils.IgnyxGameFixes.lastApplied
         sb.append("game_fixes: ").append(fixes.ifEmpty { "none" }).append('\n')
         if (app.gamenative.utils.ContainerUtils.extractGameSourceFromContainerId(id) == app.gamenative.data.GameSource.STEAM) runCatching {
@@ -174,6 +256,16 @@ object LogSender {
             val prepared = app.gamenative.utils.MarkerUtils.hasMarker(dir, app.gamenative.enums.Marker.STEAM_CEG_WRAPPED)
             val needs = app.gamenative.utils.SteamUtils.hasCustomExecutables(steamId)
             sb.append("steam_exe_prepared: ").append(prepared).append(", needs_prepare: ").append(needs).append('\n')
+        }
+        // What Steam's helper itself last wrote: its stage file and the result of preparing the game.
+        runCatching {
+            val steamDir = File(container.rootDir, ".wine/drive_c/Program Files (x86)/Steam")
+            for (name in listOf("steamhost_status", "steamhost_ceg_result", "steamhost_ceg")) {
+                val f = File(steamDir, name)
+                if (!f.isFile || java.nio.file.Files.isSymbolicLink(f.toPath()) || f.length() > 4096) continue
+                val text = cleanCegText(f.readText()).replace('\n', ' ').take(300)
+                sb.append(name).append(": ").append(text.ifBlank { "(empty)" }).append('\n')
+            }
         }
         return sb.toString().trimEnd()
     }

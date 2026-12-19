@@ -4562,10 +4562,21 @@ private fun runSteamHostCegPass(
 ) {
     val steamAppId = runCatching { ContainerUtils.extractGameIdFromContainerId(appId) }.getOrNull() ?: return
     val appDirPath = SteamService.getAppDirPath(steamAppId)
-    if (MarkerUtils.hasMarker(appDirPath, Marker.STEAM_CEG_WRAPPED)) return
-    if (!SteamUtils.hasCustomExecutables(steamAppId)) return
+    if (MarkerUtils.hasMarker(appDirPath, Marker.STEAM_CEG_WRAPPED)) {
+        app.gamenative.yompix.LogSender.cegNote = "already prepared"
+        return
+    }
+    if (!SteamUtils.hasCustomExecutables(steamAppId)) {
+        app.gamenative.yompix.LogSender.cegNote = "not needed"
+        return
+    }
 
-    if (launcher.envVars.has("STEAMHOST_OFFLINE")) return
+    if (launcher.envVars.has("STEAMHOST_OFFLINE")) {
+        // Ignyx Play: such a game runs only with a file Steam prepares online; say so instead of a black screen.
+        app.gamenative.yompix.LogSender.cegNote = "skipped: offline"
+        app.gamenative.yompix.IgnyxLaunchNotice.cegFailed(offline = true)
+        return
+    }
 
     val resultFile = File(imageFs.wineprefix, "drive_c/Program Files (x86)/Steam/steamhost_ceg_result")
     resultFile.delete()
@@ -4592,7 +4603,11 @@ private fun runSteamHostCegPass(
     try {
         Timber.i("Running steamhost CEG pass for $steamAppId")
         val output = launcher.execShellCommand("wine cmd /c C:\\steamhost_ceg.bat")
-        Timber.i("Result of steamhost CEG pass $output")
+        // Ignyx Play: logcat and the crash report are shared publicly, so only a cleaned copy is kept
+        // (account names, sign-in lines and long token-like strings left out).
+        val cleanOutput = app.gamenative.yompix.LogSender.cleanCegText(output)
+        Timber.i("Result of steamhost CEG pass $cleanOutput")
+        app.gamenative.yompix.LogSender.cegOutput = cleanOutput
     } catch (e: Exception) {
         Timber.e(e, "steamhost CEG pass failed to run")
     } finally {
@@ -4606,11 +4621,15 @@ private fun runSteamHostCegPass(
         Timber.w(e, "wineserver -k after steamhost CEG pass (non-fatal)")
     }
     val result = runCatching { resultFile.readText().trim() }.getOrDefault("")
-    Timber.i("steamhost CEG pass result: '$result'")
+    val cleanResult = if (result == "ok") result else app.gamenative.yompix.LogSender.cleanCegText(result).trim().take(200)
+    Timber.i("steamhost CEG pass result: '$cleanResult'")
+    app.gamenative.yompix.LogSender.cegNote = "ran: '$cleanResult'"
     if (result == "ok") {
         MarkerUtils.addMarker(appDirPath, Marker.STEAM_CEG_WRAPPED)
     } else {
-        onGameLaunchError?.invoke("Steam could not prepare the game executable (${result.ifEmpty { "steamhost gave no result" }})")
+        // Ignyx Play: this error used to go only to the developer log; the player saw a black screen.
+        app.gamenative.yompix.IgnyxLaunchNotice.cegFailed(offline = false)
+        onGameLaunchError?.invoke("Steam could not prepare the game executable (${cleanResult.ifEmpty { "steamhost gave no result" }})")
     }
 }
 

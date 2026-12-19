@@ -19,9 +19,23 @@ object IgnyxStuckSnapshot {
     private const val MAX_THREADS = 256
     private const val TOP_THREADS = 6
 
+    /** Wine's own helpers and Steam's parts: none of them is the game itself. */
+    private val NOT_THE_GAME = setOf(
+        "start.exe", "services.exe", "winedevice.exe", "plugplay.exe", "svchost.exe", "explorer.exe",
+        "winhandler.exe", "rpcss.exe", "tabtip.exe", "wineboot.exe", "conhost.exe", "cmd.exe",
+        "rundll32.exe", "winemenubuilder.exe", "steam.exe", "steamclient_loader_x64.exe",
+        "steamclient_loader.exe", "steamwebhelper.exe", "steamerrorreporter.exe", "wineserver.exe",
+        "steamservice.exe", "steam-token.exe", "gn-activate.exe", "galaxycommunication.exe", "winedbg.exe",
+    )
+
+    /** After the latest capture: true when a game program was still running, false when only helpers were, null when unknown. */
+    @Volatile var lastGameRunning: Boolean? = null
+        private set
+
     private class ThreadInfo(val tid: String, val name: String, val state: String, val ticks: Long)
 
     suspend fun capture(): String = withContext(Dispatchers.IO) {
+        lastGameRunning = null
         runCatching {
             val myUid = android.os.Process.myUid()
             val myPid = android.os.Process.myPid().toString()
@@ -39,6 +53,7 @@ object IgnyxStuckSnapshot {
                 }
                 .take(MAX_PROCESSES)
             if (procs.isEmpty()) return@runCatching "(no game processes found)"
+            lastGameRunning = procs.any { (_, exe) -> exe.lowercase(Locale.ROOT) !in NOT_THE_GAME }
             val first = procs.associate { (dir, _) -> dir.name to threads(dir) }
             delay(SAMPLE_MS)
             val sb = StringBuilder()

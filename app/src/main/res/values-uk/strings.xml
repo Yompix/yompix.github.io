@@ -3850,4 +3850,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nomatch">Жоден файл не підійшов до файлів цієї гри. Перевірте, що переклад для цієї гри й цієї версії.</string>
     <string name="ignyx_tr_err_no_game">Не знайдено файлів гри. Гру встановлено?</string>
     <string name="ignyx_tr_err_nothing">Нічого повертати.</string>
+    <string name="ignyx_ceg_failed">Steam не підготував файл цієї гри під твій акаунт, а без нього гра сама закривається. Перевір інтернет і вхід у Steam, потім запусти гру ще раз.</string>
+    <string name="ignyx_ceg_offline">Перший запуск цієї гри потрібен з інтернетом: Steam один раз готує її файл під твій акаунт. Вимкни «Режим Офлайн Steam», підключи інтернет і запусти ще раз.</string>
+    <string name="ignyx_black_gone_title">Гра закрилася сама</string>
+    <string name="ignyx_black_gone_body">Гра закрилася одразу після запуску, лишилося тільки чорне вікно. Вийди: журнал надішлеться, а наступного разу гра запуститься в безпечному режимі.</string>
 </resources>

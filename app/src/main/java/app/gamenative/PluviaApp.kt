@@ -70,8 +70,13 @@ class PluviaApp : SplitCompatApplication() {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
+        // Ignyx Play: the gamepad bridge library looks for its shared files under the app's own
+        // folder; without this it looked under the original app's folder and found nothing.
+        // Set before anything else starts threads that might read the environment.
+        runCatching { android.system.Os.setenv("EVSHIM_BASE_PATH", filesDir.absolutePath, true) }
         super.onCreate()
         instance = this
+        app.gamenative.yompix.IgnyxLaunchNotice.appContext = applicationContext
 
         preloadSystemLibraries()
 

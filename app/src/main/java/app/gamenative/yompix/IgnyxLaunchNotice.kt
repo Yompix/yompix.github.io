@@ -1,0 +1,46 @@
+package app.gamenative.yompix
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import app.gamenative.R
+import app.gamenative.ui.util.SnackbarManager
+import timber.log.Timber
+
+/**
+ * Ignyx Play: launch problems the player must hear about, kept for this launch only, so the
+ * black screen card can say what really happened instead of «wait».
+ */
+object IgnyxLaunchNotice {
+    /** Steam did not prepare the game's own executable this launch (the game then closes itself). */
+    @Volatile var cegProblem: Int = 0
+        private set
+
+    @Volatile var appContext: Context? = null
+
+    const val CEG_NONE = 0
+    const val CEG_FAILED = 1
+    const val CEG_OFFLINE = 2
+
+    fun reset() {
+        cegProblem = CEG_NONE
+    }
+
+    fun cegFailed(offline: Boolean) {
+        cegProblem = if (offline) CEG_OFFLINE else CEG_FAILED
+        val ctx = appContext ?: return
+        val res = if (offline) R.string.ignyx_ceg_offline else R.string.ignyx_ceg_failed
+        // Called from the launch thread; the snackbar (and its sound cue) is shown from the main thread.
+        Handler(Looper.getMainLooper()).post {
+            runCatching { SnackbarManager.show(ctx.getString(res)) }
+                .onFailure { Timber.w(it, "Ignyx launch notice not shown") }
+        }
+    }
+
+    /** The card text for this launch, or null for the usual one. */
+    fun blackScreenText(): Int? = when (cegProblem) {
+        CEG_OFFLINE -> R.string.ignyx_ceg_offline
+        CEG_FAILED -> R.string.ignyx_ceg_failed
+        else -> null
+    }
+}
