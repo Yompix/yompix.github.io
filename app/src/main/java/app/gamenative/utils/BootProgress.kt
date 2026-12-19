@@ -140,6 +140,7 @@ object BootProgress {
      * [legacy] overrides the phase's own legacy text for call sites that said something else.
      */
     fun phase(next: Phase, detail: String? = null, legacy: String? = next.legacy) {
+        app.gamenative.yompix.IgnyxTimeline.mark("stage " + next.name + (legacy?.let { ": $it" } ?: ""))
         if (!verbose) {
             legacy?.let { emitLegacy(it) }
             return
@@ -203,6 +204,7 @@ object BootProgress {
      * the splash event's own listener).
      */
     fun foreignText(text: String) {
+        app.gamenative.yompix.IgnyxTimeline.mark("splash: $text")
         if (!active || !verbose) return
         synchronized(this) {
             if (!active || !verbose) return

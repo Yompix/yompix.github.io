@@ -3933,4 +3933,6 @@ https://t.me/yompixgames</string>
     <string name="ignyx_ceg_unsupported">Steam\'s client doesn\'t start on this phone in any of the ways tried (two Wine versions, two emulators), and this game can\'t run without it. For now this game isn\'t supported. Other games aren\'t affected.</string>
     <string name="ignyx_ceg_bionic">Steam\'s Windows client didn\'t start here. This time the game starts through Steam\'s Android client, which runs on the phone without emulation. You can change this in the game\'s settings.</string>
     <string name="ignyx_ceg_nosync">Steam\'s Android client didn\'t prepare the game either. One last try: Steam\'s Windows client again, with a different Wine setting while it prepares the game. You can change this in the game\'s settings.</string>
+    <string name="ignyx_diagnostics_title">Detailed log for troubleshooting</string>
+    <string name="ignyx_diagnostics_subtitle">Records every launch step. After every game (not only after a quick failure) a cleaned log is sent and its code is copied, so you can paste it to the developer. No password, token, account name or address goes into it.</string>
 </resources>

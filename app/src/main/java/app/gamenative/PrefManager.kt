@@ -1900,6 +1900,12 @@ object PrefManager {
         get() = getPref(VERBOSE_BOOT_PROGRESS, true)
         set(value) = setPref(VERBOSE_BOOT_PROGRESS, value)
 
+    // Ignyx Play: send a cleaned launch log after every launch, not only after quick failures (off by default).
+    private val IGNYX_DIAGNOSTICS = booleanPreferencesKey("ignyx_diagnostics")
+    var ignyxDiagnostics: Boolean
+        get() = getPref(IGNYX_DIAGNOSTICS, false)
+        set(value) = setPref(IGNYX_DIAGNOSTICS, value)
+
     private val FAVORITE_APP_IDS = stringPreferencesKey("favorite_app_ids")
     var favoriteAppIds: Set<String>
         get() {

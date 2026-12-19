@@ -155,6 +155,17 @@ fun SettingsGroupEmulation() {
                 }
             },
         )
+        var ignyxDiagnostics by remember { mutableStateOf(PrefManager.ignyxDiagnostics) }
+        SettingsSwitch(
+            colors = settingsTileColorsAlt(),
+            state = ignyxDiagnostics,
+            title = { Text(text = stringResource(R.string.ignyx_diagnostics_title)) },
+            subtitle = { Text(text = stringResource(R.string.ignyx_diagnostics_subtitle)) },
+            onCheckedChange = {
+                ignyxDiagnostics = it
+                PrefManager.ignyxDiagnostics = it
+            },
+        )
         var ignyxPadKeyboard by remember { mutableStateOf(PrefManager.ignyxPadKeyboardForOldGames) }
         SettingsSwitch(
             colors = settingsTileColorsAlt(),

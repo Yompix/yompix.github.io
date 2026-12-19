@@ -2974,6 +2974,12 @@ fun preLaunchApp(
             return@launch
         }
 
+        app.gamenative.yompix.IgnyxTimeline.start()
+        app.gamenative.yompix.IgnyxTimeline.mark(
+            "game $appId: wine=${container.wineVersion} emulator=${container.emulator} " +
+                "steam=${when { container.isLaunchBionicSteam -> "android client"; container.isLaunchHeadlessSteam -> "headless client"; container.isLaunchRealSteam -> "client"; else -> "emulator" }} " +
+                "offline=$isOffline",
+        )
         // Ignyx Play: the automatic tries for a per-account executable are counted per fix level. When
         // a newer app brings new fixes (IGNYX_CEG_FIX_LEVEL goes up), a game that is still not prepared
         // starts the tries again from the player's own Wine, emulator and the headless client, instead
@@ -2992,6 +2998,7 @@ fun preLaunchApp(
                     }
                     if (!prepared) {
                         Timber.tag("preLaunchApp").i("Ignyx: new fixes (level %d), trying the per-account preparing again for %d", IGNYX_CEG_FIX_LEVEL, gameId)
+                        app.gamenative.yompix.IgnyxTimeline.mark("Ignyx: new fixes, all tries start again")
                         container.getExtra("ignyxCegX86").takeIf { it.isNotEmpty() }?.let { container.wineVersion = it }
                         container.getExtra("ignyxCegBox64").takeIf { it.isNotEmpty() }?.let { container.emulator = it }
                         if (container.wineVersion.contains("arm64ec") && container.emulator.equals("Box64", ignoreCase = true)) {
@@ -3032,6 +3039,7 @@ fun preLaunchApp(
             }
             if (needsSteamPrepare) {
                 Timber.tag("preLaunchApp").i("Ignyx: per-account executable for %d, switching to the real Steam client", gameId)
+                app.gamenative.yompix.IgnyxTimeline.mark("Ignyx: per-account executable, switched to the headless Steam client")
                 container.setLaunchRealSteam(true)
                 container.setSteamType(Container.STEAM_TYPE_HEADLESS)
                 container.putExtra("ignyxCegRealSteam", "1")
@@ -3059,6 +3067,7 @@ fun preLaunchApp(
             }
             if (prepareFailed) {
                 Timber.tag("preLaunchApp").i("Ignyx: Steam prepare failed on %s, trying the x86_64 Wine for %d", container.wineVersion, gameId)
+                app.gamenative.yompix.IgnyxTimeline.mark("Ignyx: Steam prepare failed, trying the x86_64 Wine")
                 container.putExtra("ignyxCegX86", container.wineVersion)
                 container.wineVersion = "proton-9.0-x86_64"
                 container.saveData()
@@ -3087,6 +3096,7 @@ fun preLaunchApp(
             }
             if (notPrepared) {
                 Timber.tag("preLaunchApp").i("Ignyx: Android Steam client didn't prepare %d, trying the Windows client with sync off", gameId)
+                app.gamenative.yompix.IgnyxTimeline.mark("Ignyx: Android Steam client did not prepare, trying the Windows client with sync off")
                 container.putExtra("ignyxCegNoSync", "1")
                 container.setLaunchBionicSteam(false)
                 container.setLaunchRealSteam(true)
@@ -3116,6 +3126,7 @@ fun preLaunchApp(
                 container.wineVersion.contains("x86_64") && !container.emulator.equals("Box64", ignoreCase = true)
             ) {
                 Timber.tag("preLaunchApp").i("Ignyx: Steam prepare still failing, trying Box64 for %d", gameId)
+                app.gamenative.yompix.IgnyxTimeline.mark("Ignyx: Steam prepare still failing, trying Box64")
                 container.putExtra("ignyxCegBox64", container.emulator ?: "")
                 container.emulator = "Box64"
                 container.saveData()
@@ -3131,6 +3142,7 @@ fun preLaunchApp(
                     originalWine.startsWith("proton-") && !container.isAnticheatEnabled
                 if (container.getExtra("ignyxCegBionic").isEmpty() && canUseBionic && !isOffline && !useTemporaryOverride) {
                     Timber.tag("preLaunchApp").i("Ignyx: Steam's Windows client keeps failing, trying the Android client for %d", gameId)
+                    app.gamenative.yompix.IgnyxTimeline.mark("Ignyx: Steam's Windows client keeps failing, trying the Android client")
                     container.putExtra("ignyxCegBionic", "1")
                     container.wineVersion = originalWine
                     container.emulator = container.getExtra("ignyxCegBox64").ifEmpty {
@@ -4092,4 +4104,4 @@ fun preLaunchApp(
 }
 
 /** Raised whenever a build adds a fix for Steam's per-account preparing, so every player's game gets fresh tries. */
-private const val IGNYX_CEG_FIX_LEVEL = 7
+private const val IGNYX_CEG_FIX_LEVEL = 9

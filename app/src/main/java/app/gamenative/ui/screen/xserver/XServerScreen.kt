@@ -4577,16 +4577,19 @@ private fun runSteamHostCegPass(
     val appDirPath = SteamService.getAppDirPath(steamAppId)
     if (MarkerUtils.hasMarker(appDirPath, Marker.STEAM_CEG_WRAPPED)) {
         app.gamenative.yompix.LogSender.cegNote = "already prepared"
+        app.gamenative.yompix.IgnyxTimeline.mark("steam prepare pass: already prepared")
         return
     }
     if (!SteamUtils.hasCustomExecutables(steamAppId)) {
         app.gamenative.yompix.LogSender.cegNote = "not needed"
+        app.gamenative.yompix.IgnyxTimeline.mark("steam prepare pass: not needed")
         return
     }
 
     if (launcher.envVars.has("STEAMHOST_OFFLINE")) {
         // Ignyx Play: such a game runs only with a file Steam prepares online; say so instead of a black screen.
         app.gamenative.yompix.LogSender.cegNote = "skipped: offline"
+        app.gamenative.yompix.IgnyxTimeline.mark("steam prepare pass: skipped offline")
         app.gamenative.yompix.IgnyxLaunchNotice.cegFailed(offline = true)
         return
     }
@@ -4676,6 +4679,7 @@ private fun runSteamHostCegPass(
     }
     try {
         Timber.i("Running steamhost CEG pass for $steamAppId")
+        app.gamenative.yompix.IgnyxTimeline.mark("steam prepare pass started" + (if (noSync) " (wine sync off)" else ""))
         val output = launcher.execShellCommand("wine cmd /c C:\\steamhost_ceg.bat")
         // Ignyx Play: logcat and the crash report are shared publicly, so only a cleaned copy is kept
         // (account names, sign-in lines and long token-like strings left out).
@@ -4700,6 +4704,10 @@ private fun runSteamHostCegPass(
     val result = runCatching { resultFile.readText().trim() }.getOrDefault("")
     val cleanResult = if (result == "ok") result else app.gamenative.yompix.LogSender.cleanCegText(result).trim().take(200)
     Timber.i("steamhost CEG pass result: '$cleanResult'")
+    app.gamenative.yompix.IgnyxTimeline.mark(
+        "steam prepare pass ended after ${(System.currentTimeMillis() - passStartedAt) / 1000} s: '" +
+            cleanResult.ifEmpty { "no result" } + "'" + (if (timedOut.get()) ", stopped by timeout" else ""),
+    )
     val stage = app.gamenative.yompix.LogSender.cleanCegText(lastStage.get()).trim().take(80)
     app.gamenative.yompix.LogSender.cegNote = (if (noSync) "sync off; " else "") + (if (timedOut.get()) "timed out after ${(System.currentTimeMillis() - passStartedAt) / 1000} s; " else "") +
         "ran: '$cleanResult'" + (if (stage.isNotEmpty()) ", last Steam stage: '$stage'" else "")

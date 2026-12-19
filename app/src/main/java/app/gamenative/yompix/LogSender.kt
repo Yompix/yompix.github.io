@@ -64,6 +64,7 @@ object LogSender {
 
     fun markStart(log: File?, id: String) {
         startedAt = System.currentTimeMillis()
+        IgnyxTimeline.mark("game screen opened")
         forceNextSend = false
         stuckSnapshot = ""
         cegNote = "not run"
@@ -74,6 +75,7 @@ object LogSender {
     }
 
     fun afterExit(context: Context?, container: Container, reason: String, frames: Long?) {
+        IgnyxTimeline.mark("game ended: $reason, frames=${frames ?: -1}")
         val ctx = context?.applicationContext ?: return
         val started = startedAt
         if (started == 0L) return
@@ -97,7 +99,8 @@ object LogSender {
         }
         startedAt = 0L
         val ranMs = System.currentTimeMillis() - started
-        val forced = forceNextSend
+        // Ignyx Play: with the detailed log switch on, every launch's log goes out, however it ended.
+        val forced = forceNextSend || runCatching { PrefManager.ignyxDiagnostics }.getOrDefault(false)
         forceNextSend = false
         if (ranMs > CRASH_WINDOW_MS && !forced) return
         val log = logFile
@@ -167,6 +170,8 @@ object LogSender {
             old.delete()
         }
         sb.append("\n=== ignyx state ===\n").append(state).append('\n')
+        sb.append("\n=== launch steps ===\n").append(IgnyxTimeline.text()).append('\n')
+        sb.append("\n=== steam client logs (last lines) ===\n").append(steamLogs(rootDir)).append('\n')
         if (stuck.isNotEmpty()) sb.append("\n=== black screen: what the game was doing ===\n").append(stuck).append('\n')
         sb.append("\n=== game settings files changed this run ===\n").append(changedConfigFiles(rootDir, startedAtMs)).append('\n')
         sb.append("\n=== container ===\n").append(containerJson ?: "(none)").append('\n')
@@ -280,7 +285,12 @@ object LogSender {
             .append(if (container.getExtra("ignyxCegRealSteam").isNotEmpty()) " (switched by Ignyx for a per-account executable)" else "")
             .append('\n')
         sb.append("steam_prepare_pass: ").append(ceg).append('\n')
-        if (cegOut.isNotBlank()) sb.append("steam_prepare_output: ").append(cegOut.replace('\n', ' ').take(1500)).append('\n')
+        if (cegOut.isNotBlank()) {
+            // The end of the helper's output says why it stopped; Wine's own "fixme" noise is left out.
+            val tail = cegOut.lines().filter { it.isNotBlank() && !it.contains("fixme:") && !it.contains(":trace:") }.takeLast(40)
+            sb.append("steam_prepare_output (last lines):\n")
+            tail.forEach { sb.append("  ").append(it.take(220)).append('\n') }
+        }
         val fixes = app.gamenative.utils.IgnyxGameFixes.lastApplied
         sb.append("game_fixes: ").append(fixes.ifEmpty { "none" }).append('\n')
         if (app.gamenative.utils.ContainerUtils.extractGameSourceFromContainerId(id) == app.gamenative.data.GameSource.STEAM) runCatching {
@@ -339,6 +349,36 @@ object LogSender {
         }
         return sb.toString().trimEnd()
     }
+
+    /**
+     * The last lines of the Steam client's own logs in the game's Steam folder (connection, start-up,
+     * errors), with account, id, sign-in and address details left out. They say why Steam stopped.
+     */
+    private fun steamLogs(rootDir: File?): String = runCatching {
+        val logs = File(rootDir ?: return@runCatching "(no container)", ".wine/drive_c/Program Files (x86)/Steam/logs")
+        if (!logs.isDirectory) return@runCatching "(no Steam logs folder)"
+        val skip = listOf("steamid", "token", "account", "password", "login", "connect=", "persona", "friend", "cookie", "ticket")
+        val out = StringBuilder()
+        for (name in listOf("bootstrap_log.txt", "connection_log.txt", "stderr.txt", "drm_log.txt", "content_log.txt", "appinfo_log.txt")) {
+            val f = File(logs, name)
+            if (!f.isFile || java.nio.file.Files.isSymbolicLink(f.toPath())) continue
+            val tail = java.io.RandomAccessFile(f, "r").use { raf ->
+                val start = (raf.length() - 32_768L).coerceAtLeast(0L)
+                raf.seek(start)
+                val buf = ByteArray((raf.length() - start).toInt())
+                raf.readFully(buf)
+                String(buf, Charsets.UTF_8)
+            }
+            val lines = tail.lines().let { if (f.length() > 32_768L) it.drop(1) else it }
+                .filter { line -> line.isNotBlank() && skip.none { line.contains(it, ignoreCase = true) } }
+                .map { it.replace(STEAM_ID3, "[id]").replace(IPV4, "[ip]").take(220) }
+                .takeLast(40)
+            if (lines.isEmpty()) continue
+            out.append("--- ").append(name).append('\n')
+            cleanCegText(lines.joinToString("\n")).lineSequence().filter { it.isNotBlank() }.forEach { out.append("  ").append(it).append('\n') }
+        }
+        out.toString().ifEmpty { "(no Steam log lines)" }
+    }.getOrElse { "(not read)" }
 
     private const val CONFIG_MAX_FILES = 15
     private const val CONFIG_MAX_BYTES = 4096L

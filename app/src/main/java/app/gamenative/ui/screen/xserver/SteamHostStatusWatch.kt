@@ -65,6 +65,7 @@ object SteamHostStatusWatch {
                     val status = runCatching { file.readText().trim() }.getOrDefault("")
                     if (status != last) {
                         last = status
+                        app.gamenative.yompix.IgnyxTimeline.mark("steam helper stage: " + status.take(60).ifEmpty { "(none yet)" })
                         val text = when (status.substringBefore(' ')) {
                             "logon" -> context.getString(R.string.steam_logging_in)
                             "connecting" -> context.getString(R.string.steam_connecting)
