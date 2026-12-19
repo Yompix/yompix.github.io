@@ -334,6 +334,12 @@ object LogSender {
                 " " + runCatching { File(steamDir, "steamhost_status").readText().trim() }.getOrDefault("")
             val word = Regex("failed\\s+([A-Za-z_]+)").find(result)?.groupValues?.get(1)
             if (word != null) {
+                // The texts stored right before and after the helper's own error message usually name
+                // what it checks (settings, registry keys, files): the program's built-in texts only.
+                helperNeighbours(steamDir, "client environment invalid").takeIf { it.isNotEmpty() }?.let { n ->
+                    sb.append("steam_helper_neighbours (client environment invalid):\n")
+                    n.forEach { sb.append("  ").append(it).append('\n') }
+                }
                 val hits = helperTexts(steamDir, word)
                 if (hits.isNotEmpty()) {
                     sb.append("steam_helper_texts (").append(word).append("):\n")
@@ -441,6 +447,38 @@ object LogSender {
             }
         }
         out.toList().take(60)
+    }.getOrDefault(emptyList())
+
+    /** The 25 built-in texts on each side of [needle] in the Steam helper programs, in file order. */
+    private fun helperNeighbours(steamDir: File, needle: String): List<String> = runCatching {
+        val files = steamDir.listFiles { f ->
+            f.isFile && f.name.lowercase(Locale.ROOT).let { it == "steam.exe" || (it.startsWith("steamhost") && it.endsWith(".exe")) } &&
+                f.length() in 1..48_000_000L && !java.nio.file.Files.isSymbolicLink(f.toPath())
+        }.orEmpty()
+        val out = ArrayList<String>()
+        for (f in files) {
+            val bytes = f.readBytes()
+            val texts = ArrayList<Pair<Int, String>>()
+            val cur = StringBuilder()
+            var start = 0
+            for ((i, b) in bytes.withIndex()) {
+                val c = b.toInt() and 0xff
+                if (c in 0x20..0x7e) {
+                    if (cur.isEmpty()) start = i
+                    cur.append(c.toChar())
+                } else {
+                    if (cur.length >= 4) texts.add(start to cur.toString())
+                    cur.setLength(0)
+                }
+            }
+            val idx = texts.indexOfFirst { it.second.contains(needle, ignoreCase = true) }
+            if (idx < 0) continue
+            for (j in (idx - 25).coerceAtLeast(0)..(idx + 25).coerceAtMost(texts.size - 1)) {
+                val (off, t) = texts[j]
+                out.add(f.name + " @" + Integer.toHexString(off) + (if (j == idx) " >> " else "    ") + t.take(120))
+            }
+        }
+        out
     }.getOrDefault(emptyList())
 
     private const val CONFIG_MAX_FILES = 15

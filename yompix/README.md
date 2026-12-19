@@ -35,6 +35,7 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
 ## 0.9.13
+- the report lists the 25 built-in texts on each side of "client environment invalid" in the helper programs (like `strings -t x`), to see what the check tests;
 - 0.9.11 log (5RYJ568PB): all four tries end with "failed environment" in ~10 s; steamhost_service.log shows steamhost32.exe printing "FATAL: client environment invalid" in its very first millisecond (so not an emulator crash); steam.exe prints the same right after creating the client engine. The Steam ActiveProcess registry key (HKCU\Software\Valve\Steam\ActiveProcess), which the Android-client mode filled with its own values, is now cleared before every headless start (Steam writes it again itself).
 
 ## 0.9.12
