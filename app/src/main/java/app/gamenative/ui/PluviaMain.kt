@@ -2991,7 +2991,8 @@ fun preLaunchApp(
                 container.putExtra("ignyxCegLevel", IGNYX_CEG_FIX_LEVEL.toString())
                 if (tries.any { container.getExtra(it).isNotEmpty() }) {
                     val dir = withContext(Dispatchers.IO) { runCatching { SteamService.getAppDirPath(gameId) }.getOrNull() }
-                    val prepared = dir == null || withContext(Dispatchers.IO) {
+                    // A game that already plays through the Android Steam client counts as prepared.
+                    val prepared = dir == null || container.getExtra("ignyxCegBionic") == "ok" || withContext(Dispatchers.IO) {
                         runCatching {
                             app.gamenative.utils.MarkerUtils.hasMarker(dir, app.gamenative.enums.Marker.STEAM_CEG_WRAPPED)
                         }.getOrDefault(false)

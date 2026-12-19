@@ -44,6 +44,12 @@ object LogSender {
     private const val BIONIC_TRY_MIN_RUN_MS = 90_000L
     private val STEAM_ID3 = Regex("\\[[A-Za-z]:\\d:\\d+(:\\d+)?\\]")
     private val IPV4 = Regex("\\b\\d{1,3}(\\.\\d{1,3}){3}\\b")
+    private val IPV6 = Regex("(?i)\\b(?:[0-9a-f]{1,4}:){3,7}[0-9a-f]{1,4}\\b|\\b[0-9a-f]{1,4}::(?:[0-9a-f]{1,4}:)*[0-9a-f]{1,4}\\b")
+    private val URL_QUERY = Regex("\\?[^\\s'\"]+")
+
+    /** Leaves out Steam ids, IP addresses and link parameters from a line that goes into the shared log. */
+    private fun scrub(line: String): String =
+        line.replace(STEAM_ID3, "[id]").replace(IPV6, "[ip]").replace(IPV4, "[ip]").replace(URL_QUERY, "?[..]")
 
     @Volatile private var startedAt = 0L
     @Volatile private var logFile: File? = null
@@ -170,8 +176,8 @@ object LogSender {
             old.delete()
         }
         sb.append("\n=== ignyx state ===\n").append(state).append('\n')
-        sb.append("\n=== launch steps ===\n").append(IgnyxTimeline.text()).append('\n')
-        sb.append("\n=== steam client logs (last lines) ===\n").append(steamLogs(rootDir)).append('\n')
+        sb.append("\n=== launch steps ===\n").append(IgnyxTimeline.text().lines().joinToString("\n") { scrub(it) }).append('\n')
+        sb.append("\n=== steam client logs (last lines) ===\n").append(steamLogs(rootDir, startedAtMs)).append('\n')
         if (stuck.isNotEmpty()) sb.append("\n=== black screen: what the game was doing ===\n").append(stuck).append('\n')
         sb.append("\n=== game settings files changed this run ===\n").append(changedConfigFiles(rootDir, startedAtMs)).append('\n')
         sb.append("\n=== container ===\n").append(containerJson ?: "(none)").append('\n')
@@ -289,7 +295,7 @@ object LogSender {
             // The end of the helper's output says why it stopped; Wine's own "fixme" noise is left out.
             val tail = cegOut.lines().filter { it.isNotBlank() && !it.contains("fixme:") && !it.contains(":trace:") }.takeLast(40)
             sb.append("steam_prepare_output (last lines):\n")
-            tail.forEach { sb.append("  ").append(it.take(220)).append('\n') }
+            tail.forEach { sb.append("  ").append(scrub(it).take(220)).append('\n') }
         }
         val fixes = app.gamenative.utils.IgnyxGameFixes.lastApplied
         sb.append("game_fixes: ").append(fixes.ifEmpty { "none" }).append('\n')
@@ -338,7 +344,7 @@ object LogSender {
                 }
                 val lines = tail.lines().let { if (f.length() > 65_536L) it.drop(1) else it }.takeLast(400)
                     .filter { line -> skip.none { line.contains(it, ignoreCase = true) } }
-                    .map { line -> line.replace(STEAM_ID3, "[id]").replace(IPV4, "[ip]").take(200) }
+                    .map { line -> scrub(line).take(200) }
                     .takeLast(60)
                 val cleaned = cleanCegText(lines.joinToString("\n"))
                 sb.append("steam_android_host:\n")
@@ -354,14 +360,16 @@ object LogSender {
      * The last lines of the Steam client's own logs in the game's Steam folder (connection, start-up,
      * errors), with account, id, sign-in and address details left out. They say why Steam stopped.
      */
-    private fun steamLogs(rootDir: File?): String = runCatching {
+    private fun steamLogs(rootDir: File?, sinceMs: Long): String = runCatching {
         val logs = File(rootDir ?: return@runCatching "(no container)", ".wine/drive_c/Program Files (x86)/Steam/logs")
         if (!logs.isDirectory) return@runCatching "(no Steam logs folder)"
-        val skip = listOf("steamid", "token", "account", "password", "login", "connect=", "persona", "friend", "cookie", "ticket")
+        val skip = listOf("steamid", "token", "account", "password", "login", "connect=", "persona", "friend", "cookie", "ticket", "country", "cellid", "machine", "hostname", "proxy")
         val out = StringBuilder()
         for (name in listOf("bootstrap_log.txt", "connection_log.txt", "stderr.txt", "drm_log.txt", "content_log.txt", "appinfo_log.txt")) {
             val f = File(logs, name)
             if (!f.isFile || java.nio.file.Files.isSymbolicLink(f.toPath())) continue
+            // A file Steam didn't touch during this launch only tells about an older one.
+            if (sinceMs > 0L && f.lastModified() < sinceMs - 120_000L) continue
             val tail = java.io.RandomAccessFile(f, "r").use { raf ->
                 val start = (raf.length() - 32_768L).coerceAtLeast(0L)
                 raf.seek(start)
@@ -371,7 +379,7 @@ object LogSender {
             }
             val lines = tail.lines().let { if (f.length() > 32_768L) it.drop(1) else it }
                 .filter { line -> line.isNotBlank() && skip.none { line.contains(it, ignoreCase = true) } }
-                .map { it.replace(STEAM_ID3, "[id]").replace(IPV4, "[ip]").take(220) }
+                .map { scrub(it).take(220) }
                 .takeLast(40)
             if (lines.isEmpty()) continue
             out.append("--- ").append(name).append('\n')
