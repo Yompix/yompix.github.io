@@ -16,11 +16,28 @@ object IgnyxSteamNudge {
     private const val GAP_MS = 60_000L
     private const val MAX_TRIES = 4
     @Volatile private var generation = 0
+    @Volatile private var activeExe = ""
+    @Volatile private var activeSince = 0L
+    private const val WAIT_LIMIT_MS = 20 * 60_000L
+
+    /**
+     * True while Valve's client runs for this launch and the game has not started yet (Steam can be
+     * updating the game or preparing its file then): no "game closed" card should show meanwhile.
+     */
+    val waitingForSteam: Boolean
+        get() {
+            val exe = activeExe
+            if (exe.isEmpty() || System.currentTimeMillis() - activeSince > WAIT_LIMIT_MS) return false
+            val names = IgnyxWatch.runningNames
+            return "steam.exe" in names && exe !in names
+        }
 
     fun start(gameId: Int, gameExe: String, driveC: File, run: (String) -> Unit) {
         val gen = ++generation
         val exe = gameExe.replace('\\', '/').substringAfterLast('/').lowercase(Locale.ROOT)
         if (gameId <= 0 || exe.isEmpty()) return
+        activeExe = exe
+        activeSince = System.currentTimeMillis()
         thread(name = "ignyx-steam-nudge", isDaemon = true) {
             runCatching {
                 Thread.sleep(FIRST_WAIT_MS)
@@ -49,5 +66,6 @@ object IgnyxSteamNudge {
 
     fun stop() {
         generation++
+        activeExe = ""
     }
 }

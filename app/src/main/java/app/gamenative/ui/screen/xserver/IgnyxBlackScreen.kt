@@ -175,6 +175,13 @@ internal fun IgnyxBlackScreenWatch(
             }
             val frames = runCatching { currentFrames() }.getOrDefault(0L)
             val inFront = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            // Valve's Steam client is still updating or preparing the game: not a stuck game.
+            if (app.gamenative.yompix.IgnyxSteamNudge.waitingForSteam) {
+                lastProgress = now
+                lastFrames = frames
+                if (visible) visible = false
+                continue
+            }
             if (!inFront || runCatching { currentPaused() }.getOrDefault(true)) {
                 // Time in the menu or behind other apps doesn't count as the game being stuck.
                 lastProgress = now

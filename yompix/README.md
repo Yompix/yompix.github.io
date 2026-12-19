@@ -34,6 +34,10 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.17
+
+- 0.9.16 log 6C4MQVXYU: Valve's client showed "Updating Mafia II (Classic)" (with Steam offline it can't download), and after ~2 minutes the black-screen card offered «Игра закрылась сама», which ended the session. While Valve's client runs and the game has not started yet (up to 20 min), the black-screen card no longer shows: Steam may be updating the game or preparing its file.
+
 ## 0.9.16
 
 - Valve's Steam client (0.9.15 log 86QHVNSL3): it opened and signed in, but restarted itself once after 72 s and the restarted client lost the `-applaunch` request; its web view kept crashing (white library). Now it starts with `-nobootstrapupdate -cef-disable-gpu -cef-disable-gpu-compositing -cef-disable-sandbox`, and while Steam runs and the game has not started, `IgnyxSteamNudge` hands `steam.exe -applaunch <id>` to the running client again (up to 4 times, a minute apart, stops once the game runs).
