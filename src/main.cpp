@@ -22,7 +22,7 @@
 #include <esp_random.h>
 #include "page.h"
 
-#define FW_VER "ESP-2.0"
+#define FW_VER "ESP-2.1"
 static WebServer server(80);
 static Preferences prefs;
 static SemaphoreHandle_t mx;
@@ -158,7 +158,7 @@ static bool timeValid() { return time(nullptr) > 1700000000; }
 static void addEvent(int type, const String& text) { events.push_back({ nowMs(), type, text }); while (events.size() > 400) events.pop_front(); }   // під mx
 struct Snap {
   bool dishOk = false; String state = "Тарілка не відповідає", err; uint32_t uptime = 0; float down = 0, up = 0, ping = 0, drop = 0, obstr = 0, az = 0, el = 0;
-  bool snrOk = false, obsNow = false, gpsInhibit = false, gpsValid = false, gpsKnown = false, stowed = false, swReady = false, heating = false;
+  int dis = 0; bool snrOk = false, obsNow = false, gpsInhibit = false, gpsValid = false, gpsKnown = false, stowed = false, swReady = false, heating = false;
   int gpsSats = 0, swState = 0, rebootHour = 0, deferral = 0; String sw, hw, alerts, diag = "{}";
 };
 static Snap S;
@@ -356,7 +356,7 @@ static void pollDish() {
       // технічні дані для «Діагностики»
       auto en = [](uint64_t v, std::initializer_list<const char*> l) -> String { size_t i = 0; for (auto x : l) { if (i++ == v) return x; } return "код " + String((unsigned)v); };
       auto lim = [](uint64_t v) -> String { switch (v) { case 0: case 1: return "немає"; case 2: return "обмеження тарифу"; case 3: return "ваш ліміт"; case 5: return "перевищено ліміт даних"; case 6: return "низька швидкість за тарифом"; default: return "код " + String((unsigned)v); } };
-      uint64_t mob = U64(st, 1017), cos = U64(st, 1020), swu = U64(st, 1021), rr = U64(st, 1032), dl = U64(st, 1044), ul = U64(st, 1045), dis = U64(st, 1024), eth = U64(st, 1016);
+      uint64_t mob = U64(st, 1017), cos = U64(st, 1020), swu = U64(st, 1021), rr = U64(st, 1032), dl = U64(st, 1044), ul = U64(st, 1045), dis = U64(st, 1024), eth = U64(st, 1016); s.dis = (int)dis;
       String masked = id.length() > 8 ? id.substring(0, 4) + "…" + id.substring(id.length() - 4) : id;
       String d = "{\"hw\":" + js(s.hw) + ",\"sw\":" + js(s.sw) + ",\"id\":" + js(masked) + ",\"country\":" + js(country) + ",\"bootcount\":" + String((unsigned)boots) + ",\"uptime\":" + String(s.uptime) + ",\"eth\":" + String((unsigned)eth);
       d += ",\"mobility\":" + js(en(mob, { "стаціонарна", "переносна", "мобільна (в русі)" })) + ",\"service\":" + js(en(cos, { "невідомо", "домашній", "бізнес", "бізнес+", "авіація" }));
@@ -374,7 +374,7 @@ static void pollDish() {
   // авто-GPS: тарілка знову ввімкнула GPS — вимикаємо
   static uint32_t autoNext = 0; static int fails = 0;
   if (autoGps && s.dishOk && s.gpsKnown && !s.gpsInhibit && millis() > autoNext) {
-    PB m; String e; bool ok = grpcWeb(makeInhibitGps(true), m, e); if (ok) { PB rr = SUB(m, 2013); ok = rr.p && U64(rr, 1) != 0; }
+    PB m; String e; bool ok = grpcWeb(makeInhibitGps(true), m, e);   // чи справді вимкнувся — видно з наступного опитування
     xSemaphoreTake(mx, portMAX_DELAY);
     if (ok) { fails = 0; autoNext = millis() + 20000; addEvent(EV_DISH, "GPS автоматично вимкнено — тарілка знову його увімкнула (перезапуск або оновлення)"); }
     else { fails++; autoNext = millis() + (fails < 3 ? 30000 : 300000); if (fails == 1) addEvent(EV_ALERT, "Не вдалося автоматично вимкнути GPS — спробую ще"); }
@@ -437,15 +437,17 @@ static void pollRouter() {
   routerStatus = "✔ Імена отримано через " + src + " (" + String(n) + ")";
   xSemaphoreGive(mx);
 }
+static volatile uint32_t hbNet = 0, hbLan = 0, hbSync = 0, hbLoop = 0;   // коли кожна частина програми востаннє «відмітилась»
 #include "lan.h"
 #include "store.h"
 #include "sync.h"
+#include "leds.h"
 
 static volatile bool needMap = false;
 static void netTask(void*) {
   uint32_t lastRouter = 0, lastSave = millis(); bool timeFixed = false;
   for (;;) {
-    uint32_t t0 = millis();
+    uint32_t t0 = millis(); hbNet = t0;
     if (!timeFixed && timeValid()) {   // години з'явилися: події, записані до цього, отримують справжній час
       timeFixed = true; int64_t boot = nowMs() - millis();
       xSemaphoreTake(mx, portMAX_DELAY); for (auto& e : events) if (e.t < 1000000000000LL) e.t += boot; xSemaphoreGive(mx);
@@ -474,6 +476,7 @@ static bool hostOk(const String& h) {   // захист від «DNS rebinding»
   return false;
 }
 static bool sameSite(const String& url, const String& host) { return url.startsWith("http://" + host + "/") || url == "http://" + host; }
+static const char* FORGOT = "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><body style=\"background:#000;color:#eee;font:16px sans-serif;padding:20px;max-width:520px\"><h3>Потрібен пароль панелі</h3><p>Логін: <b>admin</b>.</p><p><b>Забули пароль?</b> Підійдіть до плати й затисніть кнопку <b>BOOT</b> на 10 секунд (плата має бути ввімкнена). Коли всі три лампочки загоряться, відпустіть. Пароль стане стандартним <b>starlink</b> — увійдіть із ним і одразу задайте новий у червоній смузі вгорі сторінки.</p><p>Скинути пароль можна лише кнопкою на самій платі — через мережу це неможливо.</p><p><a style=\"color:#5b9bff\" href=\"/\">Спробувати знову</a></p>";
 static bool guard() {   // пароль панелі + захист від запитів з чужих сайтів + пауза після багатьох невдалих входів
   uint32_t ip = (uint32_t)server.client().remoteIP(), now = millis();
   auto it = authFails.find(ip); if (it != authFails.end() && it->second.until && (int32_t)(it->second.until - now) > 0) { server.send(429, "text/plain; charset=utf-8", "Забагато невдалих спроб входу. Зачекайте 10 хвилин."); return false; }
@@ -481,7 +484,7 @@ static bool guard() {   // пароль панелі + захист від за�
   if (!hostOk(host)) { server.send(403, "text/plain", "forbidden host"); return false; }
   if (panelPass.length() && !server.authenticate("admin", panelPass.c_str())) {
     if (server.hasHeader("Authorization")) { AuthFail& a = authFails[ip]; if (!a.first || now - a.first > 600000) { a.first = now; a.n = 0; } if (++a.n >= 10) a.until = now + 600000; if (authFails.size() > 32) authFails.clear(); }
-    server.requestAuthentication(BASIC_AUTH, "Starlink Monitor", "Потрібен пароль панелі"); return false;
+    server.requestAuthentication(BASIC_AUTH, "Starlink Monitor", FORGOT); return false;
   }
   String org = server.header("Origin"), ref = server.header("Referer");
   if (org.length() && org != "http://" + host) { server.send(403, "text/plain", "forbidden"); return false; }
@@ -498,7 +501,7 @@ static String stateJson() {
   o += ",\"snrOk\":" + String(jb(s.snrOk)) + ",\"obstr\":" + jn(s.obstr) + ",\"obstructedNow\":" + jb(s.obsNow) + ",\"gpsInhibit\":" + jb(s.gpsInhibit) + ",\"gpsValid\":" + jb(s.gpsValid) + ",\"gpsSats\":" + String(s.gpsSats);
   o += ",\"ver\":\"" FW_VER "\",\"swState\":" + String(s.swState) + ",\"swReady\":" + jb(s.swReady) + ",\"rebootHour\":" + String(s.rebootHour) + ",\"deferral\":" + String(s.deferral) + ",\"sw\":" + js(s.sw);
   o += ",\"newVer\":\"\",\"updNotes\":\"\",\"cfgLocked\":false,\"checkUpd\":false,\"autoGps\":" + String(jb(autoGps)) + ",\"stowed\":" + jb(s.stowed) + ",\"az\":" + jn(s.az) + ",\"el\":" + jn(s.el);
-  o += ",\"alerts\":" + js(s.alerts) + ",\"syncStatus\":" + js(routerStatus + " · " + scanStatus) + ",\"pairCode\":" + js(pairCode) + ",\"syncInfo\":" + js(syncInfo) + ",\"weakPass\":" + jb(weakPass()) + ",\"known\":" + String(devs.size()) + ",\"devices\":[";
+  o += ",\"alerts\":" + js(s.alerts) + ",\"syncStatus\":" + js(routerStatus + " · " + scanStatus) + ",\"pairCode\":" + js(pairCode) + ",\"syncInfo\":" + js(syncInfo) + ",\"weakPass\":" + jb(weakPass()) + ",\"leds\":" + ledsJson() + ",\"known\":" + String(devs.size()) + ",\"devices\":[";
   double today = 0; bool first = true;
   for (auto& [mac, d] : devs) {
     if (!online(d)) continue;
@@ -678,15 +681,26 @@ void setup() {
 
   WiFi.mode(WIFI_STA); WiFi.setHostname("starlink");
   WiFiManager wm; wm.setTitle("Starlink Monitor");
-  bool saved = wm.getWiFiIsSaved();
-  // Якщо мережа вже налаштована, а роутер ще не ввімкнувся (наприклад, після відключення світла) — не застрягаємо в режимі налаштування:
-  // 3 хвилини чекаємо, потім перезапуск і нова спроба підключитися.
-  wm.setConfigPortalTimeout(saved ? 180 : 0); wm.setConnectTimeout(30);
-  WiFiManagerParameter pp("pass", "Пароль панелі (логін admin). Придумайте свій, від 8 символів", panelPass.c_str(), 32);
+  // Налаштування Wi-Fi відкривається, лише коли мережі ще немає або коли його попросили кнопкою BOOT.
+  // Затиснута BOOT у момент увімкнення переводить ESP32 у режим прошивки, тому чекаємо натискання вже після старту:
+  // перші 3 секунди синій світлодіод часто блимає — якщо в цей час затиснути BOOT на 5 секунд, відкриється налаштування Wi-Fi.
+  // Якщо роутер просто ще не ввімкнувся (наприклад, після відключення світла), плата не відкриває відкриту точку доступу,
+  // а чекає й пробує знову — так ніхто сторонній не підключиться до неї й не переналаштує.
+  pinMode(0, INPUT_PULLUP); bool held = false;
+  for (uint32_t t0 = millis(); millis() - t0 < 3000;) {
+    digitalWrite(2, (millis() / 100) % 2);
+    if (digitalRead(0) == LOW) { uint32_t h = millis(); while (digitalRead(0) == LOW && millis() - h < 5000) { digitalWrite(2, (millis() / 400) % 2); delay(20); } held = millis() - h >= 5000; break; }
+    delay(20);
+  }
+  digitalWrite(2, HIGH);
+  bool saved = wm.getWiFiIsSaved(), portal = !saved || held;
+  wm.setEnableConfigPortal(portal); wm.setConfigPortalTimeout(portal && saved ? 600 : 0); wm.setConnectTimeout(30); wm.setConnectRetries(3);
+  WiFiManagerParameter pp("pass", "Новий пароль панелі (логін admin), від 8 символів. Залиште порожнім, щоб не змінювати", "", 32);
   wm.addParameter(&pp);
-  wm.setSaveParamsCallback([&] { if (strlen(pp.getValue())) { panelPass = pp.getValue(); prefs.putString("pass", panelPass); } });
-  if (!wm.autoConnect("Starlink-Monitor")) { delay(1000); ESP.restart(); }
-  if (String(pp.getValue()) != panelPass && strlen(pp.getValue())) { panelPass = pp.getValue(); prefs.putString("pass", panelPass); }
+  auto takePass = [&] { String v = pp.getValue(); bool ok = v.length() >= 8 && v.length() <= 32 && v != "starlink"; for (size_t i = 0; ok && i < v.length(); i++) if ((uint8_t)v[i] < 0x21 || (uint8_t)v[i] > 0x7e) ok = false; if (ok) { panelPass = v; prefs.putString("pass", panelPass); } };
+  wm.setSaveParamsCallback(takePass);
+  if (!wm.autoConnect("Starlink-Monitor")) { delay(portal ? 1000 : 20000); ESP.restart(); }   // роутера ще немає — за 20 секунд спробуємо знову
+  takePass();
   WiFi.setAutoReconnect(true); WiFi.setSleep(false);
   myMac = WiFi.macAddress(); myMac.toUpperCase();
   MDNS.begin("starlink"); MDNS.addService("http", "tcp", 80);
@@ -718,10 +732,14 @@ void setup() {
   xTaskCreatePinnedToCore(netTask, "net", 12288, nullptr, 1, nullptr, 0);
   xTaskCreatePinnedToCore(lanTask, "lan", 8192, nullptr, 1, nullptr, 0);
   xTaskCreatePinnedToCore(syncTask, "sync", 8192, nullptr, 1, nullptr, 1);
+  xTaskCreatePinnedToCore(ledTask, "leds", 4096, nullptr, 2, nullptr, 1);
 }
 void loop() {
+  hbLoop = millis();
   server.handleClient();
-  // повільне блимання синього світлодіода = все працює; швидке = немає Wi-Fi
-  static uint32_t t = 0; uint32_t per = WiFi.status() == WL_CONNECTED ? 3000 : 300; if (millis() - t > per) { t = millis(); digitalWrite(2, HIGH); delay(20); digitalWrite(2, LOW); }
+  if (passResetReq) {   // кнопку BOOT тримали 10 секунд
+    passResetReq = false; panelPass = "starlink"; prefs.putString("pass", panelPass); authFails.clear();
+    xSemaphoreTake(mx, portMAX_DELAY); addEvent(EV_ALERT, "Пароль панелі скинуто кнопкою на платі. Задайте новий пароль."); xSemaphoreGive(mx);
+  }
   delay(2);
 }

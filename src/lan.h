@@ -132,6 +132,7 @@ static void lanTask(void*) {
   uint32_t nextSweep = millis() + 8000, nextRefresh = 0, lastTick = millis();
   std::vector<uint32_t> queue; bool sweeping = false; int sweepFound = 0; uint16_t qid = 1;
   for (;;) {
+    hbLan = millis();
     if (WiFi.status() != WL_CONNECTED) { vTaskDelay(pdMS_TO_TICKS(1000)); continue; }
     if (dh < 0) dh = udpOpen(67, true);
     if (qs < 0) qs = udpOpen(0, false);

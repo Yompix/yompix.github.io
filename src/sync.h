@@ -168,6 +168,7 @@ static void syncPush() {
 static void syncTask(void*) {
   int ls = -1; uint32_t nextPush = millis() + 30000;
   for (;;) {
+    hbSync = millis();
     if (WiFi.status() != WL_CONNECTED) { vTaskDelay(pdMS_TO_TICKS(1000)); continue; }
     if (ls < 0) {
       ls = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);

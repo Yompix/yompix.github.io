@@ -1,0 +1,73 @@
+// ---------- три лампочки, кнопка BOOT і сторож плати ----------
+// Лампочка 1 (GPIO 25) — інтернет Starlink, 2 (GPIO 26) — GPS, 3 (GPIO 27) — плата працює чи зависла.
+// Кожна лампочка: «+» через резистор 220–330 Ом до виводу, «−» до GND. Синій світлодіод на самій платі повторює лампочку 3.
+#include <esp_task_wdt.h>
+static const int LED_NET = 25, LED_GPS = 26, LED_BRD = 27, LED_ONBOARD = 2;
+static volatile bool passResetReq = false;
+enum LedMode : uint8_t { L_OFF, L_ON, L_SLOW, L_FAST, L_DOUBLE, L_BEAT };
+static volatile uint8_t ledMode[3] = { L_OFF, L_OFF, L_BEAT };
+static const char* ledText[3] = { "", "", "" };
+
+static bool ledLevel(uint8_t m, uint32_t t) {
+  switch (m) {
+    case L_ON: return true;
+    case L_SLOW: return (t % 2000) < 1000;            // раз на 2 секунди
+    case L_FAST: return (t % 300) < 150;              // часто-часто
+    case L_DOUBLE: { uint32_t x = t % 2000; return x < 150 || (x >= 300 && x < 450); }   // двічі, пауза
+    case L_BEAT: return (t % 1000) < 80;              // короткий спалах щосекунди — «серце» плати
+    default: return false;
+  }
+}
+static uint32_t staleSec() {   // скільки секунд мовчить найповільніша частина програми
+  uint32_t now = millis(), w = 0;
+  for (uint32_t h : { (uint32_t)hbNet, (uint32_t)hbLan, (uint32_t)hbSync, (uint32_t)hbLoop }) if (h && now - h > w) w = now - h;
+  return w / 1000;
+}
+static void ledTask(void*) {
+  for (int p : { LED_NET, LED_GPS, LED_BRD }) { pinMode(p, OUTPUT); digitalWrite(p, LOW); }
+  esp_task_wdt_init(30, true);   // якщо плата намертво зависне на 30 с — апаратний перезапуск
+  esp_task_wdt_add(nullptr);
+  uint32_t holdFrom = 0, lastState = 0; bool resetDone = false;
+  for (;;) {
+    uint32_t t = millis();
+    esp_task_wdt_reset();
+    if (t - lastState > 500) {   // раз на пів секунди оновлюємо, що показувати
+      lastState = t;
+      bool wifi = WiFi.status() == WL_CONNECTED;
+      if (xSemaphoreTake(mx, pdMS_TO_TICKS(50)) == pdTRUE) {
+        const Snap& s = S;
+        if (!wifi || !s.dishOk) { ledMode[0] = L_FAST; ledText[0] = !wifi ? "часто блимає: плата не підключена до Wi-Fi" : "часто блимає: тарілка не відповідає"; }
+        else if (s.dis > 1) { ledMode[0] = L_DOUBLE; ledText[0] = "блимає двічі: Starlink вимкнув обслуговування (підписка, акаунт або місце)"; }
+        else if (s.state == "Підключено" && !s.stowed && s.drop < 0.9f) { ledMode[0] = L_ON; ledText[0] = "горить: інтернет Starlink працює"; }
+        else { ledMode[0] = L_SLOW; ledText[0] = s.stowed ? "повільно блимає: тарілка складена, інтернету немає" : "повільно блимає: тарілка на зв'язку, але інтернету немає (шукає супутники або перешкода)"; }
+        if (!wifi || !s.dishOk || !s.gpsKnown) { ledMode[1] = L_OFF; ledText[1] = "не горить: немає даних від тарілки"; }
+        else if (s.gpsInhibit) { ledMode[1] = L_SLOW; ledText[1] = "повільно блимає: GPS вимкнено, тарілка його ігнорує"; }
+        else if (s.gpsValid) { ledMode[1] = L_ON; ledText[1] = "горить: GPS увімкнений і ловить супутники"; }
+        else { ledMode[1] = L_FAST; ledText[1] = "часто блимає: GPS увімкнений, але не ловить (можливо, глушіння)"; }
+        xSemaphoreGive(mx);
+      }
+      uint32_t st = staleSec();
+      if (st < 60) { ledMode[2] = L_BEAT; ledText[2] = "коротко спалахує щосекунди: плата працює нормально"; }
+      else { ledMode[2] = L_FAST; ledText[2] = "часто блимає: частина програми не відповідає, плата скоро сама перезапуститься"; }
+      if (st > 180) {   // щось зависло на 3 хвилини — зберігаємо, що можна, і перезапускаємось
+        if (xSemaphoreTake(mx, pdMS_TO_TICKS(2000)) == pdTRUE) { addEvent(EV_ALERT, "Плата перезапускається сама: частина програми зависла"); xSemaphoreGive(mx); saveAll(); }
+        delay(200); ESP.restart();
+      }
+    }
+    // кнопка BOOT: затиснути на 10 секунд, коли плата вже працює — скинути пароль панелі
+    bool down = digitalRead(0) == LOW;
+    if (down) { if (!holdFrom) holdFrom = t; if (!resetDone && t - holdFrom >= 10000) { resetDone = true; passResetReq = true; } }
+    else { holdFrom = 0; resetDone = false; }
+    bool lv[3];
+    if (holdFrom && !resetDone) { bool f = (t % 200) < 100; lv[0] = lv[1] = lv[2] = (t - holdFrom > 2000) && f; }   // тримаєте кнопку — усі три блимають
+    else if (resetDone && holdFrom) { lv[0] = lv[1] = lv[2] = true; }                                           // готово — усі три горять, можна відпускати
+    else for (int i = 0; i < 3; i++) lv[i] = ledLevel(ledMode[i], t);
+    digitalWrite(LED_NET, lv[0]); digitalWrite(LED_GPS, lv[1]); digitalWrite(LED_BRD, lv[2]); digitalWrite(LED_ONBOARD, lv[2]);
+    vTaskDelay(pdMS_TO_TICKS(25));
+  }
+}
+static String ledsJson() {
+  String o = "[";
+  for (int i = 0; i < 3; i++) { if (i) o += ","; o += js(ledText[i]); }
+  return o + "]";
+}
