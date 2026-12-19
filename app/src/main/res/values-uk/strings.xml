@@ -3941,4 +3941,6 @@ https://t.me/yompixgames</string>
     <string name="support_component_failed">Не вдалося встановити збірку. %1$s</string>
     <string name="support_component_restore_failed">Не вдалося повернути попередню версію. %1$s</string>
     <string name="ignyx_ceg_x86">Клієнт Steam минулого разу не запустився на версії Wine цієї гри, тому я увімкнув для неї Wine x86_64. Перший запуск завантажить його й буде довшим. Повернути можна в налаштуваннях гри.</string>
+    <string name="ignyx_ceg_box64">Клієнт Steam не запустився й на Wine x86_64, тому для цієї гри пробую інший емулятор (Box64). Це остання автоматична спроба.</string>
+    <string name="ignyx_ceg_unsupported">Клієнт Steam не запускається на цьому телефоні жодним зі способів, які я пробував (дві версії Wine, два емулятори), а без нього ця гра не працює. Поки ця гра не підтримується. Інших ігор це не стосується.</string>
 </resources>

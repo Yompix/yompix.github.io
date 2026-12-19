@@ -2,7 +2,10 @@ package app.gamenative.ui.component.dialog
 
 import android.content.res.Configuration
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -60,6 +63,9 @@ fun MessageDialog(
                 title = title?.let { { Text(it) } },
                 text = message?.let {
                     {
+                        // Ignyx Play: a long message scrolls, and a fade at the bottom shows that more follows.
+                        val fadeColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh
+                        androidx.compose.foundation.layout.Box {
                         Column(modifier = Modifier.verticalScroll(messageScroll)) {
                             if (useHtmlInMsg) {
                                 Text(
@@ -77,6 +83,20 @@ fun MessageDialog(
                             } else {
                                 Text(it)
                             }
+                        }
+                        if (messageScroll.canScrollForward) {
+                            androidx.compose.foundation.layout.Box(
+                                modifier = Modifier
+                                    .align(androidx.compose.ui.Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .height(28.dp)
+                                    .background(
+                                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                                            listOf(fadeColor.copy(alpha = 0f), fadeColor),
+                                        ),
+                                    ),
+                            )
+                        }
                         }
                     }
                 },

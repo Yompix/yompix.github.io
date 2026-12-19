@@ -18,6 +18,9 @@ object IgnyxLaunchNotice {
 
     @Volatile var appContext: Context? = null
 
+    /** Set before launch: every automatic try (other Wine, other emulator) was already used for this game. */
+    @Volatile var allTriesUsed: Boolean = false
+
     const val CEG_NONE = 0
     const val CEG_FAILED = 1
     const val CEG_OFFLINE = 2
@@ -44,9 +47,11 @@ object IgnyxLaunchNotice {
 
     /** The card text for this launch, or null for the usual one. */
     fun blackScreenText(): Int? = when (cegProblem) {
+        CEG_NONE -> null
         CEG_OFFLINE -> R.string.ignyx_ceg_offline
-        CEG_FAILED -> R.string.ignyx_ceg_failed
-        CEG_TIMEOUT -> R.string.ignyx_ceg_timeout
-        else -> null
+        else -> if (allTriesUsed) R.string.ignyx_ceg_unsupported else when (cegProblem) {
+            CEG_TIMEOUT -> R.string.ignyx_ceg_timeout
+            else -> R.string.ignyx_ceg_failed
+        }
     }
 }

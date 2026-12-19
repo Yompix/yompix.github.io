@@ -3007,6 +3007,7 @@ fun preLaunchApp(
         // After such a failure the game is switched once to the x86_64 Wine, which runs Steam's client
         // through the other emulator. The old Wine is remembered (extra ignyxCegX86) and the player can
         // pick any Wine again in the game's settings; Ignyx never switches that game a second time.
+        var ignyxSwitchedWineNow = false
         if (!bootToContainer && !isOffline && !useTemporaryOverride && gameSource == GameSource.STEAM &&
             container.isLaunchHeadlessSteam && container.containerVariant.equals(Container.BIONIC, ignoreCase = true) &&
             container.wineVersion.contains("arm64ec") && container.getExtra("ignyxCegX86").isNullOrEmpty()
@@ -3023,7 +3024,35 @@ fun preLaunchApp(
                 container.putExtra("ignyxCegX86", container.wineVersion)
                 container.wineVersion = "proton-9.0-x86_64"
                 container.saveData()
+                ignyxSwitchedWineNow = true
                 withContext(Dispatchers.Main) { SnackbarManager.show(context.getString(R.string.ignyx_ceg_x86)) }
+            }
+        }
+
+        // Ignyx Play: second and last try for the same failure: the x86_64 Wine through Box64 instead of
+        // FEX. Done once (extra ignyxCegBox64 = old emulator). When every try was used, the player is
+        // told plainly that Steam's client doesn't start on this phone, instead of another vague error.
+        app.gamenative.yompix.IgnyxLaunchNotice.allTriesUsed = false
+        if (!bootToContainer && !ignyxSwitchedWineNow && gameSource == GameSource.STEAM && container.isLaunchHeadlessSteam &&
+            container.getExtra("ignyxCegX86").isNotEmpty()
+        ) {
+            val stillFailing = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = SteamService.getAppDirPath(gameId)
+                    app.gamenative.utils.MarkerUtils.hasMarker(dir, app.gamenative.enums.Marker.IGNYX_CEG_FAILED) &&
+                        !app.gamenative.utils.MarkerUtils.hasMarker(dir, app.gamenative.enums.Marker.STEAM_CEG_WRAPPED)
+                }.getOrDefault(false)
+            }
+            if (stillFailing && container.getExtra("ignyxCegBox64").isEmpty() && !isOffline && !useTemporaryOverride &&
+                container.wineVersion.contains("x86_64") && !container.emulator.equals("Box64", ignoreCase = true)
+            ) {
+                Timber.tag("preLaunchApp").i("Ignyx: Steam prepare still failing, trying Box64 for %d", gameId)
+                container.putExtra("ignyxCegBox64", container.emulator ?: "")
+                container.emulator = "Box64"
+                container.saveData()
+                withContext(Dispatchers.Main) { SnackbarManager.show(context.getString(R.string.ignyx_ceg_box64)) }
+            } else if (stillFailing && container.getExtra("ignyxCegBox64").isNotEmpty()) {
+                app.gamenative.yompix.IgnyxLaunchNotice.allTriesUsed = true
             }
         }
 

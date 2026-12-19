@@ -34,6 +34,10 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.4
+- if Steam's preparing still fails on the x86_64 Wine, the next launch tries that Wine through Box64 instead of FEX, once (old emulator remembered); after every try is used, the player is told plainly that Steam's client doesn't start on this phone and the game isn't supported yet;
+- long dialog messages show a fade at the bottom so it's clear they scroll.
+
 ## 0.9.3
 - when Steam's one-time preparing of a per-account executable fails on the arm64ec Wine (Steam's own client can crash there), the next launch switches that game once to the x86_64 Wine (Proton 9.0 x86_64, downloaded by the usual launch step); the old Wine is remembered and the player can change it back in the game's settings;
 - the Steam failure dialog no longer suggests offline mode when the real problem is the preparing step (offline, Steam never prepares the file).
