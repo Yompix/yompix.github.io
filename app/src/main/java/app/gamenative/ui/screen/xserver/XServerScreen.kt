@@ -5131,6 +5131,7 @@ private fun setupXEnvironment(
                     null
                 }
                 IgnyxScreenFit.syncGameResolution(container, ignyxGameDir, xServer.screenInfo.toString())
+                app.gamenative.yompix.IgnyxHealthCheck.run(container, ignyxGameDir, appLaunchInfo?.executable ?: container.executablePath)
                 // Known first-start fixes for games that hang on a black screen (safe launch only).
                 app.gamenative.utils.IgnyxGameFixes.apply(
                     container,
@@ -7695,6 +7696,12 @@ private fun extractSteamFiles(
         return
     }
 
+    // Ignyx Play: GameNative's closed headless host is not used here; an old downloaded copy is
+    // removed so it is neither kept nor run (the extracted host files go with the next line's cleanup).
+    runCatching {
+        imageFs.getFilesDir().listFiles { f -> f.isFile && f.name.startsWith("steamhost-") && f.name.endsWith(".tzst") }
+            ?.forEach { if (it.delete()) app.gamenative.yompix.IgnyxTimeline.mark("removed the old headless Steam host archive") }
+    }
     val headlessInstalled = headlessMarker?.exists() == true
     if (steamExe.exists() && !installedIsBionic && !headlessInstalled) return
     if (headlessInstalled) {

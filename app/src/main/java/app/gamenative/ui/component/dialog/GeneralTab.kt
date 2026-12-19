@@ -488,12 +488,12 @@ fun GeneralTabContent(
             },
         )
         if (config.launchRealSteam) {
-            val steamTypeItems = listOf("Headless", "Normal", "Light", "Ultra Light")
+            // Ignyx Play: only Valve's own client (the closed headless host is not used here).
+            val steamTypeItems = listOf("Normal", "Light", "Ultra Light")
             val currentSteamTypeIndex = when (config.steamType.lowercase()) {
-                Container.STEAM_TYPE_HEADLESS -> 0
-                Container.STEAM_TYPE_LIGHT -> 2
-                Container.STEAM_TYPE_ULTRALIGHT -> 3
-                else -> 1
+                Container.STEAM_TYPE_LIGHT -> 1
+                Container.STEAM_TYPE_ULTRALIGHT -> 2
+                else -> 0
             }
             SettingsListDropdown(
                 colors = settingsTileColors(),
@@ -502,15 +502,14 @@ fun GeneralTabContent(
                 items = steamTypeItems,
                 onItemSelected = {
                     val type = when (it) {
-                        0 -> Container.STEAM_TYPE_HEADLESS
-                        2 -> Container.STEAM_TYPE_LIGHT
-                        3 -> Container.STEAM_TYPE_ULTRALIGHT
+                        1 -> Container.STEAM_TYPE_LIGHT
+                        2 -> Container.STEAM_TYPE_ULTRALIGHT
                         else -> Container.STEAM_TYPE_NORMAL
                     }
                     state.config.value = config.copy(steamType = type)
                 },
             )
-            if (config.steamType.equals(Container.STEAM_TYPE_HEADLESS, ignoreCase = true)) {
+            if (false) {
                 SettingsSwitch(
                     colors = settingsTileColorsAlt(),
                     title = { Text(text = stringResource(R.string.open_keyboard_on_game_request)) },

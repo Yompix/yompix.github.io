@@ -67,7 +67,12 @@ object IgnyxGameFixes {
             val h = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: return
             if (w !in 320..7680 || h !in 240..4320) return
             val game = gameDir?.takeIf { it.isDirectory } ?: return
-            for (fix in FIXES) {
+            // Built-in fixes, then ones published in our own settings file (data only, checked there);
+            // a published fix with the same id as a built-in one is ignored.
+            val remote = runCatching { app.gamenative.api.IgnyxStaticBase.configFixes() }.getOrDefault(emptyList())
+                .filter { r -> FIXES.none { it.id == r.id } }
+                .map { ConfigFix("web-" + it.id, it.exeNames, it.userPath, it.content) }
+            for (fix in FIXES + remote) {
                 runCatching {
                     if (!hasExe(game, fix.exeNames)) return@runCatching
                     val file = resolve(user, fix.userPath) ?: return@runCatching

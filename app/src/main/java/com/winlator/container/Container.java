@@ -240,9 +240,7 @@ public class Container {
             case STEAM_TYPE_ULTRALIGHT:
                 this.steamType = STEAM_TYPE_ULTRALIGHT;
                 break;
-            case STEAM_TYPE_HEADLESS:
-                this.steamType = STEAM_TYPE_HEADLESS;
-                break;
+            // Ignyx Play: the headless host is not used here; such a setting means Valve's own client.
             default:
                 this.steamType = STEAM_TYPE_NORMAL;
                 break;
@@ -483,9 +481,13 @@ public class Container {
         this.launchRealSteam = launchRealSteam;
     }
 
-    /** Real Steam through the headless steamhost rather than the Valve GUI client. */
+    /**
+     * Real Steam through the headless steamhost rather than the Valve GUI client.
+     * Ignyx Play: never. That host is GameNative's own closed program, licensed only for their app,
+     * and it checks which app runs it, so here real Steam is always Valve's own client.
+     */
     public boolean isLaunchHeadlessSteam() {
-        return isLaunchRealSteam() && STEAM_TYPE_HEADLESS.equals(steamType);
+        return false;
     }
 
     public boolean isLaunchBionicSteam() {

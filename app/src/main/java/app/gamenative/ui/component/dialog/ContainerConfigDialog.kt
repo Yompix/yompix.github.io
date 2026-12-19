@@ -1545,7 +1545,7 @@ private fun Preview_ContainerConfigDialog() {
             launchRealSteam = false,
             launchBionicSteam = false,
             allowSteamUpdates = false,
-            steamType = Container.STEAM_TYPE_HEADLESS,
+            steamType = Container.STEAM_TYPE_NORMAL,
             cpuList = "0,1,2,3",
             cpuListWoW64 = "0,1,2,3",
             wow64Mode = true,

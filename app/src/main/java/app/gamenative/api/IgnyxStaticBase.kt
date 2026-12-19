@@ -75,6 +75,50 @@ object IgnyxStaticBase {
             .put("matchedStore", entry.store.ifEmpty { store })
     }
 
+    /**
+     * Known first-start settings-file fixes from the same file ("configFixes"), so a new fix for a
+     * game reaches phones without a new app. Data only, checked here: an id, the game's exe names,
+     * a settings file under the Windows user's AppData or Documents (cfg, ini, xml, txt; no "..")
+     * and its short text. They are applied only in safe launch, with the original kept (IgnyxGameFixes).
+     */
+    internal data class RemoteConfigFix(val id: String, val exeNames: Set<String>, val userPath: String, val content: String)
+
+    @Volatile private var parsedFixes: Pair<String, List<RemoteConfigFix>>? = null
+
+    internal fun configFixes(): List<RemoteConfigFix> {
+        val text = fileText() ?: return emptyList()
+        parsedFixes?.let { (src, list) -> if (src == text) return list }
+        val list = parseConfigFixes(text)
+        parsedFixes = text to list
+        return list
+    }
+
+    private val FIX_ID = Regex("^[a-z0-9][a-z0-9-]{0,39}$")
+    private val EXE_NAME = Regex("^[a-z0-9][a-z0-9 _.()-]{0,63}\\.exe$")
+    private val FIX_PATH = Regex("^(AppData/(Local|Roaming|LocalLow)|Documents)(/[A-Za-z0-9 _.()'&+-]{1,80}){1,6}\\.(cfg|ini|xml|txt)$", RegexOption.IGNORE_CASE)
+
+    internal fun parseConfigFixes(text: String): List<RemoteConfigFix> = runCatching {
+        val root = JSONObject(text)
+        if (root.optInt("format", 0) != 1) return emptyList()
+        val arr = root.optJSONArray("configFixes") ?: return emptyList()
+        if (arr.length() > 200) return emptyList()
+        (0 until arr.length()).mapNotNull { i ->
+            runCatching {
+                val o = arr.optJSONObject(i) ?: return@runCatching null
+                val id = o.optString("id").trim()
+                val path = o.optString("path").trim()
+                val content = o.optString("content")
+                val exes = o.optJSONArray("exe") ?: return@runCatching null
+                if (!FIX_ID.matches(id) || !FIX_PATH.matches(path) || path.contains("..")) return@runCatching null
+                if (content.isEmpty() || content.length > 4096 || content.any { it.code < 0x20 && it != '\r' && it != '\n' && it != '\t' }) return@runCatching null
+                if (exes.length() !in 1..8) return@runCatching null
+                val names = (0 until exes.length()).map { exes.optString(it).trim().lowercase(Locale.ROOT) }
+                if (names.any { !EXE_NAME.matches(it) }) return@runCatching null
+                RemoteConfigFix(id, names.toSet(), path, content)
+            }.getOrNull()
+        }
+    }.getOrDefault(emptyList())
+
     /** True when a valid copy of the file is at hand (cached or fresh). */
     fun hasFile(): Boolean = entries() != null
 

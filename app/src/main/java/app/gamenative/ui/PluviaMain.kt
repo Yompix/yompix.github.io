@@ -3012,7 +3012,7 @@ fun preLaunchApp(
                         if (container.getExtra("ignyxCegRealSteam").isNotEmpty() || container.isLaunchBionicSteam) {
                             container.setLaunchBionicSteam(false)
                             container.setLaunchRealSteam(true)
-                            container.setSteamType(Container.STEAM_TYPE_HEADLESS)
+                            container.setSteamType(Container.STEAM_TYPE_NORMAL)
                         }
                         tries.forEach { container.putExtra(it, null) }
                         // The failure mark stays: the game's own setup already failed, so this very launch
@@ -3027,7 +3027,8 @@ fun preLaunchApp(
         // Ignyx Play: a Steam game whose depot ships a per-account executable (Steam prepares it for the
         // player's own account, e.g. Mafia II classic) runs only through the real Steam client. In the
         // Steam emulator mode the unprepared file starts, opens its window and closes itself. So such
-        // a game is switched to the headless real Steam client, which prepares the file once. Nothing
+        // a game is switched to Valve's own Steam client, which prepares the file once when it starts
+        // the game (the player signs in in Steam's own window if the saved sign-in doesn't work). Nothing
         // is bypassed: the file comes from Steam for the player's own account. The player can switch it
         // back in the game's settings; the switch is made only once per game. Not offline (the client
         // can't be downloaded or prepare the file then; the next online start switches) and not for an
@@ -3044,9 +3045,9 @@ fun preLaunchApp(
             }
             if (needsSteamPrepare) {
                 Timber.tag("preLaunchApp").i("Ignyx: per-account executable for %d, switching to the real Steam client", gameId)
-                app.gamenative.yompix.IgnyxTimeline.mark("Ignyx: per-account executable, switched to the headless Steam client")
+                app.gamenative.yompix.IgnyxTimeline.mark("Ignyx: per-account executable, switched to Valve's own Steam client")
                 container.setLaunchRealSteam(true)
-                container.setSteamType(Container.STEAM_TYPE_HEADLESS)
+                container.setSteamType(Container.STEAM_TYPE_NORMAL)
                 container.putExtra("ignyxCegRealSteam", "1")
                 container.saveData()
                 withContext(Dispatchers.Main) { SnackbarManager.show(context.getString(R.string.ignyx_ceg_real_steam)) }
@@ -4004,4 +4005,4 @@ fun preLaunchApp(
 }
 
 /** Raised whenever a build adds a fix for Steam's per-account preparing, so every player's game gets fresh tries. */
-private const val IGNYX_CEG_FIX_LEVEL = 12
+private const val IGNYX_CEG_FIX_LEVEL = 13

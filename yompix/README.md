@@ -34,6 +34,13 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.15
+
+- GameNative's headless Steam host (steamhost) is no longer used. It is closed, licensed only for GameNative's own app, and checks which app runs it, which is why every per-account (CEG) preparing try ended in "client environment invalid". Real Steam is now always Valve's own client (`steam.exe -applaunch`); the old host archive is deleted from the phone.
+- Games with a per-account executable (e.g. Mafia II classic) switch once to Valve's own Steam client, which prepares the file when it starts the game.
+- Self-check before each start (game exe, Windows folders, Steam client files, libraries the game ships) in the launch timeline.
+- `configFixes` in `yompix/configs/mali.json`: settings-file fixes published as data (checked id, exe names, AppData/Documents path, short text), applied in safe launch with the original kept, so new fixes reach phones without a new APK.
+
 ## 0.9.14
 
 - The Steam helper stops with "client environment invalid" and reads `bin\SteamService.dll` right next to that check. The client tree was only ever extracted once, so missing files were never repaired. Now the files the helper needs are checked before each headless start; if any is missing, the tree is extracted again (once per archive) and the report says what was found.
