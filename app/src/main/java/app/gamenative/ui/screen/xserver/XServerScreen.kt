@@ -4577,7 +4577,8 @@ private fun runSteamHostCegPass(
     imageFs: ImageFs,
     launcher: GuestProgramLauncherComponent,
     onGameLaunchError: ((String) -> Unit)?,
-    noSync: Boolean = false,
+    emulator: String? = null,
+    arm64ec: Boolean = false,
 ) {
     val steamAppId = runCatching { ContainerUtils.extractGameIdFromContainerId(appId) }.getOrNull() ?: return
     val appDirPath = SteamService.getAppDirPath(steamAppId)
@@ -4600,6 +4601,56 @@ private fun runSteamHostCegPass(
         return
     }
 
+    // Ignyx Play: every try of the plan runs in this one launch, until one prepares the file.
+    val plan = app.gamenative.yompix.IgnyxCegPlan.attempts(arm64ec, emulator)
+    val matrix = StringBuilder()
+    var last: CegAttemptResult? = null
+    for ((index, attempt) in plan.withIndex()) {
+        val r = runSteamHostCegAttempt(steamAppId, imageFs, launcher, attempt, index + 1, plan.size)
+        last = r
+        if (matrix.isNotEmpty()) matrix.append(" | ")
+        matrix.append(attempt.label).append(": ").append(r.cleanResult.ifEmpty { "no result" })
+            .append(" (").append(r.seconds).append(" s").append(if (r.timedOut) ", timeout" else "").append(')')
+        if (r.result == "ok") break
+        // A try that ran into the time limit means Steam itself is not answering (network, sign-in);
+        // other 32-bit layers would wait just as long, so the rest is skipped.
+        if (r.timedOut) break
+    }
+    val r = last ?: return
+    app.gamenative.yompix.LogSender.cegNote = matrix.toString() + (if (r.stage.isNotEmpty()) "; last Steam stage: '${r.stage}'" else "")
+    val result = r.result
+    val cleanResult = r.cleanResult
+    val timedOut = java.util.concurrent.atomic.AtomicBoolean(r.timedOut)
+    if (result == "ok") {
+        MarkerUtils.addMarker(appDirPath, Marker.STEAM_CEG_WRAPPED)
+        MarkerUtils.removeMarker(appDirPath, Marker.IGNYX_CEG_FAILED)
+    } else {
+        MarkerUtils.addMarker(appDirPath, Marker.IGNYX_CEG_FAILED)
+        // Every try of the plan ran in this launch (unless Steam itself stopped answering).
+        app.gamenative.yompix.IgnyxLaunchNotice.allTriesUsed = !timedOut.get()
+        // Ignyx Play: this error used to go only to the developer log; the player saw a black screen.
+        app.gamenative.yompix.IgnyxLaunchNotice.cegFailed(offline = false, timedOut = timedOut.get())
+        onGameLaunchError?.invoke("Steam could not prepare the game executable (${cleanResult.ifEmpty { "steamhost gave no result" }})")
+    }
+}
+
+private class CegAttemptResult(
+    val result: String,
+    val cleanResult: String,
+    val timedOut: Boolean,
+    val stage: String,
+    val seconds: Long,
+)
+
+/** One try of Steam's per-account preparing with the settings of [attempt] (see IgnyxCegPlan). */
+private fun runSteamHostCegAttempt(
+    steamAppId: Int,
+    imageFs: ImageFs,
+    launcher: GuestProgramLauncherComponent,
+    attempt: app.gamenative.yompix.IgnyxCegPlan.Attempt,
+    tryNumber: Int,
+    tries: Int,
+): CegAttemptResult {
     val resultFile = File(imageFs.wineprefix, "drive_c/Program Files (x86)/Steam/steamhost_ceg_result")
     resultFile.delete()
     val progressFile = File(imageFs.wineprefix, "drive_c/Program Files (x86)/Steam/steamhost_ceg")
@@ -4609,10 +4660,15 @@ private fun runSteamHostCegPass(
     // Headless Steam never enters DRM through Steamless, so the CEG pass is this boot's DRM step.
     BootProgress.phase(
         BootProgress.Phase.DRM,
-        BootProgress.text(R.string.boot_progress_steam_signing_in),
-        legacy = "Preparing game executable...",
+        if (tries > 1) BootProgress.text(R.string.boot_progress_steam_try, tryNumber, tries) else BootProgress.text(R.string.boot_progress_steam_signing_in),
+        legacy = if (tries > 1) "Preparing game executable, try $tryNumber of $tries..." else "Preparing game executable...",
     )
     launcher.envVars.put("STEAMHOST_CEG_ONLY", "1")
+    val noSync = attempt.noSync
+    val envBackup = attempt.env.keys.associateWith { launcher.envVars.get(it) }
+    attempt.env.forEach { (k, v) -> launcher.envVars.put(k, v) }
+    val bionicLauncher = launcher as? BionicProgramLauncherComponent
+    bionicLauncher?.emulatorOverride = attempt.emulator
     // Ignyx Play: Steam's Windows client crashed in this pass on Mali phones right after an assertion
     // about its pending file reads, with Wine's fast in-process sync on. This try runs the pass with
     // that sync off (Wine's plain server-side waits), only for the pass; the game itself keeps the
@@ -4685,7 +4741,7 @@ private fun runSteamHostCegPass(
     }
     try {
         Timber.i("Running steamhost CEG pass for $steamAppId")
-        app.gamenative.yompix.IgnyxTimeline.mark("steam prepare pass started" + (if (noSync) " (wine sync off)" else ""))
+        app.gamenative.yompix.IgnyxTimeline.mark("steam prepare try started: " + attempt.label)
         // Which settings the helper gets: names of its STEAMHOST_ settings (never their values) and the
         // folders it works in, so a «failed environment» can be traced to a missing one.
         runCatching {
@@ -4712,7 +4768,7 @@ private fun runSteamHostCegPass(
     } finally {
         pollProgress.set(false)
         launcher.envVars.remove("STEAMHOST_CEG_ONLY")
-        for ((name, value) in syncBackup) {
+        for ((name, value) in syncBackup + envBackup) {
             if (value.isNullOrEmpty()) launcher.envVars.remove(name) else launcher.envVars.put(name, value)
         }
     }
@@ -4722,26 +4778,17 @@ private fun runSteamHostCegPass(
     } catch (e: Exception) {
         Timber.w(e, "wineserver -k after steamhost CEG pass (non-fatal)")
     }
+    bionicLauncher?.emulatorOverride = null
     val result = runCatching { resultFile.readText().trim() }.getOrDefault("")
     val cleanResult = if (result == "ok") result else app.gamenative.yompix.LogSender.cleanCegText(result).trim().take(200)
-    Timber.i("steamhost CEG pass result: '$cleanResult'")
+    val seconds = (System.currentTimeMillis() - passStartedAt) / 1000
+    Timber.i("steamhost CEG try '${attempt.label}' result: '$cleanResult'")
     app.gamenative.yompix.IgnyxTimeline.mark(
-        "steam prepare pass ended after ${(System.currentTimeMillis() - passStartedAt) / 1000} s: '" +
+        "steam prepare try '${attempt.label}' ended after $seconds s: '" +
             cleanResult.ifEmpty { "no result" } + "'" + (if (timedOut.get()) ", stopped by timeout" else ""),
     )
     val stage = app.gamenative.yompix.LogSender.cleanCegText(lastStage.get()).trim().take(80)
-    app.gamenative.yompix.LogSender.cegNote = (if (noSync) "sync off; " else "") + (if (timedOut.get()) "timed out after ${(System.currentTimeMillis() - passStartedAt) / 1000} s; " else "") +
-        "ran: '$cleanResult'" + (if (stage.isNotEmpty()) ", last Steam stage: '$stage'" else "")
-    if (result == "ok") {
-        MarkerUtils.addMarker(appDirPath, Marker.STEAM_CEG_WRAPPED)
-        MarkerUtils.removeMarker(appDirPath, Marker.IGNYX_CEG_FAILED)
-    } else {
-        // Ignyx Play: remembered, so the next launch can try the other Wine for this game.
-        MarkerUtils.addMarker(appDirPath, Marker.IGNYX_CEG_FAILED)
-        // Ignyx Play: this error used to go only to the developer log; the player saw a black screen.
-        app.gamenative.yompix.IgnyxLaunchNotice.cegFailed(offline = false, timedOut = timedOut.get())
-        onGameLaunchError?.invoke("Steam could not prepare the game executable (${cleanResult.ifEmpty { "steamhost gave no result" }})")
-    }
+    return CegAttemptResult(result, cleanResult, timedOut.get(), stage, seconds)
 }
 
 /**
@@ -5096,7 +5143,8 @@ private fun setupXEnvironment(
             if (container.isLaunchHeadlessSteam && gameSource == GameSource.STEAM && !bootToContainer && !LinuxFexHybrid.isEnabled(container)) {
                 runSteamHostCegPass(
                     appId, imageFs, guestProgramLauncherComponent, onGameLaunchError,
-                    noSync = container.getExtra("ignyxCegNoSync") == "1",
+                    emulator = container.emulator,
+                    arm64ec = container.wineVersion.contains("arm64ec"),
                 )
             }
             if (guestProgramLauncherComponent is BionicProgramLauncherComponent && !bootToContainer && !testGraphics) {

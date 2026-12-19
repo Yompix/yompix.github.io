@@ -35,6 +35,8 @@ public final class FEXCoreManager {
         "steamservice.exe",
         "steamwebhelper.exe",
         "steam.exe",
+        // Ignyx Play: Steam's 32-bit helper of the headless client; it crashed under FEX's default options.
+        "steamhost32.exe",
     };
 
     // Embedded browser helpers: no code map and no code cache.

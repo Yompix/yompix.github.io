@@ -1150,6 +1150,9 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
         }
     }
 
+    /** Ignyx Play: when set, shell commands use this 32-bit layer ("FEXCore" or "Box64") instead of the container's. */
+    public volatile String emulatorOverride = null;
+
     public String execShellCommand(String command) {
         return execShellCommand(command, true);
     }
@@ -1164,7 +1167,8 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
         EnvVars envVars = buildShellEnvVars(extraEnv, unsetEnv);
         if (envVars == null) return "";
         String winePath = imageFs.getWinePath() + "/bin";
-        String emulator = container.getEmulator();
+        // Ignyx Play: Steam's per-account preparing can try the other 32-bit layer for one shell run.
+        String emulator = emulatorOverride != null ? emulatorOverride : container.getEmulator();
 
         // Never gamescope-wrap shell commands (wineserver -k, winetricks, ...): they run wine directly with this method's env.
         String finalCommand = getFinalCommand(winePath, emulator, envVars, imageFs.getBinDir(), command, false);
