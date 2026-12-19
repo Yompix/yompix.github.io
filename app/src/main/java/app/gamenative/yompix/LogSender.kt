@@ -83,6 +83,7 @@ object LogSender {
     fun afterExit(context: Context?, container: Container, reason: String, frames: Long?) {
         IgnyxTimeline.mark("game ended: $reason, frames=${frames ?: -1}")
         IgnyxWatch.stop()
+        IgnyxSteamNudge.stop()
         val ctx = context?.applicationContext ?: return
         val started = startedAt
         if (started == 0L) return

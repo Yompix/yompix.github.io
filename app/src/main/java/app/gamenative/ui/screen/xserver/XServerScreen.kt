@@ -5934,9 +5934,18 @@ private fun getWineStartCommand(
             }
             "\"C:\\\\Program Files (x86)\\\\Steam\\\\steamapps\\\\common\\\\$gameFolderName\\\\$normalizedExe\"" + stubArgs
         } else if (container.isLaunchRealSteam && !container.isLaunchHeadlessSteam) {
-            // Valve GUI client boots and starts the game itself
+            // Valve GUI client boots and starts the game itself.
+            // Ignyx Play: its web view (steamwebhelper) keeps crashing on phone GPUs, which leaves the
+            // window white, so it runs without GPU and sandbox; its self-update restart is off, and if
+            // the start request still gets lost, it is sent again while Steam runs (IgnyxSteamNudge).
+            val nudgeExe = container.executablePath.ifEmpty { runCatching { SteamService.getInstalledExe(gameId) }.getOrDefault("") }
+            val nudgeLauncher = guestProgramLauncherComponent
+            app.gamenative.yompix.IgnyxSteamNudge.start(gameId, nudgeExe, File(container.rootDir, ".wine/drive_c")) { cmd ->
+                nudgeLauncher.execShellCommand(cmd, false)
+            }
             "\"C:\\\\Program Files (x86)\\\\Steam\\\\steam.exe\" -silent -vgui -tcp " +
-                    "-nobigpicture -nofriendsui -nochatui -nointro -applaunch $gameId"
+                    "-nobigpicture -nofriendsui -nochatui -nointro -nobootstrapupdate " +
+                    "-cef-disable-gpu -cef-disable-gpu-compositing -cef-disable-sandbox -applaunch $gameId"
         } else if (container.isLaunchHeadlessSteam) {
             val appDirPath = SteamService.getAppDirPath(gameId)
             // Mirror Steam's LaunchApp: the app's launch config supplies executable,

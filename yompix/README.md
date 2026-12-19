@@ -34,6 +34,10 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.16
+
+- Valve's Steam client (0.9.15 log 86QHVNSL3): it opened and signed in, but restarted itself once after 72 s and the restarted client lost the `-applaunch` request; its web view kept crashing (white library). Now it starts with `-nobootstrapupdate -cef-disable-gpu -cef-disable-gpu-compositing -cef-disable-sandbox`, and while Steam runs and the game has not started, `IgnyxSteamNudge` hands `steam.exe -applaunch <id>` to the running client again (up to 4 times, a minute apart, stops once the game runs).
+
 ## 0.9.15
 
 - GameNative's headless Steam host (steamhost) is no longer used. It is closed, licensed only for GameNative's own app, and checks which app runs it, which is why every per-account (CEG) preparing try ended in "client environment invalid". Real Steam is now always Valve's own client (`steam.exe -applaunch`); the old host archive is deleted from the phone.

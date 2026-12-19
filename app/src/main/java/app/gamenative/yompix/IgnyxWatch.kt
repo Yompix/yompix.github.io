@@ -21,6 +21,10 @@ object IgnyxWatch {
     private const val MAX_DIRS = 24
 
     @Volatile private var generation = 0
+
+    /** Windows program names seen in the last process look (lower case). */
+    @Volatile var runningNames: Set<String> = emptySet()
+        private set
     private val observers = mutableListOf<FileObserver>()
     private val lastFileEvent = HashMap<String, Long>()
 
@@ -64,6 +68,7 @@ object IgnyxWatch {
                         seen[dir.name] = name
                     }
                 }
+                runningNames = seen.values.toSet()
                 for ((pid, name) in seen) if (!known.containsKey(pid)) {
                     known[pid] = name to now
                     IgnyxTimeline.mark("process started: $name")
