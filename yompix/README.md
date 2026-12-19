@@ -34,6 +34,14 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.2
+- Steam's one-time preparing of a game's per-account executable no longer waits forever: when Steam's helper writes nothing for 2.5 minutes (or its stage stops changing for 4, or 20 minutes pass), the pass is stopped and the player is told what to do; the log records the timeout and Steam's last stage;
+- the start screen shows its progress in the player's language by default (the detailed progress lines; the old short lines were English only); steps that write their own line on it (Steam start, shader and code caches) are no longer overwritten by the previous step's line.
+
+- with the phone's auto-rotate switched off, the game screen no longer flips between the two landscape sides;
+- long tips on the start screen are shown whole (smaller text, more room at the bottom);
+- app texts added by Ignyx Play are now translated for Russian, Ukrainian, Turkish and Chinese (simplified and traditional), plus the mods menu name in every language; the log messages are no longer Russian-only.
+
 ## 0.9.1
 - a Steam game whose depot ships a per-account executable (Steam prepares it for the player's own account; Mafia II classic is one) is switched once to the headless Steam client before launch, because in the Steam emulator mode the unprepared file opens its window and closes itself; the player is told, and can switch it back in the game's settings (Ignyx never switches it again for that game); not done on an offline start or an intent's temporary settings; nothing is bypassed: the file comes from Steam for the player's own account;
 - crash log shows which Steam mode the game ran in.

@@ -96,14 +96,14 @@ object LogSender {
                     main {
                         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("Ignyx Play", code))
-                        val msg = "Журнал отправлен: $code\nКод скопирован, вставь его в чат."
+                        val msg = ctx.getString(app.gamenative.R.string.ignyx_log_sent, code)
                         SnackbarManager.show(msg)
                     }
                 } else {
                     val f = File(ctx.getExternalFilesDir(null), "ignyx_report.txt")
                     f.writeText(report)
                     main {
-                        val msg = "Журнал не отправился: нет интернета? Он сохранён, отправлю при следующем вылете."
+                        val msg = ctx.getString(app.gamenative.R.string.ignyx_log_not_sent)
                         SnackbarManager.show(msg)
                     }
                 }

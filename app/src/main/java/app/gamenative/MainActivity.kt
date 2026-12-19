@@ -870,6 +870,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var autoRotateCheckedAt = 0L
+    private var autoRotateOn = true
+
+    /** The phone's own auto-rotate switch, read at most once a second (the sensor reports often). */
+    private fun isSystemAutoRotateOn(): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - autoRotateCheckedAt > 1000L) {
+            autoRotateCheckedAt = now
+            autoRotateOn = runCatching {
+                android.provider.Settings.System.getInt(contentResolver, android.provider.Settings.System.ACCELEROMETER_ROTATION, 1) == 1
+            }.getOrDefault(true)
+        }
+        return autoRotateOn
+    }
+
     private fun setOrientationTo(orientation: Int, conformTo: EnumSet<Orientation>) {
         if (isHeadset(this)) {
             if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) {
@@ -888,6 +903,17 @@ class MainActivity : ComponentActivity() {
             if (requestedOrientation != target) {
                 requestedOrientation = target
             }
+            return
+        }
+
+        // Ignyx Play: with the phone's own auto-rotate switched off, the screen stays where it is.
+        // The sensor used to flip it between the two landscape sides anyway. Only when the side
+        // on screen isn't allowed for this game is a turn made, to the first allowed side.
+        if (!isSystemAutoRotateOn()) {
+            val allowed = conformTo.ifEmpty { EnumSet.of(Orientation.UNSPECIFIED) }
+            if (allowed.any { it.activityInfoValue == requestedOrientation } || Orientation.UNSPECIFIED in allowed) return
+            val pick = allowed.firstOrNull { it == Orientation.LANDSCAPE } ?: allowed.first()
+            if (requestedOrientation != pick.activityInfoValue) requestedOrientation = pick.activityInfoValue
             return
         }
 

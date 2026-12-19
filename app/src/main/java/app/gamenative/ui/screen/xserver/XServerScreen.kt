@@ -4554,6 +4554,15 @@ private fun shiftXEnvironmentToContext(
     return environment
 }
 
+/** No file from Steam's helper at all for this long: it never got going. */
+private const val CEG_NO_START_LIMIT_MS = 150_000L
+/** Started, but nothing changed for this long (a slow download still changes its progress file). */
+private const val CEG_QUIET_LIMIT_MS = 240_000L
+/** Whole pass, however busy. */
+private const val CEG_TOTAL_LIMIT_MS = 20 * 60_000L
+/** After wineserver -k, how long the pass may take to end before its Wine processes are ended directly. */
+private const val CEG_STOP_GRACE_MS = 20_000L
+
 private fun runSteamHostCegPass(
     appId: String,
     imageFs: ImageFs,
@@ -4593,10 +4602,54 @@ private fun runSteamHostCegPass(
     launcher.envVars.put("STEAMHOST_CEG_ONLY", "1")
     val passStartedAt = System.currentTimeMillis()
     val pollProgress = AtomicBoolean(true)
+    // Ignyx Play: the pass used to wait for Steam forever. Steam's helper writes its stage and
+    // progress files as it works; when neither changes for a long time, the pass is stopped
+    // (Wine is ended, as after every pass) and the player is told what to do.
+    val statusFile = File(imageFs.wineprefix, "drive_c/Program Files (x86)/Steam/steamhost_status")
+    // A stage left from an earlier run would read as this pass's last stage.
+    statusFile.delete()
+    val timedOut = AtomicBoolean(false)
+    val lastStage = java.util.concurrent.atomic.AtomicReference("")
     thread(name = "steamhost-ceg-progress") {
         var lastText = ""
+        var lastSeen = ""
+        var lastChangeAt = System.currentTimeMillis()
+        var timedOutAt = 0L
+        var hardKilled = false
         while (pollProgress.get()) {
             lastText = reportCegProgress(progressFile, passStartedAt, lastText)
+            val seen = runCatching { progressFile.readText().trim() }.getOrDefault("") + "|" +
+                runCatching { statusFile.readText().trim() }.getOrDefault("")
+            if (seen != lastSeen) {
+                lastSeen = seen
+                lastChangeAt = System.currentTimeMillis()
+                lastStage.set(runCatching { statusFile.readText().trim().take(80) }.getOrDefault(""))
+            }
+            val now = System.currentTimeMillis()
+            val quietFor = now - lastChangeAt
+            val limit = if (progressFile.exists()) CEG_QUIET_LIMIT_MS else CEG_NO_START_LIMIT_MS
+            if (!timedOut.get() && (quietFor > limit || now - passStartedAt > CEG_TOTAL_LIMIT_MS)) {
+                timedOut.set(true)
+                timedOutAt = now
+                Timber.w("steamhost CEG pass: no answer from Steam for %d s, stopping it", quietFor / 1000)
+                // Own thread: a hung wineserver can make "wineserver -k" itself block, and this
+                // loop has to stay alive for the fallback below.
+                thread(name = "steamhost-ceg-stop") {
+                    runCatching { launcher.execShellCommand("wineserver -k") }
+                        .onFailure { Timber.w(it, "Could not stop the CEG pass") }
+                }
+            }
+            // Fallback: the pass still runs well after wineserver -k. Before the game starts, the
+            // only Wine processes of this app are the pass's own, so they are ended directly.
+            if (timedOutAt > 0L && !hardKilled && now - timedOutAt > CEG_STOP_GRACE_MS) {
+                hardKilled = true
+                Timber.w("steamhost CEG pass still running after wineserver -k; ending its Wine processes")
+                runCatching {
+                    ProcessHelper.terminateAllWineProcesses()
+                    Thread.sleep(3_000)
+                    ProcessHelper.killAllWineProcesses()
+                }.onFailure { Timber.w(it, "Could not end the CEG pass's Wine processes") }
+            }
             Thread.sleep(500)
         }
     }
@@ -4623,12 +4676,14 @@ private fun runSteamHostCegPass(
     val result = runCatching { resultFile.readText().trim() }.getOrDefault("")
     val cleanResult = if (result == "ok") result else app.gamenative.yompix.LogSender.cleanCegText(result).trim().take(200)
     Timber.i("steamhost CEG pass result: '$cleanResult'")
-    app.gamenative.yompix.LogSender.cegNote = "ran: '$cleanResult'"
+    val stage = app.gamenative.yompix.LogSender.cleanCegText(lastStage.get()).trim().take(80)
+    app.gamenative.yompix.LogSender.cegNote = (if (timedOut.get()) "timed out after ${(System.currentTimeMillis() - passStartedAt) / 1000} s; " else "") +
+        "ran: '$cleanResult'" + (if (stage.isNotEmpty()) ", last Steam stage: '$stage'" else "")
     if (result == "ok") {
         MarkerUtils.addMarker(appDirPath, Marker.STEAM_CEG_WRAPPED)
     } else {
         // Ignyx Play: this error used to go only to the developer log; the player saw a black screen.
-        app.gamenative.yompix.IgnyxLaunchNotice.cegFailed(offline = false)
+        app.gamenative.yompix.IgnyxLaunchNotice.cegFailed(offline = false, timedOut = timedOut.get())
         onGameLaunchError?.invoke("Steam could not prepare the game executable (${cleanResult.ifEmpty { "steamhost gave no result" }})")
     }
 }

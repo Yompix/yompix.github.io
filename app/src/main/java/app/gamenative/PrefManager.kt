@@ -1896,7 +1896,8 @@ object PrefManager {
     // Detailed per-step reporting on the boot splash; off means the plain indeterminate bar
     private val VERBOSE_BOOT_PROGRESS = booleanPreferencesKey("verbose_boot_progress")
     var verboseBootProgress: Boolean
-        get() = getPref(VERBOSE_BOOT_PROGRESS, false)
+        // Ignyx Play: on by default, so the start screen speaks the player's language (the old lines were English only).
+        get() = getPref(VERBOSE_BOOT_PROGRESS, true)
         set(value) = setPref(VERBOSE_BOOT_PROGRESS, value)
 
     private val FAVORITE_APP_IDS = stringPreferencesKey("favorite_app_ids")

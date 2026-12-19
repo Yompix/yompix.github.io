@@ -2425,7 +2425,7 @@ https://t.me/yompixgames</string>
     <string name="export_files_no_container">Avvia il gioco una volta per creare il suo container, poi esporta i file.</string>
     <string name="export_files_failed_header">Impossibile esportare questi file:</string>
     <string name="app_filter_vr">Gioco VR</string>
-    <string name="option_manage_mods">Mods and own files</string>
+    <string name="option_manage_mods">Mod e file personali</string>
     <string name="nexus_search_clear">Cancella ricerca</string>
     <string name="nexus_filter_all">Tutti</string>
     <string name="nexus_filter_downloadable">Scaricabile</string>

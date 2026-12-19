@@ -21,15 +21,20 @@ object IgnyxLaunchNotice {
     const val CEG_NONE = 0
     const val CEG_FAILED = 1
     const val CEG_OFFLINE = 2
+    const val CEG_TIMEOUT = 3
 
     fun reset() {
         cegProblem = CEG_NONE
     }
 
-    fun cegFailed(offline: Boolean) {
-        cegProblem = if (offline) CEG_OFFLINE else CEG_FAILED
+    fun cegFailed(offline: Boolean, timedOut: Boolean = false) {
+        cegProblem = when {
+            offline -> CEG_OFFLINE
+            timedOut -> CEG_TIMEOUT
+            else -> CEG_FAILED
+        }
         val ctx = appContext ?: return
-        val res = if (offline) R.string.ignyx_ceg_offline else R.string.ignyx_ceg_failed
+        val res = blackScreenText() ?: R.string.ignyx_ceg_failed
         // Called from the launch thread; the snackbar (and its sound cue) is shown from the main thread.
         Handler(Looper.getMainLooper()).post {
             runCatching { SnackbarManager.show(ctx.getString(res)) }
@@ -41,6 +46,7 @@ object IgnyxLaunchNotice {
     fun blackScreenText(): Int? = when (cegProblem) {
         CEG_OFFLINE -> R.string.ignyx_ceg_offline
         CEG_FAILED -> R.string.ignyx_ceg_failed
+        CEG_TIMEOUT -> R.string.ignyx_ceg_timeout
         else -> null
     }
 }

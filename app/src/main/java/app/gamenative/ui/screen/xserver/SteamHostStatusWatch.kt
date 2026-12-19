@@ -67,7 +67,7 @@ object SteamHostStatusWatch {
                             "connecting" -> context.getString(R.string.steam_connecting)
                             "retry" -> context.getString(R.string.steam_retrying_login)
                             "waiting" -> context.getString(R.string.steam_waiting)
-                            "launching" -> "Launching game..."
+                            "launching" -> context.getString(R.string.boot_progress_launch)
                             else -> null
                         }
                         if (text != null) PluviaApp.events.emit(AndroidEvent.SetBootingSplashText(text))

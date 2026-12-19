@@ -288,6 +288,9 @@ class MainViewModel @Inject constructor(
     }
 
     private val onSetBootingSplashText: (AndroidEvent.SetBootingSplashText) -> Unit = {
+        // Ignyx Play: detailed progress always reports a fraction; a text without one came from a step
+        // that writes the splash itself, and detailed progress keeps it instead of overwriting it.
+        if (it.progress < 0f) BootProgress.foreignText(it.text)
         setBootingSplashText(it.text)
         _state.update { state -> state.copy(bootingSplashProgress = it.progress) }
         if (!_state.value.alreadyClearedBootingSplash)

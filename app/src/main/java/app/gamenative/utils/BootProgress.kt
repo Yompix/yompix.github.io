@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
  * Nothing is emitted unless [start] has been called, so extractions and downloads that happen
  * outside a boot (library installs) can share the same hooks without popping the splash up.
  *
- * All of this sits behind PrefManager.verboseBootProgress and is off by default. With the setting
+ * All of this sits behind PrefManager.verboseBootProgress (on by default in Ignyx Play). With the setting
  * off, only the phases that reported something before this existed emit, with their original text
  * and an indeterminate bar, so the splash behaves exactly as it used to.
  */
@@ -74,6 +74,8 @@ object BootProgress {
     private var measured = false
     private var measuredFloor = 0f
     private var detail: String? = null
+    /** Text another part of the app put on the splash directly; shown instead of the phase label until the next report. */
+    private var foreign: String? = null
     private var phaseStartedAt = 0L
     private var watchedDir: File? = null
     private var watchedBytes = 0L
@@ -105,6 +107,7 @@ object BootProgress {
         measured = false
         measuredFloor = 0f
         detail = null
+        foreign = null
         watchedDir = null
         watchedBytes = 0L
         segmentKey = null
@@ -149,6 +152,7 @@ object BootProgress {
             measured = false
             measuredFloor = 0f
             this.detail = detail
+            foreign = null
             watchedDir = null
             watchedBytes = 0L
             segmentKey = null
@@ -172,6 +176,7 @@ object BootProgress {
             measuredFloor = fraction.coerceIn(0f, 1f)
             local = maxOf(local, measuredFloor)
             if (detail != null) this.detail = detail
+            foreign = null
             emit()
         }
     }
@@ -185,7 +190,26 @@ object BootProgress {
         synchronized(this) {
             if (!active || !verbose) return
             detail = text
+            foreign = null
             emit()
+        }
+    }
+
+    /**
+     * Ignyx Play: steps that write the splash directly (Steam start, shader and code caches, overlay)
+     * would otherwise be overwritten by the next tick with the previous phase's label and detail.
+     * Called for every splash text that did not come from here; their text is kept on the splash,
+     * with this bar and timer, until the next phase or report. Does not emit itself (called from
+     * the splash event's own listener).
+     */
+    fun foreignText(text: String) {
+        if (!active || !verbose) return
+        synchronized(this) {
+            if (!active || !verbose) return
+            if (foreign == null) phaseStartedAt = System.currentTimeMillis()
+            foreign = text
+            // The direct text arrived without a fraction; the next tick puts the bar back.
+            lastText = ""
         }
     }
 
@@ -267,11 +291,13 @@ object BootProgress {
     private fun emit() {
         if (!active) return
         val progress = maxOf(lastProgress, (base + phase.weight * local).coerceIn(0f, 0.99f))
-        val label = resources?.getString(phase.label) ?: return
+        val res = resources ?: return
+        val foreignText = foreign
+        val label = foreignText ?: res.getString(phase.label)
         val text = buildString {
             append(label)
             val parts = mutableListOf<String>()
-            detail?.let { parts.add(it) }
+            if (foreignText == null) detail?.let { parts.add(it) }
             if (watchedBytes > 0) parts.add("${watchedBytes / (1024 * 1024)} MB")
             val elapsed = System.currentTimeMillis() - phaseStartedAt
             if (elapsed >= ELAPSED_AFTER_MS) {

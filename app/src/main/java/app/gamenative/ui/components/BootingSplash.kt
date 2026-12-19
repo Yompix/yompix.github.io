@@ -420,7 +420,7 @@ fun BootingSplash(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 48.dp),
+                            .padding(bottom = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Crossfade(
@@ -428,10 +428,15 @@ fun BootingSplash(
                             animationSpec = tween(durationMillis = 800, easing = EaseInOutCubic),
                             label = "tipCrossfade",
                         ) { idx ->
+                            // Ignyx Play: a long tip (or a long language) gets a smaller size and tighter lines,
+                            // so all of it fits on a short landscape screen instead of being cut off.
+                            val tipText = tips[idx]
+                            val longTip = tipText.length > 110
                             Text(
-                                text = tips[idx],
+                                text = tipText,
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    lineHeight = 20.sp,
+                                    fontSize = if (longTip) 11.sp else MaterialTheme.typography.bodySmall.fontSize,
+                                    lineHeight = if (longTip) 15.sp else 18.sp,
                                     shadow = Shadow(
                                         color = scrimColor.copy(alpha = if (useHeroBackdrop) 0.9f else 0f),
                                         offset = Offset(0f, 1f),

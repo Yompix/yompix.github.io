@@ -3925,4 +3925,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_black_gone_title">The game closed on its own</string>
     <string name="ignyx_black_gone_body">The game closed right after starting, and only a black window is left. Leave: the log is sent, and next time the game starts in safe mode.</string>
     <string name="ignyx_ceg_real_steam">This game runs only through the Steam client, which prepares its file for your account once. It is now on for this game: the first start takes longer and needs the internet.</string>
+    <string name="ignyx_ceg_timeout">Steam didn\'t answer for several minutes while preparing this game\'s file, so I stopped waiting. Check the internet and start the game again. If it repeats, sign out of Steam in the app and sign in again.</string>
+    <string name="ignyx_log_sent">Log sent: %1$s\nThe code is copied, paste it into the chat.</string>
+    <string name="ignyx_log_not_sent">The log wasn\'t sent: no internet? It\'s saved and goes out after the next crash.</string>
 </resources>
