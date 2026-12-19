@@ -7649,6 +7649,16 @@ private fun extractSteamFiles(
         }
     }
     if (container.isLaunchHeadlessSteam && steamhostArchive.exists()) {
+        // Ignyx Play: Steam keeps "which client is running" in HKCU\Software\Valve\Steam\ActiveProcess.
+        // The Android-client mode writes its own values there (user, client dll paths), and an old
+        // pid can stay after a crash. Steam's client writes this key itself when it starts, so it is
+        // cleared before every headless start, with Wine stopped, so nothing stale is read.
+        runCatching {
+            WineRegistryEditor(File(container.rootDir, ".wine/user.reg")).use { editor ->
+                editor.removeKey("Software\\Valve\\Steam\\ActiveProcess", true)
+            }
+            app.gamenative.yompix.IgnyxTimeline.mark("cleared Steam's ActiveProcess registry key before the headless client")
+        }.onFailure { Timber.w(it, "Could not clear Steam's ActiveProcess key (non-fatal)") }
         if (headlessMarker?.takeIf { it.isFile }?.readText() == steamhostArchive.name) return
         // Current Valve client tree (build 1788652215, 2026-09-03) + headless host as steam.exe.
         clearClientBinaries()

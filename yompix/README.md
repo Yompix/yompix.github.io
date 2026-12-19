@@ -34,6 +34,9 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.13
+- 0.9.11 log (5RYJ568PB): all four tries end with "failed environment" in ~10 s; steamhost_service.log shows steamhost32.exe printing "FATAL: client environment invalid" in its very first millisecond (so not an emulator crash); steam.exe prints the same right after creating the client engine. The Steam ActiveProcess registry key (HKCU\Software\Valve\Steam\ActiveProcess), which the Android-client mode filled with its own values, is now cleared before every headless start (Steam writes it again itself).
+
 ## 0.9.12
 - one more try in the same launch, suggested by an outside reviewer: FEX with SMC checks and TSO emulation off; the launch steps name the FEX and Box64 versions.
 
