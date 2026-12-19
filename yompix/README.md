@@ -34,6 +34,10 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.10
+- 0.9.9 logs: Steam's 32-bit helper (steamhost32.exe) crashed about 2 s after start (access violation) under FEX's 32-bit layer on the arm64ec Wine; the headless host then reported "FATAL: client environment invalid" = "failed environment". The x86_64 Wine runs everything through Box64 whatever the emulator setting, so the one mix never tried was the arm64ec Wine with Box64 (wowbox64) for 32-bit programs. That is now the first try after a failed preparing (extra ignyxCegWow); the separate x86_64 Box64 try is dropped; fix level 10, and a reset keeps the failure mark so the next launch goes straight to the new try;
+- the report shows the helper's own logs (steamhost.log, steamhost_service.log), including its FATAL lines.
+
 ## 0.9.9
 - the launch report has a step-by-step timeline (start screen stages, Steam helper stages, every automatic try, the preparing pass with its result and time, how the game ended) and the last lines of the Steam client's own logs and of the helper's output (account, id, sign-in and address details left out);
 - Settings → Эмуляция «Подробный журнал для разбора» (off by default): sends the cleaned log after every launch, not only after quick failures;

@@ -315,7 +315,7 @@ object LogSender {
                     .append(", written this launch: ").append(started > 0L && exe.lastModified() >= started).append('\n')
             }
             sb.append("steam_tries: ").append(
-                listOf("ignyxCegRealSteam", "ignyxCegX86", "ignyxCegBox64", "ignyxCegBionic", "ignyxCegNoSync")
+                listOf("ignyxCegRealSteam", "ignyxCegWow", "ignyxCegX86", "ignyxCegBox64", "ignyxCegBionic", "ignyxCegNoSync")
                     .filter { container.getExtra(it).isNotEmpty() }.joinToString(", ") { it + "=" + container.getExtra(it).take(30) }.ifEmpty { "none" },
             ).append('\n')
         }
@@ -374,12 +374,16 @@ object LogSender {
      * errors), with account, id, sign-in and address details left out. They say why Steam stopped.
      */
     private fun steamLogs(rootDir: File?, sinceMs: Long): String = runCatching {
-        val logs = File(rootDir ?: return@runCatching "(no container)", ".wine/drive_c/Program Files (x86)/Steam/logs")
-        if (!logs.isDirectory) return@runCatching "(no Steam logs folder)"
+        val steamDir = File(rootDir ?: return@runCatching "(no container)", ".wine/drive_c/Program Files (x86)/Steam")
+        val logs = File(steamDir, "logs")
+        if (!logs.isDirectory && !steamDir.isDirectory) return@runCatching "(no Steam folder)"
         val skip = listOf("steamid", "token", "account", "password", "login", "connect=", "persona", "friend", "cookie", "ticket", "country", "cellid", "machine", "hostname", "proxy")
         val out = StringBuilder()
-        for (name in listOf("bootstrap_log.txt", "connection_log.txt", "stderr.txt", "drm_log.txt", "content_log.txt", "appinfo_log.txt")) {
-            val f = File(logs, name)
+        // The helper's own logs (in the Steam folder) first: they say why it gave up.
+        val files = listOf("steamhost.log", "steamhost_service.log").map { File(steamDir, it) } +
+            listOf("bootstrap_log.txt", "connection_log.txt", "stderr.txt", "drm_log.txt", "content_log.txt", "appinfo_log.txt").map { File(logs, it) }
+        for (f in files) {
+            val name = f.name
             if (!f.isFile || java.nio.file.Files.isSymbolicLink(f.toPath())) continue
             // A file Steam didn't touch during this launch only tells about an older one.
             if (sinceMs > 0L && f.lastModified() < sinceMs - 120_000L) continue
@@ -396,6 +400,11 @@ object LogSender {
                 .takeLast(40)
             if (lines.isEmpty()) continue
             out.append("--- ").append(name).append('\n')
+            // The helper's own "FATAL: ... not set / invalid" lines carry no values, only setting names,
+            // so they are kept even where the general cleaning would hide a line naming the account.
+            tail.lines().filter { l ->
+                l.contains("FATAL") && (l.contains("not set") || l.contains("invalid")) && '=' !in l && !Regex("\\d{6,}").containsMatchIn(l)
+            }.distinct().takeLast(5).forEach { out.append("  ").append(scrub(it).take(160)).append('\n') }
             cleanCegText(lines.joinToString("\n")).lineSequence().filter { it.isNotBlank() }.forEach { out.append("  ").append(it).append('\n') }
         }
         out.toString().ifEmpty { "(no Steam log lines)" }
