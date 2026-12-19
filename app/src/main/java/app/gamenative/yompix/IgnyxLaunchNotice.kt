@@ -21,6 +21,9 @@ object IgnyxLaunchNotice {
     /** Set before launch: every automatic try (other Wine, other emulator) was already used for this game. */
     @Volatile var allTriesUsed: Boolean = false
 
+    /** When this launch began (before Steam or the game ran), to tell in the log whether Steam rewrote the game file. */
+    @Volatile var launchStartedAt: Long = 0L
+
     const val CEG_NONE = 0
     const val CEG_FAILED = 1
     const val CEG_OFFLINE = 2

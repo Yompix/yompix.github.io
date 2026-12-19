@@ -266,6 +266,18 @@ object LogSender {
             val prepared = app.gamenative.utils.MarkerUtils.hasMarker(dir, app.gamenative.enums.Marker.STEAM_CEG_WRAPPED)
             val needs = app.gamenative.utils.SteamUtils.hasCustomExecutables(steamId)
             sb.append("steam_exe_prepared: ").append(prepared).append(", needs_prepare: ").append(needs).append('\n')
+            // Whether Steam wrote the game's own file during this launch (only size and time, never the file).
+            val exeRel = app.gamenative.service.SteamService.getInstalledExe(steamId)
+            val exe = if (exeRel.isNotBlank()) File(dir, exeRel.replace('\\', '/')) else null
+            if (exe != null && exe.isFile) {
+                val started = IgnyxLaunchNotice.launchStartedAt
+                sb.append("game_exe: ").append(exe.name).append(", ").append(exe.length()).append(" bytes")
+                    .append(", written this launch: ").append(started > 0L && exe.lastModified() >= started).append('\n')
+            }
+            sb.append("steam_tries: ").append(
+                listOf("ignyxCegRealSteam", "ignyxCegX86", "ignyxCegBox64", "ignyxCegBionic")
+                    .filter { container.getExtra(it).isNotEmpty() }.joinToString(", ").ifEmpty { "none" },
+            ).append('\n')
         }
         // What Steam's helper itself last wrote: its stage file and the result of preparing the game.
         runCatching {

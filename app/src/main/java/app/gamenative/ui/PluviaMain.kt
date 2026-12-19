@@ -3033,6 +3033,7 @@ fun preLaunchApp(
         // FEX. Done once (extra ignyxCegBox64 = old emulator). When every try was used, the player is
         // told plainly that Steam's client doesn't start on this phone, instead of another vague error.
         app.gamenative.yompix.IgnyxLaunchNotice.allTriesUsed = false
+        app.gamenative.yompix.IgnyxLaunchNotice.launchStartedAt = System.currentTimeMillis()
         if (!bootToContainer && !ignyxSwitchedWineNow && gameSource == GameSource.STEAM && container.isLaunchHeadlessSteam &&
             container.getExtra("ignyxCegX86").isNotEmpty()
         ) {
@@ -3052,7 +3053,28 @@ fun preLaunchApp(
                 container.saveData()
                 withContext(Dispatchers.Main) { SnackbarManager.show(context.getString(R.string.ignyx_ceg_box64)) }
             } else if (stillFailing && container.getExtra("ignyxCegBox64").isNotEmpty()) {
-                app.gamenative.yompix.IgnyxLaunchNotice.allTriesUsed = true
+                // Ignyx Play: third try. Every earlier try ran Steam's Windows client inside the
+                // emulator, and that client is what crashes. Steam also has an Android client that runs
+                // natively on the phone, with no emulation; the game is then started through it, the
+                // way the store itself starts a game. The player's own Wine and emulator come back
+                // for it (kept in the extras). Done once (extra ignyxCegBionic).
+                val originalWine = container.getExtra("ignyxCegX86")
+                val canUseBionic = container.containerVariant.equals(Container.BIONIC, ignoreCase = true) &&
+                    originalWine.startsWith("proton-") && !container.isAnticheatEnabled
+                if (container.getExtra("ignyxCegBionic").isEmpty() && canUseBionic && !isOffline && !useTemporaryOverride) {
+                    Timber.tag("preLaunchApp").i("Ignyx: Steam's Windows client keeps failing, trying the Android client for %d", gameId)
+                    container.putExtra("ignyxCegBionic", "1")
+                    container.wineVersion = originalWine
+                    container.emulator = container.getExtra("ignyxCegBox64").ifEmpty {
+                        if (originalWine.contains("arm64ec")) "FEXCore" else container.emulator
+                    }
+                    container.setLaunchRealSteam(false)
+                    container.setLaunchBionicSteam(true)
+                    container.saveData()
+                    withContext(Dispatchers.Main) { SnackbarManager.show(context.getString(R.string.ignyx_ceg_bionic)) }
+                } else {
+                    app.gamenative.yompix.IgnyxLaunchNotice.allTriesUsed = true
+                }
             }
         }
 

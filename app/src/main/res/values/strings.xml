@@ -3931,4 +3931,5 @@ https://t.me/yompixgames</string>
     <string name="ignyx_ceg_x86">Steam\'s client didn\'t start on this game\'s Wine last time, so I switched this game to the x86_64 Wine. The first start downloads it and takes longer. You can change it back in the game\'s settings.</string>
     <string name="ignyx_ceg_box64">Steam\'s client didn\'t start on the x86_64 Wine either, so for this game I\'m trying the other emulator (Box64). This is the last automatic try.</string>
     <string name="ignyx_ceg_unsupported">Steam\'s client doesn\'t start on this phone in any of the ways tried (two Wine versions, two emulators), and this game can\'t run without it. For now this game isn\'t supported. Other games aren\'t affected.</string>
+    <string name="ignyx_ceg_bionic">Steam\'s Windows client didn\'t start here. This time the game starts through Steam\'s Android client, which runs on the phone without emulation. You can change this in the game\'s settings.</string>
 </resources>
