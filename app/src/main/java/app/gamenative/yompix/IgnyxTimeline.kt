@@ -12,7 +12,7 @@ import java.util.Locale
  * written by the app itself are kept here, never account data.
  */
 object IgnyxTimeline {
-    private const val MAX = 300
+    private const val MAX = 800
     private val entries = ArrayDeque<String>()
     @Volatile private var startedAt = 0L
     private var last = ""

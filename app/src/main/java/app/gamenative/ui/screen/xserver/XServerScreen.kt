@@ -2469,6 +2469,9 @@ fun XServerScreen(
                             if (getxServer().isDesktopWindow(window)) refreshTouchTransform()
                             if (LinuxFexHybrid.isEnabled(container)) rememberX64WindowProcess(window)
                             if (window.isApplicationWindow()) runCatching { windowActivity.onWindowMapped(window) }
+                            if (window.isApplicationWindow()) {
+                                app.gamenative.yompix.IgnyxTimeline.mark("window shown: '" + (window.name ?: "").take(40) + "' class=" + (window.className ?: "").take(40))
+                            }
                             Timber.i(
                                 "onMapWindow:" +
                                         "\n\twindowName: ${window.name}" +
@@ -2485,6 +2488,9 @@ fun XServerScreen(
                         override fun onUnmapWindow(window: Window) {
                             if (getxServer().isDesktopWindow(window)) refreshTouchTransform()
                             runCatching { windowActivity.onWindowUnmapped(window) }
+                            if (window.isApplicationWindow()) {
+                                app.gamenative.yompix.IgnyxTimeline.mark("window hidden: '" + (window.name ?: "").take(40) + "'")
+                            }
                             Timber.i(
                                 "onUnmapWindow:" +
                                         "\n\twindowName: ${window.name}" +
@@ -4874,6 +4880,15 @@ private fun setupXEnvironment(
     }
 
     app.gamenative.yompix.LogSender.markStart(logFile, appId)
+    // Ignyx Play: programs started/ended and file changes inside the emulator go into the launch steps.
+    runCatching {
+        val ignyxGameDir = if (gameSource == GameSource.STEAM) {
+            runCatching { File(SteamService.getAppDirPath(ContainerUtils.extractGameIdFromContainerId(appId))) }.getOrNull()
+        } else {
+            null
+        }
+        app.gamenative.yompix.IgnyxWatch.start(File(container.rootDir, ".wine/drive_c"), ignyxGameDir)
+    }
     GuestOutputTail.reset()
     ProcessHelper.addDebugCallback { line ->
         GuestOutputTail.append(line)

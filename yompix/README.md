@@ -37,6 +37,7 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 ## 0.9.9
 - the launch report has a step-by-step timeline (start screen stages, Steam helper stages, every automatic try, the preparing pass with its result and time, how the game ended) and the last lines of the Steam client's own logs and of the helper's output (account, id, sign-in and address details left out);
 - Settings → Эмуляция «Подробный журнал для разбора» (off by default): sends the cleaned log after every launch, not only after quick failures;
+- yompix/IgnyxWatch: for the first 10 minutes of a launch, programs started and ended (with how long they ran), application windows shown and hidden, and files created, written, deleted or moved in the game folder, Steam, Steam/logs, Steam/config, AppData, Documents, system32 and syswow64 go into the launch steps (names only);
 - note from the 0.9.7 log: with the network setup the Steam helper now reaches Steam and stops with 'failed environment' (new, unexplained yet); the timeline and Steam logs are there to show why.
 
 ## 0.9.8
