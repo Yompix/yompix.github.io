@@ -34,6 +34,10 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.14
+
+- The Steam helper stops with "client environment invalid" and reads `bin\SteamService.dll` right next to that check. The client tree was only ever extracted once, so missing files were never repaired. Now the files the helper needs are checked before each headless start; if any is missing, the tree is extracted again (once per archive) and the report says what was found.
+
 ## 0.9.13
 - the report lists the 25 built-in texts on each side of "client environment invalid" in the helper programs (like `strings -t x`), to see what the check tests;
 - 0.9.11 log (5RYJ568PB): all four tries end with "failed environment" in ~10 s; steamhost_service.log shows steamhost32.exe printing "FATAL: client environment invalid" in its very first millisecond (so not an emulator crash); steam.exe prints the same right after creating the client engine. The Steam ActiveProcess registry key (HKCU\Software\Valve\Steam\ActiveProcess), which the Android-client mode filled with its own values, is now cleared before every headless start (Steam writes it again itself).

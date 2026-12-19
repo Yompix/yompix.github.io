@@ -7659,7 +7659,22 @@ private fun extractSteamFiles(
             }
             app.gamenative.yompix.IgnyxTimeline.mark("cleared Steam's ActiveProcess registry key before the headless client")
         }.onFailure { Timber.w(it, "Could not clear Steam's ActiveProcess key (non-fatal)") }
-        if (headlessMarker?.takeIf { it.isFile }?.readText() == steamhostArchive.name) return
+        // Ignyx Play: the helper (steamhost32.exe) and steam.exe both stop with "client environment
+        // invalid" right at start, and next to that text the helper reads %s\bin\SteamService.dll.
+        // The tree is only extracted once (marker file), so a tree that lost files later (another
+        // Steam mode, a self-update, a crash mid-copy) was never repaired. Check the files the helper
+        // needs; if any is gone, extract the tree again, once per archive, and say what was found.
+        val needed = listOf("steam.exe", "steamhost32.exe", "steamclient.dll", "steamclient64.dll", "bin/SteamService.dll")
+        val missing = if (steamDir == null) needed else needed.filter { !File(steamDir, it).isFile }
+        val repairMark = steamDir?.let { File(it, ".ignyx_tree_repaired") }
+        app.gamenative.yompix.IgnyxTimeline.mark(
+            "steam client tree: " + (if (missing.isEmpty()) "all helper files present" else "missing " + missing.joinToString()) +
+                ", bin files: " + (steamDir?.let { File(it, "bin").list()?.size } ?: 0),
+        )
+        val markerOk = headlessMarker?.takeIf { it.isFile }?.readText() == steamhostArchive.name
+        val repairedBefore = repairMark?.takeIf { it.isFile }?.readText() == steamhostArchive.name
+        if (markerOk && (missing.isEmpty() || repairedBefore)) return
+        if (markerOk) app.gamenative.yompix.IgnyxTimeline.mark("re-extracting the Steam client tree once, because helper files are missing")
         // Current Valve client tree (build 1788652215, 2026-09-03) + headless host as steam.exe.
         clearClientBinaries()
         Timber.i("Extracting ${steamhostArchive.name} (Valve client 1788652215 + headless steam.exe)")
@@ -7670,6 +7685,13 @@ private fun extractSteamFiles(
             onExtractFileListener,
         )
         headlessMarker?.writeText(steamhostArchive.name)
+        if (missing.isNotEmpty()) {
+            repairMark?.writeText(steamhostArchive.name)
+            val still = if (steamDir == null) needed else needed.filter { !File(steamDir, it).isFile }
+            app.gamenative.yompix.IgnyxTimeline.mark(
+                "steam client tree after extract: " + (if (still.isEmpty()) "all helper files present" else "still missing " + still.joinToString()),
+            )
+        }
         return
     }
 
