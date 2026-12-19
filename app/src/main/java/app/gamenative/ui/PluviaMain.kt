@@ -3029,6 +3029,36 @@ fun preLaunchApp(
             }
         }
 
+        // Ignyx Play: fourth try, after the Android Steam client also left the game black without
+        // preparing its file (extra ignyxCegBionic = "failed", set at exit; "ok" keeps it). Back to the headless
+        // Windows client on the player's own Wine, this time with Wine's in-process sync off for the
+        // preparing pass only (extra ignyxCegNoSync). Done once; after it the player gets the plain
+        // «not supported yet» message.
+        if (!bootToContainer && !isOffline && !useTemporaryOverride && gameSource == GameSource.STEAM &&
+            // "1" here means a run on the Android client ended without its exit being recorded as
+            // working (a good run is marked "ok" at exit).
+            container.isLaunchBionicSteam && container.getExtra("ignyxCegBionic").let { it == "failed" || it == "1" } &&
+            container.getExtra("ignyxCegNoSync").isEmpty()
+        ) {
+            val notPrepared = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = SteamService.getAppDirPath(gameId)
+                    !app.gamenative.utils.MarkerUtils.hasMarker(dir, app.gamenative.enums.Marker.STEAM_CEG_WRAPPED) &&
+                        SteamUtils.hasCustomExecutables(gameId)
+                }.getOrDefault(false)
+            }
+            if (notPrepared) {
+                Timber.tag("preLaunchApp").i("Ignyx: Android Steam client didn't prepare %d, trying the Windows client with sync off", gameId)
+                container.putExtra("ignyxCegNoSync", "1")
+                container.setLaunchBionicSteam(false)
+                container.setLaunchRealSteam(true)
+                container.setSteamType(Container.STEAM_TYPE_HEADLESS)
+                container.saveData()
+                ignyxSwitchedWineNow = true
+                withContext(Dispatchers.Main) { SnackbarManager.show(context.getString(R.string.ignyx_ceg_nosync)) }
+            }
+        }
+
         // Ignyx Play: second and last try for the same failure: the x86_64 Wine through Box64 instead of
         // FEX. Done once (extra ignyxCegBox64 = old emulator). When every try was used, the player is
         // told plainly that Steam's client doesn't start on this phone, instead of another vague error.

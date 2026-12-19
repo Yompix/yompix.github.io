@@ -40,6 +40,11 @@ object LogSender {
     private const val PASTE_MAX = 900_000
     private const val DPASTE_MAX = 240_000
 
+    private const val BIONIC_TRY_MIN_FRAMES = 300L
+    private const val BIONIC_TRY_MIN_RUN_MS = 90_000L
+    private val STEAM_ID3 = Regex("\\[[A-Za-z]:\\d:\\d+(:\\d+)?\\]")
+    private val IPV4 = Regex("\\b\\d{1,3}(\\.\\d{1,3}){3}\\b")
+
     @Volatile private var startedAt = 0L
     @Volatile private var logFile: File? = null
     @Volatile private var appId: String = ""
@@ -72,6 +77,24 @@ object LogSender {
         val ctx = context?.applicationContext ?: return
         val started = startedAt
         if (started == 0L) return
+        // Ignyx Play: the Android Steam client try for a per-account game counts as failed when the
+        // game barely drew anything; the next launch then makes the last try (see PluviaMain).
+        runCatching {
+            if (container.isLaunchBionicSteam && container.getExtra("ignyxCegBionic") == "1") {
+                val drawn = frames ?: 0L
+                val ran = System.currentTimeMillis() - started
+                // A quick quit says nothing either way; only a long run with almost nothing drawn is a failure.
+                val mark = when {
+                    drawn >= BIONIC_TRY_MIN_FRAMES -> "ok"
+                    ran >= BIONIC_TRY_MIN_RUN_MS -> "failed"
+                    else -> null
+                }
+                if (mark != null) {
+                    container.putExtra("ignyxCegBionic", mark)
+                    container.saveData()
+                }
+            }
+        }
         startedAt = 0L
         val ranMs = System.currentTimeMillis() - started
         val forced = forceNextSend
@@ -275,8 +298,8 @@ object LogSender {
                     .append(", written this launch: ").append(started > 0L && exe.lastModified() >= started).append('\n')
             }
             sb.append("steam_tries: ").append(
-                listOf("ignyxCegRealSteam", "ignyxCegX86", "ignyxCegBox64", "ignyxCegBionic")
-                    .filter { container.getExtra(it).isNotEmpty() }.joinToString(", ").ifEmpty { "none" },
+                listOf("ignyxCegRealSteam", "ignyxCegX86", "ignyxCegBox64", "ignyxCegBionic", "ignyxCegNoSync")
+                    .filter { container.getExtra(it).isNotEmpty() }.joinToString(", ") { it + "=" + container.getExtra(it).take(30) }.ifEmpty { "none" },
             ).append('\n')
         }
         // What Steam's helper itself last wrote: its stage file and the result of preparing the game.
@@ -287,6 +310,31 @@ object LogSender {
                 if (!f.isFile || java.nio.file.Files.isSymbolicLink(f.toPath()) || f.length() > 4096) continue
                 val text = cleanCegText(f.readText()).replace('\n', ' ').take(300)
                 sb.append(name).append(": ").append(text.ifBlank { "(empty)" }).append('\n')
+            }
+        }
+        // What Steam's Android client host wrote (Android Steam client mode only): the last lines,
+        // without lines that carry account, id or sign-in details.
+        if (container.isLaunchBionicSteam) runCatching {
+            val f = File(IgnyxLaunchNotice.appContext?.cacheDir ?: return@runCatching, "sb_host.log")
+            if (f.isFile && !java.nio.file.Files.isSymbolicLink(f.toPath())) {
+                val skip = listOf("steamid", "token", "account", "password", "login", "connect=", "persona", "SB_", "friend")
+                // The file grows across runs: only its last 64 KB are read.
+                val tail = java.io.RandomAccessFile(f, "r").use { raf ->
+                    val start = (raf.length() - 65_536L).coerceAtLeast(0L)
+                    raf.seek(start)
+                    val buf = ByteArray((raf.length() - start).toInt())
+                    raf.readFully(buf)
+                    String(buf, Charsets.UTF_8)
+                }
+                val lines = tail.lines().let { if (f.length() > 65_536L) it.drop(1) else it }.takeLast(400)
+                    .filter { line -> skip.none { line.contains(it, ignoreCase = true) } }
+                    .map { line -> line.replace(STEAM_ID3, "[id]").replace(IPV4, "[ip]").take(200) }
+                    .takeLast(60)
+                val cleaned = cleanCegText(lines.joinToString("\n"))
+                sb.append("steam_android_host:\n")
+                cleaned.lineSequence().filter { it.isNotBlank() }.forEach { sb.append("  ").append(it).append('\n') }
+            } else {
+                sb.append("steam_android_host: no log\n")
             }
         }
         return sb.toString().trimEnd()

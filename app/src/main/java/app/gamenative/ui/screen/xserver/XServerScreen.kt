@@ -4563,11 +4563,15 @@ private const val CEG_TOTAL_LIMIT_MS = 20 * 60_000L
 /** After wineserver -k, how long the pass may take to end before its Wine processes are ended directly. */
 private const val CEG_STOP_GRACE_MS = 20_000L
 
+/** Wine's in-process sync switches, turned off for the no-sync try of the CEG pass. */
+private val SYNC_ENV_NAMES = listOf("WINEESYNC", "WINEFSYNC", "WINENTSYNC")
+
 private fun runSteamHostCegPass(
     appId: String,
     imageFs: ImageFs,
     launcher: GuestProgramLauncherComponent,
     onGameLaunchError: ((String) -> Unit)?,
+    noSync: Boolean = false,
 ) {
     val steamAppId = runCatching { ContainerUtils.extractGameIdFromContainerId(appId) }.getOrNull() ?: return
     val appDirPath = SteamService.getAppDirPath(steamAppId)
@@ -4600,6 +4604,23 @@ private fun runSteamHostCegPass(
         legacy = "Preparing game executable...",
     )
     launcher.envVars.put("STEAMHOST_CEG_ONLY", "1")
+    // Ignyx Play: Steam's Windows client crashed in this pass on Mali phones right after an assertion
+    // about its pending file reads, with Wine's fast in-process sync on. This try runs the pass with
+    // that sync off (Wine's plain server-side waits), only for the pass; the game itself keeps the
+    // container's settings. The Wine server is restarted first so it runs with the same setting.
+    val syncBackup = if (noSync) SYNC_ENV_NAMES.associateWith { launcher.envVars.get(it) } else emptyMap()
+    if (noSync) {
+        // Own thread with a time limit: a hung wineserver can make these commands block.
+        val restart = thread(name = "steamhost-ceg-nosync-restart") {
+            runCatching {
+                launcher.execShellCommand("wineserver -k")
+                launcher.execShellCommand("wineserver -w")
+            }.onFailure { Timber.w(it, "wineserver restart before the no-sync CEG pass (non-fatal)") }
+        }
+        restart.join(20_000L)
+        if (restart.isAlive) Timber.w("wineserver restart before the no-sync CEG pass still running after 20 s; going on")
+        SYNC_ENV_NAMES.forEach { launcher.envVars.put(it, "0") }
+    }
     val passStartedAt = System.currentTimeMillis()
     val pollProgress = AtomicBoolean(true)
     // Ignyx Play: the pass used to wait for Steam forever. Steam's helper writes its stage and
@@ -4666,6 +4687,9 @@ private fun runSteamHostCegPass(
     } finally {
         pollProgress.set(false)
         launcher.envVars.remove("STEAMHOST_CEG_ONLY")
+        for ((name, value) in syncBackup) {
+            if (value.isNullOrEmpty()) launcher.envVars.remove(name) else launcher.envVars.put(name, value)
+        }
     }
     try {
         launcher.execShellCommand("wineserver -k")
@@ -4677,7 +4701,7 @@ private fun runSteamHostCegPass(
     val cleanResult = if (result == "ok") result else app.gamenative.yompix.LogSender.cleanCegText(result).trim().take(200)
     Timber.i("steamhost CEG pass result: '$cleanResult'")
     val stage = app.gamenative.yompix.LogSender.cleanCegText(lastStage.get()).trim().take(80)
-    app.gamenative.yompix.LogSender.cegNote = (if (timedOut.get()) "timed out after ${(System.currentTimeMillis() - passStartedAt) / 1000} s; " else "") +
+    app.gamenative.yompix.LogSender.cegNote = (if (noSync) "sync off; " else "") + (if (timedOut.get()) "timed out after ${(System.currentTimeMillis() - passStartedAt) / 1000} s; " else "") +
         "ran: '$cleanResult'" + (if (stage.isNotEmpty()) ", last Steam stage: '$stage'" else "")
     if (result == "ok") {
         MarkerUtils.addMarker(appDirPath, Marker.STEAM_CEG_WRAPPED)
@@ -5032,7 +5056,10 @@ private fun setupXEnvironment(
             }
             // Hybrid runs the game's files as shipped; the pass rewrites the executable.
             if (container.isLaunchHeadlessSteam && gameSource == GameSource.STEAM && !bootToContainer && !LinuxFexHybrid.isEnabled(container)) {
-                runSteamHostCegPass(appId, imageFs, guestProgramLauncherComponent, onGameLaunchError)
+                runSteamHostCegPass(
+                    appId, imageFs, guestProgramLauncherComponent, onGameLaunchError,
+                    noSync = container.getExtra("ignyxCegNoSync") == "1",
+                )
             }
             if (guestProgramLauncherComponent is BionicProgramLauncherComponent && !bootToContainer && !testGraphics) {
                 FossilizeManager.prepareBeforeLaunch(context, container, guestProgramLauncherComponent) { launchCancel.get() }

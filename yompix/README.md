@@ -34,6 +34,10 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.6
+- if the Android Steam client try leaves a per-account game black (under 300 frames), the next launch makes one last try: the headless Windows client again on the player's Wine, with Wine's in-process sync (esync/fsync/ntsync) off for the preparing pass only (extra ignyxCegNoSync); the Wine server is restarted first so it uses the same setting;
+- the log shows the last lines of the Android Steam client host (account, id and sign-in lines left out).
+
 ## 0.9.5
 - when Steam's Windows client still can't prepare a per-account game after the Wine and Box64 tries, the next launch starts the game through Steam's Android client, which runs natively on the phone (no emulation); the player's own Wine and emulator come back for it, done once per game (extra ignyxCegBionic), changeable in the game's settings;
 - the log shows the game file's size, whether Steam wrote it during this launch, and which automatic tries were used.
