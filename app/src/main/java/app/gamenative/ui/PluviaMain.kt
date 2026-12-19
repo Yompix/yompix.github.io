@@ -2974,6 +2974,44 @@ fun preLaunchApp(
             return@launch
         }
 
+        // Ignyx Play: the automatic tries for a per-account executable are counted per fix level. When
+        // a newer app brings new fixes (IGNYX_CEG_FIX_LEVEL goes up), a game that is still not prepared
+        // starts the tries again from the player's own Wine, emulator and the headless client, instead
+        // of going straight to «not supported yet» because of tries made with older, broken builds.
+        if (!bootToContainer && !useTemporaryOverride && gameSource == GameSource.STEAM) {
+            val level = container.getExtra("ignyxCegLevel").toIntOrNull() ?: 0
+            if (level < IGNYX_CEG_FIX_LEVEL) {
+                val tries = listOf("ignyxCegX86", "ignyxCegBox64", "ignyxCegBionic", "ignyxCegNoSync")
+                container.putExtra("ignyxCegLevel", IGNYX_CEG_FIX_LEVEL.toString())
+                if (tries.any { container.getExtra(it).isNotEmpty() }) {
+                    val dir = withContext(Dispatchers.IO) { runCatching { SteamService.getAppDirPath(gameId) }.getOrNull() }
+                    val prepared = dir == null || withContext(Dispatchers.IO) {
+                        runCatching {
+                            app.gamenative.utils.MarkerUtils.hasMarker(dir, app.gamenative.enums.Marker.STEAM_CEG_WRAPPED)
+                        }.getOrDefault(false)
+                    }
+                    if (!prepared) {
+                        Timber.tag("preLaunchApp").i("Ignyx: new fixes (level %d), trying the per-account preparing again for %d", IGNYX_CEG_FIX_LEVEL, gameId)
+                        container.getExtra("ignyxCegX86").takeIf { it.isNotEmpty() }?.let { container.wineVersion = it }
+                        container.getExtra("ignyxCegBox64").takeIf { it.isNotEmpty() }?.let { container.emulator = it }
+                        if (container.wineVersion.contains("arm64ec") && container.emulator.equals("Box64", ignoreCase = true)) {
+                            container.emulator = "FEXCore"
+                        }
+                        if (container.getExtra("ignyxCegRealSteam").isNotEmpty() || container.isLaunchBionicSteam) {
+                            container.setLaunchBionicSteam(false)
+                            container.setLaunchRealSteam(true)
+                            container.setSteamType(Container.STEAM_TYPE_HEADLESS)
+                        }
+                        tries.forEach { container.putExtra(it, null) }
+                        withContext(Dispatchers.IO) {
+                            runCatching { app.gamenative.utils.MarkerUtils.removeMarker(dir!!, app.gamenative.enums.Marker.IGNYX_CEG_FAILED) }
+                        }
+                    }
+                    container.saveData()
+                }
+            }
+        }
+
         // Ignyx Play: a Steam game whose depot ships a per-account executable (Steam prepares it for the
         // player's own account, e.g. Mafia II classic) runs only through the real Steam client. In the
         // Steam emulator mode the unprepared file starts, opens its window and closes itself. So such
@@ -4052,3 +4090,6 @@ fun preLaunchApp(
         }
     }
 }
+
+/** Raised whenever a build adds a fix for Steam's per-account preparing, so every player's game gets fresh tries. */
+private const val IGNYX_CEG_FIX_LEVEL = 7

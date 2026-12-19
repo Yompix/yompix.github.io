@@ -34,6 +34,9 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.8
+- the automatic tries for a per-account executable are counted per fix level (extra ignyxCegLevel, IGNYX_CEG_FIX_LEVEL in PluviaMain): when a build adds a fix, a still-unprepared game gets its own Wine, emulator and the headless client back and the tries start again, instead of going straight to «not supported yet» because of tries made by older builds.
+
 ## 0.9.7
 - root cause found for Steam's per-account executable pass failing (same as a known Black Ops case): shell commands, which run Steam's client for that pass, had none of the network setup a game launch gets. Shell commands now get the Android DNS server (ANDROID_RESOLV_DNS, WINE_NEW_NDIS), the IPv4-mapped DNS preload and the TLS bundle (SSL_CERT_FILE, SSL_CERT_DIR, OPENSSL_CONF, WINE_ADDITIONAL_CERTS_DIR).
 
