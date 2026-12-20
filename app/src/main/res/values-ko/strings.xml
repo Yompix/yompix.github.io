@@ -3844,6 +3844,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nothing">되돌릴 것이 없습니다.</string>
     <string name="ignyx_ceg_failed">Steam이 이 게임의 파일을 계정에 맞게 준비하지 않아 게임이 저절로 종료됩니다. 인터넷과 Steam 로그인 상태를 확인한 뒤 게임을 다시 시작하세요.</string>
     <string name="ignyx_ceg_offline">이 게임을 처음 시작할 때는 인터넷이 필요합니다. Steam이 게임 파일을 계정에 맞게 한 번 준비합니다. «Steam 오프라인 모드»를 끄고 인터넷에 연결한 뒤 다시 시작하세요.</string>
+    <string name="ignyx_steam_sign_in">Steam이 계정에 로그인하지 않아 게임을 시작할 수 없습니다. Steam 창을 열고 직접 로그인한 다음(비밀번호는 Steam 창에만 입력되며 앱은 볼 수 없습니다) 게임을 다시 시작하세요.</string>
+    <string name="ignyx_steam_sign_in_refused">Steam 서버가 저장된 로그인을 받아들이지 않았습니다. Steam 창을 열고 직접 로그인한 다음(비밀번호는 Steam 창에만 입력되며 앱은 볼 수 없습니다) 게임을 다시 시작하세요.</string>
     <string name="ignyx_black_gone_title">게임이 저절로 종료되었습니다</string>
     <string name="ignyx_black_gone_body">게임이 시작하자마자 종료되어 검은 창만 남았습니다. 나가세요. 로그가 전송되고 다음번에는 안전 모드로 시작합니다.</string>
     <string name="ignyx_ceg_real_steam">이 게임은 Steam 클라이언트를 통해서만 실행되며, 클라이언트가 게임 파일을 계정에 맞게 한 번 준비합니다. 이제 이 게임에 켜졌습니다. 첫 시작은 더 오래 걸리고 인터넷이 필요합니다.</string>

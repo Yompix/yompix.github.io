@@ -3850,6 +3850,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nothing">Nada para desfazer.</string>
     <string name="ignyx_ceg_failed">O Steam não preparou o arquivo deste jogo para a sua conta, e sem ele o jogo fecha sozinho. Verifique a internet e se você está conectado ao Steam, depois inicie o jogo de novo.</string>
     <string name="ignyx_ceg_offline">A primeira vez que este jogo inicia precisa de internet: o Steam prepara o arquivo dele para a sua conta uma vez. Desative o “Modo Offline do Steam”, conecte-se à internet e inicie de novo.</string>
+    <string name="ignyx_steam_sign_in">O Steam não entrou na sua conta, então não pode iniciar o jogo. Abra a janela do Steam e entre lá você mesmo (a senha é digitada só na janela do Steam, o app nunca a vê) e inicie o jogo de novo.</string>
+    <string name="ignyx_steam_sign_in_refused">O servidor do Steam não aceitou o login salvo. Abra a janela do Steam e entre lá você mesmo (a senha é digitada só na janela do Steam, o app nunca a vê) e inicie o jogo de novo.</string>
     <string name="ignyx_black_gone_title">O jogo fechou sozinho</string>
     <string name="ignyx_black_gone_body">O jogo fechou logo depois de iniciar e só sobrou uma janela preta. Saia: o log é enviado e, na próxima vez, o jogo inicia no modo seguro.</string>
     <string name="ignyx_ceg_real_steam">Este jogo só roda pelo cliente Steam, que prepara o arquivo dele para a sua conta uma vez. Isso agora está ativado para este jogo: a primeira vez demora mais e precisa de internet.</string>

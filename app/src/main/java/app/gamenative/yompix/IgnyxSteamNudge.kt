@@ -11,6 +11,13 @@ import kotlin.concurrent.thread
  * Windows does it: a second `steam.exe -applaunch <id>` hands it to the running client and exits.
  * Up to [MAX_TRIES] times, three minutes apart (Steam's servers answer "too busy" to a request
  * sent while the last one is still being handled), only during this launch; stops once the game runs.
+ *
+ * A request is only sent once Steam is signed in to the player's account (its connection log says
+ * "Logged On") and has not been updating or restarting itself for a while (its bootstrap log is
+ * quiet): a request sent to a client that is not signed in, or is being replaced by its update, is
+ * lost or restarts the client. When Steam never starts signing in, or its server refuses the saved
+ * sign-in, the player is told to sign in in Steam's own window; the app never asks for or sees a
+ * password.
  */
 object IgnyxSteamNudge {
     private const val FIRST_WAIT_MS = 110_000L
@@ -19,11 +26,17 @@ object IgnyxSteamNudge {
     private const val NUDGE_GAP_MS = 180_000L
     private const val LOOP_LIMIT_MS = 30 * 60_000L
     private const val MAX_TRIES = 8
-    private const val UNSTABLE_AFTER_MS = 6 * 60_000L
+    private const val UNKNOWN_LOGON_AFTER_MS = 6 * 60_000L
     @Volatile private var generation = 0
     @Volatile private var activeExe = ""
     @Volatile private var activeSince = 0L
     private const val WAIT_LIMIT_MS = 35 * 60_000L
+    /** Steam's bootstrap log must have been quiet this long before a request (self-update, restart). */
+    private const val BOOTSTRAP_QUIET_MS = 90_000L
+    /** After Steam signs in, it gets this long to act on the request it was started with. */
+    private const val AFTER_LOGON_MS = 60_000L
+    /** Steam ran this long in this launch without ever starting to sign in: the player is told. */
+    private const val NO_LOGON_NOTICE_MS = 5 * 60_000L
 
     /**
      * True while Valve's client runs for this launch and the game has not started yet (Steam can be
@@ -47,6 +60,9 @@ object IgnyxSteamNudge {
         // session that already named the game) must not read as Steam working on it now.
         val contentLogAtStart = File(driveC, "Program Files (x86)/Steam/logs/content_log.txt")
         val logOffset = runCatching { if (contentLogAtStart.isFile) contentLogAtStart.length() else 0L }.getOrDefault(0L)
+        val steamDir = File(driveC, "Program Files (x86)/Steam")
+        val connOffset = IgnyxSteamSession.offsetOf(IgnyxSteamSession.connectionLog(steamDir))
+        val bootOffset = IgnyxSteamSession.offsetOf(IgnyxSteamSession.bootstrapLog(steamDir))
         thread(name = "ignyx-steam-nudge", isDaemon = true) {
             runCatching {
                 Thread.sleep(FIRST_WAIT_MS)
@@ -57,13 +73,14 @@ object IgnyxSteamNudge {
                 var lastNudge = 0L
                 var seenInLog = false
                 var validated = false
-                var healthNoted = false
-                var steamSeen = false
+                var firstSteamAt = 0L
+                var loggedOnAt = 0L
+                var lastLogon: IgnyxSteamSession.Logon? = null
+                var signInNoticed = false
                 while (generation == gen && tries < MAX_TRIES && System.currentTimeMillis() - startedAt < LOOP_LIMIT_MS) {
                     val names = IgnyxWatch.runningNames
                     if (exe in names) {
                         IgnyxTimeline.mark("steam client started the game ($exe)")
-                        if (!healthNoted) IgnyxSteamClient.recordLaunch(driveC, steamStayedUp = true)
                         return@runCatching
                     }
                     // Steam names every installed game in its content log when it starts, so a line
@@ -79,7 +96,14 @@ object IgnyxSteamNudge {
                     // pick "Verify integrity of game files". Only when Steam itself reports it (an
                     // automatic check would also undo mods and translations), once per launch;
                     // requests go on after it.
-                    if (!validated && steamSaysFilesMissing(contentLog, gameId, logOffset)) {
+                    // Like a start request, it is only handed to a signed-in Steam that is not updating itself.
+                    val signInUnreadable = IgnyxSteamSession.offsetOf(IgnyxSteamSession.connectionLog(steamDir)) == connOffset ||
+                        (lastLogon != IgnyxSteamSession.Logon.REFUSED && steamSince != 0L &&
+                            System.currentTimeMillis() - steamSince >= UNKNOWN_LOGON_AFTER_MS)
+                    if (!validated && (lastLogon == IgnyxSteamSession.Logon.LOGGED_ON || signInUnreadable) &&
+                        !IgnyxSteamSession.bootstrapBusy(steamDir, bootOffset, BOOTSTRAP_QUIET_MS) &&
+                        steamSaysFilesMissing(contentLog, gameId, logOffset)
+                    ) {
                         validated = true
                         val bat = File(driveC, "ignyx_validate.bat")
                         bat.writeText("@echo off\r\nstart \"\" \"C:\\Program Files (x86)\\Steam\\steam.exe\" -silent steam://validate/$gameId\r\n")
@@ -93,28 +117,60 @@ object IgnyxSteamNudge {
                     // second Steam starting next to it. Steam's web page process keeps restarting on
                     // phone GPUs, so it is not waited for.
                     if ("steam.exe" in names) {
-                        steamSeen = true
+                        if (firstSteamAt == 0L) firstSteamAt = System.currentTimeMillis()
                         if (steamSince == 0L) steamSince = System.currentTimeMillis()
                     } else {
                         steamSince = 0L
                     }
-                    // For the safety net of Steam's self-update: did Steam's client stay running?
-                    if (!healthNoted) {
-                        if (steamSince != 0L && System.currentTimeMillis() - steamSince >= STEAM_STEADY_MS) {
-                            healthNoted = true
-                            IgnyxSteamClient.recordLaunch(driveC, steamStayedUp = true)
-                        } else if (System.currentTimeMillis() - startedAt >= UNSTABLE_AFTER_MS &&
-                            // Only while this launch is still running and Steam did start (and fall):
-                            // a player who left, or Wine that never came up, says nothing about Steam.
-                            generation == gen && steamSeen && names.isNotEmpty()
-                        ) {
-                            healthNoted = true
-                            IgnyxSteamClient.recordLaunch(driveC, steamStayedUp = false)
-                            IgnyxTimeline.mark("steam client did not stay running for ${STEAM_STEADY_MS / 1000} s in the first ${UNSTABLE_AFTER_MS / 60_000} min")
+                    // Is Steam signed in to the player's account? Only what it wrote during this launch counts.
+                    val session = IgnyxSteamSession.logonState(steamDir, connOffset)
+                    if (session.logon != lastLogon) {
+                        lastLogon = session.logon
+                        IgnyxTimeline.mark(
+                            "steam sign-in: " + session.logon.name.lowercase().replace('_', ' ') +
+                                (if (session.answer.isNotEmpty()) " (steam's answer: ${session.answer})" else ""),
+                        )
+                    }
+                    when (session.logon) {
+                        IgnyxSteamSession.Logon.LOGGED_ON -> if (loggedOnAt == 0L) loggedOnAt = System.currentTimeMillis()
+                        // Signed out again (Steam lost its server or restarts): wait for the next sign-in.
+                        IgnyxSteamSession.Logon.LOGGED_OFF -> loggedOnAt = 0L
+                        IgnyxSteamSession.Logon.REFUSED -> {
+                            loggedOnAt = 0L
+                            if (!signInNoticed) {
+                                signInNoticed = true
+                                IgnyxTimeline.mark("steam refused the saved sign-in: the player has to sign in in Steam's window")
+                                IgnyxLaunchNotice.steamSignInNeeded(refused = true)
+                            }
+                        }
+                        else -> {
+                            loggedOnAt = 0L
+                            if (!signInNoticed && session.logon == IgnyxSteamSession.Logon.NO_ATTEMPT &&
+                                firstSteamAt != 0L && System.currentTimeMillis() - firstSteamAt >= NO_LOGON_NOTICE_MS &&
+                                // Only when Steam did write its connection log (so silence there means something).
+                                IgnyxSteamSession.offsetOf(IgnyxSteamSession.connectionLog(steamDir)) != connOffset &&
+                                !IgnyxSteamSession.bootstrapBusy(steamDir, bootOffset, BOOTSTRAP_QUIET_MS)
+                            ) {
+                                signInNoticed = true
+                                IgnyxTimeline.mark("steam ran ${NO_LOGON_NOTICE_MS / 60_000} min without starting to sign in: the player has to sign in in Steam's window")
+                                IgnyxLaunchNotice.steamSignInNeeded(refused = false)
+                            }
                         }
                     }
+                    val bootstrapBusy = IgnyxSteamSession.bootstrapBusy(steamDir, bootOffset, BOOTSTRAP_QUIET_MS)
                     if (steamSince != 0L && System.currentTimeMillis() - steamSince >= STEAM_STEADY_MS &&
-                        System.currentTimeMillis() - lastNudge >= NUDGE_GAP_MS
+                        System.currentTimeMillis() - lastNudge >= NUDGE_GAP_MS &&
+                        // If Steam wrote nothing to its connection log this launch (another client build,
+                        // logs elsewhere), its sign-in can't be told: requests go as before then.
+                        // A sign-in state that can't be read for long (Steam steady 6 min, not refused) no
+                        // longer holds the requests back either.
+                        (
+                            (loggedOnAt != 0L && System.currentTimeMillis() - loggedOnAt >= AFTER_LOGON_MS) ||
+                                IgnyxSteamSession.offsetOf(IgnyxSteamSession.connectionLog(steamDir)) == connOffset ||
+                                (lastLogon != IgnyxSteamSession.Logon.REFUSED &&
+                                    System.currentTimeMillis() - steamSince >= UNKNOWN_LOGON_AFTER_MS)
+                            ) &&
+                        !bootstrapBusy
                     ) {
                         tries++
                         lastNudge = System.currentTimeMillis()
@@ -126,7 +182,10 @@ object IgnyxSteamNudge {
                     Thread.sleep(GAP_MS)
                 }
                 if (generation == gen && exe !in IgnyxWatch.runningNames) {
-                    IgnyxTimeline.mark("steam client did not start the game after $MAX_TRIES requests")
+                    IgnyxTimeline.mark(
+                        if (tries == 0) "no start request sent: steam was never signed in and steady (last sign-in state: ${lastLogon?.name?.lowercase() ?: "none"})"
+                        else "steam client did not start the game after $tries requests",
+                    )
                 }
             }
         }

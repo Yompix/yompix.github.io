@@ -3865,6 +3865,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nothing">没有可撤销的内容。</string>
     <string name="ignyx_ceg_failed">Steam 没有为你的账号准备好这款游戏的文件，没有它游戏会自行关闭。请检查网络以及是否已登录 Steam，然后重新启动游戏。</string>
     <string name="ignyx_ceg_offline">这款游戏第一次启动需要联网：Steam 会为你的账号准备一次它的文件。请关闭“Steam 离线模式”，连接网络后重新启动。</string>
+    <string name="ignyx_steam_sign_in">Steam 没有登录你的账户，所以无法启动游戏。请打开 Steam 窗口并自己登录（密码只在 Steam 自己的窗口中输入，应用不会看到），然后重新启动游戏。</string>
+    <string name="ignyx_steam_sign_in_refused">Steam 服务器没有接受已保存的登录。请打开 Steam 窗口并自己登录（密码只在 Steam 自己的窗口中输入，应用不会看到），然后重新启动游戏。</string>
     <string name="ignyx_black_gone_title">游戏自行关闭了</string>
     <string name="ignyx_black_gone_body">游戏刚启动就关闭了，只剩一个黑色窗口。请退出：日志会被发送，下次游戏会以安全模式启动。</string>
     <string name="ignyx_ceg_real_steam">这款游戏只能通过 Steam 客户端运行，它会为你的账号准备一次游戏文件。现已为此游戏开启：第一次启动会更久，并且需要联网。</string>

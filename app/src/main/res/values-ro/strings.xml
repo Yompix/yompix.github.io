@@ -3907,6 +3907,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nothing">Nu este nimic de anulat.</string>
     <string name="ignyx_ceg_failed">Steam nu a pregătit fișierul acestui joc pentru contul tău, iar fără el jocul se închide singur. Verifică internetul și că ești conectat la Steam, apoi pornește jocul din nou.</string>
     <string name="ignyx_ceg_offline">Prima pornire a acestui joc are nevoie de internet: Steam îi pregătește fișierul pentru contul tău o singură dată. Oprește „Mod Offline Steam”, conectează-te la internet și pornește-l din nou.</string>
+    <string name="ignyx_steam_sign_in">Steam nu s-a conectat la contul tău, așa că nu poate porni jocul. Deschide fereastra Steam și conectează-te acolo singur (parola se scrie doar în fereastra Steam, aplicația nu o vede niciodată), apoi pornește jocul din nou.</string>
+    <string name="ignyx_steam_sign_in_refused">Serverul Steam nu a acceptat conectarea salvată. Deschide fereastra Steam și conectează-te acolo singur (parola se scrie doar în fereastra Steam, aplicația nu o vede niciodată), apoi pornește jocul din nou.</string>
     <string name="ignyx_black_gone_title">Jocul s-a închis singur</string>
     <string name="ignyx_black_gone_body">Jocul s-a închis imediat după pornire și a rămas doar o fereastră neagră. Ieși: jurnalul este trimis, iar data viitoare jocul pornește în modul sigur.</string>
     <string name="ignyx_ceg_real_steam">Acest joc rulează doar prin clientul Steam, care îi pregătește fișierul pentru contul tău o singură dată. Acum este pornit pentru acest joc: prima pornire durează mai mult și are nevoie de internet.</string>

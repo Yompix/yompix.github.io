@@ -3660,6 +3660,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nothing">Geri alınacak bir şey yok.</string>
     <string name="ignyx_ceg_failed">Steam bu oyunun dosyasını hesabınız için hazırlamadı ve bu dosya olmadan oyun kendiliğinden kapanır. İnterneti ve Steam\'e giriş yaptığınızı kontrol edin, sonra oyunu yeniden başlatın.</string>
     <string name="ignyx_ceg_offline">Bu oyunun ilk açılışı internet ister: Steam dosyasını hesabınız için bir kez hazırlar. \"Steam çevrimdışı modu\"nu kapatın, internete bağlanın ve yeniden başlatın.</string>
+    <string name="ignyx_steam_sign_in">Steam hesabına giriş yapmadı, bu yüzden oyunu başlatamıyor. Steam penceresini aç ve oradan kendin giriş yap (şifren yalnızca Steam\'in kendi penceresine yazılır, uygulama onu asla görmez), sonra oyunu yeniden başlat.</string>
+    <string name="ignyx_steam_sign_in_refused">Steam sunucusu kayıtlı girişi kabul etmedi. Steam penceresini aç ve oradan kendin giriş yap (şifren yalnızca Steam\'in kendi penceresine yazılır, uygulama onu asla görmez), sonra oyunu yeniden başlat.</string>
     <string name="ignyx_black_gone_title">Oyun kendiliğinden kapandı</string>
     <string name="ignyx_black_gone_body">Oyun açılır açılmaz kapandı, geriye yalnızca siyah bir pencere kaldı. Çıkın: günlük gönderilir ve oyun bir dahaki sefere güvenli modda açılır.</string>
     <string name="ignyx_ceg_real_steam">Bu oyun yalnızca, dosyasını hesabınız için bir kez hazırlayan Steam istemcisi üzerinden çalışır. Bu oyun için şimdi açıldı: ilk açılış daha uzun sürer ve internet gerekir.</string>

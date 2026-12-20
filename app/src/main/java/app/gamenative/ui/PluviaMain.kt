@@ -3080,6 +3080,71 @@ fun preLaunchApp(
             }
         }
 
+        // Ignyx Play: installed game files that are gone (removed by an update of Steam's that
+        // stopped half way, or never written) make Valve's Steam client stop with "missing content
+        // files" or start switching the game's language. Before the client gets the game, the app's
+        // own engine checks the depots that have files missing (Verify, at the installed build) and
+        // fetches what is missing or different there; other depots are not touched, nothing is
+        // deleted and saves are not touched. The launch waits for it; when it can't finish, the launch
+        // goes on (Steam's own file check is asked if Steam then reports the files missing). Every
+        // Steam game, not one title. Not offline (nothing can be fetched; Steam can't start it then).
+        if (!bootToContainer && !isOffline && gameSource == GameSource.STEAM && container.isLaunchRealSteam && !container.isLaunchBionicSteam) {
+            val repairPlan = withContext(Dispatchers.IO) { SteamUtils.missingFilesPlan(gameId, container.language) }
+            // The same set missing again right after a repair means the files are meant to be gone
+            // (a mod that removes files, for example): not checked again, so a mod isn't undone at
+            // every launch.
+            val repairKey = repairPlan?.let { "${it.depotIds.sorted()}:${it.missingFiles}" }
+            val repairNote = File(SteamService.getAppDirPath(gameId), ".ignyx/repair-done.txt")
+            val sameAsLastRepair = repairKey != null &&
+                runCatching { repairNote.isFile && repairNote.readText().trim() == repairKey }.getOrDefault(false)
+            if (repairPlan != null && repairPlan.depotIds.isNotEmpty() && sameAsLastRepair) {
+                app.gamenative.yompix.IgnyxTimeline.mark(
+                    "Ignyx: the same ${repairPlan.missingFiles} files are missing as after the last repair: left as they are",
+                )
+            } else if (repairPlan != null && repairPlan.depotIds.isNotEmpty()) {
+                app.gamenative.yompix.IgnyxTimeline.mark(
+                    "Ignyx: ${repairPlan.missingFiles} of ${repairPlan.listedFiles} installed files missing, " +
+                        "${repairPlan.unreadableDepots} depot manifest(s) not readable yet " +
+                        "(${repairPlan.missingBytes / (1024 * 1024)} MB, language ${repairPlan.language ?: "-"}, " +
+                        "depots ${repairPlan.depotIds.sorted()}): checking those depots with the app's own download",
+                )
+                setLoadingMessage(
+                    if (repairPlan.missingFiles > 0) context.getString(R.string.ignyx_repair_missing_progress, repairPlan.missingFiles)
+                    else context.getString(R.string.ignyx_repair_checking),
+                )
+                setLoadingProgress(0f)
+                val repairError = SteamService.repairMissingFiles(gameId, repairPlan.depotIds, container.language) { p ->
+                    setLoadingProgress(p.coerceIn(0f, 1f))
+                }
+                val afterRepair = if (repairError == null) {
+                    withContext(Dispatchers.IO) { SteamUtils.missingFilesPlan(gameId, container.language) }
+                } else {
+                    null
+                }
+                if (repairError == null) {
+                    // Remembered, so the same set isn't repaired at every launch.
+                    val key = afterRepair?.let { "${it.depotIds.sorted()}:${it.missingFiles}" } ?: repairKey
+                    runCatching { repairNote.parentFile?.mkdirs(); repairNote.writeText(key ?: "") }
+                    // Steam staged its own update for the files as they were; it no longer fits.
+                    val steamapps = File(
+                        ImageFs.find(context).rootDir,
+                        "home/${ImageFs.USER}-${container.id}/.wine/drive_c/Program Files (x86)/Steam/steamapps",
+                    )
+                    val dropped = withContext(Dispatchers.IO) { runCatching { SteamUtils.dropSteamStagedUpdate(steamapps, gameId) }.getOrDefault(0) }
+                    app.gamenative.yompix.IgnyxTimeline.mark(
+                        "Ignyx: repair done, ${afterRepair?.missingFiles ?: "?"} files still missing, game language ${afterRepair?.language ?: "-"}" +
+                            (if (dropped > 0) ", Steam's unfinished update removed ($dropped items)" else ""),
+                    )
+                } else {
+                    // Not a reason to keep the player from the game (Wi-Fi only, no app sign-in, a DLC
+                    // no longer owned...): the launch goes on, and Steam's own file check is asked if
+                    // Steam then reports the files missing.
+                    app.gamenative.yompix.IgnyxTimeline.mark("Ignyx: repair of missing files not done ($repairError); launch goes on")
+                }
+                setLoadingProgress(1f)
+            }
+        }
+
         // Ignyx Play: Steam's per-account preparing runs every try in one launch (IgnyxCegPlan, in the
         // preparing pass itself); the player's Wine, emulator and Steam mode are no longer switched.
         app.gamenative.yompix.IgnyxLaunchNotice.allTriesUsed = false

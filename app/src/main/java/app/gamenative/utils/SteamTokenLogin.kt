@@ -229,7 +229,30 @@ class SteamTokenLogin(
         } else if (shouldProcessPhase2) {
             phase2LocalConfig()
         }
+
+        // Ignyx Play: Valve's client may now update itself. An updated client reads its saved sign-in
+        // from local.vdf, not from config.vdf, and does not rewrite config.vdf until it has signed in
+        // once, so the check above keeps seeing the old entry and local.vdf is never written: the
+        // client then never starts signing in. While the client may update itself, the same saved
+        // sign-in is also put where the updated client reads it (phase 2 leaves a still-valid local.vdf
+        // as it is). The packaged client, whose updates are blocked, keeps the config.vdf path only.
+        if (!shouldProcessPhase2 && clientMayUpdateItself()) {
+            Timber.tag("SteamTokenLogin").d("Steam client may update itself: making sure local.vdf holds the sign-in too")
+            phase2LocalConfig()
+        }
     }
+
+    /** True unless a steam.cfg in the client's folder blocks its self-update (BootStrapperInhibitAll=Enable). */
+    private fun clientMayUpdateItself(): Boolean = runCatching {
+        val steamDir = File(imageFs.wineprefix, "drive_c/Program Files (x86)/Steam")
+        val cfgs = steamDir.listFiles()?.filter { it.isFile && it.name.equals("steam.cfg", ignoreCase = true) }.orEmpty()
+        cfgs.none { f ->
+            f.length() <= 64 * 1024 && f.readText().removePrefix("\uFEFF").split(Regex("\r?\n")).any { line ->
+                line.substringBefore('=').trim().equals("BootStrapperInhibitAll", ignoreCase = true) &&
+                    line.substringAfter('=', "").trim().equals("Enable", ignoreCase = true)
+            }
+        }
+    }.getOrDefault(false)
 
     /**
      * Phase 2 Local Config

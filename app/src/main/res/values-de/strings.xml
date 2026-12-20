@@ -3817,6 +3817,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nothing">Nichts rückgängig zu machen.</string>
     <string name="ignyx_ceg_failed">Steam hat die Datei dieses Spiels nicht für dein Konto vorbereitet, und ohne sie beendet sich das Spiel selbst. Prüfe die Internetverbindung und ob du bei Steam angemeldet bist, dann starte das Spiel erneut.</string>
     <string name="ignyx_ceg_offline">Der erste Start dieses Spiels braucht Internet: Steam bereitet die Spieldatei einmalig für dein Konto vor. Schalte „Steam Offline-Modus“ aus, verbinde dich mit dem Internet und starte erneut.</string>
+    <string name="ignyx_steam_sign_in">Steam hat sich nicht bei deinem Konto angemeldet und kann das Spiel daher nicht starten. Öffne das Steam-Fenster und melde dich dort selbst an (dein Passwort geht nur in Steams eigenes Fenster, die App sieht es nie) und starte das Spiel dann erneut.</string>
+    <string name="ignyx_steam_sign_in_refused">Steams Server hat die gespeicherte Anmeldung nicht angenommen. Öffne das Steam-Fenster und melde dich dort selbst an (dein Passwort geht nur in Steams eigenes Fenster, die App sieht es nie) und starte das Spiel dann erneut.</string>
     <string name="ignyx_black_gone_title">Das Spiel hat sich selbst beendet</string>
     <string name="ignyx_black_gone_body">Das Spiel wurde direkt nach dem Start beendet, übrig ist nur ein schwarzes Fenster. Verlasse es: Das Protokoll wird gesendet, und beim nächsten Mal startet das Spiel im sicheren Modus.</string>
     <string name="ignyx_ceg_real_steam">Dieses Spiel läuft nur über den Steam-Client, der die Spieldatei einmalig für dein Konto vorbereitet. Er ist jetzt für dieses Spiel an: Der erste Start dauert länger und braucht Internet.</string>

@@ -3839,6 +3839,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nothing">元に戻すものはありません。</string>
     <string name="ignyx_ceg_failed">Steam がこのゲームのファイルをあなたのアカウント用に準備しなかったため、ゲームが自動で終了します。インターネット接続と Steam へのサインインを確認して、ゲームをもう一度起動してください。</string>
     <string name="ignyx_ceg_offline">このゲームの初回起動にはインターネットが必要です。Steam がゲームのファイルをあなたのアカウント用に一度だけ準備します。「Steam オフラインモード」をオフにし、インターネットに接続してもう一度起動してください。</string>
+    <string name="ignyx_steam_sign_in">Steam がアカウントにサインインしていないため、ゲームを起動できません。Steam のウィンドウを開いて自分でサインインし（パスワードは Steam のウィンドウにだけ入力され、アプリが見ることはありません）、もう一度ゲームを起動してください。</string>
+    <string name="ignyx_steam_sign_in_refused">Steam のサーバーが保存されたサインインを受け付けませんでした。Steam のウィンドウを開いて自分でサインインし（パスワードは Steam のウィンドウにだけ入力され、アプリが見ることはありません）、もう一度ゲームを起動してください。</string>
     <string name="ignyx_black_gone_title">ゲームが自動で終了しました</string>
     <string name="ignyx_black_gone_body">ゲームが起動直後に終了し、黒いウィンドウだけが残っています。終了してください。ログが送信され、次回はセーフモードで起動します。</string>
     <string name="ignyx_ceg_real_steam">このゲームは Steam クライアント経由でしか動きません。クライアントがゲームのファイルをあなたのアカウント用に一度だけ準備します。このゲームでオンにしました。初回起動は時間がかかり、インターネットが必要です。</string>

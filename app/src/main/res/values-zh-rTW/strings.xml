@@ -3856,6 +3856,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nothing">沒有可復原的內容。</string>
     <string name="ignyx_ceg_failed">Steam 沒有為你的帳號準備好這款遊戲的檔案，沒有它遊戲會自行關閉。請檢查網路以及是否已登入 Steam，然後重新啟動遊戲。</string>
     <string name="ignyx_ceg_offline">這款遊戲第一次啟動需要連網：Steam 會為你的帳號準備一次它的檔案。請關閉「Steam 離線模式」，連線網路後重新啟動。</string>
+    <string name="ignyx_steam_sign_in">Steam 沒有登入你的帳戶，所以無法啟動遊戲。請開啟 Steam 視窗並自行登入（密碼只會輸入在 Steam 自己的視窗中，應用程式不會看到），然後重新啟動遊戲。</string>
+    <string name="ignyx_steam_sign_in_refused">Steam 伺服器沒有接受已儲存的登入。請開啟 Steam 視窗並自行登入（密碼只會輸入在 Steam 自己的視窗中，應用程式不會看到），然後重新啟動遊戲。</string>
     <string name="ignyx_black_gone_title">遊戲自行關閉了</string>
     <string name="ignyx_black_gone_body">遊戲剛啟動就關閉了，只剩一個黑色視窗。請退出：日誌會被傳送，下次遊戲會以安全模式啟動。</string>
     <string name="ignyx_ceg_real_steam">這款遊戲只能透過 Steam 客戶端執行，它會為你的帳號準備一次遊戲檔案。現已為此遊戲開啟：第一次啟動會更久，並且需要連網。</string>

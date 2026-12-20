@@ -3935,6 +3935,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nothing">Nie ma czego cofać.</string>
     <string name="ignyx_ceg_failed">Steam nie przygotował pliku tej gry dla twojego konta, a bez niego gra sama się zamyka. Sprawdź internet i czy jesteś zalogowany w Steam, a potem uruchom grę ponownie.</string>
     <string name="ignyx_ceg_offline">Pierwsze uruchomienie tej gry wymaga internetu: Steam raz przygotowuje jej plik dla twojego konta. Wyłącz „Tryb Offline Steam”, połącz się z internetem i uruchom ją ponownie.</string>
+    <string name="ignyx_steam_sign_in">Steam nie zalogował się na twoje konto, więc nie może uruchomić gry. Otwórz okno Steam i zaloguj się tam sam (hasło wpisujesz tylko w oknie Steam, aplikacja go nie widzi), a potem uruchom grę ponownie.</string>
+    <string name="ignyx_steam_sign_in_refused">Serwer Steam nie przyjął zapisanego logowania. Otwórz okno Steam i zaloguj się tam sam (hasło wpisujesz tylko w oknie Steam, aplikacja go nie widzi), a potem uruchom grę ponownie.</string>
     <string name="ignyx_black_gone_title">Gra sama się zamknęła</string>
     <string name="ignyx_black_gone_body">Gra zamknęła się zaraz po starcie i zostało tylko czarne okno. Wyjdź: log zostanie wysłany, a następnym razem gra uruchomi się w trybie bezpiecznym.</string>
     <string name="ignyx_ceg_real_steam">Ta gra działa tylko przez klienta Steam, który raz przygotowuje jej plik dla twojego konta. Teraz jest to włączone dla tej gry: pierwsze uruchomienie trwa dłużej i wymaga internetu.</string>

@@ -423,7 +423,9 @@ object LogSender {
         val out = StringBuilder()
         // The helper's own logs (in the Steam folder) first: they say why it gave up.
         val files = listOf("steamhost.log", "steamhost_service.log").map { File(steamDir, it) } +
-            listOf("bootstrap_log.txt", "connection_log.txt", "stderr.txt", "drm_log.txt", "content_log.txt", "appinfo_log.txt").map { File(logs, it) }
+            listOf("bootstrap_log.txt", "connection_log.txt", "stderr.txt", "drm_log.txt", "content_log.txt", "appinfo_log.txt",
+                // Why Steam's web view (steamwebhelper) did not come up: Steam's own console and the web view's logs.
+                "console_log.txt", "webhelper.txt", "cef_log.txt", "steamui_html.txt").map { File(logs, it) }
         for (f in files) {
             val name = f.name
             if (!f.isFile || java.nio.file.Files.isSymbolicLink(f.toPath())) continue

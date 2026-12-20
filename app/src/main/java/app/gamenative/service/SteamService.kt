@@ -2379,6 +2379,74 @@ class SteamService : Service(), IChallengeUrlChanged {
             }
         }
 
+        /**
+         * Ignyx Play: repairs the installed depots [depotIds] that have files missing on disk, with the
+         * app's own engine in Verify mode: pinned to the build the app recorded as installed
+         * (`completed/`), never a newer one; files are checked against that build and missing or
+         * different ones are fetched again (a player's change to a file of these depots is reset,
+         * other depots are not checked). Nothing is deleted, saves are never synced or touched, and
+         * the download record and markers stay. Used before a launch through Valve's Steam client,
+         * which stops with "missing content files" when installed files are gone.
+         * [containerLanguage] is only used to find the DLC depots' details. Returns null on success,
+         * else a short reason (for the log and the dialog).
+         */
+        suspend fun repairMissingFiles(
+            appId: Int,
+            depotIds: Set<Int>,
+            containerLanguage: String,
+            onProgress: (Float) -> Unit,
+        ): String? = withContext(Dispatchers.IO) {
+            if (depotIds.isEmpty()) return@withContext null
+            if (downloadJobs.containsKey(appId)) return@withContext "a download of this game is running"
+            if (!checkWifiOrNotify()) return@withContext "downloads are allowed on Wi-Fi only"
+            val appInfo = getAppInfoOf(appId) ?: return@withContext "no app info"
+            val appDirPath = getAppDirPath(appId)
+            val installedGids = installedManifestIds(appId)
+            val pool = appInfo.depots + getDownloadableDepots(appId, containerLanguage)
+            val selected = pool.filterKeys { it in depotIds && installedGids.containsKey(it) }.toSortedMap()
+            if (selected.isEmpty()) return@withContext "no installed depot to repair"
+            val branch = getInstalledApp(appId)?.branch ?: "public"
+            val branchPassword = instance?.steamUnlockedBranchDao
+                ?.getSteamUnlockedBranches(appId)
+                ?.firstOrNull { it.branchName == branch }
+                ?.password
+            val depotIdToIndex = selected.keys.mapIndexed { index, depotId -> depotId to index }.toMap()
+            val info = DownloadInfo(jobCount = selected.size, gameId = appId, downloadingAppIds = CopyOnWriteArrayList(listOf(appId)))
+            selected.forEach { (depotId, depot) ->
+                val size = (depot.manifests[branch] ?: depot.manifests["public"])?.size ?: 1L
+                info.setWeight(depotIdToIndex.getValue(depotId), size.coerceAtLeast(1L))
+            }
+            info.addProgressListener(onProgress)
+            val speedConfig = DownloadSpeedConfig()
+            Timber.i("Repair of missing files for $appId: depots ${selected.keys}")
+            try {
+                val outcome = GameDownloadService.downloadSteamApp(
+                    appId = appId,
+                    selectedDepots = selected,
+                    branch = branch,
+                    branchPassword = branchPassword,
+                    installDir = appDirPath,
+                    mode = SteamDownloadMode.VERIFY,
+                    installedGids = installedGids,
+                    depotIdToIndex = depotIdToIndex,
+                    downloadInfo = info,
+                    maxWorkers = speedConfig.maxDownloads,
+                    processWorkers = speedConfig.maxDecompress,
+                    parentScope = this,
+                )
+                if (outcome.unavailableDepotIds.isNotEmpty()) {
+                    "depots ${outcome.unavailableDepotIds.sorted()} could not be fetched"
+                } else {
+                    null
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "Repair of missing files for $appId failed")
+                e.message ?: e.javaClass.simpleName
+            }
+        }
+
         fun isImageFsInstalled(context: Context): Boolean {
             return ImageFs.find(context).rootDir.exists()
         }

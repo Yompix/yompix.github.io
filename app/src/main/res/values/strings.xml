@@ -3922,6 +3922,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nothing">Nothing to undo.</string>
     <string name="ignyx_ceg_failed">Steam didn\'t prepare this game\'s file for your account, and without it the game closes itself. Start the game again with the internet on: if Steam\'s client can\'t run on this Wine, the app tries another one for this game by itself.</string>
     <string name="ignyx_ceg_offline">The first start of this game needs the internet: Steam prepares its file for your account once. Turn off “Steam Offline Mode”, connect to the internet and start it again.</string>
+    <string name="ignyx_steam_sign_in">Steam hasn\'t signed in to your account, so it can\'t start the game. Open Steam\'s window and sign in there yourself (your password goes only into Steam\'s own window, the app never sees it), then start the game again.</string>
+    <string name="ignyx_steam_sign_in_refused">Steam\'s server didn\'t accept the saved sign-in. Open Steam\'s window and sign in there yourself (your password goes only into Steam\'s own window, the app never sees it), then start the game again.</string>
     <string name="ignyx_black_gone_title">The game closed on its own</string>
     <string name="ignyx_black_gone_body">The game closed right after starting, and only a black window is left. Leave: the log is sent, and next time the game starts in safe mode.</string>
     <string name="ignyx_ceg_real_steam">This game runs only through the Steam client, which prepares its file for your account once. It is now on for this game: the first start takes longer and needs the internet.</string>
@@ -3939,4 +3941,8 @@ https://t.me/yompixgames</string>
     <string name="boot_progress_steam_try">Preparing the game for your account: try %1$d of %2$d</string>
     <string name="ignyx_steam_wait_download_title">The game is still downloading</string>
     <string name="ignyx_steam_wait_download">This game runs through the Steam client, and the app hasn\'t finished downloading it yet. Let the download on the game\'s page finish, then start the game: otherwise Steam would try to update the same files and stop with \"missing content files\".</string>
+    <string name="ignyx_repair_checking">Checking game files…</string>
+    <string name="ignyx_repair_missing_progress">Restoring %1$d missing game files…</string>
+    <string name="ignyx_repair_missing_failed_title">Some game files are missing</string>
+    <string name="ignyx_repair_missing_failed">Some of this game\'s files are missing and couldn\'t be downloaded again. Check the internet connection and start the game again. Saves are not touched.</string>
 </resources>

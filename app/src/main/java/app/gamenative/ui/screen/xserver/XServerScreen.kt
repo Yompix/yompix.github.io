@@ -5944,9 +5944,16 @@ private fun getWineStartCommand(
             app.gamenative.yompix.IgnyxSteamNudge.start(gameId, nudgeExe, File(container.rootDir, ".wine/drive_c")) { cmd ->
                 nudgeLauncher.execShellCommand(cmd, false)
             }
+            // Valve's documented client options only. -vgui only matters to the packaged (2022) client
+            // and is ignored by current ones, so it stays. The web view's GPU work runs as a thread of
+            // its main process (-cef-in-process-gpu, as CrossOver does for steamwebhelper under Wine),
+            // one process fewer to start under the x86 emulator, and Chromium's own GPU/renderer hang
+            // timers are off (-cef-disable-hang-timeouts): under emulation a slow first page is not a
+            // hang. Both are in Valve's option list; a client that doesn't know an option ignores it.
             "\"C:\\\\Program Files (x86)\\\\Steam\\\\steam.exe\" -silent -vgui -tcp " +
                     "-nobigpicture -nofriendsui -nochatui -nointro " +
-                    "-cef-disable-gpu -cef-disable-gpu-compositing -cef-disable-sandbox -applaunch $gameId"
+                    "-cef-disable-gpu -cef-disable-gpu-compositing -cef-disable-sandbox " +
+                    "-cef-in-process-gpu -cef-disable-hang-timeouts -applaunch $gameId"
         } else if (container.isLaunchHeadlessSteam) {
             val appDirPath = SteamService.getAppDirPath(gameId)
             // Mirror Steam's LaunchApp: the app's launch config supplies executable,
@@ -6678,13 +6685,16 @@ private suspend fun setupWineSystemFiles(
 
     if (container.isLaunchRealSteam || container.isLaunchBionicSteam) {
         if (container.isLaunchRealSteam && !container.isLaunchHeadlessSteam && !container.isLaunchBionicSteam) {
-            // Ignyx Play: Valve's client may update itself; restores the packaged one if that failed.
+            // Ignyx Play: keeps Valve's client at the packaged version (puts it back if it updated itself).
             // Same drive_c the launch helper (IgnyxSteamNudge) writes its notes to.
             val ignyxDriveC = container.rootDir?.let { File(it, ".wine/drive_c") }
                 ?: File(ImageFs.find(context).rootDir, ImageFs.WINEPREFIX + "/drive_c")
-            app.gamenative.yompix.IgnyxSteamClient.prepare(File(ignyxDriveC, "Program Files (x86)/Steam"), ignyxDriveC)
+            app.gamenative.yompix.IgnyxSteamClient.prepare(File(ignyxDriveC, "Program Files (x86)/Steam"))
+            extractSteamFiles(context, container, onExtractFileListener)
+            app.gamenative.yompix.IgnyxSteamClient.prepare(File(ignyxDriveC, "Program Files (x86)/Steam"), afterExtract = true)
+        } else {
+            extractSteamFiles(context, container, onExtractFileListener)
         }
-        extractSteamFiles(context, container, onExtractFileListener)
     }
 
     // If bionic mode is off, scrub any bionic-installed files from a previous

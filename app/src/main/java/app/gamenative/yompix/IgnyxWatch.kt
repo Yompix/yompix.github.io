@@ -108,6 +108,7 @@ object IgnyxWatch {
             add(steam, "Steam")
             add(File(steam, "logs"), "Steam/logs")
             add(File(steam, "config"), "Steam/config")
+            add(File(steam, "dumps"), "Steam/dumps")
             val user = File(prefixDrive, "users/xuser")
             add(File(user, "AppData/Local"), "AppData/Local")
             add(File(user, "AppData/Roaming"), "AppData/Roaming")

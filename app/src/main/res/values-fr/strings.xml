@@ -3876,6 +3876,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nothing">Rien à annuler.</string>
     <string name="ignyx_ceg_failed">Steam n\'a pas préparé le fichier de ce jeu pour votre compte, et sans lui le jeu se ferme tout seul. Vérifiez votre connexion internet et que vous êtes connecté à Steam, puis relancez le jeu.</string>
     <string name="ignyx_ceg_offline">Le premier lancement de ce jeu nécessite internet : Steam prépare son fichier pour votre compte une seule fois. Désactivez « Mode Hors Ligne Steam », connectez-vous à internet et relancez-le.</string>
+    <string name="ignyx_steam_sign_in">Steam ne s\'est pas connecté à ton compte, il ne peut donc pas lancer le jeu. Ouvre la fenêtre de Steam et connecte-toi toi-même (le mot de passe se tape seulement dans la fenêtre de Steam, l\'appli ne le voit jamais), puis relance le jeu.</string>
+    <string name="ignyx_steam_sign_in_refused">Le serveur de Steam n\'a pas accepté la connexion enregistrée. Ouvre la fenêtre de Steam et connecte-toi toi-même (le mot de passe se tape seulement dans la fenêtre de Steam, l\'appli ne le voit jamais), puis relance le jeu.</string>
     <string name="ignyx_black_gone_title">Le jeu s\'est fermé tout seul</string>
     <string name="ignyx_black_gone_body">Le jeu s\'est fermé juste après son lancement et il ne reste qu\'une fenêtre noire. Quittez : le journal sera envoyé et la prochaine fois le jeu démarrera en mode sans échec.</string>
     <string name="ignyx_ceg_real_steam">Ce jeu ne fonctionne qu\'avec le client Steam, qui prépare son fichier pour votre compte une seule fois. Il est maintenant activé pour ce jeu : le premier lancement prend plus de temps et nécessite internet.</string>

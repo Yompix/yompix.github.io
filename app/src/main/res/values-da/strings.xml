@@ -3850,6 +3850,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nothing">Intet at fortryde.</string>
     <string name="ignyx_ceg_failed">Steam klargjorde ikke spillets fil til din konto, og uden den lukker spillet sig selv. Tjek internettet, og at du er logget ind på Steam, og start så spillet igen.</string>
     <string name="ignyx_ceg_offline">Første start af dette spil kræver internet: Steam klargør spillets fil til din konto én gang. Slå »Steam Offline-tilstand« fra, gå online, og start det igen.</string>
+    <string name="ignyx_steam_sign_in">Steam er ikke logget ind på din konto, så det kan ikke starte spillet. Åbn Steams vindue og log selv ind der (din adgangskode skrives kun i Steams eget vindue, appen ser den aldrig), og start så spillet igen.</string>
+    <string name="ignyx_steam_sign_in_refused">Steams server godtog ikke det gemte login. Åbn Steams vindue og log selv ind der (din adgangskode skrives kun i Steams eget vindue, appen ser den aldrig), og start så spillet igen.</string>
     <string name="ignyx_black_gone_title">Spillet lukkede af sig selv</string>
     <string name="ignyx_black_gone_body">Spillet lukkede lige efter start, og der er kun et sort vindue tilbage. Forlad det: loggen bliver sendt, og næste gang starter spillet i sikker tilstand.</string>
     <string name="ignyx_ceg_real_steam">Dette spil kører kun gennem Steam-klienten, som klargør spillets fil til din konto én gang. Den er nu slået til for dette spil: første start tager længere tid og kræver internet.</string>
