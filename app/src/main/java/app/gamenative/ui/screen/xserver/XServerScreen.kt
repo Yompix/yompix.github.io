@@ -6677,6 +6677,13 @@ private suspend fun setupWineSystemFiles(
     }
 
     if (container.isLaunchRealSteam || container.isLaunchBionicSteam) {
+        if (container.isLaunchRealSteam && !container.isLaunchHeadlessSteam && !container.isLaunchBionicSteam) {
+            // Ignyx Play: Valve's client may update itself; restores the packaged one if that failed.
+            // Same drive_c the launch helper (IgnyxSteamNudge) writes its notes to.
+            val ignyxDriveC = container.rootDir?.let { File(it, ".wine/drive_c") }
+                ?: File(ImageFs.find(context).rootDir, ImageFs.WINEPREFIX + "/drive_c")
+            app.gamenative.yompix.IgnyxSteamClient.prepare(File(ignyxDriveC, "Program Files (x86)/Steam"), ignyxDriveC)
+        }
         extractSteamFiles(context, container, onExtractFileListener)
     }
 

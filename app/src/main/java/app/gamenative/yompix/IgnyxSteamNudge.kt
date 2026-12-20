@@ -19,6 +19,7 @@ object IgnyxSteamNudge {
     private const val NUDGE_GAP_MS = 180_000L
     private const val LOOP_LIMIT_MS = 30 * 60_000L
     private const val MAX_TRIES = 8
+    private const val UNSTABLE_AFTER_MS = 6 * 60_000L
     @Volatile private var generation = 0
     @Volatile private var activeExe = ""
     @Volatile private var activeSince = 0L
@@ -56,10 +57,13 @@ object IgnyxSteamNudge {
                 var lastNudge = 0L
                 var seenInLog = false
                 var validated = false
+                var healthNoted = false
+                var steamSeen = false
                 while (generation == gen && tries < MAX_TRIES && System.currentTimeMillis() - startedAt < LOOP_LIMIT_MS) {
                     val names = IgnyxWatch.runningNames
                     if (exe in names) {
                         IgnyxTimeline.mark("steam client started the game ($exe)")
+                        if (!healthNoted) IgnyxSteamClient.recordLaunch(driveC, steamStayedUp = true)
                         return@runCatching
                     }
                     // Steam names every installed game in its content log when it starts, so a line
@@ -72,7 +76,9 @@ object IgnyxSteamNudge {
                     }
                     // Steam's own update stopped on missing files (its view of the install differs from
                     // the files on disk): Steam's own file check repairs that, the way a player would
-                    // pick "Verify integrity of game files". Once per launch; requests go on after it.
+                    // pick "Verify integrity of game files". Only when Steam itself reports it (an
+                    // automatic check would also undo mods and translations), once per launch;
+                    // requests go on after it.
                     if (!validated && steamSaysFilesMissing(contentLog, gameId, logOffset)) {
                         validated = true
                         val bat = File(driveC, "ignyx_validate.bat")
@@ -87,9 +93,25 @@ object IgnyxSteamNudge {
                     // second Steam starting next to it. Steam's web page process keeps restarting on
                     // phone GPUs, so it is not waited for.
                     if ("steam.exe" in names) {
+                        steamSeen = true
                         if (steamSince == 0L) steamSince = System.currentTimeMillis()
                     } else {
                         steamSince = 0L
+                    }
+                    // For the safety net of Steam's self-update: did Steam's client stay running?
+                    if (!healthNoted) {
+                        if (steamSince != 0L && System.currentTimeMillis() - steamSince >= STEAM_STEADY_MS) {
+                            healthNoted = true
+                            IgnyxSteamClient.recordLaunch(driveC, steamStayedUp = true)
+                        } else if (System.currentTimeMillis() - startedAt >= UNSTABLE_AFTER_MS &&
+                            // Only while this launch is still running and Steam did start (and fall):
+                            // a player who left, or Wine that never came up, says nothing about Steam.
+                            generation == gen && steamSeen && names.isNotEmpty()
+                        ) {
+                            healthNoted = true
+                            IgnyxSteamClient.recordLaunch(driveC, steamStayedUp = false)
+                            IgnyxTimeline.mark("steam client did not stay running for ${STEAM_STEADY_MS / 1000} s in the first ${UNSTABLE_AFTER_MS / 60_000} min")
+                        }
                     }
                     if (steamSince != 0L && System.currentTimeMillis() - steamSince >= STEAM_STEADY_MS &&
                         System.currentTimeMillis() - lastNudge >= NUDGE_GAP_MS
@@ -116,7 +138,12 @@ object IgnyxSteamNudge {
         text.lines().any { line ->
             line.contains("AppID $gameId ") &&
                 (line.contains("Missing game files", ignoreCase = true) ||
-                    line.contains("Files Missing", ignoreCase = true))
+                    line.contains("Files Missing", ignoreCase = true) ||
+                    // A failed update that lost its own downloaded or written files
+                    // ("missing downloaded files", "corrupt update files"): Steam's own
+                    // file check rebuilds what is needed.
+                    (line.contains("update canceled", ignoreCase = true) &&
+                        (line.contains("missing", ignoreCase = true) || line.contains("corrupt", ignoreCase = true))))
         }
     }.getOrDefault(false)
 

@@ -784,6 +784,102 @@ object SteamUtils {
         ).isNotEmpty()
     }
 
+    /**
+     * What decides which files Steam's client expects: the game language and the depots listed under
+     * InstalledDepots (ids only). State, build and manifest ids are left out, because Steam's own
+     * manifest differs there during a normal update, and that update is kept.
+     */
+    private fun acfStateSignature(acf: String): String {
+        val language = Regex("\"language\"\\s+\"([^\"]*)\"", RegexOption.IGNORE_CASE).find(acf)?.groupValues?.get(1).orEmpty()
+        val start = Regex("\"InstalledDepots\"\\s*\\{", RegexOption.IGNORE_CASE).find(acf)
+        val ids = mutableListOf<String>()
+        if (start != null) {
+            var depth = 1
+            var i = start.range.last + 1
+            val block = StringBuilder()
+            while (i < acf.length && depth > 0) {
+                val c = acf[i]
+                if (c == '{') depth++ else if (c == '}') depth--
+                if (depth > 0) block.append(c)
+                i++
+            }
+            // Depot entries are the "<number>" { ... } pairs directly inside InstalledDepots.
+            var d = 0
+            val text = block.toString()
+            Regex("\"(\\d+)\"\\s*\\{|\\{|\\}").findAll(text).forEach { m ->
+                when {
+                    m.value == "{" -> d++
+                    m.value == "}" -> d--
+                    else -> { if (d == 0) ids += m.groupValues[1]; d++ }
+                }
+            }
+        }
+        return language.lowercase() + "|" + ids.sorted().joinToString(",")
+    }
+
+    /**
+     * Removes an update Steam's client staged for one app: steamapps/downloading/<id>,
+     * steamapps/temp/<id> and Steam's progress files downloading/state_<id>_<depot>.patch.
+     * Returns how many of these were removed.
+     */
+    private fun dropSteamStagedUpdate(steamappsDir: File, appId: Int): Int {
+        var removed = 0
+        runCatching {
+            listOf(File(steamappsDir, "downloading/$appId"), File(steamappsDir, "temp/$appId")).forEach { dir ->
+                if (dir.isDirectory && !java.nio.file.Files.isSymbolicLink(dir.toPath()) && deleteTreeNoFollow(dir.toPath())) {
+                    removed++
+                    Timber.i("Removed Steam's unfinished update folder %s", dir.path)
+                }
+            }
+            val pattern = Regex("state_${appId}_\\d+\\.patch", RegexOption.IGNORE_CASE)
+            File(steamappsDir, "downloading").listFiles()?.forEach { f ->
+                if (f.isFile && pattern.matches(f.name) && f.delete()) {
+                    removed++
+                    Timber.i("Removed Steam's update progress file %s", f.name)
+                }
+            }
+        }
+        return removed
+    }
+
+    /** The app's own manifest file for a depot (installed or in flight), or null when none is on disk. */
+    private fun manifestOnDisk(gameDir: File, depotId: Int, depotInfo: DepotInfo, branch: String, completedOnly: Boolean = false): File? {
+        val m = depotInfo.manifests[branch] ?: depotInfo.manifests["public"] ?: depotInfo.manifests.values.firstOrNull()
+        if (m == null || m.gid == 0L) return null
+        val file = DepotManifestFiles.manifestFile(gameDir.absolutePath, depotId, m.gid).takeIf { it.isFile } ?: return null
+        // completed/ holds the manifests of finished downloads; target/ those still in flight.
+        if (completedOnly && file.parentFile?.name != "completed") return null
+        return file
+    }
+
+    /**
+     * Files listed in these depots' manifests: (on disk, listed). Only presence counts unless
+     * [sizeMatch], because mods and translations the player added replace files. Depots whose
+     * manifest can't be read or has encrypted names are skipped.
+     */
+    private fun filesOnDisk(
+        gameDir: File,
+        depots: Map<Int, DepotInfo>,
+        branch: String,
+        completedOnly: Boolean = false,
+        sizeMatch: Boolean = false,
+    ): Pair<Int, Int> {
+        var total = 0
+        var present = 0
+        depots.forEach { (depotId, depotInfo) ->
+            val file = manifestOnDisk(gameDir, depotId, depotInfo, branch, completedOnly) ?: return@forEach
+            val manifest = runCatching { DepotManifest.loadFromFile(file.absolutePath) }.getOrNull() ?: return@forEach
+            if (manifest.filenamesEncrypted) return@forEach
+            manifest.files.forEach { f ->
+                if (f.flags.contains(EDepotFileFlag.Directory)) return@forEach
+                total++
+                val onDisk = File(gameDir, f.fileName.replace('\\', '/'))
+                if (onDisk.isFile && (!sizeMatch || onDisk.length() == f.totalSize)) present++
+            }
+        }
+        return present to total
+    }
+
     /** Deletes a folder tree without following symbolic links (a link is removed, not its target). */
     private fun deleteTreeNoFollow(root: java.nio.file.Path): Boolean = runCatching {
         java.nio.file.Files.walkFileTree(root, object : java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
@@ -881,28 +977,67 @@ object SteamUtils {
             // Steam the container language then makes it "update" the game to that language, and it
             // stops with "missing content files". So the installed base-game language depots decide.
             // The depot list above is filtered by the app's current language setting, which may not be
-            // the language the files were downloaded in, so look at every base-game language depot of
-            // the app that really has its manifest on disk.
-            val onDiskLanguageDepots = appInfo.depots.filter { (depotId, depotInfo) ->
+            // the language the files were downloaded in (and a stuck download can leave another
+            // language's manifest behind), so every base-game language depot of the app with a
+            // manifest on disk is a candidate, and the files really on disk decide between them.
+            val languageDepots = appInfo.depots.filter { (_, depotInfo) ->
                 depotInfo.dlcAppId == SteamService.INVALID_APP_ID && depotInfo.language.isNotEmpty() &&
-                    depotInfo.isWindowsCompatible &&
-                    run {
-                        val m = depotInfo.manifests[installedBranch]
-                            ?: depotInfo.manifests["public"]
-                            ?: depotInfo.manifests.values.firstOrNull()
-                        m != null && m.gid != 0L &&
-                            DepotManifestFiles.manifestFile(gameDir.absolutePath, depotId, m.gid).isFile
-                    }
+                    depotInfo.isWindowsCompatible
             }
-            val installedLanguage = onDiskLanguageDepots.values
-                .map { it.language }
-                .distinct()
-                .singleOrNull()
+            // Finished downloads first; a manifest of a download still in flight counts only when no
+            // language has a finished one.
+            val completedLanguageDepots = languageDepots.filter { (id, d) -> manifestOnDisk(gameDir, id, d, installedBranch, completedOnly = true) != null }
+            val useCompleted = completedLanguageDepots.isNotEmpty()
+            val onDiskLanguageDepots = if (useCompleted) completedLanguageDepots
+                else languageDepots.filter { (id, d) -> manifestOnDisk(gameDir, id, d, installedBranch) != null }
+            val byLanguage = onDiskLanguageDepots.entries.groupBy { it.value.language }
+            val installedLanguage: String? = when {
+                byLanguage.isEmpty() -> null
+                byLanguage.size == 1 -> byLanguage.keys.first()
+                else -> {
+                    // Score: share of listed files present; files of the same name in every language
+                    // tie that, so the share with the listed size breaks the tie.
+                    val scores = byLanguage.mapValues { (_, entries) ->
+                        val depots = entries.associate { it.key to it.value }
+                        val (p, t) = filesOnDisk(gameDir, depots, installedBranch, useCompleted)
+                        val (ps, ts) = filesOnDisk(gameDir, depots, installedBranch, useCompleted, sizeMatch = true)
+                        (if (t == 0) 0.0 else p.toDouble() / t) to (if (ts == 0) 0.0 else ps.toDouble() / ts)
+                    }
+                    Timber.i("ACF language candidates for %d: %s", steamAppId, scores)
+                    app.gamenative.yompix.IgnyxTimeline.mark(
+                        "game language files on disk: " + scores.entries.joinToString {
+                            "${it.key} ${(it.value.first * 100).toInt()}% (${(it.value.second * 100).toInt()}% exact size)"
+                        },
+                    )
+                    val best = scores.values.maxOf { it.first }
+                    val top = scores.filterValues { it.first >= best - 0.01 }
+                    val bestSize = top.values.maxOf { it.second }
+                    val top2 = top.filterValues { it.second >= bestSize - 0.01 }.keys
+                    when {
+                        language in top2 -> language
+                        else -> top2.firstOrNull { l -> regularDepots.values.any { it.language == l } } ?: top2.first()
+                    }
+                }
+            }
             if (installedLanguage != null) {
-                // Make sure Steam is told about the installed language depots even when the language
-                // filter left them out, so it doesn't think they are missing.
-                onDiskLanguageDepots.forEach { (depotId, depotInfo) ->
-                    if (depotId !in regularDepots && depotId !in sharedDepots) regularDepots[depotId] = depotInfo
+                // Steam is told about exactly one language: the other languages' depots are left out
+                // of the installed list (else Steam reads the install as two languages at once), and
+                // the chosen language's depots are listed even when the language filter left them out.
+                regularDepots.entries.removeAll { (_, d) ->
+                    d.dlcAppId == SteamService.INVALID_APP_ID && d.language.isNotEmpty() && d.language != installedLanguage
+                }
+                byLanguage[installedLanguage].orEmpty().forEach { (depotId, depotInfo) ->
+                    if (depotId !in sharedDepots) regularDepots[depotId] = depotInfo
+                }
+            }
+            // For the launch report: files of the installed depots that are not on disk (for example
+            // removed by an update of Steam's that stopped half way). Steam's own file check is asked
+            // only when Steam itself reports missing files (IgnyxSteamNudge), because a check started
+            // by the app would also undo the player's mods and translations.
+            runCatching {
+                val (present, total) = filesOnDisk(gameDir, regularDepots, installedBranch, completedOnly = true)
+                if (total > 0 && present < total) {
+                    app.gamenative.yompix.IgnyxTimeline.mark("game files missing on disk: ${total - present} of $total")
                 }
             }
             val manifestLanguage = installedLanguage ?: language
@@ -963,19 +1098,18 @@ object SteamUtils {
 
             // Write ACF file
             val acfFile = File(steamappsDir, "appmanifest_$steamAppId.acf")
-            val previousLanguage = runCatching {
-                if (acfFile.isFile) Regex("\"language\"\\s+\"([^\"]*)\"").find(acfFile.readText())?.groupValues?.get(1) else null
-            }.getOrNull()
+            val previousAcf = runCatching { if (acfFile.isFile) acfFile.readText() else null }.getOrNull()
             acfFile.writeText(acfContent)
-            // Ignyx Play: an update Steam's client started earlier from a wrong state (a switch to
-            // another language) is left in its own staging folder. Only when the language in the
-            // manifest changed is that half-done update dropped; a normal Steam update is kept so it
-            // can resume. Links inside are removed as links, never followed.
-            if (previousLanguage != null && previousLanguage != manifestLanguage) runCatching {
-                listOf(File(steamappsDir, "downloading/$steamAppId"), File(steamappsDir, "temp/$steamAppId")).forEach { dir ->
-                    if (dir.isDirectory && !java.nio.file.Files.isSymbolicLink(dir.toPath()) && deleteTreeNoFollow(dir.toPath())) {
-                        Timber.i("Removed Steam's unfinished update folder %s", dir.path)
-                    }
+            // Ignyx Play: when this manifest changes what Steam's client believes is installed
+            // (language, build, depots, or Steam was in the middle of an update), an update Steam
+            // staged from its old belief no longer fits: it is dropped as a whole (the staged files,
+            // their temp folder and Steam's own per-depot progress files), so Steam doesn't resume it
+            // and stop with "missing downloaded files". When nothing changed, a staged update is kept
+            // so it can resume. Links inside are removed as links, never followed.
+            if (previousAcf != null && acfStateSignature(previousAcf) != acfStateSignature(acfContent)) {
+                val removed = dropSteamStagedUpdate(steamappsDir, steamAppId)
+                if (removed > 0) {
+                    app.gamenative.yompix.IgnyxTimeline.mark("steam's unfinished update for this game removed ($removed items): the install state changed")
                 }
             }
 
@@ -1175,19 +1309,8 @@ object SteamUtils {
         val steamAppId = ContainerUtils.extractGameIdFromContainerId(appId)
         val imageFs = ImageFs.find(context)
         val container = ContainerUtils.getOrCreateContainer(context, appId)
-        val cfgFile = File(imageFs.wineprefix, "drive_c/Program Files (x86)/Steam/steam.cfg")
-        // Ignyx Play: Valve's client is allowed to update itself from Valve's own servers. A frozen
-        // old client misses Valve's later fixes for its copy protection (for example the Dec 2025 fix
-        // for Mafia II Classic) and then fails to prepare a per-account game file. Only the file this
-        // app wrote is removed; a steam.cfg with other content is the player's and stays.
-        runCatching {
-            if (cfgFile.isFile && cfgFile.length() < 256 &&
-                cfgFile.readText().trim() == "BootStrapperInhibitAll=Enable\nBootStrapperForceSelfUpdate=False"
-            ) {
-                cfgFile.delete()
-                Timber.i("Removed the update block for Valve's Steam client (steam.cfg)")
-            }
-        }
+        // Ignyx Play: Valve's client update block (steam.cfg) is handled right before the client
+        // starts, by IgnyxSteamClient.prepare (with a safety net that restores the packaged client).
 
         // Update or modify localconfig.vdf
         val steam3AccountId = getSteam3AccountId()?.toString().orEmpty()
