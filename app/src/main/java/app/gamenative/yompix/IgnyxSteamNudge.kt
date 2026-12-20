@@ -41,6 +41,10 @@ object IgnyxSteamNudge {
         if (gameId <= 0 || exe.isEmpty()) return
         activeExe = exe
         activeSince = System.currentTimeMillis()
+        // Only what Steam writes to its content log from now on counts: older lines (an earlier
+        // session that already named the game) must not read as Steam working on it now.
+        val contentLogAtStart = File(driveC, "Program Files (x86)/Steam/logs/content_log.txt")
+        val logOffset = runCatching { if (contentLogAtStart.isFile) contentLogAtStart.length() else 0L }.getOrDefault(0L)
         thread(name = "ignyx-steam-nudge", isDaemon = true) {
             runCatching {
                 Thread.sleep(FIRST_WAIT_MS)
@@ -57,7 +61,7 @@ object IgnyxSteamNudge {
                     }
                     // Steam already works on this game (updating, preparing or starting it): asking
                     // again would only open a second client, which can push the first one offline.
-                    if (steamHasGame(contentLog, gameId, startedAt)) {
+                    if (steamHasGame(contentLog, gameId, logOffset)) {
                         IgnyxTimeline.mark("steam client is working on the game, no more start requests")
                         return@runCatching
                     }
@@ -87,13 +91,17 @@ object IgnyxSteamNudge {
         }
     }
 
-    /** True when Steam's content log, written since this launch, names this game. */
-    private fun steamHasGame(contentLog: File, gameId: Int, sinceMs: Long): Boolean = runCatching {
-        if (!contentLog.isFile || contentLog.lastModified() < sinceMs) return false
+    /** True when the part of Steam's content log written since this launch names this game. */
+    private fun steamHasGame(contentLog: File, gameId: Int, fromOffset: Long): Boolean = runCatching {
+        if (!contentLog.isFile) return false
         java.io.RandomAccessFile(contentLog, "r").use { raf ->
-            val start = (raf.length() - 65_536L).coerceAtLeast(0L)
+            val len = raf.length()
+            // A smaller file was started anew (Steam rotates its logs): all of it is new then.
+            var start = if (len < fromOffset) 0L else fromOffset
+            if (len - start > 262_144L) start = len - 262_144L
+            if (len <= start) return false
             raf.seek(start)
-            val buf = ByteArray((raf.length() - start).toInt())
+            val buf = ByteArray((len - start).toInt())
             raf.readFully(buf)
             String(buf, Charsets.UTF_8).contains("AppID $gameId ")
         }

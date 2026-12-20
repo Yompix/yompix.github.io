@@ -34,6 +34,10 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.20
+
+- 0.9.19 log 4HLRJBEEL: the app's download is complete; Valve's client restarted itself after 78 s (the restarted copy no longer has the start request), Steam marks Mafia II as needing an update (StateFlags 6), and the start-request helper stopped at once because Steam's content log already named the game from an earlier session. Now only the part of the content log written during this launch counts, so after Steam's restart the start request is sent again and Steam can update and start the game.
+
 ## 0.9.19
 
 - Valve's client lost the Steam network "every other time". The start-request helper could send `steam.exe -applaunch` while the first client was still starting, so a second client started and the two pushed each other offline. Now it asks only after Steam's window has been up 30 s, at most once a minute, and stops as soon as Steam's content log names the game (Steam is updating, preparing or starting it).
