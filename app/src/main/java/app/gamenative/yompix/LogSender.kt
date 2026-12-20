@@ -312,6 +312,21 @@ object LogSender {
                 sb.append("steam_appmanifest: state=").append(flags).append(", language=").append(lang)
                     .append(", installed_depots=").append(depots.joinToString(",")).append('\n')
             }
+            // What Steam's own client says about this game (update state, errors), last lines only.
+            val contentLog = File(container.rootDir, ".wine/drive_c/Program Files (x86)/Steam/logs/content_log.txt")
+            if (contentLog.isFile) {
+                val lines = java.io.RandomAccessFile(contentLog, "r").use { raf ->
+                    val start = (raf.length() - 262_144L).coerceAtLeast(0L)
+                    raf.seek(start)
+                    val buf = ByteArray((raf.length() - start).toInt())
+                    raf.readFully(buf)
+                    String(buf, Charsets.UTF_8).lines()
+                }.filter { it.contains("AppID $gid ") || it.contains("missing", ignoreCase = true) }.takeLast(20)
+                if (lines.isNotEmpty()) {
+                    sb.append("steam_content_log (this game, last lines):\n")
+                    lines.forEach { sb.append("  ").append(scrub(it).take(220)).append('\n') }
+                }
+            }
         }
         if (cegOut.isNotBlank()) {
             // The end of the helper's output says why it stopped; Wine's own "fixme" noise is left out.

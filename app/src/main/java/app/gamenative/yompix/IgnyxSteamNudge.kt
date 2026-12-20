@@ -15,9 +15,9 @@ object IgnyxSteamNudge {
     private const val FIRST_WAIT_MS = 90_000L
     private const val UI_UP_MS = 30_000L
     private const val GAP_MS = 20_000L
-    private const val NUDGE_GAP_MS = 60_000L
+    private const val NUDGE_GAP_MS = 90_000L
     private const val LOOP_LIMIT_MS = 15 * 60_000L
-    private const val MAX_TRIES = 4
+    private const val MAX_TRIES = 6
     @Volatile private var generation = 0
     @Volatile private var activeExe = ""
     @Volatile private var activeSince = 0L
@@ -53,17 +53,20 @@ object IgnyxSteamNudge {
                 val startedAt = System.currentTimeMillis() - FIRST_WAIT_MS
                 val contentLog = File(driveC, "Program Files (x86)/Steam/logs/content_log.txt")
                 var lastNudge = 0L
+                var seenInLog = false
                 while (generation == gen && tries < MAX_TRIES && System.currentTimeMillis() - startedAt < LOOP_LIMIT_MS) {
                     val names = IgnyxWatch.runningNames
                     if (exe in names) {
                         IgnyxTimeline.mark("steam client started the game ($exe)")
                         return@runCatching
                     }
-                    // Steam already works on this game (updating, preparing or starting it): asking
-                    // again would only open a second client, which can push the first one offline.
-                    if (steamHasGame(contentLog, gameId, logOffset)) {
-                        IgnyxTimeline.mark("steam client is working on the game, no more start requests")
-                        return@runCatching
+                    // Steam names every installed game in its content log when it starts, so a line
+                    // there doesn't mean it took the request: it is only noted for the report. Asking
+                    // again while Steam's window is up is safe (the running Steam takes it and shows
+                    // its update or launch dialog), so the requests go on until the game runs.
+                    if (!seenInLog && steamHasGame(contentLog, gameId, logOffset)) {
+                        seenInLog = true
+                        IgnyxTimeline.mark("steam client log names the game")
                     }
                     // Only once Steam's window has been up for a while, so its own copy is ready to
                     // take the request instead of a second Steam starting next to it.
