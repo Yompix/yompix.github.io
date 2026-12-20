@@ -82,8 +82,8 @@ android {
         buildConfigField("boolean", "XR_BUILD", "false")
         buildConfigField("boolean", "MODERN_XR", "false")
 
-        versionCode = 35
-        versionName = "0.9.17"
+        versionCode = 36
+        versionName = "0.9.18"
 
         buildConfigField("boolean", "GOLD", "false")
         // Ignyx Play: never send code maps or code pages to GameNative servers on its own.

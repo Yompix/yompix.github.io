@@ -3054,6 +3054,32 @@ fun preLaunchApp(
             }
         }
 
+        // Ignyx Play: a game that goes through Valve's own Steam client must be fully downloaded by the app
+        // first. Otherwise Steam starts updating the same files while the app's download (or update) is
+        // still writing them, and stops with "missing content files". Every Steam game, not one title.
+        if (!bootToContainer && gameSource == GameSource.STEAM && container.isLaunchRealSteam && !container.isLaunchBionicSteam) {
+            val incomplete = withContext(Dispatchers.IO) {
+                runCatching {
+                    SteamService.getAppDownloadInfo(gameId) != null || !SteamService.isAppInstalled(gameId) ||
+                        app.gamenative.utils.MarkerUtils.hasMarker(SteamService.getAppDirPath(gameId), app.gamenative.enums.Marker.DOWNLOAD_IN_PROGRESS_MARKER)
+                }.getOrDefault(false)
+            }
+            if (incomplete) {
+                app.gamenative.yompix.IgnyxTimeline.mark("Ignyx: game download not finished, not handed to Valve's Steam client")
+                setLoadingDialogVisible(false)
+                setMessageDialogState(
+                    MessageDialogState(
+                        visible = true,
+                        type = DialogType.SYNC_FAIL,
+                        title = context.getString(R.string.ignyx_steam_wait_download_title),
+                        message = context.getString(R.string.ignyx_steam_wait_download),
+                        dismissBtnText = context.getString(R.string.ok),
+                    ),
+                )
+                return@launch
+            }
+        }
+
         // Ignyx Play: Steam's per-account preparing runs every try in one launch (IgnyxCegPlan, in the
         // preparing pass itself); the player's Wine, emulator and Steam mode are no longer switched.
         app.gamenative.yompix.IgnyxLaunchNotice.allTriesUsed = false

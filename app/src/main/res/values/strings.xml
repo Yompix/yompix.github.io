@@ -3937,4 +3937,6 @@ https://t.me/yompixgames</string>
     <string name="ignyx_diagnostics_subtitle">Records every launch step. After every game (not only after a quick failure) a cleaned log is sent and its code is copied, so you can paste it to the developer. No password, token, account name or address goes into it.</string>
     <string name="ignyx_ceg_wow">Steam\'s 32-bit helper crashed while preparing the game. This time 32-bit programs run through Box64 on the same Wine. You can change this in the game\'s settings.</string>
     <string name="boot_progress_steam_try">Preparing the game for your account: try %1$d of %2$d</string>
+    <string name="ignyx_steam_wait_download_title">The game is still downloading</string>
+    <string name="ignyx_steam_wait_download">This game runs through the Steam client, and the app hasn\'t finished downloading it yet. Let the download on the game\'s page finish, then start the game: otherwise Steam would try to update the same files and stop with \"missing content files\".</string>
 </resources>
