@@ -859,6 +859,21 @@ object SteamUtils {
             // Find the main content depot (owner) - typically the one with the lowest ID that has content
             val mainDepotId = regularDepots.keys.minOrNull()
 
+            // Ignyx Play: Steam's client must be told the language of the files that are really on
+            // disk. When the container language has no depot the player can install (or isn't
+            // licensed), the app falls back to another language's depots (often English); telling
+            // Steam the container language then makes it "update" the game to that language, and it
+            // stops with "missing content files". So the installed base-game language depots decide.
+            val installedLanguage = regularDepots.values
+                .filter { it.dlcAppId == SteamService.INVALID_APP_ID && it.language.isNotEmpty() }
+                .map { it.language }
+                .distinct()
+                .singleOrNull()
+            val manifestLanguage = installedLanguage ?: language
+            if (installedLanguage != null && installedLanguage != language) {
+                Timber.i("ACF language for %d: %s (installed files), not %s", steamAppId, installedLanguage, language)
+            }
+
             // Create ACF content
             val acfContent = buildString {
                 appendLine("\"AppState\"")
@@ -904,8 +919,8 @@ object SteamUtils {
                     appendLine("\t}")
                 }
 
-                appendLine("\t\"UserConfig\" { \"language\" \"${escapeString(language)}\" }")
-                appendLine("\t\"MountedConfig\" { \"language\" \"${escapeString(language)}\" }")
+                appendLine("\t\"UserConfig\" { \"language\" \"${escapeString(manifestLanguage)}\" }")
+                appendLine("\t\"MountedConfig\" { \"language\" \"${escapeString(manifestLanguage)}\" }")
 
                 appendLine("}")
             }
@@ -913,6 +928,16 @@ object SteamUtils {
             // Write ACF file
             val acfFile = File(steamappsDir, "appmanifest_$steamAppId.acf")
             acfFile.writeText(acfContent)
+            // Ignyx Play: an update Steam's client started earlier from a wrong state (for example a
+            // switch to another language) is left in its own staging folder; the fresh manifest above
+            // is the state now, so that half-done update is dropped instead of being resumed.
+            runCatching {
+                listOf(File(steamappsDir, "downloading/$steamAppId"), File(steamappsDir, "temp/$steamAppId")).forEach { dir ->
+                    if (dir.isDirectory && !java.nio.file.Files.isSymbolicLink(dir.toPath()) && dir.deleteRecursively()) {
+                        Timber.i("Removed Steam's unfinished update folder %s", dir.path)
+                    }
+                }
+            }
 
             Timber.i("Created ACF manifest for ${appInfo.name} at ${acfFile.absolutePath}")
 

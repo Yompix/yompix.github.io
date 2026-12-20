@@ -16,7 +16,7 @@ import kotlin.concurrent.thread
  */
 object IgnyxWatch {
     private const val PROCESS_POLL_MS = 2_000L
-    private const val WATCH_LIMIT_MS = 25 * 60_000L
+    private const val WATCH_LIMIT_MS = 35 * 60_000L
     private const val SAME_FILE_QUIET_MS = 30_000L
     private const val MAX_DIRS = 24
 

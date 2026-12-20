@@ -34,6 +34,10 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.22
+
+- 0.9.21 log CQHVVW3P9 + Steam error "missing content files ... sds_en\city\shexterier.sds": the app had installed the English language depots (Mafia II: 50154 + 50159) but told Steam's client the container language (russian), so Steam started switching the game to Russian (633 files updated/deleted) and stopped on a file it expected unchanged; state "Files Missing". Now the appmanifest language is the language of the installed base-game language depots (when there is exactly one), for every game, and Steam's unfinished update folders for the game are removed when the manifest is written. If Steam still reports missing game files during a launch, Ignyx asks Steam's own file check (`steam://validate/<id>`, like "Verify integrity of game files") once, then goes on asking it to start the game (up to 10 requests, 30 min).
+
 ## 0.9.21
 
 - 0.9.20 log 3EUSJ9RSV: Steam restarted after 68 s again, and the helper stopped asking at 137 s although Steam never took the request: Steam names every installed game in its content log when it starts. That line no longer stops the requests; while Steam's window is up they go on (up to 6, 90 s apart) until the game runs. The report lists Steam's content-log lines for the game (update state, errors). Steam's web page process keeps restarting on phone GPUs, so requests no longer wait for it: they start once steam.exe has run steadily for 40 s (first look at 110 s, after Steam's own restart). Process watching runs 25 min instead of 10, so a game that starts after a long Steam update is still seen.

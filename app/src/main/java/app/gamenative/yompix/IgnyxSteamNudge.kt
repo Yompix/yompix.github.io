@@ -16,12 +16,12 @@ object IgnyxSteamNudge {
     private const val STEAM_STEADY_MS = 40_000L
     private const val GAP_MS = 20_000L
     private const val NUDGE_GAP_MS = 90_000L
-    private const val LOOP_LIMIT_MS = 15 * 60_000L
-    private const val MAX_TRIES = 6
+    private const val LOOP_LIMIT_MS = 30 * 60_000L
+    private const val MAX_TRIES = 10
     @Volatile private var generation = 0
     @Volatile private var activeExe = ""
     @Volatile private var activeSince = 0L
-    private const val WAIT_LIMIT_MS = 20 * 60_000L
+    private const val WAIT_LIMIT_MS = 35 * 60_000L
 
     /**
      * True while Valve's client runs for this launch and the game has not started yet (Steam can be
@@ -54,6 +54,7 @@ object IgnyxSteamNudge {
                 val contentLog = File(driveC, "Program Files (x86)/Steam/logs/content_log.txt")
                 var lastNudge = 0L
                 var seenInLog = false
+                var validated = false
                 while (generation == gen && tries < MAX_TRIES && System.currentTimeMillis() - startedAt < LOOP_LIMIT_MS) {
                     val names = IgnyxWatch.runningNames
                     if (exe in names) {
@@ -67,6 +68,18 @@ object IgnyxSteamNudge {
                     if (!seenInLog && steamHasGame(contentLog, gameId, logOffset)) {
                         seenInLog = true
                         IgnyxTimeline.mark("steam client log names the game")
+                    }
+                    // Steam's own update stopped on missing files (its view of the install differs from
+                    // the files on disk): Steam's own file check repairs that, the way a player would
+                    // pick "Verify integrity of game files". Once per launch; requests go on after it.
+                    if (!validated && steamSaysFilesMissing(contentLog, gameId, logOffset)) {
+                        validated = true
+                        val bat = File(driveC, "ignyx_validate.bat")
+                        bat.writeText("@echo off\r\nstart \"\" \"C:\\Program Files (x86)\\Steam\\steam.exe\" -silent steam://validate/$gameId\r\n")
+                        IgnyxTimeline.mark("steam reports missing game files: asking Steam to check and repair the game's files")
+                        runCatching { run("wine cmd /c C:\\ignyx_validate.bat") }
+                        // Give the file check about three minutes before the next start request.
+                        lastNudge = System.currentTimeMillis() + 90_000L
                     }
                     // Only once Steam itself has been running steadily for a while (after its own
                     // restart at about 70-80 s), so the running copy takes the request instead of a
@@ -93,6 +106,29 @@ object IgnyxSteamNudge {
                     IgnyxTimeline.mark("steam client did not start the game after $MAX_TRIES requests")
                 }
             }
+        }
+    }
+
+    /** True when Steam's content log, since this launch, says this game's files are missing. */
+    private fun steamSaysFilesMissing(contentLog: File, gameId: Int, fromOffset: Long): Boolean = runCatching {
+        val text = newLogText(contentLog, fromOffset) ?: return false
+        text.lines().any { line ->
+            line.contains("Missing game files", ignoreCase = true) ||
+                (line.contains("AppID $gameId ") && line.contains("Files Missing", ignoreCase = true))
+        }
+    }.getOrDefault(false)
+
+    private fun newLogText(contentLog: File, fromOffset: Long): String? {
+        if (!contentLog.isFile) return null
+        java.io.RandomAccessFile(contentLog, "r").use { raf ->
+            val len = raf.length()
+            var start = if (len < fromOffset) 0L else fromOffset
+            if (len - start > 262_144L) start = len - 262_144L
+            if (len <= start) return null
+            raf.seek(start)
+            val buf = ByteArray((len - start).toInt())
+            raf.readFully(buf)
+            return String(buf, Charsets.UTF_8)
         }
     }
 
