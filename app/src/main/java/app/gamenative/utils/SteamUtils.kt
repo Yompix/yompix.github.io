@@ -784,6 +784,22 @@ object SteamUtils {
         ).isNotEmpty()
     }
 
+    /** Deletes a folder tree without following symbolic links (a link is removed, not its target). */
+    private fun deleteTreeNoFollow(root: java.nio.file.Path): Boolean = runCatching {
+        java.nio.file.Files.walkFileTree(root, object : java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+            override fun visitFile(file: java.nio.file.Path, attrs: java.nio.file.attribute.BasicFileAttributes): java.nio.file.FileVisitResult {
+                java.nio.file.Files.deleteIfExists(file); return java.nio.file.FileVisitResult.CONTINUE
+            }
+            override fun visitFileFailed(file: java.nio.file.Path, exc: java.io.IOException): java.nio.file.FileVisitResult {
+                runCatching { java.nio.file.Files.deleteIfExists(file) }; return java.nio.file.FileVisitResult.CONTINUE
+            }
+            override fun postVisitDirectory(dir: java.nio.file.Path, exc: java.io.IOException?): java.nio.file.FileVisitResult {
+                java.nio.file.Files.deleteIfExists(dir); return java.nio.file.FileVisitResult.CONTINUE
+            }
+        })
+        true
+    }.getOrDefault(false)
+
     private fun createAppManifest(context: Context, steamAppId: Int, language: String) {
         val steamappsDir = File(ImageFs.find(context).wineprefix, "drive_c/Program Files (x86)/Steam/steamapps")
         writeAppLibraryEntry(steamappsDir, steamAppId, language, isBaseApp = false)
@@ -864,11 +880,31 @@ object SteamUtils {
             // licensed), the app falls back to another language's depots (often English); telling
             // Steam the container language then makes it "update" the game to that language, and it
             // stops with "missing content files". So the installed base-game language depots decide.
-            val installedLanguage = regularDepots.values
-                .filter { it.dlcAppId == SteamService.INVALID_APP_ID && it.language.isNotEmpty() }
+            // The depot list above is filtered by the app's current language setting, which may not be
+            // the language the files were downloaded in, so look at every base-game language depot of
+            // the app that really has its manifest on disk.
+            val onDiskLanguageDepots = appInfo.depots.filter { (depotId, depotInfo) ->
+                depotInfo.dlcAppId == SteamService.INVALID_APP_ID && depotInfo.language.isNotEmpty() &&
+                    depotInfo.isWindowsCompatible &&
+                    run {
+                        val m = depotInfo.manifests[installedBranch]
+                            ?: depotInfo.manifests["public"]
+                            ?: depotInfo.manifests.values.firstOrNull()
+                        m != null && m.gid != 0L &&
+                            DepotManifestFiles.manifestFile(gameDir.absolutePath, depotId, m.gid).isFile
+                    }
+            }
+            val installedLanguage = onDiskLanguageDepots.values
                 .map { it.language }
                 .distinct()
                 .singleOrNull()
+            if (installedLanguage != null) {
+                // Make sure Steam is told about the installed language depots even when the language
+                // filter left them out, so it doesn't think they are missing.
+                onDiskLanguageDepots.forEach { (depotId, depotInfo) ->
+                    if (depotId !in regularDepots && depotId !in sharedDepots) regularDepots[depotId] = depotInfo
+                }
+            }
             val manifestLanguage = installedLanguage ?: language
             if (installedLanguage != null && installedLanguage != language) {
                 Timber.i("ACF language for %d: %s (installed files), not %s", steamAppId, installedLanguage, language)
@@ -927,13 +963,17 @@ object SteamUtils {
 
             // Write ACF file
             val acfFile = File(steamappsDir, "appmanifest_$steamAppId.acf")
+            val previousLanguage = runCatching {
+                if (acfFile.isFile) Regex("\"language\"\\s+\"([^\"]*)\"").find(acfFile.readText())?.groupValues?.get(1) else null
+            }.getOrNull()
             acfFile.writeText(acfContent)
-            // Ignyx Play: an update Steam's client started earlier from a wrong state (for example a
-            // switch to another language) is left in its own staging folder; the fresh manifest above
-            // is the state now, so that half-done update is dropped instead of being resumed.
-            runCatching {
+            // Ignyx Play: an update Steam's client started earlier from a wrong state (a switch to
+            // another language) is left in its own staging folder. Only when the language in the
+            // manifest changed is that half-done update dropped; a normal Steam update is kept so it
+            // can resume. Links inside are removed as links, never followed.
+            if (previousLanguage != null && previousLanguage != manifestLanguage) runCatching {
                 listOf(File(steamappsDir, "downloading/$steamAppId"), File(steamappsDir, "temp/$steamAppId")).forEach { dir ->
-                    if (dir.isDirectory && !java.nio.file.Files.isSymbolicLink(dir.toPath()) && dir.deleteRecursively()) {
+                    if (dir.isDirectory && !java.nio.file.Files.isSymbolicLink(dir.toPath()) && deleteTreeNoFollow(dir.toPath())) {
                         Timber.i("Removed Steam's unfinished update folder %s", dir.path)
                     }
                 }
@@ -1136,10 +1176,17 @@ object SteamUtils {
         val imageFs = ImageFs.find(context)
         val container = ContainerUtils.getOrCreateContainer(context, appId)
         val cfgFile = File(imageFs.wineprefix, "drive_c/Program Files (x86)/Steam/steam.cfg")
-        if (!cfgFile.exists()){
-            cfgFile.parentFile?.mkdirs()
-            Files.createFile(cfgFile.toPath())
-            cfgFile.writeText("BootStrapperInhibitAll=Enable\nBootStrapperForceSelfUpdate=False")
+        // Ignyx Play: Valve's client is allowed to update itself from Valve's own servers. A frozen
+        // old client misses Valve's later fixes for its copy protection (for example the Dec 2025 fix
+        // for Mafia II Classic) and then fails to prepare a per-account game file. Only the file this
+        // app wrote is removed; a steam.cfg with other content is the player's and stays.
+        runCatching {
+            if (cfgFile.isFile && cfgFile.length() < 256 &&
+                cfgFile.readText().trim() == "BootStrapperInhibitAll=Enable\nBootStrapperForceSelfUpdate=False"
+            ) {
+                cfgFile.delete()
+                Timber.i("Removed the update block for Valve's Steam client (steam.cfg)")
+            }
         }
 
         // Update or modify localconfig.vdf

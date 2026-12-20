@@ -9,15 +9,16 @@ import kotlin.concurrent.thread
  * restarted client no longer has the "start this game" request it was opened with, so it only shows
  * its window. While Steam runs and the game has not started, the request is sent again the way
  * Windows does it: a second `steam.exe -applaunch <id>` hands it to the running client and exits.
- * Up to [MAX_TRIES] times, a minute apart, only during this launch; stops once the game runs.
+ * Up to [MAX_TRIES] times, three minutes apart (Steam's servers answer "too busy" to a request
+ * sent while the last one is still being handled), only during this launch; stops once the game runs.
  */
 object IgnyxSteamNudge {
     private const val FIRST_WAIT_MS = 110_000L
     private const val STEAM_STEADY_MS = 40_000L
     private const val GAP_MS = 20_000L
-    private const val NUDGE_GAP_MS = 90_000L
+    private const val NUDGE_GAP_MS = 180_000L
     private const val LOOP_LIMIT_MS = 30 * 60_000L
-    private const val MAX_TRIES = 10
+    private const val MAX_TRIES = 8
     @Volatile private var generation = 0
     @Volatile private var activeExe = ""
     @Volatile private var activeSince = 0L
@@ -78,8 +79,8 @@ object IgnyxSteamNudge {
                         bat.writeText("@echo off\r\nstart \"\" \"C:\\Program Files (x86)\\Steam\\steam.exe\" -silent steam://validate/$gameId\r\n")
                         IgnyxTimeline.mark("steam reports missing game files: asking Steam to check and repair the game's files")
                         runCatching { run("wine cmd /c C:\\ignyx_validate.bat") }
-                        // Give the file check about three minutes before the next start request.
-                        lastNudge = System.currentTimeMillis() + 90_000L
+                        // The next start request waits a full gap, so the file check runs undisturbed.
+                        lastNudge = System.currentTimeMillis()
                     }
                     // Only once Steam itself has been running steadily for a while (after its own
                     // restart at about 70-80 s), so the running copy takes the request instead of a
@@ -113,8 +114,9 @@ object IgnyxSteamNudge {
     private fun steamSaysFilesMissing(contentLog: File, gameId: Int, fromOffset: Long): Boolean = runCatching {
         val text = newLogText(contentLog, fromOffset) ?: return false
         text.lines().any { line ->
-            line.contains("Missing game files", ignoreCase = true) ||
-                (line.contains("AppID $gameId ") && line.contains("Files Missing", ignoreCase = true))
+            line.contains("AppID $gameId ") &&
+                (line.contains("Missing game files", ignoreCase = true) ||
+                    line.contains("Files Missing", ignoreCase = true))
         }
     }.getOrDefault(false)
 

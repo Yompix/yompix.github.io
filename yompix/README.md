@@ -34,6 +34,13 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.23
+
+- 0.9.22: the language error is gone, but Valve's Steam client now says "The Steam servers are too busy to handle your request for Mafia II (Classic). Error Code (55)" (EResult 55, RemoteCallFailed). Valve fixed Steam-DRM games such as Mafia II Classic closing at start in a later Steam client, and the app had frozen Valve's client at its packaged version (steam.cfg BootStrapperInhibitAll + `-nobootstrapupdate`). Now Valve's client updates itself from Valve's own servers like on a PC: the app removes only its own old update block (exact text match) and no longer passes `-nobootstrapupdate`. The first launch after this may take longer while Steam downloads its update.
+- Requests to start the game go 3 min apart (max 8), so Steam's servers are not asked too often; after a file check the next request waits a full gap.
+- The appmanifest language is now read from every base-game language depot of the app that has its manifest on disk, not only from the depots the current language setting would pick, and those depots are listed as installed. Steam's half-done update folders are removed only when the manifest's language changed (a normal Steam update can resume), without following links.
+- The file check runs only for content-log lines about this game.
+
 ## 0.9.22
 
 - 0.9.21 log CQHVVW3P9 + Steam error "missing content files ... sds_en\city\shexterier.sds": the app had installed the English language depots (Mafia II: 50154 + 50159) but told Steam's client the container language (russian), so Steam started switching the game to Russian (633 files updated/deleted) and stopped on a file it expected unchanged; state "Files Missing". Now the appmanifest language is the language of the installed base-game language depots (when there is exactly one), for every game, and Steam's unfinished update folders for the game are removed when the manifest is written. If Steam still reports missing game files during a launch, Ignyx asks Steam's own file check (`steam://validate/<id>`, like "Verify integrity of game files") once, then goes on asking it to start the game (up to 10 requests, 30 min).
