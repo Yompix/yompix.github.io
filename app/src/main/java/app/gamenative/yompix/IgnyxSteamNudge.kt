@@ -12,8 +12,8 @@ import kotlin.concurrent.thread
  * Up to [MAX_TRIES] times, a minute apart, only during this launch; stops once the game runs.
  */
 object IgnyxSteamNudge {
-    private const val FIRST_WAIT_MS = 90_000L
-    private const val UI_UP_MS = 30_000L
+    private const val FIRST_WAIT_MS = 110_000L
+    private const val STEAM_STEADY_MS = 40_000L
     private const val GAP_MS = 20_000L
     private const val NUDGE_GAP_MS = 90_000L
     private const val LOOP_LIMIT_MS = 15 * 60_000L
@@ -49,7 +49,7 @@ object IgnyxSteamNudge {
             runCatching {
                 Thread.sleep(FIRST_WAIT_MS)
                 var tries = 0
-                var uiSince = 0L
+                var steamSince = 0L
                 val startedAt = System.currentTimeMillis() - FIRST_WAIT_MS
                 val contentLog = File(driveC, "Program Files (x86)/Steam/logs/content_log.txt")
                 var lastNudge = 0L
@@ -68,14 +68,16 @@ object IgnyxSteamNudge {
                         seenInLog = true
                         IgnyxTimeline.mark("steam client log names the game")
                     }
-                    // Only once Steam's window has been up for a while, so its own copy is ready to
-                    // take the request instead of a second Steam starting next to it.
-                    if ("steamwebhelper.exe" in names) {
-                        if (uiSince == 0L) uiSince = System.currentTimeMillis()
+                    // Only once Steam itself has been running steadily for a while (after its own
+                    // restart at about 70-80 s), so the running copy takes the request instead of a
+                    // second Steam starting next to it. Steam's web page process keeps restarting on
+                    // phone GPUs, so it is not waited for.
+                    if ("steam.exe" in names) {
+                        if (steamSince == 0L) steamSince = System.currentTimeMillis()
                     } else {
-                        uiSince = 0L
+                        steamSince = 0L
                     }
-                    if ("steam.exe" in names && uiSince != 0L && System.currentTimeMillis() - uiSince >= UI_UP_MS &&
+                    if (steamSince != 0L && System.currentTimeMillis() - steamSince >= STEAM_STEADY_MS &&
                         System.currentTimeMillis() - lastNudge >= NUDGE_GAP_MS
                     ) {
                         tries++

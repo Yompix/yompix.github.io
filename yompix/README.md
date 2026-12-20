@@ -36,7 +36,7 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 
 ## 0.9.21
 
-- 0.9.20 log 3EUSJ9RSV: Steam restarted after 68 s again, and the helper stopped asking at 137 s although Steam never took the request: Steam names every installed game in its content log when it starts. That line no longer stops the requests; while Steam's window is up they go on (up to 6, 90 s apart) until the game runs. The report lists Steam's content-log lines for the game (update state, errors).
+- 0.9.20 log 3EUSJ9RSV: Steam restarted after 68 s again, and the helper stopped asking at 137 s although Steam never took the request: Steam names every installed game in its content log when it starts. That line no longer stops the requests; while Steam's window is up they go on (up to 6, 90 s apart) until the game runs. The report lists Steam's content-log lines for the game (update state, errors). Steam's web page process keeps restarting on phone GPUs, so requests no longer wait for it: they start once steam.exe has run steadily for 40 s (first look at 110 s, after Steam's own restart). Process watching runs 25 min instead of 10, so a game that starts after a long Steam update is still seen.
 
 ## 0.9.20
 
