@@ -12,8 +12,11 @@ import kotlin.concurrent.thread
  * Up to [MAX_TRIES] times, a minute apart, only during this launch; stops once the game runs.
  */
 object IgnyxSteamNudge {
-    private const val FIRST_WAIT_MS = 45_000L
-    private const val GAP_MS = 60_000L
+    private const val FIRST_WAIT_MS = 90_000L
+    private const val UI_UP_MS = 30_000L
+    private const val GAP_MS = 20_000L
+    private const val NUDGE_GAP_MS = 60_000L
+    private const val LOOP_LIMIT_MS = 15 * 60_000L
     private const val MAX_TRIES = 4
     @Volatile private var generation = 0
     @Volatile private var activeExe = ""
@@ -42,14 +45,34 @@ object IgnyxSteamNudge {
             runCatching {
                 Thread.sleep(FIRST_WAIT_MS)
                 var tries = 0
-                while (generation == gen && tries < MAX_TRIES) {
+                var uiSince = 0L
+                val startedAt = System.currentTimeMillis() - FIRST_WAIT_MS
+                val contentLog = File(driveC, "Program Files (x86)/Steam/logs/content_log.txt")
+                var lastNudge = 0L
+                while (generation == gen && tries < MAX_TRIES && System.currentTimeMillis() - startedAt < LOOP_LIMIT_MS) {
                     val names = IgnyxWatch.runningNames
                     if (exe in names) {
                         IgnyxTimeline.mark("steam client started the game ($exe)")
                         return@runCatching
                     }
-                    if ("steam.exe" in names) {
+                    // Steam already works on this game (updating, preparing or starting it): asking
+                    // again would only open a second client, which can push the first one offline.
+                    if (steamHasGame(contentLog, gameId, startedAt)) {
+                        IgnyxTimeline.mark("steam client is working on the game, no more start requests")
+                        return@runCatching
+                    }
+                    // Only once Steam's window has been up for a while, so its own copy is ready to
+                    // take the request instead of a second Steam starting next to it.
+                    if ("steamwebhelper.exe" in names) {
+                        if (uiSince == 0L) uiSince = System.currentTimeMillis()
+                    } else {
+                        uiSince = 0L
+                    }
+                    if ("steam.exe" in names && uiSince != 0L && System.currentTimeMillis() - uiSince >= UI_UP_MS &&
+                        System.currentTimeMillis() - lastNudge >= NUDGE_GAP_MS
+                    ) {
                         tries++
+                        lastNudge = System.currentTimeMillis()
                         val bat = File(driveC, "ignyx_applaunch.bat")
                         bat.writeText("@echo off\r\nstart \"\" \"C:\\Program Files (x86)\\Steam\\steam.exe\" -silent -applaunch $gameId\r\n")
                         IgnyxTimeline.mark("game not started yet: asking the running Steam client to start it (try $tries of $MAX_TRIES)")
@@ -63,6 +86,18 @@ object IgnyxSteamNudge {
             }
         }
     }
+
+    /** True when Steam's content log, written since this launch, names this game. */
+    private fun steamHasGame(contentLog: File, gameId: Int, sinceMs: Long): Boolean = runCatching {
+        if (!contentLog.isFile || contentLog.lastModified() < sinceMs) return false
+        java.io.RandomAccessFile(contentLog, "r").use { raf ->
+            val start = (raf.length() - 65_536L).coerceAtLeast(0L)
+            raf.seek(start)
+            val buf = ByteArray((raf.length() - start).toInt())
+            raf.readFully(buf)
+            String(buf, Charsets.UTF_8).contains("AppID $gameId ")
+        }
+    }.getOrDefault(false)
 
     fun stop() {
         generation++

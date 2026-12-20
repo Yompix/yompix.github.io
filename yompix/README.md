@@ -34,6 +34,11 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.19
+
+- Valve's client lost the Steam network "every other time". The start-request helper could send `steam.exe -applaunch` while the first client was still starting, so a second client started and the two pushed each other offline. Now it asks only after Steam's window has been up 30 s, at most once a minute, and stops as soon as Steam's content log names the game (Steam is updating, preparing or starting it).
+- Report: `game_download` (complete / in-progress marks, active download job) and `steam_appmanifest` (state, language, installed depots), to see why the app's download stalls and what Steam is told is installed.
+
 ## 0.9.18
 
 - Valve's client stopped with "An error occurred while updating Mafia II (Classic) (missing content files)": the app's own download/update of the game was still at 4% while Steam updated the same files. A Steam game is now handed to Valve's client only when the app's download is finished (no active job, complete marker, no in-progress marker); otherwise a message asks to let the download finish first. For every game on the Valve client.

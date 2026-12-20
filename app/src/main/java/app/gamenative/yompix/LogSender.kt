@@ -293,6 +293,26 @@ object LogSender {
             .append(if (container.getExtra("ignyxCegRealSteam").isNotEmpty()) " (switched by Ignyx for a per-account executable)" else "")
             .append('\n')
         sb.append("steam_prepare_pass: ").append(ceg).append('\n')
+        // The app's own download state of the game, and what Steam's client is told is installed:
+        // a game handed to Valve's client half-downloaded makes it update the same files.
+        runCatching {
+            val gid = app.gamenative.utils.ContainerUtils.extractGameIdFromContainerId(id)
+            val dir = app.gamenative.service.SteamService.getAppDirPath(gid)
+            val job = app.gamenative.service.SteamService.getAppDownloadInfo(gid)
+            sb.append("game_download: complete=").append(app.gamenative.utils.MarkerUtils.hasMarker(dir, app.gamenative.enums.Marker.DOWNLOAD_COMPLETE_MARKER))
+                .append(", in_progress_mark=").append(app.gamenative.utils.MarkerUtils.hasMarker(dir, app.gamenative.enums.Marker.DOWNLOAD_IN_PROGRESS_MARKER))
+                .append(", active_job=").append(if (job == null) "none" else "%.1f%% %s".format(job.getProgress() * 100f, job.getCurrentStatusMessage().take(60)))
+                .append('\n')
+            val acf = File(container.rootDir, ".wine/drive_c/Program Files (x86)/Steam/steamapps/appmanifest_$gid.acf")
+            if (acf.isFile && acf.length() < 64_000) {
+                val t = acf.readText()
+                val flags = Regex("\"StateFlags\"\\s+\"(\\d+)\"").find(t)?.groupValues?.get(1) ?: "?"
+                val depots = Regex("\"(\\d{3,})\"\\s*\\{\\s*\"manifest\"").findAll(t).map { it.groupValues[1] }.toList()
+                val lang = Regex("\"language\"\\s+\"([a-z]+)\"").find(t)?.groupValues?.get(1) ?: "?"
+                sb.append("steam_appmanifest: state=").append(flags).append(", language=").append(lang)
+                    .append(", installed_depots=").append(depots.joinToString(",")).append('\n')
+            }
+        }
         if (cegOut.isNotBlank()) {
             // The end of the helper's output says why it stopped; Wine's own "fixme" noise is left out.
             val tail = cegOut.lines().filter { it.isNotBlank() && !it.contains("fixme:") && !it.contains(":trace:") }.takeLast(40)
