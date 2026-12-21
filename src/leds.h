@@ -20,7 +20,8 @@ static bool ledLevel(uint8_t m, uint32_t t) {
 }
 static uint32_t staleSec() {   // скільки секунд мовчить найповільніша частина програми
   uint32_t now = millis(), w = 0;
-  for (uint32_t h : { (uint32_t)hbNet, (uint32_t)hbLan, (uint32_t)hbSync, (uint32_t)hbLoop }) if (h && now - h > w) w = now - h;
+  for (uint32_t h : { (uint32_t)hbNet, (uint32_t)hbLan, (uint32_t)hbSync }) if (h && now - h > w) w = now - h;
+  if (hbLoop && now - hbLoop > 420000 && now - hbLoop - 420000 > w) w = now - hbLoop - 420000;   // вебсторінці даємо більше часу (повільні клієнти)
   return w / 1000;
 }
 static void ledTask(void*) {
@@ -57,7 +58,7 @@ static void ledTask(void*) {
     // кнопка BOOT: затиснути на 10 секунд, коли плата вже працює — скинути пароль панелі
     bool down = digitalRead(PIN_BOOT) == LOW;
     if (down) { if (!holdFrom) holdFrom = t; if (!resetDone && t - holdFrom >= 10000) { resetDone = true; passResetReq = true; } }
-    else { holdFrom = 0; resetDone = false; }
+    else { if (holdFrom && !resetDone && t - holdFrom >= 50 && t - holdFrom < 3000) bootPressMs = t; holdFrom = 0; resetDone = false; }
     bool lv[3];
     if (holdFrom && !resetDone) { bool f = (t % 200) < 100; lv[0] = lv[1] = lv[2] = (t - holdFrom > 2000) && f; }   // тримаєте кнопку — усі три блимають
     else if (resetDone && holdFrom) { lv[0] = lv[1] = lv[2] = true; }                                           // готово — усі три горять, можна відпускати

@@ -3,7 +3,7 @@
 //  • плата сама знаходить телефони (порт 47812) і ПК (47810) у мережі й надсилає їм свої дані.
 // Спільне: імена пристроїв, «моє», трафік, події. Налаштування тарілки (адреси, авто-GPS) плата НЕ приймає — щоб ніхто не змінив їх через мережу.
 #pragma once
-static String pairCode;
+static String pairCode, pendingPair;   // новий код записує вебсторінка в pendingPair, а застосовує сама задача синхронізації
 static String syncInfo = "Ще не синхронізовано";
 struct Peer { uint8_t kind = 0; uint32_t probedMs = 0, okMs = 0; uint8_t fails = 0; };   // kind: 0 — нема, 1 — телефон, 2 — ПК / інша плата
 static std::map<uint32_t, Peer> peers;
@@ -107,7 +107,8 @@ static void syncServe(int c, uint32_t peer) {
   if (globalUntil && (int32_t)(globalUntil - now) > 0) return reply("429 Too Many Requests", "");
   Lock& lk = syncLocks[peer]; if (lk.until && (int32_t)(lk.until - now) > 0) return reply("429 Too Many Requests", "");
   String req; char b[512]; int r; int he = -1; long clen = 0;
-  while (req.length() < 2048) { r = recv(c, b, sizeof b, 0); if (r <= 0) break; req.concat(b, r); he = req.indexOf("\r\n\r\n"); if (he >= 0) break; }
+  uint32_t deadline = millis() + 6000;   // увесь запит — не довше 6 секунд, щоб повільний «співрозмовник» не завісив синхронізацію
+  while (req.length() < 2048 && (int32_t)(deadline - millis()) > 0) { r = recv(c, b, sizeof b, 0); if (r <= 0) break; req.concat(b, r); he = req.indexOf("\r\n\r\n"); if (he >= 0) break; }
   if (he < 0) return reply("400 Bad Request", "");
   String hdr = req.substring(0, he); String low = hdr; low.toLowerCase();
   int ci = low.indexOf("\ncontent-length:"); if (ci >= 0) clen = low.substring(ci + 16, low.indexOf('\n', ci + 1) < 0 ? low.length() : low.indexOf('\n', ci + 1)).toInt();
@@ -124,7 +125,7 @@ static void syncServe(int c, uint32_t peer) {
   if (!timeValid()) return reply("503 Service Unavailable", "");
   if (clen < 0 || clen > 40000 || ESP.getFreeHeap() < 60000) return reply("413 Payload Too Large", "");
   String body = req.substring(he + 4);
-  while ((long)body.length() < clen) { r = recv(c, b, sizeof b, 0); if (r <= 0) break; body.concat(b, r); }
+  while ((long)body.length() < clen && (int32_t)(deadline - millis()) > 0) { r = recv(c, b, sizeof b, 0); if (r <= 0) break; body.concat(b, r); }
   if ((long)body.length() > clen) body.remove(clen);
   xSemaphoreTake(mx, portMAX_DELAY); int ch = mergeLines(body); body = String(); String out = sharedLines();
   syncInfo = "✔ Синхронізовано з " + ipStr(peer) + " о " + hhmm() + (ch ? ", оновлено " + String(ch) : "");
@@ -169,6 +170,7 @@ static void syncTask(void*) {
   int ls = -1; uint32_t nextPush = millis() + 30000;
   for (;;) {
     hbSync = millis();
+    xSemaphoreTake(mx, portMAX_DELAY); if (pendingPair.length()) { pairCode = pendingPair; pendingPair = ""; peers.clear(); } xSemaphoreGive(mx);
     if (WiFi.status() != WL_CONNECTED) { vTaskDelay(pdMS_TO_TICKS(1000)); continue; }
     if (ls < 0) {
       ls = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);

@@ -27,7 +27,11 @@ static void splitTab(const String& l, String* out, int maxN, int& n) {
 static long long toLL(const String& s) { return atoll(s.c_str()); }
 
 // ---------- запис (готуємо текст під mx, пишемо вже без нього) ----------
+static SemaphoreHandle_t saveMx = nullptr;
 static void saveAll() {
+  if (!saveMx) return;   // створюється в setup()
+  if (xSemaphoreTake(saveMx, pdMS_TO_TICKS(5000)) != pdTRUE) return;
+  struct G { ~G() { xSemaphoreGive(saveMx); } } g;
   if (!fsOk || !timeValid()) return;
   String D, R, Y, H, E; D.reserve(devs.size() * 150);
   xSemaphoreTake(mx, portMAX_DELAY);

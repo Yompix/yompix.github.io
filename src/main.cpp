@@ -109,7 +109,15 @@ static bool grpcH2c(const String& ip, const std::vector<uint8_t>& fr, PB& msg, S
   int s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP); if (s < 0) { err = "socket"; return false; }
   timeval tv{ 3, 0 }; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv); setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
   sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = htons(9000); inet_pton(AF_INET, ip.c_str(), &a.sin_addr);
-  if (connect(s, (sockaddr*)&a, sizeof a) != 0) { close(s); err = "порт закритий"; return false; }
+  {   // з'єднання з тайм-аутом 2,5 с, щоб «мовчазний» роутер не гальмував опитування тарілки
+    int fl = fcntl(s, F_GETFL, 0); fcntl(s, F_SETFL, fl | O_NONBLOCK);
+    int r = connect(s, (sockaddr*)&a, sizeof a);
+    if (r != 0) {
+      fd_set w; FD_ZERO(&w); FD_SET(s, &w); timeval ct{ 2, 500000 }; int e = 0; socklen_t el = sizeof e;
+      if (errno != EINPROGRESS || select(s + 1, nullptr, &w, nullptr, &ct) <= 0 || getsockopt(s, SOL_SOCKET, SO_ERROR, &e, &el) != 0 || e) { close(s); err = "порт закритий"; return false; }
+    }
+    fcntl(s, F_SETFL, fl);
+  }
   std::vector<uint8_t> out; const char* pre = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"; out.insert(out.end(), pre, pre + 24);
   h2frame(out, 4, 0, 0, nullptr, 0);
   std::vector<uint8_t> hb; hlit(hb, ":method", "POST"); hlit(hb, ":scheme", "http"); hlit(hb, ":path", "/SpaceX.API.Device.Device/Handle"); hlit(hb, ":authority", ip + ":9000"); hlit(hb, "content-type", "application/grpc"); hlit(hb, "te", "trailers");
@@ -438,7 +446,8 @@ static void pollRouter() {
   routerStatus = "✔ Імена отримано через " + src + " (" + String(n) + ")";
   xSemaphoreGive(mx);
 }
-static volatile uint32_t hbNet = 0, hbLan = 0, hbSync = 0, hbLoop = 0;   // коли кожна частина програми востаннє «відмітилась»
+static volatile uint32_t hbNet = 0, hbLan = 0, hbSync = 0, hbLoop = 0;
+static volatile uint32_t bootPressMs = 0, restartReq = 0;   // коротке натискання BOOT; запит на перезапуск   // коли кожна частина програми востаннє «відмітилась»
 #include "lan.h"
 #include "store.h"
 #include "sync.h"
@@ -492,6 +501,10 @@ static bool guard() {   // пароль панелі + захист від за�
   if (!org.length() && ref.length() && !sameSite(ref, host)) { server.send(403, "text/plain", "forbidden"); return false; }
   return true;
 }
+// Поки пароль стандартний (нова плата або пароль скинули), змінити пароль, адреси й код синхронізації можна лише після
+// короткого натискання кнопки BOOT на самій платі (діє 5 хвилин) — інакше будь-хто в мережі встиг би «забрати» плату собі.
+static bool ownerNear() { return bootPressMs && millis() - bootPressMs < 300000; }
+static const char* NEEDBOOT = "Натисніть коротко кнопку BOOT на платі й за 5 хвилин збережіть новий пароль. Так плата знає, що це ви, а не хтось у мережі.";
 static const char* DENY = "Спершу змініть пароль панелі (червона смуга вгорі сторінки). Зі стандартним паролем будь-хто в мережі Starlink міг би керувати тарілкою.";
 
 // ================= відповіді інтерфейсу (той самий формат, що в ПК-версії) =================
@@ -591,9 +604,11 @@ static void handleApi() {
   }
   if (path == "/api/ips") return sendJson("{\"dish\":" + js(dishIp) + ",\"router\":" + js(routerIp) + "}");
   if (path == "/api/setIps" && a.size() >= 2) {
+    if (weakPass() && !ownerNear()) return sendJson("{\"ok\":false,\"denied\":" + js(NEEDBOOT) + "}");
     auto okIp = [](const String& v) { IPAddress x; return v.isEmpty() || (v.length() <= 15 && x.fromString(v)); };
     if (!okIp(a[0]) || !okIp(a[1])) return sendJson("{\"ok\":false}");
-    dishIp = a[0].length() ? a[0] : "192.168.100.1"; routerIp = a[1]; prefs.putString("dishIp", a[0]); prefs.putString("routerIp", routerIp); return sendJson("{\"ok\":true}");
+    // адреси читають кілька частин програми одночасно, тому нові адреси вступають у силу після перезапуску плати
+    prefs.putString("dishIp", a[0]); prefs.putString("routerIp", a[1]); restartReq = millis(); return sendJson("{\"ok\":true,\"toast\":\"Адреси збережено. Плата перезапуститься за кілька секунд.\"}");
   }
   String opts = "{\"autostart\":false,\"closeToTray\":false,\"autoGps\":" + String(jb(autoGps)) + "}";
   if (path == "/api/options") return sendJson(opts);
@@ -613,6 +628,7 @@ static void handleApi() {
   }
   if (path == "/api/trustAll") { xSemaphoreTake(mx, portMAX_DELAY); int64_t t = nowMs(); for (auto& [m, d] : devs) if (online(d) && !d.trusted) { d.trusted = true; d.lts = t; } needSave = true; syncSoon = true; xSemaphoreGive(mx); return sendJson(stateJson()); }
   if (path == "/api/setPass" && a.size() >= 2) {
+    if (weakPass() && !ownerNear()) return sendJson(okJson(false, NEEDBOOT));
     String p = a[0]; bool ok = p == a[1] && p.length() >= 8 && p.length() <= 32 && p != "starlink" && p != "12345678" && p != "password";
     for (size_t i = 0; ok && i < p.length(); i++) if ((uint8_t)p[i] < 0x21 || (uint8_t)p[i] > 0x7e) ok = false;
     if (!ok) return sendJson(okJson(false, "Пароль: від 8 до 32 символів, латинські літери, цифри або знаки, без пробілів; обидва поля однакові"));
@@ -623,7 +639,8 @@ static void handleApi() {
     String c = a[0]; c.trim(); if (c == "new") c = newPairCode();
     bool ok = c.length() == 6; for (size_t i = 0; ok && i < 6; i++) if (!isdigit((uint8_t)c[i])) ok = false;
     if (!ok) return sendJson(okJson(false, "Код — 6 цифр"));
-    pairCode = c; prefs.putString("pair", pairCode); xSemaphoreTake(mx, portMAX_DELAY); peers.clear(); syncInfo = "Код змінено — чекаю на телефон"; syncSoon = true; xSemaphoreGive(mx);
+    if (weakPass() && !ownerNear()) return sendJson(okJson(false, NEEDBOOT));
+    prefs.putString("pair", c); xSemaphoreTake(mx, portMAX_DELAY); pendingPair = c; syncInfo = "Код змінено — чекаю на телефон"; syncSoon = true; xSemaphoreGive(mx);
     return sendJson(okJson(true, ""));
   }
   if (path == "/api/stow" && a.size()) {
@@ -672,7 +689,7 @@ static const char UPD_WEAK[] PROGMEM = R"HTML(<!doctype html><html lang="uk"><he
 static bool otaOk = false, otaWrongBoard = false;
 void setup() {
   Serial.begin(115200);
-  mx = xSemaphoreCreateMutex();
+  mx = xSemaphoreCreateMutex(); saveMx = xSemaphoreCreateMutex();
   prefs.begin("smesp", false);
   dishIp = prefs.getString("dishIp", ""); if (!dishIp.length()) dishIp = "192.168.100.1";
   routerIp = prefs.getString("routerIp", ""); panelPass = prefs.getString("pass", "starlink"); autoGps = prefs.getBool("autoGps", false);
@@ -680,7 +697,16 @@ void setup() {
   pinMode(PIN_ONBOARD, OUTPUT); onboardLed(true);   // синій світлодіод на платі: світиться, поки налаштовуємо
   loadAll(); migrateNvs();
 
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+  // У багатьох платах C3 SuperMini слабка антена: на повній потужності вони часто не можуть підключитися.
+  // Якщо підключитися не вдалося, наступного разу пробуємо зниженою потужністю, і навпаки; вдалий варіант запам'ятовується.
+  static bool lowTx; lowTx = prefs.getBool("lowTx", false);
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { if (lowTx) WiFi.setTxPower(WIFI_POWER_8_5dBm); }, ARDUINO_EVENT_WIFI_STA_START);
+#endif
   WiFi.mode(WIFI_STA); WiFi.setHostname("starlink");
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+  if (lowTx) WiFi.setTxPower(WIFI_POWER_8_5dBm);
+#endif
   WiFiManager wm; wm.setTitle("Starlink Monitor");
   // Налаштування Wi-Fi відкривається, лише коли мережі ще немає або коли його попросили кнопкою BOOT.
   // Затиснута BOOT у момент увімкнення переводить ESP32 у режим прошивки, тому чекаємо натискання вже після старту:
@@ -700,11 +726,12 @@ void setup() {
   wm.addParameter(&pp);
   auto takePass = [&] { String v = pp.getValue(); bool ok = v.length() >= 8 && v.length() <= 32 && v != "starlink"; for (size_t i = 0; ok && i < v.length(); i++) if ((uint8_t)v[i] < 0x21 || (uint8_t)v[i] > 0x7e) ok = false; if (ok) { panelPass = v; prefs.putString("pass", panelPass); } };
   wm.setSaveParamsCallback(takePass);
+  // у режимі налаштування Wi-Fi вимикаємо вбудоване в WiFiManager оновлення прошивки й стирання — це лише для налаштування мережі
+  wm.setShowInfoUpdate(false); wm.setShowInfoErase(false);
+  wm.setWebServerCallback([&wm] { for (const char* u : { "/update", "/u", "/erase" }) wm.server->on(u, [&wm] { wm.server->send(403, "text/plain", "forbidden"); }); });
 #if defined(CONFIG_IDF_TARGET_ESP32C3)
   // У багатьох платах C3 SuperMini слабка антена: на повній потужності вони часто не можуть підключитися.
   // Якщо підключитися не вдалося, наступного разу пробуємо зниженою потужністю, і навпаки; вдалий варіант запам'ятовується.
-  static bool lowTx; lowTx = prefs.getBool("lowTx", false);
-  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { if (lowTx) WiFi.setTxPower(WIFI_POWER_8_5dBm); }, ARDUINO_EVENT_WIFI_STA_START);
   if (!wm.autoConnect("Starlink-Monitor")) { if (saved && !portal) prefs.putBool("lowTx", !lowTx); delay(portal ? 1000 : 20000); ESP.restart(); }
 #else
   if (!wm.autoConnect("Starlink-Monitor")) { delay(portal ? 1000 : 20000); ESP.restart(); }   // роутера ще немає — за 20 секунд спробуємо знову
@@ -727,13 +754,14 @@ void setup() {
       HTTPUpload& up = server.upload();
       if (up.status == UPLOAD_FILE_START) {   // пароль, свій сайт, не стандартний пароль — інакше нічого не пишемо
         String host = server.header("Host"), org = server.header("Origin"), ref = server.header("Referer");
-        otaOk = !weakPass() && hostOk(host) && server.authenticate("admin", panelPass.c_str()) && (org.length() ? org == "http://" + host : (!ref.length() || sameSite(ref, host)));
+        uint32_t rip = (uint32_t)server.client().remoteIP(); auto lf = authFails.find(rip); bool locked = lf != authFails.end() && lf->second.until && (int32_t)(lf->second.until - millis()) > 0;
+        otaOk = !locked && !weakPass() && hostOk(host) && server.authenticate("admin", panelPass.c_str()) && (org.length() ? org == "http://" + host : (!ref.length() || sameSite(ref, host)));
         otaWrongBoard = false; if (otaOk) Update.begin(UPDATE_SIZE_UNKNOWN);
       } else if (!otaOk) return;
       else if (up.status == UPLOAD_FILE_WRITE) {
         // файл для іншої плати (ESP32 замість C3 чи навпаки) не пишемо взагалі
-        if (up.totalSize == up.currentSize && (up.currentSize < 16 || up.buf[0] != 0xE9 || (up.buf[12] | (up.buf[13] << 8)) != CONFIG_IDF_FIRMWARE_CHIP_ID)) { otaOk = false; otaWrongBoard = true; Update.abort(); return; }
-        Update.write(up.buf, up.currentSize);
+        if (up.totalSize == 0 && (up.currentSize < 16 || up.buf[0] != 0xE9 || (up.buf[12] | (up.buf[13] << 8)) != CONFIG_IDF_FIRMWARE_CHIP_ID)) { otaOk = false; otaWrongBoard = true; Update.abort(); return; }
+        Update.write(up.buf, up.currentSize); hbLoop = millis();
       }
       else if (up.status == UPLOAD_FILE_END) Update.end(true);
       else if (up.status == UPLOAD_FILE_ABORTED) Update.abort();
@@ -751,8 +779,9 @@ void loop() {
   hbLoop = millis();
   server.handleClient();
   if (passResetReq) {   // кнопку BOOT тримали 10 секунд
-    passResetReq = false; panelPass = "starlink"; prefs.putString("pass", panelPass); authFails.clear();
+    passResetReq = false; bootPressMs = millis(); panelPass = "starlink"; prefs.putString("pass", panelPass); authFails.clear();
     xSemaphoreTake(mx, portMAX_DELAY); addEvent(EV_ALERT, "Пароль панелі скинуто кнопкою на платі. Задайте новий пароль."); xSemaphoreGive(mx);
   }
+  if (restartReq && millis() - restartReq > 1500) { saveAll(); delay(300); ESP.restart(); }
   delay(2);
 }
