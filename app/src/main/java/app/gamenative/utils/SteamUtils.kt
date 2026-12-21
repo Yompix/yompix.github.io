@@ -1794,7 +1794,10 @@ object SteamUtils {
             (container.getExtra("language", null)
                 ?: container.javaClass.getMethod("getLanguage").invoke(container) as? String)
                 ?: "english"
-        }.getOrDefault("english").lowercase()
+        }.getOrDefault("english").lowercase().let {
+            // Ignyx Play: a picked language the game doesn't have is reported as one it has (IgnyxGameLanguage).
+            app.gamenative.yompix.IgnyxGameLanguage.emulatorLanguage(container, it)
+        }
         // Get appInfo to check if saveFilePatterns exist (used for both user and app configs)
         val appInfo = getAppInfoOf(steamAppId)
 

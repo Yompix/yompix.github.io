@@ -3075,6 +3075,15 @@ fun preLaunchApp(
             }
         }
 
+        // Ignyx Play: a slow 64-bit game starts its one try of the faster CPU mode (undone by itself on a crash);
+        // the rules, and every case where nothing changes, are in IgnyxSpeedTry.
+        if (!bootToContainer && !useTemporaryOverride && gameSource == GameSource.STEAM) {
+            val fasterNow = withContext(Dispatchers.IO) { app.gamenative.yompix.IgnyxSpeedTry.beforeLaunch(container, appId) }
+            if (fasterNow) {
+                withContext(Dispatchers.Main) { SnackbarManager.show(context.getString(R.string.ignyx_speed_try_now)) }
+            }
+        }
+
         // Ignyx Play: a player who never chose a game language gets the phone's (app's) language when the
         // game has it, instead of the old fixed English; a language the player picked is kept. Only the
         // Steam emulator path (Valve's own client decides the language itself). Rules in IgnyxGameLanguage.
@@ -3088,6 +3097,13 @@ fun preLaunchApp(
             if (newLanguage != null) {
                 val name = app.gamenative.yompix.IgnyxGameLanguage.displayName(newLanguage) ?: newLanguage
                 withContext(Dispatchers.Main) { SnackbarManager.show(context.getString(R.string.ignyx_game_language_auto, name)) }
+            }
+            app.gamenative.yompix.IgnyxGameLanguage.lastFallback?.let { (picked, used) ->
+                val pickedName = app.gamenative.yompix.IgnyxGameLanguage.displayName(picked) ?: picked
+                val usedName = app.gamenative.yompix.IgnyxGameLanguage.displayName(used) ?: used
+                withContext(Dispatchers.Main) {
+                    SnackbarManager.show(context.getString(R.string.ignyx_game_language_fallback, pickedName, usedName))
+                }
             }
         }
 

@@ -3945,4 +3945,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_log_not_sent">Log nie został wysłany: brak internetu? Jest zapisany i zostanie wysłany po następnym crashu.</string>
     <string name="ignyx_game_language_auto">Język gry: %1$s, taki sam jak w aplikacji. Możesz go zmienić w ustawieniach gry → Język.</string>
     <string name="ignyx_needs_steam_label">Ta wersja gry ze Steam na razie działa słabo: Steam musi przygotować jej plik dla twojego konta, a na telefonie zwykle się to nie udaje. Jeśli masz nowsze wydanie tej gry (np. Definitive lub Remastered), spróbuj go.</string>
+    <string name="ignyx_speed_try_started">Gra działała wolno, więc od następnego uruchomienia dostanie szybszy tryb procesora. Jeśli zacznie się wyłączać, poprzedni tryb wróci sam.</string>
+    <string name="ignyx_speed_try_now">Dla tej gry włączono szybszy tryb procesora, bo ostatnio działała wolno. Jeśli się wyłączy, poprzedni tryb wróci sam.</string>
+    <string name="ignyx_speed_try_reverted">Z szybszym trybem procesora gra się wyłączyła, więc wrócił poprzedni tryb.</string>
+    <string name="ignyx_game_language_fallback">Ta gra nie ma języka: %1$s, więc będzie w języku: %2$s. Inny język wybierzesz w ustawieniach gry → Język.</string>
 </resources>

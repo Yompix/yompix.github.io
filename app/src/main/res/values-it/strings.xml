@@ -3607,4 +3607,8 @@ https://t.me/yompixgames</string>
     <string name="base_game_uninstall_dependents">%1$s è necessario per: %2$s. Non si avvieranno finché non lo reinstallerai.</string>
     <string name="ignyx_game_language_auto">Lingua del gioco: %1$s, la stessa dell\'app. Puoi cambiarla nelle impostazioni del gioco → Lingua.</string>
     <string name="ignyx_needs_steam_label">Questa versione Steam del gioco per ora funziona male: Steam deve preparare il suo file per il tuo account e su un telefono di solito non ci riesce. Se possiedi un’edizione più recente del gioco (ad esempio Definitive o Remastered), prova quella.</string>
+    <string name="ignyx_speed_try_started">Il gioco andava lento, quindi dal prossimo avvio userà la modalità processore più veloce. Se inizia a chiudersi, la modalità precedente torna da sola.</string>
+    <string name="ignyx_speed_try_now">La modalità processore più veloce è attiva per questo gioco, perché l’ultima volta andava lento. Se si chiude, la modalità precedente torna da sola.</string>
+    <string name="ignyx_speed_try_reverted">Con la modalità processore più veloce il gioco si è chiuso, quindi è tornata la modalità precedente.</string>
+    <string name="ignyx_game_language_fallback">Questo gioco non ha l’%1$s, quindi sarà in %2$s. Puoi scegliere un’altra lingua nelle impostazioni del gioco → Lingua.</string>
 </resources>

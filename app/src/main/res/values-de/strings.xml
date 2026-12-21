@@ -3827,4 +3827,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_log_not_sent">Das Protokoll wurde nicht gesendet: kein Internet? Es ist gespeichert und geht nach dem nächsten Absturz raus.</string>
     <string name="ignyx_game_language_auto">Spielsprache: %1$s, wie in der App. Ändern kannst du sie in den Spieleinstellungen → Sprache.</string>
     <string name="ignyx_needs_steam_label">Diese Steam-Version des Spiels läuft vorerst schlecht: Steam muss ihre Datei für dein Konto vorbereiten, und auf einem Handy klappt das meist nicht. Wenn du eine neuere Ausgabe des Spiels besitzt (etwa Definitive oder Remastered), probiere diese.</string>
+    <string name="ignyx_speed_try_started">Das Spiel lief langsam, daher bekommt es ab dem nächsten Start den schnelleren Prozessormodus. Stürzt es ab, kommt der vorherige Modus von selbst zurück.</string>
+    <string name="ignyx_speed_try_now">Für dieses Spiel ist der schnellere Prozessormodus an, weil es zuletzt langsam lief. Stürzt es ab, kommt der vorherige Modus von selbst zurück.</string>
+    <string name="ignyx_speed_try_reverted">Mit dem schnelleren Prozessormodus ist das Spiel abgestürzt, daher ist der vorherige Modus zurück.</string>
+    <string name="ignyx_game_language_fallback">Dieses Spiel hat kein %1$s, daher läuft es auf %2$s. Eine andere Sprache wählst du in den Spieleinstellungen → Sprache.</string>
 </resources>

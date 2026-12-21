@@ -23,16 +23,21 @@ public class DXVKHelper {
         File rootDir = ImageFs.find(context).getRootDir();
         File dxvkConfigFile = new File(imageFs.config_path+"/dxvk.conf");
 
-        String content = "\"";
+        // DXVK reads DXVK_CONFIG as "key = value" entries separated by ';' (README: "; is used as a
+        // separator"; a key must start with a letter). The old value was wrapped in quotes and separated by
+        // newlines, so DXVK dropped it as one broken line and none of these options ever took effect.
+        // Nothing is set when no option is set, so a default config behaves exactly as before. The
+        // dxvk-async 1.10.3 build reads no DXVK_CONFIG at all (only DXVK_CONFIG_FILE).
+        java.util.List<String> entries = new java.util.ArrayList<>();
         String maxDeviceMemory = config.get("maxDeviceMemory");
         if (!maxDeviceMemory.isEmpty() && !maxDeviceMemory.equals("0")) {
-            content += "dxgi.maxDeviceMemory = "+maxDeviceMemory+"\n";
-            content += "dxgi.maxSharedMemory = "+maxDeviceMemory+"\n";
+            entries.add("dxgi.maxDeviceMemory = "+maxDeviceMemory);
+            entries.add("dxgi.maxSharedMemory = "+maxDeviceMemory);
         }
 
         String maxFeatureLevel = config.get("maxFeatureLevel");
         if (!maxFeatureLevel.isEmpty() && !maxFeatureLevel.equals("0")) {
-            content += "d3d11.maxFeatureLevel = "+maxFeatureLevel+"\n";
+            entries.add("d3d11.maxFeatureLevel = "+maxFeatureLevel);
             envVars.put("DXVK_FEATURE_LEVEL", maxFeatureLevel);
         }
 
@@ -44,15 +49,24 @@ public class DXVKHelper {
         String customDevice = config.get("customDevice");
         if (customDevice.contains(":")) {
             String[] parts = customDevice.split(":");
-            content = (((((content + "dxgi.customDeviceId = " + parts[0] + "\n") + "dxgi.customVendorId = " + parts[1] + "\n") + "d3d9.customDeviceId = " + parts[0] + "\n") + "d3d9.customVendorId = " + parts[1] + "\n") + "dxgi.customDeviceDesc = \"" + parts[2] + "\"\n") + "d3d9.customDeviceDesc = \"" + parts[2] + "\"\n";
+            if (parts.length >= 3) {
+                // ';' separates entries, so it cannot be part of a value; '"' would end the quoted name early.
+                String desc = parts[2].replace(";", " ").replace("\"", "");
+                entries.add("dxgi.customDeviceId = " + parts[0]);
+                entries.add("dxgi.customVendorId = " + parts[1]);
+                entries.add("d3d9.customDeviceId = " + parts[0]);
+                entries.add("d3d9.customVendorId = " + parts[1]);
+                entries.add("dxgi.customDeviceDesc = \"" + desc + "\"");
+                entries.add("d3d9.customDeviceDesc = \"" + desc + "\"");
+            }
         }
         if (config.getBoolean("constantBufferRangeCheck")) {
-            content = content + "d3d11.constantBufferRangeCheck = \"True\"\n";
+            entries.add("d3d11.constantBufferRangeCheck = True");
         }
 
         String numCompilerThreads = config.get("numCompilerThreads");
         if (!numCompilerThreads.isEmpty() && !numCompilerThreads.equals("0")) {
-            content += "dxvk.numCompilerThreads = "+numCompilerThreads+"\n";
+            entries.add("dxvk.numCompilerThreads = "+numCompilerThreads);
         }
 
         String async = config.get("async");
@@ -62,11 +76,11 @@ public class DXVKHelper {
         String asyncCache = config.get("asyncCache");
         if (!asyncCache.isEmpty() && !asyncCache.equals("0"))
             envVars.put("DXVK_GPLASYNCCACHE", "1");
-        content = content + '\"';
 
 
         envVars.put("DXVK_CONFIG_FILE", rootDir + ImageFs.CONFIG_PATH+"/dxvk.conf");
-        envVars.put("DXVK_CONFIG", content);
+        if (entries.isEmpty()) envVars.remove("DXVK_CONFIG");
+        else envVars.put("DXVK_CONFIG", String.join("; ", entries));
     }
 
     public static void setVKD3DEnvVars(Context context, KeyValueSet config, EnvVars envVars) {

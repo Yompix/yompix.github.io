@@ -182,6 +182,8 @@ object DebugReportUtils {
         // a recovered run belongs to a dead process: leave any live run's sampler and logcat capture alone
         val perf = if (interrupted) null else PerfSampler.stop()
         if (!interrupted) stopLogcatCapture()
+        // The run is over: its last output lines go into the log, and the log is closed before it is claimed.
+        if (!interrupted) runCatching { app.gamenative.yompix.GuestLogWriter.close() }
         try {
             if (!wineLog.exists() || wineLog.length() == 0L) {
                 Timber.w("DebugReportUtils: No debug run log found for $appId")

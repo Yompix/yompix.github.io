@@ -3875,4 +3875,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_log_not_sent">日志未发送：没有网络？日志已保存，会在下次崩溃后发送。</string>
     <string name="ignyx_game_language_auto">游戏语言：%1$s（与应用相同）。可在游戏设置 → 语言 中更改。</string>
     <string name="ignyx_needs_steam_label">该游戏的 Steam 版本目前运行不佳：Steam 需要为你的账号准备它的文件，而在手机上这通常会失败。如果你拥有该游戏的较新版本（例如 Definitive 或 Remastered），请试试那个版本。</string>
+    <string name="ignyx_speed_try_started">这个游戏运行较慢，所以从下次启动起将使用更快的处理器模式。如果开始闪退，会自动恢复之前的模式。</string>
+    <string name="ignyx_speed_try_now">由于上次运行较慢，已为这个游戏开启更快的处理器模式。如果闪退，会自动恢复之前的模式。</string>
+    <string name="ignyx_speed_try_reverted">游戏在更快的处理器模式下闪退了，已恢复之前的模式。</string>
+    <string name="ignyx_game_language_fallback">这个游戏没有%1$s，所以将使用%2$s。可以在游戏设置 → 语言中选择其他语言。</string>
 </resources>

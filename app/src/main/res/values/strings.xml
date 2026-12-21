@@ -3955,4 +3955,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_repair_missing_failed_title">Some game files are missing</string>
     <string name="ignyx_repair_missing_failed">Some of this game\'s files are missing and couldn\'t be downloaded again. Check the internet connection and start the game again. Saves are not touched.</string>
     <string name="ignyx_game_language_auto">Game language: %1$s, the same as the app. To change it: game settings → Language.</string>
+    <string name="ignyx_speed_try_started">This game ran slowly, so from its next launch it gets the faster processor mode. If it starts crashing, the previous mode comes back by itself.</string>
+    <string name="ignyx_speed_try_now">Faster processor mode is on for this game, since it ran slowly last time. If it crashes, the previous mode comes back by itself.</string>
+    <string name="ignyx_speed_try_reverted">The game closed too soon with the faster processor mode, so the previous mode is back.</string>
+    <string name="ignyx_game_language_fallback">This game has no %1$s, so it will be in %2$s. You can pick another language in the game settings → Language.</string>
 </resources>

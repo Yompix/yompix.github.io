@@ -34,6 +34,13 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.28
+- Faster CPU mode, tried once per slow game: a 64-bit game on an arm64ec Wine whose last long run averaged under 28 FPS gets FEX's faster mode (no exact x86 memory ordering). Undone by itself when a run in that mode ends any way but from the in-game menu, or never ends normally; kept after two good runs; a mode picked by hand always wins. 32-bit games (BioShock) never get it.
+- The game's own log lines go through one buffered writer thread instead of opening and closing the log file for every line (that could hold up the game's frame).
+- DXVK_CONFIG is passed in the format DXVK reads (entries joined with "; ", no quotes); nothing is set when there are no entries.
+- The Vulkan wrapper's per-frame report stays off after a good run, also with the detailed log switch on.
+- Game language: a picked language the game doesn't have is replaced, for the game only, by the app's language (or English / the game's first language), in the Steam emulator settings, Steam's registry value and, for Mafia II: Definitive Edition, the game's own profile settings file (text and voice). Only an untouched value is changed; a language picked inside the game is kept; a backup stays beside the file.
+
 ## 0.9.27
 - Game language: a player who never chose one gets the phone's (app's) language when the game has it, instead of always English. A language picked in the game's settings is kept. Never switches half the files, never on Valve's client path.
 - Smoother play: the Vulkan wrapper's per-frame report is written only until a game has had one good run (and after a short run, or with the detailed log switch).

@@ -3860,4 +3860,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_log_not_sent">O log não foi enviado: sem internet? Ele está salvo e será enviado depois do próximo travamento.</string>
     <string name="ignyx_game_language_auto">Idioma do jogo: %1$s, o mesmo do app. Para mudar: configurações do jogo → Idioma.</string>
     <string name="ignyx_needs_steam_label">Esta versão do jogo na Steam funciona mal por enquanto: a Steam precisa preparar o arquivo dela para a sua conta, e no celular isso costuma falhar. Se você tiver uma edição mais nova do jogo (por exemplo, Definitive ou Remastered), tente essa.</string>
+    <string name="ignyx_speed_try_started">O jogo rodou lento, então a partir da próxima abertura ele usará o modo de processador mais rápido. Se começar a fechar sozinho, o modo anterior volta automaticamente.</string>
+    <string name="ignyx_speed_try_now">O modo de processador mais rápido está ligado para este jogo, porque da última vez ele rodou lento. Se fechar sozinho, o modo anterior volta automaticamente.</string>
+    <string name="ignyx_speed_try_reverted">Com o modo de processador mais rápido o jogo fechou sozinho, então o modo anterior voltou.</string>
+    <string name="ignyx_game_language_fallback">Este jogo não tem %1$s, então ficará em %2$s. Você pode escolher outro idioma nas configurações do jogo → Idioma.</string>
 </resources>

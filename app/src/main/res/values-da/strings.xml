@@ -3860,4 +3860,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_log_not_sent">Loggen blev ikke sendt: intet internet? Den er gemt og sendes efter næste nedbrud.</string>
     <string name="ignyx_game_language_auto">Spilsprog: %1$s, det samme som i appen. Du kan ændre det i spillets indstillinger → Sprog.</string>
     <string name="ignyx_needs_steam_label">Denne Steam-version af spillet virker dårligt indtil videre: Steam skal klargøre dens fil til din konto, og på en telefon lykkes det som regel ikke. Hvis du ejer en nyere udgave af spillet (fx Definitive eller Remastered), så prøv den.</string>
+    <string name="ignyx_speed_try_started">Spillet kørte langsomt, så fra næste start får det den hurtigere processortilstand. Hvis det begynder at gå ned, kommer den tidligere tilstand selv tilbage.</string>
+    <string name="ignyx_speed_try_now">Den hurtigere processortilstand er slået til for dette spil, fordi det kørte langsomt sidst. Hvis det går ned, kommer den tidligere tilstand selv tilbage.</string>
+    <string name="ignyx_speed_try_reverted">Spillet gik ned med den hurtigere processortilstand, så den tidligere tilstand er tilbage.</string>
+    <string name="ignyx_game_language_fallback">Spillet har ikke %1$s, så det kører på %2$s. Du kan vælge et andet sprog i spillets indstillinger → Sprog.</string>
 </resources>

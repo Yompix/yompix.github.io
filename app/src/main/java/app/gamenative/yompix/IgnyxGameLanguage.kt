@@ -145,9 +145,189 @@ object IgnyxGameLanguage {
                     (if (isPlayerChoice(container)) " (player's choice)" else " (automatic)"),
             )
         }
-        syncSteamRegistryLanguage(container)
+        lastFallback = null
+        var effective = container.language.lowercase(Locale.ROOT)
+        runCatching {
+            val chosen = container.language.lowercase(Locale.ROOT)
+            effective = effectiveLanguage(container, steamAppId, isOffline)
+            // What the Steam emulator tells the game (configs.user.ini language=). Kept apart from the
+            // player's pick, which stays as it is; a change rewrites the emulator's settings at this start.
+            val emuWanted = if (effective == chosen) "" else "$chosen>$effective"
+            if (container.getExtra(EXTRA_EMU_LANGUAGE) != emuWanted) {
+                container.putExtra(EXTRA_EMU_LANGUAGE, emuWanted.ifEmpty { null })
+                val appDir = SteamService.getAppDirPath(steamAppId)
+                MarkerUtils.removeMarker(appDir, Marker.STEAM_DLL_REPLACED)
+                MarkerUtils.removeMarker(appDir, Marker.STEAM_COLDCLIENT_USED)
+                container.saveData()
+            }
+            if (effective != chosen) {
+                IgnyxTimeline.mark("game language: the game has no $chosen, its own setting gets $effective")
+                val key = "$chosen>$effective"
+                if (container.getExtra(EXTRA_FALLBACK_SHOWN) != key) {
+                    lastFallback = chosen to effective
+                    container.putExtra(EXTRA_FALLBACK_SHOWN, key)
+                    container.saveData()
+                }
+            }
+            syncGameLanguageFiles(container, steamAppId, effective)
+        }.onFailure { Timber.w(it, "game language file not synced for %d", steamAppId) }
+        syncSteamRegistryLanguage(container, effective)
         return changed
     }
+
+    /** Language the Steam emulator reports when it differs from the container language (see [emulatorLanguage]). */
+    const val EXTRA_EMU_LANGUAGE = "ignyxEmuLanguage"
+
+    /** The language the Steam emulator should report to the game: the one the game really has. */
+    fun emulatorLanguage(container: Container, fallback: String): String {
+        // Stored as "picked>used": it applies only while the picked language is still the container's.
+        val (picked, used) = container.getExtra(EXTRA_EMU_LANGUAGE).lowercase(Locale.ROOT).split('>')
+            .takeIf { it.size == 2 } ?: return fallback
+        if (picked != fallback.lowercase(Locale.ROOT)) return fallback
+        return used.takeIf { it.isNotEmpty() && it.all { c -> c in 'a'..'z' } } ?: fallback
+    }
+
+    /** Set by [applyBeforeLaunch] when the picked language isn't in the game: (picked, used instead), once. */
+    @Volatile
+    var lastFallback: Pair<String, String>? = null
+        private set
+
+    private const val EXTRA_FALLBACK_SHOWN = "ignyxLanguageFallbackShown"
+
+    /**
+     * The language the game itself can show: the container language when the game has it; when the
+     * game surely doesn't (its store list is known and has neither it nor a depot for it), the app's
+     * (phone's) language when the game has that, else English. Unknown lists keep the container language.
+     */
+    private fun effectiveLanguage(container: Container, steamAppId: Int, isOffline: Boolean): String {
+        val chosen = container.language.lowercase(Locale.ROOT)
+        if (chosen == ENGLISH) return chosen
+        val appInfo = SteamService.getAppInfoOf(steamAppId) ?: return chosen
+        val depotLanguages = baseLanguageDepots(appInfo.depots.values).mapTo(mutableSetOf()) { it.language }
+        if (chosen in depotLanguages) return chosen
+        val store = storeLanguages(container, steamAppId, isOffline) ?: return chosen
+        if (chosen in store) return chosen
+        val app = phoneLanguage()?.lowercase(Locale.ROOT)
+        if (app != null && app != chosen && (app in store || app in depotLanguages)) return app
+        if (ENGLISH in store || store.isEmpty()) return ENGLISH
+        return storeOrder(container).firstOrNull { it in store } ?: ENGLISH
+    }
+
+    /**
+     * Games that keep their own language in a settings file of the player's profile and stop asking
+     * Steam once that file exists (Mafia II: Definitive Edition writes `<Language>english</Language>`
+     * on its first start). Data, matched by the game's executable, so it works for every owner.
+     * [dir] is under the Windows user folder; every sub-folder of it (one per Steam user) is looked at.
+     */
+    internal data class LanguageFile(
+        val exeNames: Set<String>,
+        val dir: String,
+        val fileName: String,
+        val tag: String,
+        /** Steam language name -> the value the game writes in its file; only these are ever written. */
+        val values: Map<String, String>,
+    )
+
+    internal val LANGUAGE_FILES = listOf(
+        LanguageFile(
+            exeNames = setOf("mafia ii definitive edition.exe"),
+            dir = "Documents/My Games/Mafia II Definitive Edition/Data/profiles",
+            fileName = "settings.xml",
+            tag = "Language",
+            // The languages the game has with full voice-over, written the way the game writes them.
+            values = listOf("english", "russian", "german", "french", "italian", "spanish", "czech").associateWith { it },
+        ),
+    )
+
+    /** Language this app last wrote into the game's own file, so a later pick in the game is respected. */
+    private const val EXTRA_FILE_WRITTEN = "ignyxLanguageFileWritten"
+    private const val FILE_BACKUP_SUFFIX = ".ignyx-orig"
+    private const val MAX_LANGUAGE_FILE_BYTES = 256L * 1024
+
+    /**
+     * Puts the container language into the game's own language setting, only where that setting still
+     * holds English (the value the game writes first) or the value this app wrote last time. A language
+     * the player picked inside the game is never overwritten. Only the one value changes; the file keeps
+     * its encoding and everything else; the original is kept beside it once as `.ignyx-orig`. Saves are
+     * separate files and are never touched.
+     */
+    private fun syncGameLanguageFiles(container: Container, steamAppId: Int, language: String) {
+        val target = language.lowercase(Locale.ROOT)
+        if (!target.all { it in 'a'..'z' } || target.isEmpty()) return
+        val gameDir = File(SteamService.getAppDirPath(steamAppId))
+        if (!gameDir.isDirectory) return
+        val rootDir = container.rootDir?.canonicalFile ?: return
+        // Not canonical: the user's Documents folder may be a link, and the file is reached through it.
+        val user = File(rootDir, ".wine/drive_c/users/${com.winlator.xenvironment.ImageFs.USER}")
+        val lastWritten = container.getExtra(EXTRA_FILE_WRITTEN).lowercase(Locale.ROOT)
+        var wrote = false
+        for (entry in LANGUAGE_FILES) {
+            if (!hasExe(gameDir, entry.exeNames)) continue
+            val value = entry.values[target] ?: continue
+            val base = File(user, entry.dir)
+            if (!base.isDirectory) continue
+            val profiles = base.listFiles()?.filter { it.isDirectory && !isLink(it) }.orEmpty()
+            for (profile in profiles.take(16)) {
+                val file = File(profile, entry.fileName)
+                if (!file.isFile || isLink(file) || file.length() > MAX_LANGUAGE_FILE_BYTES) continue
+                val bytes = file.readBytes()
+                val charset = charsetOf(bytes)
+                val text = String(bytes, charset)
+                val rx = Regex("(<${entry.tag}>)\\s*([A-Za-z_]{2,20})\\s*(</${entry.tag}>)")
+                val m = rx.find(text) ?: continue
+                val current = m.groupValues[2].lowercase(Locale.ROOT)
+                if (current == value.lowercase(Locale.ROOT)) continue
+                // Before the app ever wrote this file, English is what the game wrote by itself. After that, only
+                // the app's own last value is replaced: anything else (English included) is the player's pick.
+                val untouched = if (lastWritten.isEmpty()) current == ENGLISH else current == lastWritten
+                if (!untouched) {
+                    IgnyxTimeline.mark("game language file: kept the player's ${m.groupValues[2]} in ${entry.fileName}")
+                    continue
+                }
+                val backup = File(file.path + FILE_BACKUP_SUFFIX)
+                if (!backup.exists()) file.copyTo(backup)
+                val newText = text.replaceRange(m.range, m.groupValues[1] + value + m.groupValues[3])
+                val tmp = File(file.path + ".ignyx-tmp")
+                tmp.writeBytes(encodeLike(bytes, newText, charset))
+                if (!tmp.renameTo(file)) {
+                    tmp.delete()
+                    continue
+                }
+                wrote = true
+                IgnyxTimeline.mark("game language file: ${entry.fileName} ${m.groupValues[2]} -> $value")
+            }
+        }
+        if (wrote && lastWritten != target) {
+            container.putExtra(EXTRA_FILE_WRITTEN, target)
+            container.saveData()
+        }
+    }
+
+    private fun isLink(f: File): Boolean = runCatching { java.nio.file.Files.isSymbolicLink(f.toPath()) }.getOrDefault(true)
+
+    private fun hasExe(gameDir: File, names: Set<String>): Boolean {
+        fun walk(dir: File, depth: Int): Boolean {
+            val children = dir.listFiles() ?: return false
+            for (c in children) {
+                if (c.isFile && c.name.lowercase(Locale.ROOT) in names) return true
+            }
+            if (depth <= 0) return false
+            return children.any { it.isDirectory && !isLink(it) && walk(it, depth - 1) }
+        }
+        return walk(gameDir, 2)
+    }
+
+    private fun charsetOf(bytes: ByteArray): java.nio.charset.Charset = when {
+        bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte() -> Charsets.UTF_16LE
+        bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte() -> Charsets.UTF_16BE
+        bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte() -> Charsets.UTF_8
+        // No BOM: read byte for byte, so any non-UTF-8 text (an old code page) is written back unchanged.
+        else -> Charsets.ISO_8859_1
+    }
+
+    /** Writes [text] back with the same charset (a BOM, if any, stays as it was: it is part of the text). */
+    private fun encodeLike(original: ByteArray, text: String, charset: java.nio.charset.Charset): ByteArray =
+        text.toByteArray(charset)
 
     private fun decide(container: Container, steamAppId: Int, isOffline: Boolean): String? {
         if (isPlayerChoice(container)) return null
@@ -214,6 +394,10 @@ object IgnyxGameLanguage {
             it.language == language && (licensed == null || it.systemDefined || it.depotId in licensed)
         }
     }
+
+    /** The kept store list in the store's own order (its first language is the game's main one). */
+    private fun storeOrder(container: Container): List<String> =
+        container.getExtra(EXTRA_STORE).split(',').map { it.trim() }.filter { it.isNotEmpty() && it != STORE_NONE }
 
     /** The game's store language list, read once and kept in the container. Null when unknown. */
     private fun storeLanguages(container: Container, steamAppId: Int, isOffline: Boolean): Set<String>? {
@@ -283,12 +467,12 @@ object IgnyxGameLanguage {
      * exists, so containers in English stay exactly as they were. Not with Valve's own client (it
      * writes the value itself).
      */
-    private fun syncSteamRegistryLanguage(container: Container) {
+    private fun syncSteamRegistryLanguage(container: Container, effective: String) {
         if (container.isLaunchRealSteam || container.isLaunchBionicSteam) return
         runCatching {
             val userReg = File(container.rootDir, ".wine/user.reg")
             if (!userReg.isFile) return
-            val language = container.language.lowercase(Locale.ROOT)
+            val language = effective.lowercase(Locale.ROOT)
             WineRegistryEditor(userReg).use { editor ->
                 val existing = editor.getStringValue(STEAM_KEY, "Language")
                 if (existing == language || (existing == null && language == ENGLISH)) return@use

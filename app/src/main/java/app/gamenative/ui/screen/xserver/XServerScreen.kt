@@ -4919,7 +4919,11 @@ private fun setupXEnvironment(
         val wineLogDir = File(context.getExternalFilesDir(null), "wine_logs")
         wineLogDir.mkdirs()
         logFile = File(wineLogDir, if (debugRun) "debug_run_$appId.log" else "wine_debug.log")
+        app.gamenative.yompix.GuestLogWriter.close()
         if (logFile.exists()) logFile.delete()
+        // Ignyx Play: written on its own thread through one open file (see GuestLogWriter): a per-line
+        // open/write/close here made the game's own threads wait on a full output pipe.
+        app.gamenative.yompix.GuestLogWriter.start(logFile, unlimited = debugRun)
         if (debugRun) DebugReportUtils.startLogcatCapture(context, appId)
     }
 
@@ -4936,9 +4940,10 @@ private fun setupXEnvironment(
     GuestOutputTail.reset()
     ProcessHelper.addDebugCallback { line ->
         GuestOutputTail.append(line)
-        if (captureLogs) {
-            // Ignyx Play: logging is always on, so keep the file small on long sessions
-            logFile?.let { f -> if (debugRun || f.length() < 16_000_000L) f.appendText(line + "\n") }
+        if (captureLogs && line != null) {
+            // Ignyx Play: logging is always on; the writer keeps the file small on long sessions (16 MB,
+            // none for a debug run) and never makes this reader thread, or the game, wait.
+            app.gamenative.yompix.GuestLogWriter.offer(line)
         }
     }
 

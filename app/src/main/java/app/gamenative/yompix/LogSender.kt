@@ -70,15 +70,17 @@ object LogSender {
 
     /**
      * Whether this launch should keep the Vulkan wrapper's detailed report (written every frame):
-     * yes until the game has had one good run, after a short run, and with the detailed log switch.
+     * yes until the game has had one good run, and again after a short (crash-like) run.
      */
     fun wantsWrapperReport(container: Container): Boolean = runCatching {
-        if (PrefManager.ignyxDiagnostics) return@runCatching true
+        // Not tied to the detailed log switch: the per-frame lines say little once a game runs, and
+        // writing them makes it stutter, so they stay off after a good run even with that switch on.
         container.getExtra(EXTRA_RUN_OK) != "1"
     }.getOrDefault(true)
 
     /** The log of the latest run, read on the phone by the crash helper. */
     fun currentLog(forAppId: String): File? = logFile.takeIf { appId == forAppId }
+        ?.also { runCatching { GuestLogWriter.flush() } }
 
     fun markStart(log: File?, id: String) {
         startedAt = System.currentTimeMillis()
@@ -119,6 +121,12 @@ object LogSender {
         }
         startedAt = 0L
         val ranMs = System.currentTimeMillis() - started
+        // A slow 64-bit game gets one try of the faster CPU mode, undone by itself if it crashes (IgnyxSpeedTry).
+        // Run here, on the exit thread, before anything else saves the container: it only reads small values
+        // (and the game exe's first bytes on the very first decision).
+        IgnyxSpeedTry.afterRun(ctx, container, appId.ifEmpty { container.id }, reason, ranMs, frames)?.let { res ->
+            main { SnackbarManager.show(ctx.getString(res)) }
+        }
         // A run long enough not to look like a crash lets the next run of this game play without the
         // wrapper's per-frame report; a short one turns it back on for the next run.
         runCatching {
@@ -142,6 +150,8 @@ object LogSender {
         val rootDir = runCatching { container.rootDir }.getOrNull()
         CoroutineScope(Dispatchers.IO).launch {
             delay(1500) // Wine дописывает журнал после выхода
+            // Every line the game printed is in the log file before the report reads it (off the UI thread).
+            runCatching { GuestLogWriter.flush() }
             runCatching {
                 val state = runCatching { ignyxState(container, id, ceg, cegOut) }.getOrElse { "(state unavailable)" }
                 val report = redact(buildReport(ctx, id, reason, ranMs, frames, log, containerJson, state, stuck, rootDir, started))
@@ -209,7 +219,7 @@ object LogSender {
         if (diag != null && diag.exists() && diag.lastModified() >= startedAtMs - 60_000L) {
             sb.append(diag.readText().take(200_000))
         } else {
-            sb.append("(not written this run: the game's last run went fine, so the per-frame report was off)")
+            sb.append("(not written this run)")
         }
         sb.append("\n\n=== wine / dxvk log ===\n")
         if (log != null && log.exists()) {

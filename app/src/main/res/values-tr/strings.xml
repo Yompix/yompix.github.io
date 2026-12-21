@@ -3670,4 +3670,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_log_not_sent">Günlük gönderilemedi: internet yok mu? Kaydedildi, bir sonraki çökmeden sonra gönderilecek.</string>
     <string name="ignyx_game_language_auto">Oyun dili: %1$s, uygulamayla aynı. Değiştirmek için: oyun ayarları → Dil.</string>
     <string name="ignyx_needs_steam_label">Oyunun bu Steam sürümü şimdilik kötü çalışıyor: Steam\'in dosyasını hesabına göre hazırlaması gerekiyor ve telefonda bu genellikle başarısız oluyor. Oyunun daha yeni bir sürümüne (örneğin Definitive veya Remastered) sahipsen onu dene.</string>
+    <string name="ignyx_speed_try_started">Oyun yavaş çalıştı, bu yüzden bir sonraki açılıştan itibaren daha hızlı işlemci modunu kullanacak. Çökmeye başlarsa önceki mod kendiliğinden geri gelir.</string>
+    <string name="ignyx_speed_try_now">Geçen sefer yavaş çalıştığı için bu oyunda daha hızlı işlemci modu açık. Çökerse önceki mod kendiliğinden geri gelir.</string>
+    <string name="ignyx_speed_try_reverted">Daha hızlı işlemci modunda oyun çöktü, bu yüzden önceki mod geri geldi.</string>
+    <string name="ignyx_game_language_fallback">Bu oyunda %1$s yok, bu yüzden %2$s olacak. Başka bir dili oyun ayarları → Dil bölümünden seçebilirsin.</string>
 </resources>
