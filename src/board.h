@@ -24,4 +24,5 @@
   #define CORE_NET     0
   #define CORE_APP     1
 #endif
-static inline void onboardLed(bool on) { digitalWrite(PIN_ONBOARD, on ? ONBOARD_ON : !ONBOARD_ON); }
+static volatile bool ledsOff = false;   // «вимкнути всі лампочки»: світять лише підказки для кнопки BOOT
+static inline void onboardLed(bool on, bool force = false) { if (ledsOff && !force) on = false; digitalWrite(PIN_ONBOARD, on ? ONBOARD_ON : !ONBOARD_ON); }

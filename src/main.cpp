@@ -23,7 +23,7 @@
 #include "page.h"
 #include "board.h"
 
-#define FW_VER "ESP-2.2"
+#define FW_VER "ESP-2.3"
 static WebServer server(80);
 static Preferences prefs;
 static SemaphoreHandle_t mx;
@@ -515,7 +515,7 @@ static String stateJson() {
   o += ",\"snrOk\":" + String(jb(s.snrOk)) + ",\"obstr\":" + jn(s.obstr) + ",\"obstructedNow\":" + jb(s.obsNow) + ",\"gpsInhibit\":" + jb(s.gpsInhibit) + ",\"gpsValid\":" + jb(s.gpsValid) + ",\"gpsSats\":" + String(s.gpsSats);
   o += ",\"ver\":\"" FW_VER "\",\"swState\":" + String(s.swState) + ",\"swReady\":" + jb(s.swReady) + ",\"rebootHour\":" + String(s.rebootHour) + ",\"deferral\":" + String(s.deferral) + ",\"sw\":" + js(s.sw);
   o += ",\"newVer\":\"\",\"updNotes\":\"\",\"cfgLocked\":false,\"checkUpd\":false,\"autoGps\":" + String(jb(autoGps)) + ",\"stowed\":" + jb(s.stowed) + ",\"az\":" + jn(s.az) + ",\"el\":" + jn(s.el);
-  o += ",\"alerts\":" + js(s.alerts) + ",\"syncStatus\":" + js(routerStatus + " · " + scanStatus) + ",\"pairCode\":" + js(pairCode) + ",\"syncInfo\":" + js(syncInfo) + ",\"weakPass\":" + jb(weakPass()) + ",\"leds\":" + ledsJson() + ",\"board\":\"" BOARD_NAME "\",\"pins\":[" + String(PIN_LED_NET) + "," + String(PIN_LED_GPS) + "," + String(PIN_LED_BRD) + "]" + ",\"known\":" + String(devs.size()) + ",\"devices\":[";
+  o += ",\"alerts\":" + js(s.alerts) + ",\"syncStatus\":" + js(routerStatus + " · " + scanStatus) + ",\"pairCode\":" + js(pairCode) + ",\"syncInfo\":" + js(syncInfo) + ",\"weakPass\":" + jb(weakPass()) + ",\"leds\":" + ledsJson() + ",\"ledsOff\":" + String(jb(ledsOff)) + ",\"board\":\"" BOARD_NAME "\",\"pins\":[" + String(PIN_LED_NET) + "," + String(PIN_LED_GPS) + "," + String(PIN_LED_BRD) + "]" + ",\"known\":" + String(devs.size()) + ",\"devices\":[";
   double today = 0; bool first = true;
   for (auto& [mac, d] : devs) {
     if (!online(d)) continue;
@@ -610,7 +610,7 @@ static void handleApi() {
     // адреси читають кілька частин програми одночасно, тому нові адреси вступають у силу після перезапуску плати
     prefs.putString("dishIp", a[0]); prefs.putString("routerIp", a[1]); restartReq = millis(); return sendJson("{\"ok\":true,\"toast\":\"Адреси збережено. Плата перезапуститься за кілька секунд.\"}");
   }
-  String opts = "{\"autostart\":false,\"closeToTray\":false,\"autoGps\":" + String(jb(autoGps)) + "}";
+  String opts = "{\"autostart\":false,\"closeToTray\":false,\"autoGps\":" + String(jb(autoGps)) + ",\"ledsOff\":" + jb(ledsOff) + "}";
   if (path == "/api/options") return sendJson(opts);
   if (path == "/api/setOption" && a.size() >= 2) {
     if (a[0] == "autoGps") {
@@ -618,7 +618,12 @@ static void handleApi() {
       if (want && weakPass()) return sendJson(denied(opts));
       autoGps = want; prefs.putBool("autoGps", autoGps); xSemaphoreTake(mx, portMAX_DELAY); addEvent(EV_DISH, autoGps ? "Увімкнено авто-GPS: плата сама вимикатиме GPS, якщо тарілка його ввімкне" : "Авто-GPS вимкнено"); xSemaphoreGive(mx);
     }
-    return sendJson("{\"autostart\":false,\"closeToTray\":false,\"autoGps\":" + String(jb(autoGps)) + "}");
+    if (a[0] == "ledsOff") {   // лампочки: зі стандартним паролем чужий у мережі міг би їх увімкнути, тож потрібен свій пароль або BOOT
+      if (weakPass() && !ownerNear()) return sendJson("{\"denied\":" + js(NEEDBOOT) + "," + opts.substring(1));
+      bool want = a[1] == "true";
+      if (want != ledsOff) { ledsOff = want; prefs.putBool("ledsOff", ledsOff); xSemaphoreTake(mx, portMAX_DELAY); addEvent(EV_DISH, ledsOff ? "Лампочки на платі вимкнено" : "Лампочки на платі знову працюють"); xSemaphoreGive(mx); }
+    }
+    return sendJson("{\"autostart\":false,\"closeToTray\":false,\"autoGps\":" + String(jb(autoGps)) + ",\"ledsOff\":" + jb(ledsOff) + "}");
   }
   if (path == "/api/setLabel" && a.size() >= 3) {
     xSemaphoreTake(mx, portMAX_DELAY);
@@ -692,7 +697,7 @@ void setup() {
   mx = xSemaphoreCreateMutex(); saveMx = xSemaphoreCreateMutex();
   prefs.begin("smesp", false);
   dishIp = prefs.getString("dishIp", ""); if (!dishIp.length()) dishIp = "192.168.100.1";
-  routerIp = prefs.getString("routerIp", ""); panelPass = prefs.getString("pass", "starlink"); autoGps = prefs.getBool("autoGps", false);
+  routerIp = prefs.getString("routerIp", ""); panelPass = prefs.getString("pass", "starlink"); autoGps = prefs.getBool("autoGps", false); ledsOff = prefs.getBool("ledsOff", false);
   pairCode = prefs.getString("pair", ""); if (pairCode.length() != 6) { pairCode = newPairCode(); prefs.putString("pair", pairCode); }
   pinMode(PIN_ONBOARD, OUTPUT); onboardLed(true);   // синій світлодіод на платі: світиться, поки налаштовуємо
   loadAll(); migrateNvs();
@@ -715,8 +720,8 @@ void setup() {
   // а чекає й пробує знову — так ніхто сторонній не підключиться до неї й не переналаштує.
   pinMode(PIN_BOOT, INPUT_PULLUP); bool held = false;
   for (uint32_t t0 = millis(); millis() - t0 < 3000;) {
-    onboardLed((millis() / 100) % 2);
-    if (digitalRead(PIN_BOOT) == LOW) { uint32_t h = millis(); while (digitalRead(PIN_BOOT) == LOW && millis() - h < 5000) { onboardLed((millis() / 400) % 2); delay(20); } held = millis() - h >= 5000; break; }
+    onboardLed((millis() / 100) % 2, true);   // ці 3 секунди блимає завжди: інакше не видно, коли тиснути BOOT
+    if (digitalRead(PIN_BOOT) == LOW) { uint32_t h = millis(); while (digitalRead(PIN_BOOT) == LOW && millis() - h < 5000) { onboardLed((millis() / 400) % 2, true); delay(20); } held = millis() - h >= 5000; break; }
     delay(20);
   }
   onboardLed(true);

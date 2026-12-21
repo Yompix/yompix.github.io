@@ -28,7 +28,7 @@ static void ledTask(void*) {
   for (int p : { LED_NET, LED_GPS, LED_BRD }) { pinMode(p, OUTPUT); digitalWrite(p, LOW); }
   esp_task_wdt_init(30, true);   // якщо плата намертво зависне на 30 с — апаратний перезапуск
   esp_task_wdt_add(nullptr);
-  uint32_t holdFrom = 0, lastState = 0; bool resetDone = false;
+  uint32_t holdFrom = 0, lastState = 0, ackUntil = 0; bool resetDone = false;
   for (;;) {
     uint32_t t = millis();
     esp_task_wdt_reset();
@@ -58,12 +58,14 @@ static void ledTask(void*) {
     // кнопка BOOT: затиснути на 10 секунд, коли плата вже працює — скинути пароль панелі
     bool down = digitalRead(PIN_BOOT) == LOW;
     if (down) { if (!holdFrom) holdFrom = t; if (!resetDone && t - holdFrom >= 10000) { resetDone = true; passResetReq = true; } }
-    else { if (holdFrom && !resetDone && t - holdFrom >= 50 && t - holdFrom < 3000) bootPressMs = t; holdFrom = 0; resetDone = false; }
+    else { if (holdFrom && !resetDone && t - holdFrom >= 50 && t - holdFrom < 3000) { bootPressMs = t; ackUntil = t + 300; } holdFrom = 0; resetDone = false; }
     bool lv[3];
     if (holdFrom && !resetDone) { bool f = (t % 200) < 100; lv[0] = lv[1] = lv[2] = (t - holdFrom > 2000) && f; }   // тримаєте кнопку — усі три блимають
     else if (resetDone && holdFrom) { lv[0] = lv[1] = lv[2] = true; }                                           // готово — усі три горять, можна відпускати
+    else if ((int32_t)(ackUntil - t) > 0) lv[0] = lv[1] = lv[2] = true;   // коротке натискання BOOT прийнято — короткий спалах усіх трьох
+    else if (ledsOff) lv[0] = lv[1] = lv[2] = false;   // вимкнено в налаштуваннях: темно, але кнопка BOOT показує свої підказки
     else for (int i = 0; i < 3; i++) lv[i] = ledLevel(ledMode[i], t);
-    digitalWrite(LED_NET, lv[0]); digitalWrite(LED_GPS, lv[1]); digitalWrite(LED_BRD, lv[2]); onboardLed(lv[2]);
+    digitalWrite(LED_NET, lv[0]); digitalWrite(LED_GPS, lv[1]); digitalWrite(LED_BRD, lv[2]); onboardLed(lv[2], true);
     vTaskDelay(pdMS_TO_TICKS(25));
   }
 }
