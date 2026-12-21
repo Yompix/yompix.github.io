@@ -3075,6 +3075,22 @@ fun preLaunchApp(
             }
         }
 
+        // Ignyx Play: a player who never chose a game language gets the phone's (app's) language when the
+        // game has it, instead of the old fixed English; a language the player picked is kept. Only the
+        // Steam emulator path (Valve's own client decides the language itself). Rules in IgnyxGameLanguage.
+        if (!bootToContainer && !useTemporaryOverride && gameSource == GameSource.STEAM && !container.isLaunchRealSteam &&
+            !container.isLaunchBionicSteam &&
+            !container.containerVariant.equals(Container.CONTAINER_VARIANT_HTML5, ignoreCase = true)
+        ) {
+            val newLanguage = withContext(Dispatchers.IO) {
+                app.gamenative.yompix.IgnyxGameLanguage.applyBeforeLaunch(context, container, gameId, isOffline)
+            }
+            if (newLanguage != null) {
+                val name = app.gamenative.yompix.IgnyxGameLanguage.displayName(newLanguage) ?: newLanguage
+                withContext(Dispatchers.Main) { SnackbarManager.show(context.getString(R.string.ignyx_game_language_auto, name)) }
+            }
+        }
+
         // Ignyx Play: a game that goes through Valve's own Steam client must be fully downloaded by the app
         // first. Otherwise Steam starts updating the same files while the app's download (or update) is
         // still writing them, and stops with "missing content files". Every Steam game, not one title.

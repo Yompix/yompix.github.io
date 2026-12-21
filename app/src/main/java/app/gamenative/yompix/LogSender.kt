@@ -65,6 +65,18 @@ object LogSender {
     @Volatile var cegNote: String = "not run"
     @Volatile var cegOutput: String = ""
 
+    /** "1" after a run of this game that lasted longer than a crash would. */
+    private const val EXTRA_RUN_OK = "ignyxLastRunOk"
+
+    /**
+     * Whether this launch should keep the Vulkan wrapper's detailed report (written every frame):
+     * yes until the game has had one good run, after a short run, and with the detailed log switch.
+     */
+    fun wantsWrapperReport(container: Container): Boolean = runCatching {
+        if (PrefManager.ignyxDiagnostics) return@runCatching true
+        container.getExtra(EXTRA_RUN_OK) != "1"
+    }.getOrDefault(true)
+
     /** The log of the latest run, read on the phone by the crash helper. */
     fun currentLog(forAppId: String): File? = logFile.takeIf { appId == forAppId }
 
@@ -107,6 +119,15 @@ object LogSender {
         }
         startedAt = 0L
         val ranMs = System.currentTimeMillis() - started
+        // A run long enough not to look like a crash lets the next run of this game play without the
+        // wrapper's per-frame report; a short one turns it back on for the next run.
+        runCatching {
+            val ok = if (ranMs > CRASH_WINDOW_MS) "1" else "0"
+            if (container.getExtra(EXTRA_RUN_OK) != ok) {
+                container.putExtra(EXTRA_RUN_OK, ok)
+                container.saveData()
+            }
+        }
         // Ignyx Play: with the detailed log switch on, every launch's log goes out, however it ended.
         val forced = forceNextSend || runCatching { PrefManager.ignyxDiagnostics }.getOrDefault(false)
         forceNextSend = false
@@ -185,7 +206,11 @@ object LogSender {
         sb.append("\n=== container ===\n").append(containerJson ?: "(none)").append('\n')
         val diag = runCatching { DiagnosticsLog.file(ctx, id) }.getOrNull()
         sb.append("\n=== vulkan wrapper diag ===\n")
-        if (diag != null && diag.exists()) sb.append(diag.readText().take(200_000)) else sb.append("(none)")
+        if (diag != null && diag.exists() && diag.lastModified() >= startedAtMs - 60_000L) {
+            sb.append(diag.readText().take(200_000))
+        } else {
+            sb.append("(not written this run: the game's last run went fine, so the per-frame report was off)")
+        }
         sb.append("\n\n=== wine / dxvk log ===\n")
         if (log != null && log.exists()) {
             val lines = log.readLines()

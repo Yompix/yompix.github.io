@@ -1100,9 +1100,19 @@ class SteamAppScreen : BaseAppScreen() {
 
     override fun saveContainerConfig(context: Context, libraryItem: LibraryItem, config: ContainerData) {
         val container = getContainer(context, libraryItem.appId)
+        // Read before applying: the container object may be the same one that applyToContainer changes.
+        val previousLanguage = container.language
         ContainerUtils.applyToContainer(context, libraryItem.appId, config)
 
-        if (container.language != config.language) {
+        if (!previousLanguage.equals(config.language, ignoreCase = true)) {
+            // Ignyx Play: a language picked here is the player's own; the automatic phone-language
+            // choice never changes it afterwards.
+            runCatching {
+                val saved = getContainer(context, libraryItem.appId)
+                saved.putExtra(app.gamenative.yompix.IgnyxGameLanguage.EXTRA_CHOSEN, "1")
+                saved.putExtra(app.gamenative.yompix.IgnyxGameLanguage.EXTRA_AUTO, null)
+                saved.saveData()
+            }
             CoroutineScope(Dispatchers.IO).launch {
                 SteamService.downloadApp(libraryItem.gameId, SteamDownloadMode.UPDATE)
             }
@@ -1254,7 +1264,14 @@ class SteamAppScreen : BaseAppScreen() {
             try {
                 val info = withContext(Dispatchers.IO) {
                     val container = ContainerManager(context).getContainerById("STEAM_$gameId")
-                    val language = container?.language ?: PrefManager.containerLanguage
+                    val baseLanguage = container?.language ?: PrefManager.containerLanguage
+                    // Ignyx Play: same language as the first install's download (phone language when the
+                    // player never chose one and the game has it), so the size shown is the size fetched.
+                    val language = if (!SteamService.isAppInstalled(gameId)) {
+                        app.gamenative.yompix.IgnyxGameLanguage.languageForNewDownload(gameId, container, baseLanguage)
+                    } else {
+                        baseLanguage
+                    }
                     val depots = SteamService.getDownloadableDepots(gameId, language)
                     Timber.i("There are ${depots.size} depots belonging to ${libraryItem.appId}")
                     val branch = SteamService.getInstalledApp(gameId)?.branch ?: "public"

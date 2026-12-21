@@ -18,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gamenative.R
@@ -27,16 +26,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Ignyx Play, on an installed game's page: tells honestly when the game needs Steam's own
- * per-account preparing, which only Valve's Steam client does and which may not work yet. (The
+ * Ignyx Play, on an installed game's page: tells honestly that this Steam version of the game
+ * works poorly for now, because it needs Steam's own per-account preparing, which only Valve's
+ * Steam client does and which often fails on a phone. Any game flagged that way, not one title. (The
  * background download of launch files starts when an install finishes, not on a page visit, so
  * opening a page never starts a big download or delays another game's launch.)
  */
 @Composable
 fun IgnyxGamePageExtras(appId: String, isInstalled: Boolean) {
-    val context = LocalContext.current
     val needsSteam by produceState(initialValue = false, appId, isInstalled) {
-        value = isInstalled && withContext(Dispatchers.IO) { IgnyxLaunchWarmup.needsSteamPrepare(context, appId) }
+        value = isInstalled && withContext(Dispatchers.IO) { IgnyxLaunchWarmup.steamVersionWorksPoorly(appId) }
     }
     if (!needsSteam) return
     Column {

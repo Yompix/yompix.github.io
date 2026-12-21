@@ -3858,7 +3858,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_black_gone_body">Гра закрилася одразу після запуску, лишилося тільки чорне вікно. Вийди: журнал надішлеться, а наступного разу гра запуститься в безпечному режимі.</string>
     <string name="ignyx_ceg_real_steam">Ця гра запускається тільки через клієнт Steam: він один раз готує її файл під твій акаунт. Увімкнув його для цієї гри: перший запуск довший і потрібен інтернет.</string>
     <string name="ignyx_warmup_wait">Довантажуються файли для запуску: %1$s</string>
-    <string name="ignyx_needs_steam_label">Потрібен Steam: гра запускається лише через офіційний клієнт Steam із твоїм акаунтом (Steam готує її файл під тебе). Запуск може не працювати.</string>
+    <string name="ignyx_needs_steam_label">Ця версія гри зі Steam поки що працює погано: Steam має підготувати її файл під твій акаунт, а на телефоні це зазвичай не вдається. Якщо в тебе є нове видання цієї гри (наприклад, Definitive або Remastered), спробуй його.</string>
     <string name="ignyx_ceg_timeout">Steam кілька хвилин не відповідав, поки готував файл цієї гри, і я перестав чекати. Запусти гру ще раз з інтернетом: якщо клієнт Steam не працює на цій версії Wine, застосунок сам спробує для гри іншу.</string>
     <string name="ignyx_log_sent">Журнал надіслано: %1$s\nКод скопійовано, встав його в чат.</string>
     <string name="ignyx_log_not_sent">Журнал не надіслався: немає інтернету? Він збережений, надішлю після наступного вильоту.</string>
@@ -3966,4 +3966,5 @@ https://t.me/yompixgames</string>
     <string name="ignyx_repair_missing_progress">Повертаю відсутні файли гри: %1$d…</string>
     <string name="ignyx_repair_missing_failed_title">Бракує файлів гри</string>
     <string name="ignyx_repair_missing_failed">Частина файлів цієї гри зникла, і завантажити їх знову не вдалося. Перевір інтернет і запусти гру ще раз. Збереження не чіпаються.</string>
+    <string name="ignyx_game_language_auto">Мова гри: %1$s, як у застосунку. Змінити можна в налаштуваннях гри → «Мова».</string>
 </resources>

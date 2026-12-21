@@ -3852,4 +3852,6 @@ https://t.me/yompixgames</string>
     <string name="ignyx_ceg_timeout">이 게임의 파일을 준비하는 동안 Steam이 몇 분간 응답하지 않아 기다리기를 멈췄습니다. 인터넷을 확인하고 게임을 다시 시작하세요. 계속 반복되면 앱에서 Steam 로그아웃 후 다시 로그인하세요.</string>
     <string name="ignyx_log_sent">로그를 보냈습니다: %1$s\n코드가 복사되었습니다. 채팅에 붙여 넣으세요.</string>
     <string name="ignyx_log_not_sent">로그를 보내지 못했습니다. 인터넷이 연결되어 있나요? 로그는 저장되었고 다음 튕김 후에 전송됩니다.</string>
+    <string name="ignyx_game_language_auto">게임 언어: %1$s (앱과 같은 언어). 게임 설정 → 언어에서 바꿀 수 있습니다.</string>
+    <string name="ignyx_needs_steam_label">이 게임의 Steam 버전은 아직 잘 작동하지 않습니다. Steam이 계정에 맞춰 파일을 준비해야 하는데, 휴대폰에서는 대개 실패합니다. 더 새로운 에디션(예: Definitive, Remastered)을 갖고 있다면 그것을 사용해 보세요.</string>
 </resources>

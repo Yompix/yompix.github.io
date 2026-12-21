@@ -3943,4 +3943,6 @@ https://t.me/yompixgames</string>
     <string name="ignyx_ceg_timeout">Steam nie odpowiadał przez kilka minut podczas przygotowywania pliku tej gry, więc przestałem czekać. Sprawdź internet i uruchom grę ponownie. Jeśli to się powtórzy, wyloguj się ze Steam w aplikacji i zaloguj ponownie.</string>
     <string name="ignyx_log_sent">Log wysłany: %1$s\nKod jest skopiowany, wklej go na czacie.</string>
     <string name="ignyx_log_not_sent">Log nie został wysłany: brak internetu? Jest zapisany i zostanie wysłany po następnym crashu.</string>
+    <string name="ignyx_game_language_auto">Język gry: %1$s, taki sam jak w aplikacji. Możesz go zmienić w ustawieniach gry → Język.</string>
+    <string name="ignyx_needs_steam_label">Ta wersja gry ze Steam na razie działa słabo: Steam musi przygotować jej plik dla twojego konta, a na telefonie zwykle się to nie udaje. Jeśli masz nowsze wydanie tej gry (np. Definitive lub Remastered), spróbuj go.</string>
 </resources>

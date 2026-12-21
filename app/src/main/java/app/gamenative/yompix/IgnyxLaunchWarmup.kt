@@ -129,6 +129,20 @@ object IgnyxLaunchWarmup {
             SteamUtils.hasCustomExecutables(gameId)
     }.getOrDefault(false)
 
+    /**
+     * For the game page notice: an installed Steam game whose executable Steam prepares per account
+     * and that has not yet been started that way on this phone. Unlike [needsSteamPrepare], a game the
+     * player moved off Valve's client still counts, because its Steam version still works poorly here.
+     */
+    fun steamVersionWorksPoorly(appId: String): Boolean = runCatching {
+        if (ContainerUtils.extractGameSourceFromContainerId(appId) != GameSource.STEAM) return@runCatching false
+        val gameId = ContainerUtils.extractGameIdFromContainerId(appId)
+        if (!SteamService.isAppInstalled(gameId)) return@runCatching false
+        val dir = SteamService.getAppDirPath(gameId)
+        !MarkerUtils.hasMarker(dir, Marker.STEAM_CEG_WRAPPED) && !IgnyxSteamX86.startedFile(dir).isFile &&
+            SteamUtils.hasCustomExecutables(gameId)
+    }.getOrDefault(false)
+
     private fun networkAllowed(): Boolean =
         NetworkMonitor.hasInternet.value && (!PrefManager.downloadOnWifiOnly || NetworkMonitor.hasWifiOrEthernet.value)
 

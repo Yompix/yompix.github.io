@@ -3864,4 +3864,6 @@ https://t.me/yompixgames</string>
     <string name="ignyx_ceg_timeout">Steam 在準備這款遊戲的檔案時幾分鐘都沒有回應，所以我停止了等待。請檢查網路並重新啟動遊戲。如果再次出現，請在應用程式中登出 Steam 後重新登入。</string>
     <string name="ignyx_log_sent">日誌已傳送：%1$s\n代碼已複製，貼上到聊天裡即可。</string>
     <string name="ignyx_log_not_sent">日誌未傳送：沒有網路？日誌已儲存，會在下次崩潰後傳送。</string>
+    <string name="ignyx_game_language_auto">遊戲語言：%1$s（與應用程式相同）。可在遊戲設定 → 語言 中變更。</string>
+    <string name="ignyx_needs_steam_label">此遊戲的 Steam 版本目前執行不佳：Steam 需要為你的帳號準備它的檔案，而在手機上這通常會失敗。如果你擁有此遊戲的較新版本（例如 Definitive 或 Remastered），請試試那個版本。</string>
 </resources>

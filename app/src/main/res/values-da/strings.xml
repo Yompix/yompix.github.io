@@ -3858,4 +3858,6 @@ https://t.me/yompixgames</string>
     <string name="ignyx_ceg_timeout">Steam svarede ikke i flere minutter under klargøringen af spillets fil, så jeg holdt op med at vente. Tjek internettet, og start spillet igen. Sker det igen, så log ud af Steam i appen og log ind igen.</string>
     <string name="ignyx_log_sent">Log sendt: %1$s\nKoden er kopieret, indsæt den i chatten.</string>
     <string name="ignyx_log_not_sent">Loggen blev ikke sendt: intet internet? Den er gemt og sendes efter næste nedbrud.</string>
+    <string name="ignyx_game_language_auto">Spilsprog: %1$s, det samme som i appen. Du kan ændre det i spillets indstillinger → Sprog.</string>
+    <string name="ignyx_needs_steam_label">Denne Steam-version af spillet virker dårligt indtil videre: Steam skal klargøre dens fil til din konto, og på en telefon lykkes det som regel ikke. Hvis du ejer en nyere udgave af spillet (fx Definitive eller Remastered), så prøv den.</string>
 </resources>

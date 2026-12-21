@@ -3768,7 +3768,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_black_gone_body">Игра закрылась сразу после запуска, осталось только чёрное окно. Выйди: журнал отправится, а в следующий раз игра запустится в безопасном режиме.</string>
     <string name="ignyx_ceg_real_steam">Эта игра запускается только через клиент Steam: он один раз готовит её файл под твой аккаунт. Включил его для этой игры: первый запуск дольше и нужен интернет.</string>
     <string name="ignyx_warmup_wait">Докачиваются файлы для запуска: %1$s</string>
-    <string name="ignyx_needs_steam_label">Нужен Steam: игра запускается только через официальный клиент Steam с твоим аккаунтом (Steam готовит её файл под тебя). Запуск может не работать.</string>
+    <string name="ignyx_needs_steam_label">Эта версия игры из Steam пока работает плохо: Steam должен подготовить её файл под твой аккаунт, а на телефоне это обычно не получается. Если у тебя есть новое издание этой игры (например, Definitive или Remastered), попробуй его.</string>
     <string name="ignyx_ceg_timeout">Steam несколько минут не отвечал, пока готовил файл этой игры, и я перестал ждать. Запусти игру ещё раз с интернетом: если клиент Steam не работает на этой версии Wine, приложение само попробует для игры другую.</string>
     <string name="ignyx_log_sent">Журнал отправлен: %1$s\nКод скопирован, вставь его в чат.</string>
     <string name="ignyx_log_not_sent">Журнал не отправился: нет интернета? Он сохранён, отправлю при следующем вылете.</string>
@@ -3938,4 +3938,5 @@ https://t.me/yompixgames</string>
     <string name="ignyx_repair_missing_progress">Возвращаю недостающие файлы игры: %1$d…</string>
     <string name="ignyx_repair_missing_failed_title">Не хватает файлов игры</string>
     <string name="ignyx_repair_missing_failed">Часть файлов этой игры пропала, и скачать их заново не получилось. Проверь интернет и запусти игру ещё раз. Сохранения не трогаются.</string>
+    <string name="ignyx_game_language_auto">Язык игры: %1$s, как в приложении. Поменять можно в настройках игры → «Язык».</string>
 </resources>

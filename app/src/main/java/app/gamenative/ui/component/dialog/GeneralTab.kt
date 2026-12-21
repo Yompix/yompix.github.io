@@ -320,7 +320,8 @@ fun GeneralTabContent(
             singleLine = true,
         )
         val displayNameForLanguage: (String) -> String = { code ->
-            when (code) {
+            // Ignyx Play: language names in the app's own language (e.g. "Русский"), not English words.
+            app.gamenative.yompix.IgnyxGameLanguage.displayName(code) ?: when (code) {
                 "schinese" -> "Simplified Chinese"
                 "tchinese" -> "Traditional Chinese"
                 "koreana" -> "Korean"

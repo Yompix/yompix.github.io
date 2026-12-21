@@ -3915,4 +3915,6 @@ https://t.me/yompixgames</string>
     <string name="ignyx_ceg_timeout">Steam nu a răspuns câteva minute în timp ce pregătea fișierul acestui joc, așa că am oprit așteptarea. Verifică internetul și pornește jocul din nou. Dacă se repetă, deconectează-te de la Steam în aplicație și conectează-te din nou.</string>
     <string name="ignyx_log_sent">Jurnal trimis: %1$s\nCodul este copiat, lipește-l în chat.</string>
     <string name="ignyx_log_not_sent">Jurnalul nu a fost trimis: nu ai internet? Este salvat și pleacă după următoarea închidere neașteptată.</string>
+    <string name="ignyx_game_language_auto">Limba jocului: %1$s, la fel ca în aplicație. O poți schimba în setările jocului → Limbă.</string>
+    <string name="ignyx_needs_steam_label">Această versiune Steam a jocului merge prost deocamdată: Steam trebuie să-i pregătească fișierul pentru contul tău, iar pe telefon de obicei nu reușește. Dacă ai o ediție mai nouă a jocului (de exemplu Definitive sau Remastered), încearc-o pe aceea.</string>
 </resources>

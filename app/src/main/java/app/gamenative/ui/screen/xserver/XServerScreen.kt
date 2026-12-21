@@ -2818,48 +2818,21 @@ fun XServerScreen(
             touchpadHost.addView(PluviaApp.touchpadView)
 
             PluviaApp.inputControlsManager = InputControlsManager(context)
-            // Ignyx Play: BioShock (Steam 7670) has no gamepad support, so give it the
-            // touch layout once, unless the user already picked a profile for this game.
+            // Ignyx Play: per-game touch layouts (BioShock, Mafia II: Definitive Edition), applied once,
+            // unless the user already picked a profile for this game. See IgnyxTouchSetups for the table.
             runCatching {
-                if (ContainerUtils.extractGameSourceFromContainerId(appId) == GameSource.STEAM &&
-                    gameId == 7670 &&
-                    container.getExtra("ignyxAutoProfile", "").isEmpty()
-                ) {
-                    val chosen = container.getExtra("profileId", "")
-                    if (chosen.isEmpty() || chosen == "0") {
-                        PluviaApp.inputControlsManager?.getProfiles(false)
-                            ?.firstOrNull { it.name == "BioShock (Ignyx Play)" }
-                            ?.let { container.putExtra("profileId", it.id.toString()) }
+                val touchSetup = if (ContainerUtils.extractGameSourceFromContainerId(appId) == GameSource.STEAM) {
+                    IgnyxTouchSetups.forSteamGame(gameId)
+                } else {
+                    null
+                }
+                if (touchSetup != null) {
+                    IgnyxTouchSetups.applyOnce(touchSetup, container, PluviaApp.inputControlsManager)?.let { cfg ->
+                        ui.currentShooterConfig = cfg
+                        ui.isShooterModeActive = true
                     }
-                    container.putExtra("ignyxAutoProfile", "1")
-                    container.saveData()
                 }
-                // Ignyx Play 0.6: mobile-shooter touch for BioShock, applied once.
-                // Left thumb = floating joystick on W/A/S/D, right thumb = drag to look
-                // (mouse), both at once; the user can change it later in the shooter settings.
-                if (ContainerUtils.extractGameSourceFromContainerId(appId) == GameSource.STEAM &&
-                    gameId == 7670 &&
-                    container.getExtra("ignyxShooterCfg", "").isEmpty()
-                ) {
-                    val cfg = ShooterModeConfig(
-                        movementType = ShooterModeConfig.MOVEMENT_WASD,
-                        lookType = ShooterModeConfig.LOOK_MOUSE,
-                        lookSensitivityX = 1.2f,
-                        lookSensitivityY = 1.2f,
-                        movementJoystickBehavior = ShooterModeConfig.JOYSTICK_FLOATING,
-                        movementJoystickSize = 1.1f,
-                        showRuntimeToggle = true,
-                        movementZoneSplit = 0.5f,
-                        buttonLookThroughEnabled = true,
-                    )
-                    container.setShooterMode(true)
-                    container.setShooterConfig(cfg.toJson())
-                    container.putExtra("ignyxShooterCfg", "1")
-                    container.saveData()
-                    ui.currentShooterConfig = cfg
-                    ui.isShooterModeActive = true
-                }
-            }.onFailure { Timber.w(it, "Ignyx Play: BioShock profile not applied") }
+            }.onFailure { Timber.w(it, "Ignyx Play: game touch layout not applied") }
             RadialMenuCoordinator.install(
                 context = context,
                 host = mainRoot,
@@ -4926,9 +4899,18 @@ private fun setupXEnvironment(
         envVars.put("DXVK_LOG_LEVEL", "info")
         envVars.put("DXVK_LOG_PATH", "none")
         envVars.put("VKD3D_DEBUG", "warn")
-        envVars.put("WRAPPER_DIAG", "1")
-        envVars.put("WRAPPER_DIAG_APPID", appId)
-        envVars.put("WRAPPER_LOG_LEVEL", "info")
+        // Ignyx Play: the Vulkan wrapper's report writes a line for every texture copy, several
+        // times a frame, for the whole session: that file I/O makes games stutter. It is kept for a
+        // game's first runs, after a short (crash-like) run and with the detailed log switch, where
+        // a report may be sent; a game whose last run went fine plays without it.
+        if (app.gamenative.yompix.LogSender.wantsWrapperReport(container)) {
+            envVars.put("WRAPPER_DIAG", "1")
+            envVars.put("WRAPPER_DIAG_APPID", appId)
+            envVars.put("WRAPPER_LOG_LEVEL", "info")
+            app.gamenative.yompix.IgnyxTimeline.mark("wrapper report: on")
+        } else {
+            app.gamenative.yompix.IgnyxTimeline.mark("wrapper report: off (last run went fine)")
+        }
     }
     // Ignyx Play: always capture, so the crash log exists without extra steps
     var logFile: File? = null

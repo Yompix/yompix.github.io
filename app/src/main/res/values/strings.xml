@@ -3928,7 +3928,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_black_gone_body">The game closed right after starting, and only a black window is left. Leave: the log is sent, and next time the game starts in safe mode.</string>
     <string name="ignyx_ceg_real_steam">This game runs only through the Steam client, which prepares its file for your account once. It is now on for this game: the first start takes longer and needs the internet.</string>
     <string name="ignyx_warmup_wait">Finishing the download of launch files: %1$s</string>
-    <string name="ignyx_needs_steam_label">Needs Steam: this game runs only through the official Steam client with your account (Steam prepares its file for you). The launch may not work.</string>
+    <string name="ignyx_needs_steam_label">This Steam version of the game works poorly for now: Steam has to prepare its file for your account, and on a phone that usually fails. If you own a newer edition of this game (for example a Definitive or Remastered one), try that one.</string>
     <string name="ignyx_ceg_timeout">Steam didn\'t answer for several minutes while preparing this game\'s file, so I stopped waiting. Start the game again with the internet on: if Steam\'s client can\'t run on this Wine, the app tries another one for this game by itself.</string>
     <string name="ignyx_log_sent">Log sent: %1$s\nThe code is copied, paste it into the chat.</string>
     <string name="ignyx_log_not_sent">The log wasn\'t sent: no internet? It\'s saved and goes out after the next crash.</string>
@@ -3954,4 +3954,5 @@ https://t.me/yompixgames</string>
     <string name="ignyx_repair_missing_progress">Restoring %1$d missing game files…</string>
     <string name="ignyx_repair_missing_failed_title">Some game files are missing</string>
     <string name="ignyx_repair_missing_failed">Some of this game\'s files are missing and couldn\'t be downloaded again. Check the internet connection and start the game again. Saves are not touched.</string>
+    <string name="ignyx_game_language_auto">Game language: %1$s, the same as the app. To change it: game settings → Language.</string>
 </resources>

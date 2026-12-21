@@ -34,6 +34,12 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.27
+- Game language: a player who never chose one gets the phone's (app's) language when the game has it, instead of always English. A language picked in the game's settings is kept. Never switches half the files, never on Valve's client path.
+- Smoother play: the Vulkan wrapper's per-frame report is written only until a game has had one good run (and after a short run, or with the detailed log switch).
+- Touch layouts are a per-game table; new layout for Mafia II: Definitive Edition (virtual gamepad: floating stick, camera drag, triggers for shoot/gas and aim/brake). BioShock unchanged.
+- Game page: honest notice that a Steam version needing Steam's per-account preparing works poorly for now, in all languages.
+
 ## 0.9.26
 
 - 0.9.25: the packaged Valve client signed in (library showed), but Valve's server again answered "The Steam servers are too busy to handle your request for Mafia II (Classic). Error Code (55)" at the per-account preparation.

@@ -2348,10 +2348,20 @@ class SteamService : Service(), IChallengeUrlChanged {
             }
             return getAppInfoOf(appId)?.let { appInfo ->
                 val container = ContainerManager(instance!!.applicationContext).getContainerById("STEAM_${appId}")
-                val containerLanguage = if (container != null) {
+                val baseLanguage = if (container != null) {
                     container.language
                 } else {
                     PrefManager.containerLanguage
+                }
+                // Ignyx Play: a first install for a player who never chose a game language fetches the
+                // phone's language when the game has a licensed depot for it (the launch then uses it).
+                // Never for a game already installed: an update keeps the installed language.
+                val notInstalledYet = mode == SteamDownloadMode.INSTALL && !isAppInstalled(appId) &&
+                    DepotManifestFiles.installedManifests(getAppDirPath(appId)).isEmpty()
+                val containerLanguage = if (notInstalledYet) {
+                    app.gamenative.yompix.IgnyxGameLanguage.languageForNewDownload(appId, container, baseLanguage)
+                } else {
+                    baseLanguage
                 }
 
                 Timber.tag("SteamService").d("downloadApp: downloading app $appId with language $containerLanguage, branch $branch")
