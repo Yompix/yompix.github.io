@@ -63,7 +63,7 @@ extra = r"""<script>
 (() => {
   const F = window.fetch;
   let last = null;
-  const showDenied = t => setTimeout(() => { try { modal('Спершу змініть пароль панелі', t, [['Зрозуміло', '', null]]); } catch (e) { alert(t); } }, 60);
+  const showDenied = t => setTimeout(() => { try { modal('Потрібне підтвердження', t, [['Зрозуміло', '', null]]); } catch (e) { alert(t); } }, 60);
   window.fetch = (u, opt) => {
     const p = typeof u === 'string' ? u : (u && u.url) || '';
     const r = F(u, opt);
@@ -86,7 +86,7 @@ extra = r"""<script>
     if (pn) pn.onclick = () => post('setPairCode', 'new').then(r => toast(r.ok ? 'Новий код готовий. Введіть його й на телефоні.' : (r.err || 'Не вийшло')));
     const sb = document.querySelector('#menu button[data-p="stats"]'); if (sb) sb.addEventListener('click', loadStats);
     const cs = $$('stCsv'); if (cs) cs.onclick = csv;
-    const lo = $$('ledsOffSw'); if (lo) lo.onclick = () => { const v = !lo.classList.contains('on'); post('setOption', 'ledsOff', v).then(o => { if (o.denied) { showDenied(o.denied); return; } lo.classList.toggle('on', !!o.ledsOff); toast(o.ledsOff ? 'Лампочки вимкнено' : 'Лампочки знову працюють'); }); };
+    const lo = $$('ledsOffSw'); if (lo) lo.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); lo.click(); } }; if (lo) lo.onclick = () => { const v = !lo.classList.contains('on'); post('setOption', 'ledsOff', v).then(o => { if (o.denied) { showDenied(o.denied); return; } lo.classList.toggle('on', !!o.ledsOff); toast(o.ledsOff ? 'Лампочки вимкнено' : 'Лампочки знову працюють'); }); };
   }
   let ST = null;
   const gbs = b => b > 0 ? (b / 1e9 < 10 ? (b / 1e9).toFixed(2) : (b / 1e9).toFixed(1)) : '0';

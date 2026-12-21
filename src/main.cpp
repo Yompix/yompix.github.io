@@ -619,7 +619,7 @@ static void handleApi() {
       autoGps = want; prefs.putBool("autoGps", autoGps); xSemaphoreTake(mx, portMAX_DELAY); addEvent(EV_DISH, autoGps ? "Увімкнено авто-GPS: плата сама вимикатиме GPS, якщо тарілка його ввімкне" : "Авто-GPS вимкнено"); xSemaphoreGive(mx);
     }
     if (a[0] == "ledsOff") {   // лампочки: зі стандартним паролем чужий у мережі міг би їх увімкнути, тож потрібен свій пароль або BOOT
-      if (weakPass() && !ownerNear()) return sendJson("{\"denied\":" + js(NEEDBOOT) + "," + opts.substring(1));
+      if (weakPass() && !ownerNear()) return sendJson("{\"denied\":" + js("Поки на панелі стандартний пароль, лампочки можна вмикати й вимикати лише після короткого натискання кнопки BOOT на платі (діє 5 хвилин). Або спершу задайте свій пароль.") + "," + opts.substring(1));
       bool want = a[1] == "true";
       if (want != ledsOff) { ledsOff = want; prefs.putBool("ledsOff", ledsOff); xSemaphoreTake(mx, portMAX_DELAY); addEvent(EV_DISH, ledsOff ? "Лампочки на платі вимкнено" : "Лампочки на платі знову працюють"); xSemaphoreGive(mx); }
     }
@@ -719,9 +719,11 @@ void setup() {
   // Якщо роутер просто ще не ввімкнувся (наприклад, після відключення світла), плата не відкриває відкриту точку доступу,
   // а чекає й пробує знову — так ніхто сторонній не підключиться до неї й не переналаштує.
   pinMode(PIN_BOOT, INPUT_PULLUP); bool held = false;
+  // якщо лампочки вимкнено, блимаємо лише після ввімкнення живлення, а не після кожного автоматичного перезапуску
+  bool hint = !ledsOff || esp_reset_reason() == ESP_RST_POWERON;
   for (uint32_t t0 = millis(); millis() - t0 < 3000;) {
-    onboardLed((millis() / 100) % 2, true);   // ці 3 секунди блимає завжди: інакше не видно, коли тиснути BOOT
-    if (digitalRead(PIN_BOOT) == LOW) { uint32_t h = millis(); while (digitalRead(PIN_BOOT) == LOW && millis() - h < 5000) { onboardLed((millis() / 400) % 2, true); delay(20); } held = millis() - h >= 5000; break; }
+    onboardLed((millis() / 100) % 2, hint);   // ці 3 секунди блимає завжди: інакше не видно, коли тиснути BOOT
+    if (digitalRead(PIN_BOOT) == LOW) { uint32_t h = millis(); while (digitalRead(PIN_BOOT) == LOW && millis() - h < 5000) { onboardLed((millis() / 400) % 2, hint); delay(20); } held = millis() - h >= 5000; break; }
     delay(20);
   }
   onboardLed(true);
