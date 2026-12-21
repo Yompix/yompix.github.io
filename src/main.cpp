@@ -1,4 +1,4 @@
-// Starlink Monitor ESP — той самий інтерфейс, що й програма на ПК, але на звичайній платі ESP32.
+// Starlink Monitor ESP — той самий інтерфейс, що й програма на ПК, але на звичайній платі ESP32 або ESP32-C3.
 // Плата сама опитує тарілку (192.168.100.1:9201) і роутер Starlink (:9000), а ви відкриваєте її адресу в браузері.
 #include <Arduino.h>
 #include <WiFi.h>
@@ -21,8 +21,9 @@
 #include <lwip/priv/tcpip_priv.h>
 #include <esp_random.h>
 #include "page.h"
+#include "board.h"
 
-#define FW_VER "ESP-2.1"
+#define FW_VER "ESP-2.2"
 static WebServer server(80);
 static Preferences prefs;
 static SemaphoreHandle_t mx;
@@ -501,7 +502,7 @@ static String stateJson() {
   o += ",\"snrOk\":" + String(jb(s.snrOk)) + ",\"obstr\":" + jn(s.obstr) + ",\"obstructedNow\":" + jb(s.obsNow) + ",\"gpsInhibit\":" + jb(s.gpsInhibit) + ",\"gpsValid\":" + jb(s.gpsValid) + ",\"gpsSats\":" + String(s.gpsSats);
   o += ",\"ver\":\"" FW_VER "\",\"swState\":" + String(s.swState) + ",\"swReady\":" + jb(s.swReady) + ",\"rebootHour\":" + String(s.rebootHour) + ",\"deferral\":" + String(s.deferral) + ",\"sw\":" + js(s.sw);
   o += ",\"newVer\":\"\",\"updNotes\":\"\",\"cfgLocked\":false,\"checkUpd\":false,\"autoGps\":" + String(jb(autoGps)) + ",\"stowed\":" + jb(s.stowed) + ",\"az\":" + jn(s.az) + ",\"el\":" + jn(s.el);
-  o += ",\"alerts\":" + js(s.alerts) + ",\"syncStatus\":" + js(routerStatus + " · " + scanStatus) + ",\"pairCode\":" + js(pairCode) + ",\"syncInfo\":" + js(syncInfo) + ",\"weakPass\":" + jb(weakPass()) + ",\"leds\":" + ledsJson() + ",\"known\":" + String(devs.size()) + ",\"devices\":[";
+  o += ",\"alerts\":" + js(s.alerts) + ",\"syncStatus\":" + js(routerStatus + " · " + scanStatus) + ",\"pairCode\":" + js(pairCode) + ",\"syncInfo\":" + js(syncInfo) + ",\"weakPass\":" + jb(weakPass()) + ",\"leds\":" + ledsJson() + ",\"board\":\"" BOARD_NAME "\",\"pins\":[" + String(PIN_LED_NET) + "," + String(PIN_LED_GPS) + "," + String(PIN_LED_BRD) + "]" + ",\"known\":" + String(devs.size()) + ",\"devices\":[";
   double today = 0; bool first = true;
   for (auto& [mac, d] : devs) {
     if (!online(d)) continue;
@@ -662,13 +663,13 @@ static void handleApi() {
 
 static const char UPD[] PROGMEM = R"HTML(<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Оновлення</title>
 <style>body{margin:0;background:#000;color:#f2f4f5;font:15px system-ui,sans-serif}main{max-width:520px;margin:auto;padding:18px}button{background:#f2f4f5;color:#000;border:0;border-radius:20px;padding:10px 18px;font-size:15px}a{color:#5b9bff}</style></head>
-<body><main><h2>Оновити прошивку плати</h2><p>Оберіть файл <b>StarlinkMonitorESP.bin</b>. Не вимикайте живлення, доки плата не перезапуститься. Підписи й статистика збережуться.</p>
+<body><main><h2>Оновити прошивку плати</h2><p>Ця плата: <b>)HTML" BOARD_NAME R"HTML(</b>. Оберіть файл <b>)HTML" OTA_FILE R"HTML(</b>. Не вимикайте живлення, доки плата не перезапуститься. Підписи й статистика збережуться.</p>
 <form method="POST" action="/update" enctype="multipart/form-data"><input type="file" name="f" accept=".bin"><br><br><button>Оновити</button></form><p><a href="/">← Назад</a></p></main></body></html>)HTML";
 static const char UPD_WEAK[] PROGMEM = R"HTML(<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Оновлення</title>
 <style>body{margin:0;background:#000;color:#f2f4f5;font:15px system-ui,sans-serif}main{max-width:520px;margin:auto;padding:18px}a{color:#5b9bff}</style></head>
 <body><main><h2>Спершу змініть пароль панелі</h2><p>Зі стандартним паролем будь-хто в мережі Starlink міг би залити на плату свою прошивку. Відкрийте головну сторінку — вгорі червона смуга з формою зміни пароля.</p><p><a href="/">← На головну</a></p></main></body></html>)HTML";
 
-static bool otaOk = false;
+static bool otaOk = false, otaWrongBoard = false;
 void setup() {
   Serial.begin(115200);
   mx = xSemaphoreCreateMutex();
@@ -676,7 +677,7 @@ void setup() {
   dishIp = prefs.getString("dishIp", ""); if (!dishIp.length()) dishIp = "192.168.100.1";
   routerIp = prefs.getString("routerIp", ""); panelPass = prefs.getString("pass", "starlink"); autoGps = prefs.getBool("autoGps", false);
   pairCode = prefs.getString("pair", ""); if (pairCode.length() != 6) { pairCode = newPairCode(); prefs.putString("pair", pairCode); }
-  pinMode(2, OUTPUT); digitalWrite(2, HIGH);   // синій світлодіод на платі: світиться, поки налаштовуємо
+  pinMode(PIN_ONBOARD, OUTPUT); onboardLed(true);   // синій світлодіод на платі: світиться, поки налаштовуємо
   loadAll(); migrateNvs();
 
   WiFi.mode(WIFI_STA); WiFi.setHostname("starlink");
@@ -686,20 +687,28 @@ void setup() {
   // перші 3 секунди синій світлодіод часто блимає — якщо в цей час затиснути BOOT на 5 секунд, відкриється налаштування Wi-Fi.
   // Якщо роутер просто ще не ввімкнувся (наприклад, після відключення світла), плата не відкриває відкриту точку доступу,
   // а чекає й пробує знову — так ніхто сторонній не підключиться до неї й не переналаштує.
-  pinMode(0, INPUT_PULLUP); bool held = false;
+  pinMode(PIN_BOOT, INPUT_PULLUP); bool held = false;
   for (uint32_t t0 = millis(); millis() - t0 < 3000;) {
-    digitalWrite(2, (millis() / 100) % 2);
-    if (digitalRead(0) == LOW) { uint32_t h = millis(); while (digitalRead(0) == LOW && millis() - h < 5000) { digitalWrite(2, (millis() / 400) % 2); delay(20); } held = millis() - h >= 5000; break; }
+    onboardLed((millis() / 100) % 2);
+    if (digitalRead(PIN_BOOT) == LOW) { uint32_t h = millis(); while (digitalRead(PIN_BOOT) == LOW && millis() - h < 5000) { onboardLed((millis() / 400) % 2); delay(20); } held = millis() - h >= 5000; break; }
     delay(20);
   }
-  digitalWrite(2, HIGH);
+  onboardLed(true);
   bool saved = wm.getWiFiIsSaved(), portal = !saved || held;
   wm.setEnableConfigPortal(portal); wm.setConfigPortalTimeout(portal && saved ? 600 : 0); wm.setConnectTimeout(30); wm.setConnectRetries(3);
   WiFiManagerParameter pp("pass", "Новий пароль панелі (логін admin), від 8 символів. Залиште порожнім, щоб не змінювати", "", 32);
   wm.addParameter(&pp);
   auto takePass = [&] { String v = pp.getValue(); bool ok = v.length() >= 8 && v.length() <= 32 && v != "starlink"; for (size_t i = 0; ok && i < v.length(); i++) if ((uint8_t)v[i] < 0x21 || (uint8_t)v[i] > 0x7e) ok = false; if (ok) { panelPass = v; prefs.putString("pass", panelPass); } };
   wm.setSaveParamsCallback(takePass);
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+  // У багатьох платах C3 SuperMini слабка антена: на повній потужності вони часто не можуть підключитися.
+  // Якщо підключитися не вдалося, наступного разу пробуємо зниженою потужністю, і навпаки; вдалий варіант запам'ятовується.
+  static bool lowTx; lowTx = prefs.getBool("lowTx", false);
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { if (lowTx) WiFi.setTxPower(WIFI_POWER_8_5dBm); }, ARDUINO_EVENT_WIFI_STA_START);
+  if (!wm.autoConnect("Starlink-Monitor")) { if (saved && !portal) prefs.putBool("lowTx", !lowTx); delay(portal ? 1000 : 20000); ESP.restart(); }
+#else
   if (!wm.autoConnect("Starlink-Monitor")) { delay(portal ? 1000 : 20000); ESP.restart(); }   // роутера ще немає — за 20 секунд спробуємо знову
+#endif   // роутера ще немає — за 20 секунд спробуємо знову
   takePass();
   WiFi.setAutoReconnect(true); WiFi.setSleep(false);
   myMac = WiFi.macAddress(); myMac.toUpperCase();
@@ -710,7 +719,7 @@ void setup() {
   server.on("/update", HTTP_GET, [] { if (!guard()) return; server.send(200, "text/html; charset=utf-8", FPSTR(weakPass() ? UPD_WEAK : UPD)); });
   server.on("/update", HTTP_POST, [] {
       if (!guard()) { if (Update.isRunning()) Update.abort(); return; }
-      if (!otaOk) { if (Update.isRunning()) Update.abort(); server.send(403, "text/html; charset=utf-8", "<meta charset=utf-8>Оновлення не дозволено: спершу змініть пароль панелі"); return; }
+      if (!otaOk) { if (Update.isRunning()) Update.abort(); server.send(403, "text/html; charset=utf-8", otaWrongBoard ? "<meta charset=utf-8>Цей файл для іншої плати. Для " BOARD_NAME " потрібен " OTA_FILE ". Нічого не змінено." : "<meta charset=utf-8>Оновлення не дозволено: спершу змініть пароль панелі"); otaWrongBoard = false; return; }
       bool ok = !Update.hasError() && Update.isFinished();
       server.send(200, "text/html; charset=utf-8", ok ? "<meta charset=utf-8><body style='background:#000;color:#fff;font:16px sans-serif;padding:20px'>Готово! Плата перезапускається…" : "<meta charset=utf-8>Помилка оновлення: файл не підходить або пошкоджений");
       if (ok) { saveAll(); delay(800); ESP.restart(); } },
@@ -719,20 +728,24 @@ void setup() {
       if (up.status == UPLOAD_FILE_START) {   // пароль, свій сайт, не стандартний пароль — інакше нічого не пишемо
         String host = server.header("Host"), org = server.header("Origin"), ref = server.header("Referer");
         otaOk = !weakPass() && hostOk(host) && server.authenticate("admin", panelPass.c_str()) && (org.length() ? org == "http://" + host : (!ref.length() || sameSite(ref, host)));
-        if (otaOk) Update.begin(UPDATE_SIZE_UNKNOWN);
+        otaWrongBoard = false; if (otaOk) Update.begin(UPDATE_SIZE_UNKNOWN);
       } else if (!otaOk) return;
-      else if (up.status == UPLOAD_FILE_WRITE) Update.write(up.buf, up.currentSize);
+      else if (up.status == UPLOAD_FILE_WRITE) {
+        // файл для іншої плати (ESP32 замість C3 чи навпаки) не пишемо взагалі
+        if (up.totalSize == up.currentSize && (up.currentSize < 16 || up.buf[0] != 0xE9 || (up.buf[12] | (up.buf[13] << 8)) != CONFIG_IDF_FIRMWARE_CHIP_ID)) { otaOk = false; otaWrongBoard = true; Update.abort(); return; }
+        Update.write(up.buf, up.currentSize);
+      }
       else if (up.status == UPLOAD_FILE_END) Update.end(true);
       else if (up.status == UPLOAD_FILE_ABORTED) Update.abort();
     });
   server.onNotFound([] { if (server.uri().startsWith("/api/")) handleApi(); else server.send(404, "text/plain", "404"); });
   server.begin();
-  digitalWrite(2, LOW);
+  onboardLed(false);
   Serial.printf("\nStarlink Monitor ESP: http://%s/  (або http://starlink.local/)\n", WiFi.localIP().toString().c_str());
-  xTaskCreatePinnedToCore(netTask, "net", 12288, nullptr, 1, nullptr, 0);
-  xTaskCreatePinnedToCore(lanTask, "lan", 8192, nullptr, 1, nullptr, 0);
-  xTaskCreatePinnedToCore(syncTask, "sync", 8192, nullptr, 1, nullptr, 1);
-  xTaskCreatePinnedToCore(ledTask, "leds", 4096, nullptr, 2, nullptr, 1);
+  xTaskCreatePinnedToCore(netTask, "net", 12288, nullptr, 1, nullptr, CORE_NET);
+  xTaskCreatePinnedToCore(lanTask, "lan", 8192, nullptr, 1, nullptr, CORE_NET);
+  xTaskCreatePinnedToCore(syncTask, "sync", 8192, nullptr, 1, nullptr, CORE_APP);
+  xTaskCreatePinnedToCore(ledTask, "leds", 4096, nullptr, 2, nullptr, CORE_APP);
 }
 void loop() {
   hbLoop = millis();

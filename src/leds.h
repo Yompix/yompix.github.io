@@ -1,8 +1,8 @@
 // ---------- три лампочки, кнопка BOOT і сторож плати ----------
-// Лампочка 1 (GPIO 25) — інтернет Starlink, 2 (GPIO 26) — GPS, 3 (GPIO 27) — плата працює чи зависла.
+// Лампочка 1 — інтернет Starlink, 2 — GPS, 3 — плата працює чи зависла. Виводи — у board.h (ESP32: 25/26/27, C3 SuperMini: 3/4/5).
 // Кожна лампочка: «+» через резистор 220–330 Ом до виводу, «−» до GND. Синій світлодіод на самій платі повторює лампочку 3.
 #include <esp_task_wdt.h>
-static const int LED_NET = 25, LED_GPS = 26, LED_BRD = 27, LED_ONBOARD = 2;
+static const int LED_NET = PIN_LED_NET, LED_GPS = PIN_LED_GPS, LED_BRD = PIN_LED_BRD;
 static volatile bool passResetReq = false;
 enum LedMode : uint8_t { L_OFF, L_ON, L_SLOW, L_FAST, L_DOUBLE, L_BEAT };
 static volatile uint8_t ledMode[3] = { L_OFF, L_OFF, L_BEAT };
@@ -55,14 +55,14 @@ static void ledTask(void*) {
       }
     }
     // кнопка BOOT: затиснути на 10 секунд, коли плата вже працює — скинути пароль панелі
-    bool down = digitalRead(0) == LOW;
+    bool down = digitalRead(PIN_BOOT) == LOW;
     if (down) { if (!holdFrom) holdFrom = t; if (!resetDone && t - holdFrom >= 10000) { resetDone = true; passResetReq = true; } }
     else { holdFrom = 0; resetDone = false; }
     bool lv[3];
     if (holdFrom && !resetDone) { bool f = (t % 200) < 100; lv[0] = lv[1] = lv[2] = (t - holdFrom > 2000) && f; }   // тримаєте кнопку — усі три блимають
     else if (resetDone && holdFrom) { lv[0] = lv[1] = lv[2] = true; }                                           // готово — усі три горять, можна відпускати
     else for (int i = 0; i < 3; i++) lv[i] = ledLevel(ledMode[i], t);
-    digitalWrite(LED_NET, lv[0]); digitalWrite(LED_GPS, lv[1]); digitalWrite(LED_BRD, lv[2]); digitalWrite(LED_ONBOARD, lv[2]);
+    digitalWrite(LED_NET, lv[0]); digitalWrite(LED_GPS, lv[1]); digitalWrite(LED_BRD, lv[2]); onboardLed(lv[2]);
     vTaskDelay(pdMS_TO_TICKS(25));
   }
 }
