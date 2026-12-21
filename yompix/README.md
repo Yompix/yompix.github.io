@@ -34,6 +34,12 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.26
+
+- 0.9.25: the packaged Valve client signed in (library showed), but Valve's server again answered "The Steam servers are too busy to handle your request for Mafia II (Classic). Error Code (55)" at the per-account preparation.
+- Per-account (CEG) games: when Steam refuses to start such a game (Steam's own console_log line "LaunchApp failed", written this launch while signed in, or 3 requests without the game while signed in), the next launch of that game runs Valve's client on an x86_64 Wine (newest installed x86_64 Proton 10+, else proton-9.0-x86_64) with the Box64 STABILITY preset, and lets the client update itself in that mode only (Valve's current 64-bit client opens its window on x86_64 Wine, not on arm64ec, per Winlator reports). The player's Wine and Box64 preset are saved and put back. After 2 refusals on x86, or 3 x86 starts without the game, it gives up, restores the player's settings and shows a clear message (IGNYX_STEAM_UNSUPPORTED, "Try anyway" / "OK"); nothing is switched by itself again until a newer app brings new fixes. Game files, saves and the Steam account are not touched.
+- One tap: the files a launch needs (imagefs archive, Steam emulator, the game's Wine/DXVK/FEX/driver packages, Valve's client for CEG games) are downloaded in the background after a Steam install finishes (respects Wi-Fi only; idle while a game runs). A launch waits for such a running download with progress instead of downloading the same file twice. Package installs run one at a time. (A skip of DXVK/wrapper re-extraction was written but left out, so the graphics path of working games stays exactly as before.) The game page shows a "Needs Steam" note for games that need Steam's per-account preparation.
+
 ## 0.9.25
 
 - 0.9.24 log 282MA2FMY: Valve's client updated itself (to 1769731672, the fully 64-bit client of Dec 2025). Its web view (steamwebhelper) never started under the phone's Windows layer, so "Steamwebhelper is not responding" came up, Steam never even began to sign in (connection_log: no logon at all) and the game was never started. The timeline also showed 669 of 5672 installed game files missing (Steam's own half-finished language switch had removed them).

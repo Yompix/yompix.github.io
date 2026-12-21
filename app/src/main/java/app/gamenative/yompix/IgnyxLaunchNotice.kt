@@ -33,9 +33,29 @@ object IgnyxLaunchNotice {
     @Volatile var signInProblem: Int = 0
         private set
 
+    /** Steam itself said it could not start the game this launch (1 on the usual layer, 2 on the x86_64 Wine). */
+    @Volatile var refusedProblem: Int = 0
+        private set
+
     fun reset() {
         cegProblem = CEG_NONE
         signInProblem = 0
+        refusedProblem = 0
+    }
+
+    /**
+     * Steam's client answered that it could not start the game (it could not prepare the game's
+     * per-account file): on the usual layer the next start tries the x86_64 Wine; on the x86_64 Wine
+     * the next start decides whether the game is marked as not supported here yet.
+     */
+    fun steamRefused(x86: Boolean) {
+        refusedProblem = if (x86) 2 else 1
+        val ctx = appContext ?: return
+        val res = if (x86) R.string.ignyx_steam_refused_x86 else R.string.ignyx_steam_refused_next
+        Handler(Looper.getMainLooper()).post {
+            runCatching { SnackbarManager.show(ctx.getString(res)) }
+                .onFailure { Timber.w(it, "Ignyx refused notice not shown") }
+        }
     }
 
     /**
@@ -69,9 +89,12 @@ object IgnyxLaunchNotice {
 
     /** The card text for this launch, or null for the usual one. */
     fun blackScreenText(): Int? = when (cegProblem) {
-        CEG_NONE -> when (signInProblem) {
-            1 -> R.string.ignyx_steam_sign_in
-            2 -> R.string.ignyx_steam_sign_in_refused
+        CEG_NONE -> when {
+            refusedProblem == 2 -> R.string.ignyx_steam_refused_x86
+            refusedProblem == 1 -> R.string.ignyx_steam_refused_next
+            allTriesUsed -> R.string.ignyx_steam_unsupported
+            signInProblem == 1 -> R.string.ignyx_steam_sign_in
+            signInProblem == 2 -> R.string.ignyx_steam_sign_in_refused
             else -> null
         }
         CEG_OFFLINE -> R.string.ignyx_ceg_offline

@@ -5941,7 +5941,13 @@ private fun getWineStartCommand(
             // (IgnyxSteamNudge).
             val nudgeExe = container.executablePath.ifEmpty { runCatching { SteamService.getInstalledExe(gameId) }.getOrDefault("") }
             val nudgeLauncher = guestProgramLauncherComponent
-            app.gamenative.yompix.IgnyxSteamNudge.start(gameId, nudgeExe, File(container.rootDir, ".wine/drive_c")) { cmd ->
+            // What came of this start (Steam started the game, or said it could not) is kept for the
+            // next start of this game, which may move Steam to the x86_64 Wine (IgnyxSteamX86).
+            val nudgeOutcome = runCatching { app.gamenative.yompix.IgnyxSteamX86.outcomeFile(SteamService.getAppDirPath(gameId)) }.getOrNull()
+            app.gamenative.yompix.IgnyxSteamNudge.start(
+                gameId, nudgeExe, File(container.rootDir, ".wine/drive_c"),
+                x86 = !container.wineVersion.contains("arm64ec"), outcomeFile = nudgeOutcome,
+            ) { cmd ->
                 nudgeLauncher.execShellCommand(cmd, false)
             }
             // Valve's documented client options only. -vgui only matters to the packaged (2022) client
@@ -6689,9 +6695,12 @@ private suspend fun setupWineSystemFiles(
             // Same drive_c the launch helper (IgnyxSteamNudge) writes its notes to.
             val ignyxDriveC = container.rootDir?.let { File(it, ".wine/drive_c") }
                 ?: File(ImageFs.find(context).rootDir, ImageFs.WINEPREFIX + "/drive_c")
-            app.gamenative.yompix.IgnyxSteamClient.prepare(File(ignyxDriveC, "Program Files (x86)/Steam"))
+            // On the x86_64 Wine mode for a game Steam refused to prepare (IgnyxSteamX86), the client
+            // may update itself instead.
+            val ignyxAllowUpdate = app.gamenative.yompix.IgnyxSteamX86.allowsClientUpdate(container)
+            app.gamenative.yompix.IgnyxSteamClient.prepare(File(ignyxDriveC, "Program Files (x86)/Steam"), allowUpdate = ignyxAllowUpdate)
             extractSteamFiles(context, container, onExtractFileListener)
-            app.gamenative.yompix.IgnyxSteamClient.prepare(File(ignyxDriveC, "Program Files (x86)/Steam"), afterExtract = true)
+            app.gamenative.yompix.IgnyxSteamClient.prepare(File(ignyxDriveC, "Program Files (x86)/Steam"), afterExtract = true, allowUpdate = ignyxAllowUpdate)
         } else {
             extractSteamFiles(context, container, onExtractFileListener)
         }

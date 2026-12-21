@@ -3180,6 +3180,8 @@ class SteamService : Service(), IChallengeUrlChanged {
                         removeDownloadJob(appId)
                         PluviaApp.events.emit(AndroidEvent.LibraryInstallStatusChanged(appId, GameSource.STEAM))
                         instance?.let { GameFileDetection.ensureForInstall(it.applicationContext, GameSource.STEAM, appId) }
+                        // Ignyx Play: what the first Play needs is fetched now, so the first launch doesn't wait for it.
+                        instance?.let { app.gamenative.yompix.IgnyxLaunchWarmup.warm(it.applicationContext, "${GameSource.STEAM.name}_$appId") }
 
                         // Remove the downloading app info (and the recorded mode with it)
                         instance?.downloadingAppInfoDao?.deleteApp(appId)

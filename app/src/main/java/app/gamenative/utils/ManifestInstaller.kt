@@ -8,9 +8,12 @@ import com.winlator.contents.AdrenotoolsManager
 import com.winlator.contents.ContentProfile
 import com.winlator.contents.ContentsManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -66,14 +69,21 @@ object ManifestInstaller {
         contentType: ContentProfile.ContentType? = null,
         onProgress: (Float) -> Unit = {},
     ): ManifestInstallResult {
-        return if (isDriver) {
-            downloadAndInstallDriver(context, entry, onProgress)
-        } else {
-            val type = contentType
-                ?: throw IllegalArgumentException("contentType must be provided when installing manifest content")
-            downloadAndInstallContent(context, entry, type, onProgress)
+        // Ignyx Play: two installs of the same package (a launch, the background download of launch
+        // files, a settings dialog) write the same download file; they now run one after the other.
+        val lock = entryLocks.getOrPut(entry.url.substringAfterLast("/")) { Mutex() }
+        return lock.withLock {
+            if (isDriver) {
+                downloadAndInstallDriver(context, entry, onProgress)
+            } else {
+                val type = contentType
+                    ?: throw IllegalArgumentException("contentType must be provided when installing manifest content")
+                downloadAndInstallContent(context, entry, type, onProgress)
+            }
         }
     }
+
+    private val entryLocks = ConcurrentHashMap<String, Mutex>()
 
     /**
      * dxvk/vkd3d distributed as raw .tzst archives have no ContentProfile; they are extracted

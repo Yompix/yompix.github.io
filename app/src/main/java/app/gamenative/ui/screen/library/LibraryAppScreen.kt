@@ -1854,6 +1854,9 @@ private fun AppDetailsColumn(
             Spacer(modifier = Modifier.height(16.dp))
         }
 
+        // Ignyx Play: background download of the launch files, and the «needs Steam» note.
+        app.gamenative.yompix.IgnyxGamePageExtras(displayInfo.appId, isInstalled)
+
         // Ignyx Play: the block shows only when there is real data for this game. A failed
         // lookup or a game nobody has reported is not news for the player, so nothing is drawn.
         androidx.compose.animation.AnimatedVisibility(

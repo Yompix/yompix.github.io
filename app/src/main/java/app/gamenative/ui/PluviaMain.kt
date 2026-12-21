@@ -209,6 +209,9 @@ private var workshopUpdateDeferred: CompletableDeferred<Boolean>? = null
 /** Used to suspend preLaunchApp while the user decides on a pending update for a real-Steam launch. */
 private var steamUpdateDeferred: CompletableDeferred<Boolean>? = null
 
+/** Ignyx Play: suspends preLaunchApp while the player reads that Steam's preparing isn't supported here yet (true = try anyway). */
+private var ignyxSteamUnsupportedDeferred: CompletableDeferred<Boolean>? = null
+
 /** Valve Windows client tree (build 1788652215, 2026-09-03) + headless steam.exe for Real Steam mode; see extractSteamFiles. */
 const val REAL_STEAM_CLIENT_ARCHIVE = "steamhost-20261214.tzst"
 
@@ -1597,6 +1600,18 @@ fun PluviaMain(
             }
         }
 
+        DialogType.IGNYX_STEAM_UNSUPPORTED -> {
+            onConfirmClick = {
+                ignyxSteamUnsupportedDeferred?.complete(true)
+            }
+            onDismissClick = {
+                ignyxSteamUnsupportedDeferred?.complete(false)
+            }
+            onDismissRequest = {
+                ignyxSteamUnsupportedDeferred?.complete(false)
+            }
+        }
+
         else -> {
             onDismissRequest = null
             onDismissClick = null
@@ -2631,6 +2646,8 @@ fun preLaunchApp(
     bootToContainer: Boolean = false,
 ) {
     if (retryCount == 0) UiSoundCues.launch()
+    // Ignyx Play: no new background download of launch files starts while this launch prepares.
+    app.gamenative.yompix.IgnyxLaunchWarmup.launchAsked()
     setLoadingDialogVisible(true)
     // TODO: add a way to cancel
     // TODO: add fail conditions
@@ -2870,6 +2887,10 @@ fun preLaunchApp(
             Timber.tag("GameFixes").w(e, "Game fixes failed in preLaunchApp")
         }
 
+        // Ignyx Play: a background download of this or another game's launch files may still be
+        // running; it finishes first (its progress shows here), so no file is fetched twice at once.
+        app.gamenative.yompix.IgnyxLaunchWarmup.awaitBeforeLaunch(context, setLoadingMessage, setLoadingProgress)
+
         if (!bootToContainer && !useTemporaryOverride) {
             OptimizeController.beforeLaunch(context, appId, container) { progress, label ->
                 setLoadingMessage(context.getString(R.string.main_downloading_entry, label))
@@ -3080,6 +3101,79 @@ fun preLaunchApp(
             }
         }
 
+        // Ignyx Play: a game with a per-account executable that Valve's client refused to prepare on the
+        // usual (arm64ec) Wine moves Steam and the game to an x86_64 Wine at its next start, where Valve's
+        // client may update itself to its current version (IgnyxSteamX86 has the whole plan). The signal
+        // is what Steam itself wrote during the last start (its "LaunchApp failed" line while signed in,
+        // or no game after several requests while signed in), kept by IgnyxSteamNudge in the game's
+        // outcome file. If that doesn't help either, the player's own settings come back and the game
+        // is marked as not supported here yet: no more automatic switching (until a newer app's fixes),
+        // and each start says so first. Every such game and phone, not one title; Valve's own client only.
+        var ignyxSteamUnsupported = false
+        if (!bootToContainer && !useTemporaryOverride && gameSource == GameSource.STEAM && container.isLaunchRealSteam &&
+            !container.isLaunchBionicSteam && !container.isLaunchHeadlessSteam &&
+            container.containerVariant.equals(Container.BIONIC, ignoreCase = true)
+        ) {
+            val x86 = app.gamenative.yompix.IgnyxSteamX86
+            val appDir = withContext(Dispatchers.IO) { runCatching { SteamService.getAppDirPath(gameId) }.getOrNull() }
+            if (appDir != null) {
+                val outcome = withContext(Dispatchers.IO) { x86.takeOutcome(x86.outcomeFile(appDir)) }
+                val needsPrepare = withContext(Dispatchers.IO) {
+                    runCatching {
+                        !app.gamenative.utils.MarkerUtils.hasMarker(appDir, app.gamenative.enums.Marker.STEAM_CEG_WRAPPED) &&
+                            !x86.startedFile(appDir).isFile &&
+                            SteamUtils.hasCustomExecutables(gameId)
+                    }.getOrDefault(false)
+                }
+                val before = x86.read(container)
+                val plan = x86.plan(
+                    before, outcome, needsPrepare, online = !isOffline,
+                    arm64ec = container.wineVersion.contains("arm64ec"), fixLevel = IGNYX_CEG_FIX_LEVEL,
+                )
+                if (outcome != null) {
+                    app.gamenative.yompix.IgnyxTimeline.mark(
+                        "last start of this game: steam ${outcome.result}" + (if (outcome.x86) " on the x86_64 Wine" else "") +
+                            (if (outcome.detail.isNotEmpty()) " (${outcome.detail})" else ""),
+                    )
+                }
+                if (plan.state != before || plan.action == app.gamenative.yompix.IgnyxSteamX86.Action.SWITCH || plan.action == app.gamenative.yompix.IgnyxSteamX86.Action.RESTORE) {
+                    val wine = withContext(Dispatchers.IO) { x86.apply(context, container, plan) }
+                    container.saveData()
+                    app.gamenative.yompix.IgnyxTimeline.mark(
+                        "steam x86_64 mode: ${before.state.ifEmpty { "off" }} -> ${plan.state.state.ifEmpty { "off" }}, " +
+                            "action ${plan.action.name.lowercase()}, wine $wine, box64 preset ${container.box64Preset}",
+                    )
+                }
+                when (plan.action) {
+                    app.gamenative.yompix.IgnyxSteamX86.Action.SWITCH -> withContext(Dispatchers.Main) { SnackbarManager.show(context.getString(R.string.ignyx_steam_x86_switch)) }
+                    else -> Unit
+                }
+                if (plan.action == app.gamenative.yompix.IgnyxSteamX86.Action.RESTORE || plan.action == app.gamenative.yompix.IgnyxSteamX86.Action.UNSUPPORTED) {
+                    val choice = CompletableDeferred<Boolean>()
+                    // Set before the dialog shows, so even a very fast tap is answered.
+                    ignyxSteamUnsupportedDeferred = choice
+                    setLoadingDialogVisible(false)
+                    setMessageDialogState(
+                        MessageDialogState(
+                            visible = true,
+                            type = DialogType.IGNYX_STEAM_UNSUPPORTED,
+                            title = context.getString(R.string.ignyx_steam_unsupported_title),
+                            message = context.getString(R.string.ignyx_steam_unsupported),
+                            confirmBtnText = context.getString(R.string.ignyx_steam_try_anyway),
+                            dismissBtnText = context.getString(R.string.ok),
+                        ),
+                    )
+                    val tryAnyway = choice.await()
+                    ignyxSteamUnsupportedDeferred = null
+                    setMessageDialogState(MessageDialogState(false))
+                    app.gamenative.yompix.IgnyxTimeline.mark("steam preparing not supported here yet: player chose ${if (tryAnyway) "to try anyway" else "not to start"}")
+                    if (!tryAnyway) return@launch
+                    setLoadingDialogVisible(true)
+                    ignyxSteamUnsupported = true
+                }
+            }
+        }
+
         // Ignyx Play: installed game files that are gone (removed by an update of Steam's that
         // stopped half way, or never written) make Valve's Steam client stop with "missing content
         // files" or start switching the game's language. Before the client gets the game, the app's
@@ -3147,7 +3241,7 @@ fun preLaunchApp(
 
         // Ignyx Play: Steam's per-account preparing runs every try in one launch (IgnyxCegPlan, in the
         // preparing pass itself); the player's Wine, emulator and Steam mode are no longer switched.
-        app.gamenative.yompix.IgnyxLaunchNotice.allTriesUsed = false
+        app.gamenative.yompix.IgnyxLaunchNotice.allTriesUsed = ignyxSteamUnsupported
         app.gamenative.yompix.IgnyxLaunchNotice.launchStartedAt = System.currentTimeMillis()
 
         try {

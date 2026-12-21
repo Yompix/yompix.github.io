@@ -18,6 +18,12 @@ import kotlin.concurrent.thread
  * lost or restarts the client. When Steam never starts signing in, or its server refuses the saved
  * sign-in, the player is told to sign in in Steam's own window; the app never asks for or sees a
  * password.
+ *
+ * What came of the start is written to the game's outcome file ([IgnyxSteamX86]): "started" when the
+ * game runs, "refused" when Steam's console log says it could not start the game (Steam's own
+ * "LaunchApp failed" line for this game, while signed in), or when Steam never started it after
+ * several requests while signed in. After two such refusals in one launch no more requests are sent
+ * (each one only asks Steam's server again for the same answer).
  */
 object IgnyxSteamNudge {
     private const val FIRST_WAIT_MS = 110_000L
@@ -37,6 +43,10 @@ object IgnyxSteamNudge {
     private const val AFTER_LOGON_MS = 60_000L
     /** Steam ran this long in this launch without ever starting to sign in: the player is told. */
     private const val NO_LOGON_NOTICE_MS = 5 * 60_000L
+    /** Steam's own "could not start the game" answers in one launch before the requests stop. */
+    private const val MAX_REFUSALS = 2
+    /** Requests sent while Steam was signed in, without the game starting, that count as a refusal at the end. */
+    private const val SIGNED_IN_TRIES_AS_REFUSAL = 3
 
     /**
      * True while Valve's client runs for this launch and the game has not started yet (Steam can be
@@ -50,7 +60,11 @@ object IgnyxSteamNudge {
             return "steam.exe" in names && exe !in names
         }
 
-    fun start(gameId: Int, gameExe: String, driveC: File, run: (String) -> Unit) {
+    /**
+     * @param x86 Steam and the game run on the x86_64 Wine this launch (written into the outcome)
+     * @param outcomeFile where what came of this start is written for the next start, or null
+     */
+    fun start(gameId: Int, gameExe: String, driveC: File, x86: Boolean = false, outcomeFile: File? = null, run: (String) -> Unit) {
         val gen = ++generation
         val exe = gameExe.replace('\\', '/').substringAfterLast('/').lowercase(Locale.ROOT)
         if (gameId <= 0 || exe.isEmpty()) return
@@ -63,6 +77,8 @@ object IgnyxSteamNudge {
         val steamDir = File(driveC, "Program Files (x86)/Steam")
         val connOffset = IgnyxSteamSession.offsetOf(IgnyxSteamSession.connectionLog(steamDir))
         val bootOffset = IgnyxSteamSession.offsetOf(IgnyxSteamSession.bootstrapLog(steamDir))
+        val consoleLog = File(steamDir, "logs/console_log.txt")
+        val consoleOffset = IgnyxSteamSession.offsetOf(consoleLog)
         thread(name = "ignyx-steam-nudge", isDaemon = true) {
             runCatching {
                 Thread.sleep(FIRST_WAIT_MS)
@@ -77,11 +93,35 @@ object IgnyxSteamNudge {
                 var loggedOnAt = 0L
                 var lastLogon: IgnyxSteamSession.Logon? = null
                 var signInNoticed = false
+                var refusals = 0
+                var signedInTries = 0
                 while (generation == gen && tries < MAX_TRIES && System.currentTimeMillis() - startedAt < LOOP_LIMIT_MS) {
                     val names = IgnyxWatch.runningNames
                     if (exe in names) {
-                        IgnyxTimeline.mark("steam client started the game ($exe)")
+                        IgnyxTimeline.mark("steam client started the game ($exe)" + (if (x86) " on the x86_64 Wine" else ""))
+                        IgnyxSteamX86.writeOutcome(outcomeFile, IgnyxSteamX86.R_STARTED, x86, "")
+                        IgnyxSteamX86.markStarted(outcomeFile)
                         return@runCatching
+                    }
+                    // Steam's own answer to a start request: "LaunchApp failed" for this game in its
+                    // console log (this launch only). Counted only while it is signed in (a client that
+                    // isn't signed in can't prepare anything, which is another problem with its own notice),
+                    // or when its sign-in can't be read at all (it wrote no connection log this launch).
+                    if (lastLogon == IgnyxSteamSession.Logon.LOGGED_ON ||
+                        IgnyxSteamSession.offsetOf(IgnyxSteamSession.connectionLog(steamDir)) == connOffset
+                    ) {
+                        val answers = newLogText(consoleLog, consoleOffset)?.let { IgnyxSteamX86.launchRefusals(it, gameId) }.orEmpty()
+                        if (answers.size > refusals) {
+                            refusals = answers.size
+                            val reason = answers.last().ifEmpty { "no reason given" }
+                            IgnyxTimeline.mark("steam could not start the game (its answer: $reason), $refusals of $MAX_REFUSALS")
+                            IgnyxSteamX86.writeOutcome(outcomeFile, IgnyxSteamX86.R_REFUSED, x86, reason)
+                            if (refusals >= MAX_REFUSALS) {
+                                IgnyxTimeline.mark("no more start requests this launch: steam gave the same answer again")
+                                IgnyxLaunchNotice.steamRefused(x86)
+                                return@runCatching
+                            }
+                        }
                     }
                     // Steam names every installed game in its content log when it starts, so a line
                     // there doesn't mean it took the request: it is only noted for the report. Asking
@@ -173,6 +213,7 @@ object IgnyxSteamNudge {
                         !bootstrapBusy
                     ) {
                         tries++
+                        if (loggedOnAt != 0L) signedInTries++
                         lastNudge = System.currentTimeMillis()
                         val bat = File(driveC, "ignyx_applaunch.bat")
                         bat.writeText("@echo off\r\nstart \"\" \"C:\\Program Files (x86)\\Steam\\steam.exe\" -silent -applaunch $gameId\r\n")
@@ -186,6 +227,13 @@ object IgnyxSteamNudge {
                         if (tries == 0) "no start request sent: steam was never signed in and steady (last sign-in state: ${lastLogon?.name?.lowercase() ?: "none"})"
                         else "steam client did not start the game after $tries requests",
                     )
+                    // Signed in, asked again and again, files not reported missing, and still no game:
+                    // Steam is not starting it (its log may not name why). Counted like a refusal.
+                    if (refusals == 0 && signedInTries >= SIGNED_IN_TRIES_AS_REFUSAL && !steamSaysFilesMissing(contentLog, gameId, logOffset)) {
+                        IgnyxSteamX86.writeOutcome(
+                            outcomeFile, IgnyxSteamX86.R_REFUSED, x86, "game not started after $signedInTries requests while signed in",
+                        )
+                    }
                 }
             }
         }

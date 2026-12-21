@@ -13,12 +13,18 @@ import java.io.File
  * put back once: its own program files (top-level exe/dll, bin, win64 and the update cache package)
  * are removed, so the launcher unpacks the packaged client again. steamapps (games), config,
  * userdata (saves, settings), appcache and logs are not touched; the saved sign-in stays.
+ *
+ * The one exception: a game whose per-account file Steam refused to prepare on the usual layer runs
+ * Steam on the x86_64 Wine ([IgnyxSteamX86]); there Valve's client may update itself to its current
+ * version (that is the point of that mode), so nothing is put back and the update block is taken out.
+ * When that game goes back to the usual layer, the next launch puts the packaged client back as above.
  */
 object IgnyxSteamClient {
     private val UPDATE_BLOCK_KEYS = setOf("bootstrapperinhibitall", "bootstrapperforceselfupdate")
     private const val UPDATE_BLOCK = "BootStrapperInhibitAll=Enable\r\nBootStrapperForceSelfUpdate=False\r\n"
 
     private const val PACKAGED_HAS_WIN64 = ".ignyx_packaged_has_win64"
+    private const val X86_UPDATED = ".ignyx_x86_updated"
     @Volatile private var restoredThisLaunch = false
 
     /**
@@ -27,15 +33,25 @@ object IgnyxSteamClient {
      * the folder even on a first launch, and a packaged client that itself has `win64` is noted so it
      * is never cleared again).
      */
-    fun prepare(steamDir: File, afterExtract: Boolean = false) {
+    fun prepare(steamDir: File, afterExtract: Boolean = false, allowUpdate: Boolean = false) {
         runCatching {
             steamDir.mkdirs()
+            if (allowUpdate) {
+                restoredThisLaunch = false
+                // Noted so that, back on the usual layer, the client this mode updated is always put back
+                // (even when the packaged client itself has a win64 folder).
+                File(steamDir, X86_UPDATED).writeText("1")
+                if (!afterExtract) IgnyxTimeline.mark("steam client may update itself this launch (x86_64 Wine)")
+                removeUpdateBlock(steamDir)
+                return@runCatching
+            }
             val win64 = File(steamDir, "win64")
             val win64Present = win64.isDirectory && !java.nio.file.Files.isSymbolicLink(win64.toPath())
             if (afterExtract) {
                 if (restoredThisLaunch && win64Present) File(steamDir, PACKAGED_HAS_WIN64).writeText("1")
                 restoredThisLaunch = false
-            } else if (win64Present && !File(steamDir, PACKAGED_HAS_WIN64).isFile) {
+            } else if (File(steamDir, X86_UPDATED).isFile || (win64Present && !File(steamDir, PACKAGED_HAS_WIN64).isFile)) {
+                File(steamDir, X86_UPDATED).delete()
                 var removed = 0
                 steamDir.listFiles()?.forEach { f ->
                     val n = f.name.lowercase()
@@ -51,6 +67,17 @@ object IgnyxSteamClient {
             }
             writeUpdateBlock(steamDir)
         }.onFailure { IgnyxTimeline.mark("steam client check failed: ${it.javaClass.simpleName}") }
+    }
+
+    /** Takes only our two update-block lines out of steam.cfg (other lines stay; an empty file is removed). */
+    private fun removeUpdateBlock(steamDir: File) {
+        steamDir.listFiles()?.filter { it.isFile && it.name.equals("steam.cfg", ignoreCase = true) }?.forEach { f ->
+            if (f.length() > 64 * 1024) return@forEach
+            val text = f.readText()
+            val other = text.removePrefix("\uFEFF").split(Regex("\r?\n"))
+                .filter { it.substringBefore('=').trim().lowercase() !in UPDATE_BLOCK_KEYS && it.isNotBlank() }
+            if (other.isEmpty()) f.delete() else if (other.joinToString("\r\n") != text) f.writeText(other.joinToString("\r\n"))
+        }
     }
 
     private fun writeUpdateBlock(steamDir: File) {

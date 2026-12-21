@@ -351,7 +351,10 @@ object LogSender {
                     .append(", written this launch: ").append(started > 0L && exe.lastModified() >= started).append('\n')
             }
             sb.append("steam_tries: ").append(
-                listOf("ignyxCegRealSteam", "ignyxCegWow", "ignyxCegX86", "ignyxCegBox64", "ignyxCegBionic", "ignyxCegNoSync")
+                listOf(
+                    "ignyxCegRealSteam", "ignyxCegWow", "ignyxCegX86", "ignyxCegBox64", "ignyxCegBionic", "ignyxCegNoSync",
+                    IgnyxSteamX86.K_STATE, "ignyxX86Wine", "ignyxX86Launches", "ignyxX86Refusals",
+                )
                     .filter { container.getExtra(it).isNotEmpty() }.joinToString(", ") { it + "=" + container.getExtra(it).take(30) }.ifEmpty { "none" },
             ).append('\n')
         }

@@ -1,0 +1,67 @@
+package app.gamenative.yompix
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.gamenative.R
+import app.gamenative.ui.theme.PluviaTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Ignyx Play, on an installed game's page: tells honestly when the game needs Steam's own
+ * per-account preparing, which only Valve's Steam client does and which may not work yet. (The
+ * background download of launch files starts when an install finishes, not on a page visit, so
+ * opening a page never starts a big download or delays another game's launch.)
+ */
+@Composable
+fun IgnyxGamePageExtras(appId: String, isInstalled: Boolean) {
+    val context = LocalContext.current
+    val needsSteam by produceState(initialValue = false, appId, isInstalled) {
+        value = isInstalled && withContext(Dispatchers.IO) { IgnyxLaunchWarmup.needsSteamPrepare(context, appId) }
+    }
+    if (!needsSteam) return
+    Column {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = PluviaTheme.shape(12.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer,
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+                Text(
+                    text = stringResource(R.string.ignyx_needs_steam_label),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+    }
+}

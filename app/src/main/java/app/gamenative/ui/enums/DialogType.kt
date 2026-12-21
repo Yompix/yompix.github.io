@@ -43,6 +43,8 @@ enum class DialogType(val icon: ImageVector? = null, val defaultFocus: DialogDef
     EXECUTABLE_NOT_FOUND,
     WORKSHOP_UPDATE_PROMPT(defaultFocus = DialogDefaultFocus.Confirm),
     STEAM_UPDATE_PROMPT(defaultFocus = DialogDefaultFocus.Confirm),
+    /** Ignyx Play: Steam's per-account preparing failed on both Windows layers; confirm = try anyway. */
+    IGNYX_STEAM_UNSUPPORTED,
 
     NONE,
 

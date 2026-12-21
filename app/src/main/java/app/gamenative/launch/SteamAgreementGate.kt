@@ -75,6 +75,20 @@ object SteamAgreementGate {
         true
     }
 
+    /**
+     * Ignyx Play: asks Steam ahead of a launch whether the Subscriber Agreement needs a new yes, so
+     * Play doesn't wait for that answer. Only "nothing to accept" is kept; when Steam wants a yes,
+     * the launch asks the player exactly as before.
+     */
+    suspend fun warm() {
+        lock.withLock {
+            val steamId = PrefManager.steamUserSteamId64
+            if (ssaHandledFor == steamId || !SteamService.isConnected || !SteamService.isLoggedIn) return@withLock
+            val state = withTimeoutOrNull(SSA_CHECK_TIMEOUT_MS) { SteamService.getSteamAgreementState() }
+            if (state != null && !state.needsAcceptance) ssaHandledFor = steamId
+        }
+    }
+
     /** The game's Epic license agreements, which the Epic launcher asks for before a launch. */
     suspend fun confirmEpic(
         context: Context,
