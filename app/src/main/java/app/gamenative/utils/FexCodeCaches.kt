@@ -109,6 +109,13 @@ object FexCodeCaches {
 
     private val afterSessionMode = Mode(false, { stopReason }, { _, _ -> })
 
+    // Ignyx Play: code caches are built and loaded on the phone for a game IgnyxCodeCache keeps them for,
+    // with no upload; otherwise only with the upstream switches (which Ignyx Play builds never turn on).
+    private fun useOn(container: Container?) =
+        PrefManager.fexCodeCacheUseEnabled || app.gamenative.yompix.IgnyxCodeCache.localOn(container)
+    private fun captureOn(container: Container?) =
+        PrefManager.fexCodeMapUploadEnabled || app.gamenative.yompix.IgnyxCodeCache.localOn(container)
+
     private fun fexDir(container: Container) = File(container.rootDir, FEX_DIR)
     private fun cacheDir(container: Container) = File(fexDir(container), "cache")
     private fun workDir(container: Container) = File(fexDir(container), "gamenative")
@@ -140,13 +147,13 @@ object FexCodeCaches {
             if (!gameStart) return
             restoreHeldCaches(container)
             val state = readState(container)
-            val changed = if (PrefManager.fexCodeCacheUseEnabled) {
+            val changed = if (useOn(container)) {
                 invalidateIfBuildChanged(container, state, buildId(context, container, launcher))
             } else {
                 deleteCachesWhileOff(container, state)
             }
             if (changed) writeState(container, state)
-            if (PrefManager.fexCodeMapUploadEnabled) {
+            if (captureOn(container)) {
                 captureLauncher = launcher
                 // Once per container, marked as the launch starts whatever happens in the session.
                 if (FexCodeMaps.runCountsEnabled() && FexCodeMaps.markFirstRunCountLaunch(container) && PrefManager.fexCodeCacheUseEnabled) {
@@ -170,6 +177,10 @@ object FexCodeCaches {
                 return
             }
             val caches = cacheDir(container).listFiles { f -> f.isFile }.orEmpty()
+            app.gamenative.yompix.IgnyxTimeline.mark(
+                if (caches.isEmpty()) "code cache: none yet, this run records the code it translates"
+                else "code cache: ${caches.size} loaded (${mb(caches.sumOf { it.length() })})",
+            )
             if (caches.isEmpty()) {
                 Timber.tag(TAG).i("Launch with no code caches for ${container.id}")
             } else {
@@ -227,7 +238,7 @@ object FexCodeCaches {
         try {
             if (launcher != null && launcher === uncachedLauncher) uncachedLauncher = null
             restoreHeldCaches(container)
-            if (!PrefManager.fexCodeCacheUseEnabled) return
+            if (!useOn(container)) return
             if (!FexCodeMaps.captureEnabled(context, container)) {
                 Timber.tag(TAG).i("Skip compile for ${container.id}: FEX code map recording is off or the FEX pack has no offline compiler")
                 return
@@ -263,7 +274,10 @@ object FexCodeCaches {
         var linked = 0
         for (map in maps) {
             val target = File(inbox, map.name)
-            if (target.exists()) continue
+            if (target.exists()) {
+                if (!PrefManager.fexCodeMapUploadEnabled) map.delete()
+                continue
+            }
             try {
                 try {
                     Os.link(map.path, target.path)
@@ -271,6 +285,8 @@ object FexCodeCaches {
                     map.copyTo(target, overwrite = true)
                 }
                 linked++
+                // Ignyx Play: with no upload nothing else deletes the session's maps; the inbox copy is the one kept.
+                if (!PrefManager.fexCodeMapUploadEnabled) map.delete()
             } catch (e: Exception) {
                 Timber.tag(TAG).w(e, "Could not keep code map ${map.name}")
             }
@@ -285,7 +301,7 @@ object FexCodeCaches {
     private suspend fun compileAfterSession(context: Context, container: Container, launcher: BionicProgramLauncherComponent?) {
         val state = readState(container)
         mergeAndPrune(container, state)
-        if (!PrefManager.fexCodeCacheUseEnabled) return skip(container, "FEX code caches are off; the maps are kept for a later build")
+        if (!useOn(container)) return skip(container, "FEX code caches are off; the maps are kept for a later build")
         if (launcher == null) return skip(container, "no launcher from this session")
         compile(context, container, launcher, state, afterSessionMode)
     }
@@ -299,7 +315,7 @@ object FexCodeCaches {
      */
     @JvmStatic
     fun buildBeforeLaunch(context: Context, launcher: BionicProgramLauncherComponent, isCancelled: () -> Boolean) {
-        if (launcher !== captureLauncher || launcher === uncachedLauncher || !PrefManager.fexCodeCacheUseEnabled) return
+        if (launcher !== captureLauncher || launcher === uncachedLauncher || !useOn(launcher.container)) return
         val container = launcher.container ?: return
         val skipped = AtomicBoolean(false)
         val started = SystemClock.elapsedRealtime()
@@ -564,7 +580,7 @@ object FexCodeCaches {
             return null
         }
         mode.stopRequested()?.let { return skipped(it) }
-        if (!PrefManager.fexCodeCacheUseEnabled) return skipped("FEX code caches are off")
+        if (!useOn(container)) return skipped("FEX code caches are off")
         if (!mode.beforeLaunch && PluviaApp.xEnvironment != null) return skipped("a game session is active")
         if (!waitForWineToExit(container, mode.stopRequested)) return null
         mode.stopRequested()?.let { return skipped(it) }

@@ -1,0 +1,51 @@
+name: Ignyx Play — check build (no release)
+# Compile check for work-in-progress branches: builds the APK and checks the signing key, never publishes.
+on:
+  push:
+    branches: [ 'ignyx-play-*-wip' ]
+permissions:
+  contents: read
+concurrency:
+  group: ignyx-play-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
+      - name: Add swap
+        run: |
+          sudo fallocate -l 8G /mnt/swapfile.ci
+          sudo chmod 600 /mnt/swapfile.ci
+          sudo mkswap /mnt/swapfile.ci
+          sudo swapon /mnt/swapfile.ci
+      - uses: actions/checkout@v4
+      - name: Submodules (same as upstream CI)
+        run: git submodule update --init --recursive iq80-leveldb/upstream snappy-java/upstream
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          : > local.properties
+          ./gradlew --no-daemon -Pkotlin.daemon.jvmargs=-Xmx4g :app:assembleModernRelease 2>&1 | tee build.log
+      - name: Check the APK is signed with the same Ignyx Play key
+        run: |
+          APK=$(ls app/build/outputs/apk/modern/release/*.apk | head -1)
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          GOT=$("$SIGNER" verify --print-certs "$APK" | grep -m1 "SHA-256 digest" | awk '{print $NF}')
+          WANT=$(tr -d ' \n' < yompix/ignyx-play-cert-sha256.txt)
+          echo "cert sha256: $GOT"
+          [ "$GOT" = "$WANT" ]
+      - name: Errors
+        if: failure()
+        run: |
+          touch build.log
+          grep -n "^e: \|error:\|FAILED\|What went wrong" -A4 build.log | head -200 || true

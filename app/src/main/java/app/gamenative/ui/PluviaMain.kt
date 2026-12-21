@@ -3079,6 +3079,8 @@ fun preLaunchApp(
         // the rules, and every case where nothing changes, are in IgnyxSpeedTry.
         if (!bootToContainer && !useTemporaryOverride && gameSource == GameSource.STEAM) {
             val fasterNow = withContext(Dispatchers.IO) { app.gamenative.yompix.IgnyxSpeedTry.beforeLaunch(container, appId) }
+            // Ignyx Play: local FEX code caches (64-bit games only), switched off for a game that keeps crashing with them.
+            withContext(Dispatchers.IO) { app.gamenative.yompix.IgnyxCodeCache.beforeLaunch(container) }
             if (fasterNow) {
                 withContext(Dispatchers.Main) { SnackbarManager.show(context.getString(R.string.ignyx_speed_try_now)) }
             }

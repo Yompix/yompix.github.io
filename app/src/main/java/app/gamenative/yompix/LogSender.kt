@@ -127,6 +127,7 @@ object LogSender {
         IgnyxSpeedTry.afterRun(ctx, container, appId.ifEmpty { container.id }, reason, ranMs, frames)?.let { res ->
             main { SnackbarManager.show(ctx.getString(res)) }
         }
+        IgnyxCodeCache.afterRun(container, reason, ranMs)
         // A run long enough not to look like a crash lets the next run of this game play without the
         // wrapper's per-frame report; a short one turns it back on for the next run.
         runCatching {

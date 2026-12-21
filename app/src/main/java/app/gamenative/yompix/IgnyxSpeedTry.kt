@@ -158,7 +158,7 @@ object IgnyxSpeedTry {
     }
 
     /** The Steam game's main exe is a 64-bit (x86-64) Windows program. Unknown counts as no. */
-    private fun is64BitGame(container: Container, appId: String): Boolean = runCatching {
+    internal fun is64BitGame(container: Container, appId: String): Boolean = runCatching {
         if (ContainerUtils.extractGameSourceFromContainerId(appId) != GameSource.STEAM) return@runCatching false
         val gameId = ContainerUtils.extractGameIdFromContainerId(appId)
         val rel = container.executablePath.orEmpty().trim()

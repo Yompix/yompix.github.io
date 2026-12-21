@@ -115,14 +115,17 @@ object FexCodeMaps {
         return packSupportsCodeCaches(ContentsManager.getInstallDir(context, profile))
     }
 
-    /** Whether this launch should have FEX write code maps: the user has the upload on and the pack supports it. */
+    /**
+     * Whether this launch should have FEX write code maps: the pack supports it and either the user has the
+     * upload on or Ignyx Play keeps local code caches for this game (IgnyxCodeCache; nothing is uploaded then).
+     */
     @JvmStatic
     fun captureEnabled(context: Context, container: Container): Boolean =
-        PrefManager.fexCodeMapUploadEnabled && supportsCodeMaps(context, container)
+        (PrefManager.fexCodeMapUploadEnabled || app.gamenative.yompix.IgnyxCodeCache.localOn(container)) && supportsCodeMaps(context, container)
 
     @JvmStatic
     fun captureEnabled(context: Context, contentsManager: ContentsManager, container: Container): Boolean =
-        PrefManager.fexCodeMapUploadEnabled && supportsCodeMaps(context, contentsManager, container)
+        (PrefManager.fexCodeMapUploadEnabled || app.gamenative.yompix.IgnyxCodeCache.localOn(container)) && supportsCodeMaps(context, contentsManager, container)
 
     fun codeMapDir(container: Container): File = File(container.rootDir, CODEMAP_DIR)
 

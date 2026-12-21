@@ -238,6 +238,8 @@ object FexCodePages {
 
     /** Reads the image paths and blocks of the maps FEX wrote this session. Call before [FexCodeMaps.uploadAfterSession]. */
     fun collect(context: Context, container: Container): Snapshot? {
+        // Only for the upload (Ignyx Play local code caches need no pages).
+        if (!app.gamenative.BuildConfig.SHARE_DATA || !PrefManager.fexCodeMapUploadEnabled) return null
         if (!FexCodeMaps.captureEnabled(context, container)) return null
         return runCatching { collect(FexCodeMaps.codeMapDir(container)) }
             .onFailure { Timber.tag(TAG).w(it, "Could not read the session's code maps") }

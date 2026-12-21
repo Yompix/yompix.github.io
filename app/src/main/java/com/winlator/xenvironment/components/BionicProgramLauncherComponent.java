@@ -484,7 +484,8 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
             for (java.util.Map.Entry<String, String> option : FexCodeMaps.captureOptions().entrySet()) {
                 envVars.put(option.getKey(), option.getValue());
             }
-            if (gameStart && container != null) {
+            // Ignyx Play: the managed-runtime recorders are downloaded from a server and only serve the upload.
+            if (gameStart && container != null && app.gamenative.PrefManager.INSTANCE.getFexCodeMapUploadEnabled()) {
                 for (java.util.Map.Entry<String, String> option : RuntimeCapture.prepareLaunch(context, container).entrySet()) {
                     envVars.put(option.getKey(), option.getValue());
                 }
