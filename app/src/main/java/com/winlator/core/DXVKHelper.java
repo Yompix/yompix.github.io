@@ -78,9 +78,63 @@ public class DXVKHelper {
             envVars.put("DXVK_GPLASYNCCACHE", "1");
 
 
-        envVars.put("DXVK_CONFIG_FILE", rootDir + ImageFs.CONFIG_PATH+"/dxvk.conf");
+        File configFile = new File(rootDir + ImageFs.CONFIG_PATH+"/dxvk.conf");
+        envVars.put("DXVK_CONFIG_FILE", configFile.getPath());
         if (entries.isEmpty()) envVars.remove("DXVK_CONFIG");
         else envVars.put("DXVK_CONFIG", String.join("; ", entries));
+        // Ignyx Play: DXVK builds that ignore DXVK_CONFIG (the default dxvk-async 1.10.3) still read the
+        // file named by DXVK_CONFIG_FILE, so the same options also go there, in a block of the app's own.
+        syncAppBlock(configFile, entries);
+    }
+
+    static final String APP_BLOCK_BEGIN = "# Ignyx Play: options from the app's DXVK settings (begin)";
+    static final String APP_BLOCK_END = "# Ignyx Play: options from the app's DXVK settings (end)";
+
+    /**
+     * Keeps the app's block at the end of dxvk.conf in step with [entries]: added or rewritten when an
+     * option is set, removed when none is. Lines outside the block (a game fix, the player's own) are
+     * kept as they are; a later line wins in DXVK, so the app's options apply over older ones. With no
+     * option set and no block in the file, nothing is written at all, so default games see no change.
+     */
+    static void syncAppBlock(File file, java.util.List<String> entries) {
+        try {
+            if (java.nio.file.Files.isSymbolicLink(file.toPath())) return;
+            String old = file.isFile()
+                ? new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8)
+                : "";
+            if (old.length() > 256 * 1024) return;
+            String next = withAppBlock(old, entries);
+            if (next.equals(old)) return;
+            File dir = file.getParentFile();
+            if (dir != null && !dir.isDirectory() && !dir.mkdirs()) return;
+            File tmp = new File(file.getPath() + ".ignyx-tmp");
+            java.nio.file.Files.write(tmp.toPath(), next.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            if (!tmp.renameTo(file)) tmp.delete();
+        } catch (Exception e) {
+            timber.log.Timber.w(e, "dxvk.conf: app options not written");
+        }
+    }
+
+    /** [text] with the app's block removed and, when [entries] has options, written again at the end. */
+    static String withAppBlock(String text, java.util.List<String> entries) {
+        StringBuilder rest = new StringBuilder();
+        boolean inBlock = false;
+        for (String line : text.split("\n", -1)) {
+            String t = line.trim();
+            if (t.equals(APP_BLOCK_BEGIN)) { inBlock = true; continue; }
+            if (t.equals(APP_BLOCK_END)) { inBlock = false; continue; }
+            if (!inBlock) rest.append(line).append('\n');
+        }
+        String kept = rest.toString();
+        // split(-1) gave one extra empty piece for the text's own end: drop the newline added for it.
+        if (kept.endsWith("\n")) kept = kept.substring(0, kept.length() - 1);
+        if (entries.isEmpty()) return kept;
+        StringBuilder out = new StringBuilder(kept);
+        if (out.length() > 0 && out.charAt(out.length() - 1) != '\n') out.append('\n');
+        out.append(APP_BLOCK_BEGIN).append('\n');
+        for (String e : entries) out.append(e).append('\n');
+        out.append(APP_BLOCK_END).append('\n');
+        return out.toString();
     }
 
     public static void setVKD3DEnvVars(Context context, KeyValueSet config, EnvVars envVars) {
