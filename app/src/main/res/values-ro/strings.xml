@@ -3916,6 +3916,13 @@ https://t.me/yompixgames</string>
     <string name="ignyx_log_sent">Jurnal trimis: %1$s\nCodul este copiat, lipește-l în chat.</string>
     <string name="ignyx_log_not_sent">Jurnalul nu a fost trimis: nu ai internet? Este salvat și pleacă după următoarea închidere neașteptată.</string>
     <string name="ignyx_log_saved_file">Jurnalul nu a fost trimis, dar este salvat în „Descărcări/IgnyxPlay”. Trimite acel fișier în chat.</string>
+    <string name="ignyx_store_languages_title">Limbile jocului (conform magazinului)</string>
+    <string name="ignyx_store_languages_voice">%1$s: text și voce</string>
+    <string name="ignyx_store_languages_text_only">%1$s: text, fără voce</string>
+    <string name="ignyx_store_languages_text">%1$s: text</string>
+    <string name="ignyx_store_languages_none">%1$s: nu există în acest joc</string>
+    <string name="ignyx_store_languages_all_text">Text: %1$s</string>
+    <string name="ignyx_store_languages_all_voice">Voce: %1$s</string>
     <string name="ignyx_game_language_auto">Limba jocului: %1$s, la fel ca în aplicație. O poți schimba în setările jocului → Limbă.</string>
     <string name="ignyx_needs_steam_label">Această versiune Steam a jocului merge prost deocamdată: Steam trebuie să-i pregătească fișierul pentru contul tău, iar pe telefon de obicei nu reușește. Dacă ai o ediție mai nouă a jocului (de exemplu Definitive sau Remastered), încearc-o pe aceea.</string>
     <string name="ignyx_speed_try_started">Jocul a mers greu, așa că de la următoarea pornire va folosi modul de procesor mai rapid. Dacă începe să se închidă, modul anterior revine singur.</string>

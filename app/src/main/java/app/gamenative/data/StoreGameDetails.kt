@@ -11,6 +11,8 @@ data class StoreGameDetails(
     val tags: List<String> = emptyList(),
     val screenshots: List<String> = emptyList(),
     val videos: List<String> = emptyList(),
+    /** Ignyx Play: the game's languages as its own store lists them. */
+    val languages: List<app.gamenative.yompix.StoreLanguage> = emptyList(),
 ) {
     val hasOverview: Boolean
         get() = description.isNotBlank() || reviewPercentage != null || tags.isNotEmpty()
@@ -18,7 +20,8 @@ data class StoreGameDetails(
     val hasContent: Boolean
         get() = hasOverview ||
             screenshots.isNotEmpty() ||
-            videos.isNotEmpty()
+            videos.isNotEmpty() ||
+            languages.isNotEmpty()
 
     /** Prefer newly fetched storefront values while retaining useful local catalog fallbacks. */
     fun mergedWith(fallback: StoreGameDetails): StoreGameDetails = StoreGameDetails(
@@ -30,6 +33,7 @@ data class StoreGameDetails(
         tags = (tags + fallback.tags).cleanList(MAX_TAGS),
         screenshots = (screenshots + fallback.screenshots).cleanList(MAX_MEDIA),
         videos = (videos + fallback.videos).cleanList(MAX_MEDIA),
+        languages = languages.ifEmpty { fallback.languages },
     )
 
     private fun List<String>.cleanList(limit: Int): List<String> = asSequence()

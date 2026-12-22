@@ -3853,6 +3853,13 @@ https://t.me/yompixgames</string>
     <string name="ignyx_log_sent">로그를 보냈습니다: %1$s\n코드가 복사되었습니다. 채팅에 붙여 넣으세요.</string>
     <string name="ignyx_log_not_sent">로그를 보내지 못했습니다. 인터넷이 연결되어 있나요? 로그는 저장되었고 다음 튕김 후에 전송됩니다.</string>
     <string name="ignyx_log_saved_file">로그를 보내지 못했지만 \'다운로드/IgnyxPlay\'에 저장했습니다. 그 파일을 채팅으로 보내 주세요.</string>
+    <string name="ignyx_store_languages_title">게임 언어(상점 정보)</string>
+    <string name="ignyx_store_languages_voice">%1$s: 텍스트 및 음성</string>
+    <string name="ignyx_store_languages_text_only">%1$s: 텍스트, 음성 없음</string>
+    <string name="ignyx_store_languages_text">%1$s: 텍스트</string>
+    <string name="ignyx_store_languages_none">%1$s: 이 게임에서 지원 안 함</string>
+    <string name="ignyx_store_languages_all_text">텍스트: %1$s</string>
+    <string name="ignyx_store_languages_all_voice">음성: %1$s</string>
     <string name="ignyx_game_language_auto">게임 언어: %1$s (앱과 같은 언어). 게임 설정 → 언어에서 바꿀 수 있습니다.</string>
     <string name="ignyx_needs_steam_label">이 게임의 Steam 버전은 아직 잘 작동하지 않습니다. Steam이 계정에 맞춰 파일을 준비해야 하는데, 휴대폰에서는 대개 실패합니다. 더 새로운 에디션(예: Definitive, Remastered)을 갖고 있다면 그것을 사용해 보세요.</string>
     <string name="ignyx_speed_try_started">게임이 느리게 실행되어 다음 실행부터 더 빠른 프로세서 모드를 사용합니다. 튕기기 시작하면 이전 모드로 자동으로 돌아갑니다.</string>

@@ -3669,6 +3669,13 @@ https://t.me/yompixgames</string>
     <string name="ignyx_log_sent">Günlük gönderildi: %1$s\nKod kopyalandı, sohbete yapıştırın.</string>
     <string name="ignyx_log_not_sent">Günlük gönderilemedi: internet yok mu? Kaydedildi, bir sonraki çökmeden sonra gönderilecek.</string>
     <string name="ignyx_log_saved_file">Günlük gönderilemedi ama “İndirilenler/IgnyxPlay” klasörüne kaydedildi. Bu dosyayı sohbete gönder.</string>
+    <string name="ignyx_store_languages_title">Oyun dilleri (mağazaya göre)</string>
+    <string name="ignyx_store_languages_voice">%1$s: metin ve seslendirme</string>
+    <string name="ignyx_store_languages_text_only">%1$s: metin, seslendirme yok</string>
+    <string name="ignyx_store_languages_text">%1$s: metin</string>
+    <string name="ignyx_store_languages_none">%1$s: bu oyunda yok</string>
+    <string name="ignyx_store_languages_all_text">Metin: %1$s</string>
+    <string name="ignyx_store_languages_all_voice">Seslendirme: %1$s</string>
     <string name="ignyx_game_language_auto">Oyun dili: %1$s, uygulamayla aynı. Değiştirmek için: oyun ayarları → Dil.</string>
     <string name="ignyx_needs_steam_label">Oyunun bu Steam sürümü şimdilik kötü çalışıyor: Steam\'in dosyasını hesabına göre hazırlaması gerekiyor ve telefonda bu genellikle başarısız oluyor. Oyunun daha yeni bir sürümüne (örneğin Definitive veya Remastered) sahipsen onu dene.</string>
     <string name="ignyx_speed_try_started">Oyun yavaş çalıştı, bu yüzden bir sonraki açılıştan itibaren daha hızlı işlemci modunu kullanacak. Çökmeye başlarsa önceki mod kendiliğinden geri gelir.</string>

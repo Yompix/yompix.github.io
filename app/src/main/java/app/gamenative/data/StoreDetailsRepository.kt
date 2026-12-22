@@ -132,10 +132,21 @@ object StoreDetailsRepository {
                     "?json=1&language=all&purchase_type=all&num_per_page=0&l=$language",
             )
         }
+        // The language names come in the asked language; the English ones can be told apart safely.
+        val englishRequest = async {
+            if (language == "english") {
+                null
+            } else {
+                getBody("https://store.steampowered.com/api/appdetails?appids=$appId&cc=us&l=english&filters=basic")
+            }
+        }
+        val detailsJson = detailsRequest.await()
         parseSteamStoreDetails(
             appId = appId,
-            detailsJson = detailsRequest.await(),
+            detailsJson = detailsJson,
             reviewsJson = reviewsRequest.await(),
+        ).copy(
+            languages = parseSteamLanguages(appId, if (language == "english") detailsJson else englishRequest.await()),
         )
     }
 
@@ -396,6 +407,11 @@ internal fun parseGogIncludedInProductId(productId: Int, gameJson: String?): Int
         .map { it.optInt("id", 0) }
         .firstOrNull { it > 0 && it != productId }
 
+private fun parseSteamLanguages(appId: Int, json: String?): List<app.gamenative.yompix.StoreLanguage> =
+    app.gamenative.yompix.IgnyxStoreLanguages.fromSteam(
+        parseObject(json)?.optJSONObject(appId.toString())?.optJSONObject("data")?.optString("supported_languages"),
+    )
+
 internal fun parseSteamStoreDetails(
     appId: Int,
     detailsJson: String?,
@@ -508,6 +524,7 @@ internal fun parseGogStoreDetails(
         tags = tags.cleanStoreList(16),
         screenshots = screenshots.cleanStoreList(12),
         videos = videos.cleanStoreList(4),
+        languages = app.gamenative.yompix.IgnyxStoreLanguages.fromGog(game),
     )
 }
 

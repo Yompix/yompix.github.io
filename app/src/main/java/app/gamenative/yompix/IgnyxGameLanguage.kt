@@ -468,7 +468,7 @@ object IgnyxGameLanguage {
         return text.split(',', '\n').mapNotNull { storeNameToSteam(it.trim()) }.toSet()
     }
 
-    private fun storeNameToSteam(name: String): String? {
+    internal fun storeNameToSteam(name: String): String? {
         val n = name.lowercase(Locale.ROOT).trim()
         if (n.isEmpty()) return null
         return when (n) {

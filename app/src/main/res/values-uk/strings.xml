@@ -3973,6 +3973,13 @@ https://t.me/yompixgames</string>
     <string name="ignyx_repair_missing_progress">Повертаю відсутні файли гри: %1$d…</string>
     <string name="ignyx_repair_missing_failed_title">Бракує файлів гри</string>
     <string name="ignyx_repair_missing_failed">Частина файлів цієї гри зникла, і завантажити їх знову не вдалося. Перевір інтернет і запусти гру ще раз. Збереження не чіпаються.</string>
+    <string name="ignyx_store_languages_title">Мови гри (за даними магазину)</string>
+    <string name="ignyx_store_languages_voice">%1$s: текст і озвучення</string>
+    <string name="ignyx_store_languages_text_only">%1$s: текст, без озвучення</string>
+    <string name="ignyx_store_languages_text">%1$s: текст</string>
+    <string name="ignyx_store_languages_none">%1$s: у цій грі немає</string>
+    <string name="ignyx_store_languages_all_text">Текст: %1$s</string>
+    <string name="ignyx_store_languages_all_voice">Озвучення: %1$s</string>
     <string name="ignyx_game_language_auto">Мова гри: %1$s, як у застосунку. Змінити можна в налаштуваннях гри → «Мова».</string>
     <string name="ignyx_speed_try_started">Гра йшла повільно, тому з наступного запуску для неї ввімкнеться швидкий режим процесора. Якщо вона почне вилітати, попередній режим повернеться сам.</string>
     <string name="ignyx_speed_try_now">Для цієї гри ввімкнено швидкий режим процесора: минулого разу вона йшла повільно. Якщо вона вилетить, попередній режим повернеться сам.</string>

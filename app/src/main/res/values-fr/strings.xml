@@ -3885,6 +3885,13 @@ https://t.me/yompixgames</string>
     <string name="ignyx_log_sent">Journal envoyé : %1$s\nLe code est copié, collez-le dans le chat.</string>
     <string name="ignyx_log_not_sent">Le journal n\'a pas été envoyé : pas d\'internet ? Il est enregistré et partira après le prochain plantage.</string>
     <string name="ignyx_log_saved_file">Journal non envoyé, mais enregistré dans « Téléchargements/IgnyxPlay ». Envoie ce fichier dans le chat.</string>
+    <string name="ignyx_store_languages_title">Langues du jeu (selon la boutique)</string>
+    <string name="ignyx_store_languages_voice">%1$s : textes et voix</string>
+    <string name="ignyx_store_languages_text_only">%1$s : textes, sans voix</string>
+    <string name="ignyx_store_languages_text">%1$s : textes</string>
+    <string name="ignyx_store_languages_none">%1$s : absent de ce jeu</string>
+    <string name="ignyx_store_languages_all_text">Textes : %1$s</string>
+    <string name="ignyx_store_languages_all_voice">Voix : %1$s</string>
     <string name="ignyx_game_language_auto">Langue du jeu : %1$s, la même que dans l\'application. Pour la changer : paramètres du jeu → Langue.</string>
     <string name="ignyx_needs_steam_label">Cette version Steam du jeu fonctionne mal pour l’instant : Steam doit préparer son fichier pour ton compte, et sur un téléphone cela échoue en général. Si tu possèdes une édition plus récente du jeu (par exemple Definitive ou Remastered), essaie-la.</string>
     <string name="ignyx_speed_try_started">Le jeu tournait lentement : dès son prochain lancement, il utilisera le mode processeur plus rapide. S’il se met à planter, l’ancien mode revient tout seul.</string>

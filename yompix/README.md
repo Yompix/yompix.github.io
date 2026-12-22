@@ -34,6 +34,9 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.41
+- Game page: a card shows whether the game has the player's language, and whether it is text only or voiced too, then the full list of text and voice languages (tap to open it). Steam and GOG games, from the game's own store; the store doesn't tell menus and subtitles apart, so both are "text". When the store marks no voiced language at all, the card says nothing about voice. Shown in 16 languages (`IgnyxStoreLanguages`).
+
 ## 0.9.40
 - 0.9.39 on the phone, log EJCYWNWRF: Valve's client was downloaded and checked in 30 s, but not installed: "ZipException Entry at offset zero has invalid LFH signature". Three of Valve's zips don't begin with a file entry; desktop Java reads them, Android's own ZipFile refuses them. They are read with commons-compress now (already part of the app). What was downloaded is reused.
 - Fix level 19.

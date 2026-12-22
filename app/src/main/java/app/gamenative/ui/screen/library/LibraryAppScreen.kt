@@ -1877,6 +1877,12 @@ private fun AppDetailsColumn(
             }
         }
 
+        // Ignyx Play: first of all, whether the game has the player's language.
+        if (displayInfo.storeDetails.languages.isNotEmpty()) {
+            app.gamenative.yompix.IgnyxStoreLanguages.Card(displayInfo.storeDetails.languages)
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
         if (displayInfo.storeDetails.hasOverview) {
             StoreDetailsSection(
                 details = displayInfo.storeDetails,

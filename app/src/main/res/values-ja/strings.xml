@@ -3848,6 +3848,13 @@ https://t.me/yompixgames</string>
     <string name="ignyx_log_sent">ログを送信しました: %1$s\nコードをコピーしました。チャットに貼り付けてください。</string>
     <string name="ignyx_log_not_sent">ログを送信できませんでした。インターネットに接続されていますか？ ログは保存され、次のクラッシュ後に送信されます。</string>
     <string name="ignyx_log_saved_file">ログを送信できませんでしたが、「ダウンロード/IgnyxPlay」に保存しました。そのファイルをチャットで送ってください。</string>
+    <string name="ignyx_store_languages_title">ゲームの対応言語(ストア情報)</string>
+    <string name="ignyx_store_languages_voice">%1$s:テキストと音声</string>
+    <string name="ignyx_store_languages_text_only">%1$s:テキストのみ(音声なし)</string>
+    <string name="ignyx_store_languages_text">%1$s:テキスト</string>
+    <string name="ignyx_store_languages_none">%1$s:このゲームは非対応</string>
+    <string name="ignyx_store_languages_all_text">テキスト:%1$s</string>
+    <string name="ignyx_store_languages_all_voice">音声:%1$s</string>
     <string name="ignyx_game_language_auto">ゲームの言語：%1$s（アプリと同じ）。変更はゲームの設定 → 言語 から。</string>
     <string name="ignyx_needs_steam_label">このゲームの Steam 版は現在うまく動きません。Steam がアカウントごとにファイルを準備する必要があり、スマートフォンでは通常失敗します。新しいエディション（Definitive や Remastered など）をお持ちの場合は、そちらをお試しください。</string>
     <string name="ignyx_speed_try_started">このゲームは動作が遅かったため、次回の起動から高速なプロセッサーモードを使います。落ちるようになったら、元のモードに自動で戻ります。</string>

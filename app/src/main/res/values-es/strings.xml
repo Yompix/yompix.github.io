@@ -3883,6 +3883,13 @@ https://t.me/yompixgames</string>
     <string name="ignyx_log_sent">Registro enviado: %1$s\nEl código está copiado, pégalo en el chat.</string>
     <string name="ignyx_log_not_sent">El registro no se envió: ¿no hay internet? Está guardado y se enviará tras el próximo cierre.</string>
     <string name="ignyx_log_saved_file">No se envió el registro, pero está guardado en «Descargas/IgnyxPlay». Envía ese archivo en el chat.</string>
+    <string name="ignyx_store_languages_title">Idiomas del juego (según la tienda)</string>
+    <string name="ignyx_store_languages_voice">%1$s: texto y voces</string>
+    <string name="ignyx_store_languages_text_only">%1$s: texto, sin voces</string>
+    <string name="ignyx_store_languages_text">%1$s: texto</string>
+    <string name="ignyx_store_languages_none">%1$s: no está en este juego</string>
+    <string name="ignyx_store_languages_all_text">Texto: %1$s</string>
+    <string name="ignyx_store_languages_all_voice">Voces: %1$s</string>
     <string name="ignyx_game_language_auto">Idioma del juego: %1$s, el mismo que el de la app. Puedes cambiarlo en los ajustes del juego → Idioma.</string>
     <string name="ignyx_needs_steam_label">Esta versión de Steam del juego funciona mal por ahora: Steam tiene que preparar su archivo para tu cuenta y en un teléfono eso suele fallar. Si tienes una edición más nueva del juego (por ejemplo, Definitive o Remastered), prueba con esa.</string>
     <string name="ignyx_speed_try_started">El juego iba lento, así que desde el próximo inicio usará el modo de procesador más rápido. Si empieza a cerrarse, el modo anterior vuelve solo.</string>
