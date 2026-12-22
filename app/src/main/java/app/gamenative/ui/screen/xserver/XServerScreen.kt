@@ -4938,12 +4938,12 @@ private fun setupXEnvironment(
     } else {
         // Ignyx Play: always keep a short, light log so a crash can be sent in one tap
         // (exceptions and the game's own debug text, loaded DLLs, DXVK and the Vulkan wrapper report).
-        // Ignyx Play: a 64-bit game whose last run went fine (IgnyxCodeCache's games) plays without Wine's
-        // "fixme" notes, which some games print many times a second; errors, crashes and loaded DLLs stay in the log.
-        val quietFixmes = !app.gamenative.yompix.LogSender.wantsWrapperReport(container) &&
-            app.gamenative.yompix.IgnyxCodeCache.localOn(container)
-        val base = (if (quietFixmes) "fixme-all," else "") + "warn+seh,+loaddll,+timestamp,+tid"
-        if (quietFixmes) app.gamenative.yompix.IgnyxTimeline.mark("wine fixme notes: off (last run went fine)")
+        // Ignyx Play: a game whose last run went fine plays with errors only: some games print "fixme" notes or
+        // handled exceptions many times a second. After a crash-like run the fuller log comes back by itself.
+        val quiet = !app.gamenative.yompix.LogSender.wantsWrapperReport(container) &&
+            !container.isLaunchRealSteam && !container.isLaunchBionicSteam
+        val base = if (quiet) "fixme-all,err+all,+timestamp,+tid" else "warn+seh,+loaddll,+timestamp,+tid"
+        if (quiet) app.gamenative.yompix.IgnyxTimeline.mark("wine log: errors only (last run went fine)")
         envVars.put(
             "WINEDEBUG",
             if (enableWineDebug && wineDebugChannels.isNotEmpty())

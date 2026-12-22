@@ -355,3 +355,6 @@ The only thing that can leave your phone is a game log after a quick crash: it i
 - The report gets one line a minute with FPS, frame times, CPU, GPU and heat. Not measured on the phone yet.
 - 0.9.46 on the phone: Steam accepted the start request for Mafia II Classic and stayed connected, but the preparing
   step ended with code 55 after exactly 101 s, twice, while Steam's service was busy. Open.
+- Less work beside the game: the launch watch (file events, a process look every 2 s) ends after 3 minutes, then one
+  look every 20 s; a game whose last run went fine writes only Wine's errors to the log. Runs through Valve's own
+  client keep both.

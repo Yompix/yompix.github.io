@@ -31,9 +31,9 @@ object IgnyxSteadyPace {
     /** Only a clear miss lowers the cap: 55 of 60 stays at 60, 50 of 60 doesn't. */
     private const val MISS_SHARE = 0.88f
     private const val LOWEST = 30
-    /** The metrics cover the last 10 s, so one reading in ten seconds counts every frame once. */
-    private const val SAMPLE_EVERY = 10
-    private const val SAMPLES_PER_LINE = 6
+    /** The metrics cover the last 2 s, so one reading every 2 s counts every frame once. */
+    private const val SAMPLE_EVERY = 2
+    private const val SAMPLES_PER_LINE = 30
 
     @Volatile private var worker: Thread? = null
 
@@ -66,14 +66,40 @@ object IgnyxSteadyPace {
     private fun panelHz(): Int =
         PowerManager.panelRefreshHz.takeIf { it > 0 } ?: PerformanceMetricsCollector.refreshRateHz.roundToInt()
 
+    /**
+     * The average rate of the last ten seconds at the current cap. One 2 s reading of a jumpy game says little:
+     * a single fast moment would start the count over each time. The first readings after a change still hold
+     * frames from before it and are left out.
+     */
+    internal class Smooth {
+        private val last = ArrayDeque<Float>()
+        private var skip = 0
+
+        fun add(fps: Float): Float {
+            if (skip > 0) {
+                skip--
+                return fps
+            }
+            last.addLast(fps)
+            if (last.size > 10) last.removeFirst()
+            return last.average().toFloat()
+        }
+
+        fun restart(skipFirst: Int) {
+            last.clear()
+            skip = skipFirst
+        }
+    }
+
     private fun loop() {
+        val smooth = Smooth()
         val cap = AdaptiveFpsCap { ladder(it, panelHz()) }
         val report = Report()
         var tick = 0
         try {
             while (worker === Thread.currentThread()) {
                 Thread.sleep(CYCLE_MS)
-                runCatching { cycle(cap) }.onFailure { Timber.tag(TAG).w(it, "steady pace cycle failed") }
+                runCatching { cycle(cap, smooth) }.onFailure { Timber.tag(TAG).w(it, "steady pace cycle failed") }
                 if (++tick % SAMPLE_EVERY == 0) runCatching { report.sample() }
             }
         } catch (_: InterruptedException) {
@@ -82,7 +108,7 @@ object IgnyxSteadyPace {
         }
     }
 
-    private fun cycle(cap: AdaptiveFpsCap) {
+    private fun cycle(cap: AdaptiveFpsCap, smooth: Smooth) {
         // While the heat guard holds the cap, its value is not the player's: look away until it gives it back.
         if (IgnyxThermalGuard.isActing()) return cap.interrupt()
         if (AdaptiveFpsCapController.isRunning() || PowerManager.frameSampleStride > 1) return cap.interrupt()
@@ -93,15 +119,18 @@ object IgnyxSteadyPace {
         if (target <= 0 || m == null || PluviaApp.isOverlayPaused ||
             System.currentTimeMillis() - m.timestampMs > STALE_MS || m.fps < LOADING_FPS
         ) {
+            smooth.restart(0)
             return cap.interrupt()
         }
-        val change = cap.onCycle(m.fps, m.fps < cap.effectiveCapFps * MISS_SHARE, true) ?: return
+        val fps = smooth.add(m.fps)
+        val change = cap.onCycle(fps, fps < cap.effectiveCapFps * MISS_SHARE, true) ?: return
         if (change.requiresApply) {
             if (IgnyxThermalGuard.isActing() || !PowerManager.applyFpsCapToEngines(change.toFps)) return
             IgnyxTimeline.mark(
                 "steady pace: %d -> %d FPS (%s, game at %.0f, screen %d Hz)"
-                    .format(Locale.US, change.fromFps, change.toFps, change.reason, m.fps, panelHz()),
+                    .format(Locale.US, change.fromFps, change.toFps, change.reason, fps, panelHz()),
             )
+            smooth.restart(2)
         }
         cap.commit(change)
     }
@@ -128,7 +157,7 @@ object IgnyxSteadyPace {
             val gpu = rows.mapNotNull { it.gpuUsagePercent }
             val cpu = rows.mapNotNull { it.cpuUsagePercent }
             IgnyxTimeline.mark(
-                "play: %.0f FPS (10 s parts %.0f to %.0f), 95%% of frames within %.0f ms, longest %.0f ms, late %d of %d, cap %d, cpu %s, busiest core %d%%, gpu %s, heat %s".format(
+                "play: %.0f FPS (2 s parts %.0f to %.0f), 95%% of frames within %.0f ms, longest %.0f ms, late %d of %d, cap %d, cpu %s, busiest core %d%%, gpu %s, heat %s".format(
                     Locale.US,
                     rows.map { it.fps }.average(), rows.minOf { it.fps }, rows.maxOf { it.fps },
                     rows.map { it.frameTimeP95Ms }.average(), rows.maxOf { it.frameTimeMaxMs },

@@ -11,11 +11,14 @@ import kotlin.concurrent.thread
  * how long they ran), and which files were created, written, deleted or moved in the game folder,
  * the Steam folder, Steam's logs, the player's AppData and Documents and Windows' system folders.
  * It only records names into [IgnyxTimeline], never file contents or full paths outside these
- * folders. Light by design: one /proc look every 2 s and kernel file events, for the first
- * 10 minutes of a launch; stopped when the game ends.
+ * folders. Light by design: one /proc look every 2 s and kernel file events for the first
+ * 3 minutes of a launch (longer while Valve's client runs), then one look every 20 s; stopped when the game ends.
  */
 object IgnyxWatch {
     private const val PROCESS_POLL_MS = 2_000L
+    /** The launch itself is watched closely; after that a look now and then is enough, the game needs the CPU. */
+    private const val CLOSE_LOOK_MS = 3 * 60_000L
+    private const val CALM_POLL_MS = 20_000L
     private const val WATCH_LIMIT_MS = 35 * 60_000L
     private const val SAME_FILE_QUIET_MS = 30_000L
     private const val MAX_DIRS = 24
@@ -79,8 +82,20 @@ object IgnyxWatch {
                     IgnyxTimeline.mark("process ended: $name (ran ${(now - since) / 1000} s)")
                 }
             }
-            Thread.sleep(PROCESS_POLL_MS)
+            // Valve's own client still starts the game itself, long after the launch: its watchers need the close look.
+            val calm = now() - started > CLOSE_LOOK_MS && "steam.exe" !in runningNames
+            if (calm) endFileWatch(gen)
+            Thread.sleep(if (calm) CALM_POLL_MS else PROCESS_POLL_MS)
         }
+    }
+
+    private fun now() = System.currentTimeMillis()
+
+    private fun endFileWatch(gen: Int) = synchronized(this) {
+        if (generation != gen || observers.isEmpty()) return@synchronized
+        observers.forEach { runCatching { it.stopWatching() } }
+        observers.clear()
+        IgnyxTimeline.mark("launch watch: over, the game runs without it")
     }
 
     /** The Windows program's file name, or the Wine/emulator part's own name; null for anything else. */
