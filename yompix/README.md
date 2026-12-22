@@ -34,6 +34,11 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.38
+- 0.9.37 on the phone, log 7NYUEYVWZ: Steam (packaged 2022 client) was signed in, its connection log shows no loss, a pause no longer froze it, and Mafia II Classic still got code 55 about a minute after the start request. So freezing was not the (only) cause of code 55.
+- A game with an executable Steam has not prepared yet now goes straight to the x86_64 Wine, where Valve's client may update itself. Whether the current client works there is not known yet; the live report should show where it stops.
+- Fix level 17.
+
 ## 0.9.37
 - Settings, Emulation, «Показывать запуск разработчику» (off by default, meant for the test period): once a minute the launch steps and the newest lines of Steam's own logs go, cleaned, to a random private ntfy.sh channel made on the phone (`IgnyxLive`), and the full log's code at the end. The code is copied when it is switched on.
 

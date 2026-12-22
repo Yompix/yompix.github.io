@@ -15,6 +15,8 @@ import java.io.File
  * Mafia II (Classic); Valve fixed per-account preparing in a Dec 2025 client, which needs a Windows
  * layer its web view runs on). So, honestly and only with Valve's own client:
  *
+ * Since 0.9.38 step 1 is skipped: the first online start already goes to step 2 (see [plan]).
+ *
  * 1. Valve's client says in its console log that it could not start the game ("LaunchApp failed")
  *    while signed in, or it never started it after several requests while signed in
  *    ([IgnyxSteamNudge] writes that to the game's outcome file).
@@ -89,11 +91,11 @@ object IgnyxSteamX86 {
         return when (st.state) {
             S_NONE, S_PENDING -> when {
                 !needsPrepare || !arm64ec -> Plan(State(), Action.NONE)
-                // Only a refusal seen on the usual layer (or one remembered from an offline start) switches.
-                (refusedHere && outcome?.x86 == false) || st.state == S_PENDING ->
-                    if (online) Plan(State(S_ACTIVE, launches = 1, refusals = 0, level = fixLevel), Action.SWITCH)
-                    else Plan(State(S_PENDING, level = fixLevel), Action.NONE)
-                else -> Plan(st, Action.NONE)
+                // Straight to the x86_64 Wine: the packaged 2022 client, the only one the usual layer runs,
+                // got code 55 for such a game again and again (0.9.22 up to 0.9.37), also signed in with a
+                // steady connection, so a try there first only costs the player ten minutes.
+                online -> Plan(State(S_ACTIVE, launches = 1, refusals = 0, level = fixLevel), Action.SWITCH)
+                else -> Plan(State(S_PENDING, level = fixLevel), Action.NONE)
             }
             S_ACTIVE -> when {
                 // The player chose a Wine by hand (the usual layer again): theirs, nothing restored or switched.
