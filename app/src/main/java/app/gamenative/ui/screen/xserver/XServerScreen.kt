@@ -5048,6 +5048,8 @@ private fun setupXEnvironment(
                 container.startupSelection = Container.STARTUP_SELECTION_ESSENTIAL
                 container.putExtra("startupSelection", java.lang.String.valueOf(Container.STARTUP_SELECTION_ESSENTIAL))
                 container.saveData()
+            } else if (ignyxUsesValveClient(container)) {
+                Timber.d("Keeping services.exe alive for Valve's Steam client despite aggressive startup selection")
             } else if (!container.isDisableEpicOverlay && EpicOverlayManager.isOverlayInstalled(container)) {
                 // The EOS overlay needs RpcSs/BITS; services were forced to normal
                 // in setupWineSystemFiles, so don't kill services.exe here.
@@ -6743,6 +6745,7 @@ private suspend fun setupWineSystemFiles(
             app.gamenative.yompix.IgnyxSteamClient.prepare(File(ignyxDriveC, "Program Files (x86)/Steam"), allowUpdate = ignyxAllowUpdate)
             extractSteamFiles(context, container, onExtractFileListener)
             app.gamenative.yompix.IgnyxSteamClient.prepare(File(ignyxDriveC, "Program Files (x86)/Steam"), afterExtract = true, allowUpdate = ignyxAllowUpdate)
+            ignyxWriteSteamMachineKey(container)
         } else {
             extractSteamFiles(context, container, onExtractFileListener)
         }
@@ -6782,7 +6785,18 @@ private suspend fun setupWineSystemFiles(
         // so the overlay registry entries must be repaired here, not just at install time.
         EpicOverlayManager.ensureRegistryEntries(container)
     }
-    val effectiveStartupSelection = if (needsOverlayServices) Container.STARTUP_SELECTION_NORMAL else container.startupSelection
+    // Ignyx Play: Valve's own Steam client needs Windows services too. Its web view is the same kind of
+    // browser as the EOS overlay's, and its Steam Client Service is itself a Windows service, which needs a
+    // service manager with RpcSs. The default startup selection switches them all off. The player's setting
+    // is not changed, and it applies again as soon as the game no longer uses Valve's client.
+    val valveClientServices = ignyxUsesValveClient(container)
+    val effectiveStartupSelection =
+        if (needsOverlayServices || valveClientServices) Container.STARTUP_SELECTION_NORMAL else container.startupSelection
+    if (valveClientServices) {
+        app.gamenative.yompix.IgnyxTimeline.mark(
+            "windows services on for Valve's Steam client (the game's own setting: ${container.startupSelection}, last applied: ${container.getExtra("startupSelection").ifEmpty { "-" }})",
+        )
+    }
     val startupSelection = effectiveStartupSelection.toString()
     if (startupSelection != container.getExtra("startupSelection")) {
         WineUtils.changeServicesStatus(container, effectiveStartupSelection != Container.STARTUP_SELECTION_NORMAL)
@@ -7623,6 +7637,31 @@ private fun buildVkBasaltConfig(
         "dls" -> "effects=dls;dlsSharpness=$normalizedSharpness;dlsDenoise=$normalizedDenoise;enableOnLaunch=True"
         else -> ""
     }
+}
+
+/** Ignyx Play: this launch runs Valve's own Steam client (steam.exe) inside Wine. */
+private fun ignyxUsesValveClient(container: Container): Boolean =
+    container.isLaunchRealSteam && !container.isLaunchHeadlessSteam && !container.isLaunchBionicSteam
+
+/**
+ * Ignyx Play: the machine-wide key Steam's own Windows installer writes (a 32-bit program sees
+ * HKLM/Software/Valve/Steam through Wow6432Node). The app unpacks Steam without that installer, so
+ * the Steam service and other programs could not find Steam's folder. Written with Wine stopped.
+ */
+private fun ignyxWriteSteamMachineKey(container: Container) {
+    runCatching {
+        val steamRoot = "C:\\Program Files (x86)\\Steam"
+        val key = "Software\\Wow6432Node\\Valve\\Steam"
+        val before = WineRegistryEditor(File(container.rootDir, ".wine/system.reg")).use { editor ->
+            // The editor returns the value as the file holds it, with doubled backslashes.
+            val had = editor.getStringValue(key, "InstallPath")?.replace("\\\\", "\\")
+            if (had != steamRoot) editor.setStringValue(key, "InstallPath", steamRoot)
+            had
+        }
+        app.gamenative.yompix.IgnyxTimeline.mark(
+            "steam machine InstallPath: " + (if (before == steamRoot) "present" else if (before == null) "added" else "corrected"),
+        )
+    }.onFailure { Timber.w(it, "Could not write Steam's machine key (non-fatal)") }
 }
 
 private fun extractSteamFiles(

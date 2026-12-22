@@ -44,6 +44,13 @@ jobs:
           WANT=$(tr -d ' \n' < yompix/ignyx-play-cert-sha256.txt)
           echo "cert sha256: $GOT"
           [ "$GOT" = "$WANT" ]
+      - name: Keep the APK with this run (not a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: IgnyxPlay-check
+          path: app/build/outputs/apk/modern/release/*.apk
+          retention-days: 7
+          compression-level: 0
       - name: Errors
         if: failure()
         run: |

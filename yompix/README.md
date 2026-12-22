@@ -34,6 +34,12 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.34
+- Valve's Steam client (games with a per-account executable, e.g. Mafia II Classic) now starts with Windows services on. The default startup selection switched RpcSs, BITS and the rest off, and "aggressive" also ended services.exe; the EOS overlay already got them because its browser crash-loops without them, but Steam's browser and the Steam Client Service did not. The player's setting is kept. Not yet confirmed on a phone.
+- Steam's machine InstallPath key is written for Valve's client.
+- Note: the 0.9.31-0.9.33 changes to the preparing pass (code 55 retries, public DNS, the same registry key) sit behind `isLaunchHeadlessSteam`, which is always false since 0.9.15, so they never ran.
+- Fix level 14: games marked "not supported here yet" get fresh tries.
+
 ## 0.9.28
 - Faster CPU mode, tried once per slow game: a 64-bit game on an arm64ec Wine whose last long run averaged under 28 FPS gets FEX's faster mode (no exact x86 memory ordering). Undone by itself when a run in that mode ends any way but from the in-game menu, or never ends normally; kept after two good runs; a mode picked by hand always wins. 32-bit games (BioShock) never get it.
 - The game's own log lines go through one buffered writer thread instead of opening and closing the log file for every line (that could hold up the game's frame).
