@@ -5125,6 +5125,12 @@ private fun setupXEnvironment(
         if (!envVars.has("WINEESYNC")) envVars.put("WINEESYNC", "1")
         // Steam's helper service hangs in Box64 while it prepares a per-account file: it gets its own settings.
         runCatching {
+            // Valve's client on the x86_64 Wine loses its server 75 to 110 s after signing in and its own reconnect
+            // comes late, as if its threads wake up late: Wine's plain (server) sync instead of esync for it.
+            if (container.isLaunchRealSteam && app.gamenative.yompix.IgnyxSteamX86.allowsClientUpdate(container)) {
+                SYNC_ENV_NAMES.forEach { envVars.put(it, "0") }
+                app.gamenative.yompix.IgnyxTimeline.mark("wine sync for steam: plain")
+            }
             app.gamenative.yompix.IgnyxServiceMode.prepare(
                 container, SteamService.getAppDirPath(ContainerUtils.extractGameIdFromContainerId(appId)),
             )

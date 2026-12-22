@@ -327,5 +327,13 @@ The only thing that can leave your phone is a game log after a quick crash: it i
   strict, interpreter, self-modifying. If the service hangs again, the next mode is taken in the same launch.
   Whether one of them helps is not known until it has run on the phone.
 - Opening Steam again now also ends a service that was left behind.
-- The plain sync trial from 0.9.43 is gone: sync wasn't the cause.
+- The plain sync trial from 0.9.43 is gone (it came back in 0.9.45).
 - Snapshots show how much of a thread's time is spent in the kernel, and one is taken 25 s after preparing starts.
+
+## 0.9.45: plain Wine sync for Valve's current client
+- Seen with 0.9.44: in the strict mode the service no longer hangs, but the server still dropped Steam (74 s after
+  signing in; 94 to 111 s in the runs before) and Steam answered code 3 (no connection). Its reconnect, set for 18 s
+  later, began after about 40 s. So Steam's own timers or waits run late.
+- Trial: Steam and the game on the x86_64 Wine run with Wine's plain sync instead of esync. Not verified yet.
+- The report counts the packets sent and received every 10 s until the game runs.
+- Known: a Steam that was opened again crashes after 6 to 8 s; the reason is not known yet.

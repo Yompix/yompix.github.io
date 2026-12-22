@@ -52,6 +52,8 @@ object IgnyxSteamNudge {
     private const val HUNG_CPU = 50
     /** How long after Steam starts preparing the file its service is looked at. */
     private const val PREPARING_LOOK_MS = 25_000L
+    private const val TRAFFIC_STEP_MS = 10_000L
+    private const val TRAFFIC_SAMPLES = 72
     /** A Steam that was just opened again needs this long to start and sign in; its older "Logged Off" lines don't count until then. */
     private const val REOPEN_GRACE_MS = 180_000L
     /** How long Steam may take to close by itself before its processes are ended. */
@@ -121,6 +123,7 @@ object IgnyxSteamNudge {
         val bootOffset = IgnyxSteamSession.offsetOf(IgnyxSteamSession.bootstrapLog(steamDir))
         val consoleLog = File(steamDir, "logs/console_log.txt")
         val consoleOffset = IgnyxSteamSession.offsetOf(consoleLog)
+        if (x86) watchTraffic(gen, exe)
         thread(name = "ignyx-steam-nudge", isDaemon = true) {
             runCatching {
                 Thread.sleep(FIRST_WAIT_MS)
@@ -353,6 +356,36 @@ object IgnyxSteamNudge {
                         IgnyxSteamX86.writeOutcome(
                             outcomeFile, IgnyxSteamX86.R_REFUSED, x86, "game not started after $signedInTries requests while signed in",
                         )
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * What this app and its programs sent and received, every 10 s, one report line a minute: shows whether
+     * Steam still talks to its server before the server closes the connection. Counts only, no addresses.
+     */
+    private fun watchTraffic(gen: Int, exe: String) {
+        thread(name = "ignyx-steam-traffic", isDaemon = true) {
+            runCatching {
+                val uid = android.os.Process.myUid()
+                fun sent() = android.net.TrafficStats.getUidTxPackets(uid)
+                fun got() = android.net.TrafficStats.getUidRxPackets(uid)
+                var tx = sent()
+                var rx = got()
+                val row = StringBuilder()
+                repeat(TRAFFIC_SAMPLES) { n ->
+                    Thread.sleep(TRAFFIC_STEP_MS)
+                    if (generation != gen || exe in IgnyxWatch.runningNames) return@runCatching
+                    val t = sent()
+                    val r = got()
+                    row.append(' ').append(t - tx).append('/').append(r - rx)
+                    tx = t
+                    rx = r
+                    if (n % 6 == 5) {
+                        IgnyxTimeline.mark("packets sent/received each 10 s:$row")
+                        row.setLength(0)
                     }
                 }
             }
