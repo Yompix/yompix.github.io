@@ -34,6 +34,13 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.35
+- 0.9.34 on the phone: Mafia II Classic answered with codes 16 (timeout), 55 (remote call failed) and 3 (no connection) on different starts. Log 3EGXW8MED (0.9.22) shows a start request stuck for 23 s (17:21:54 to 17:22:17) while Valve's server closed Steam's connection (17:22:16). The app freezes all Windows processes when a menu opens or the app goes to the background (by default until Resume is pressed), Steam included; this is the likely cause, not yet confirmed on a phone.
+- While Valve's client still has to prepare or start the game (at most 35 min), pausing no longer freezes it. Once the game runs, pausing works as before.
+- A failed start after Steam lost its connection is not counted as Steam's refusal, so it no longer moves the game to the x86_64 Wine or marks it unsupported.
+- The report's timeline shows pauses, resumes and when the app's own Steam session is logged off.
+- Fix level 15. Correction to 0.9.34: the older logs show rpcss.exe already running, so switched-off services were probably not the cause.
+
 ## 0.9.34
 - Valve's Steam client (games with a per-account executable, e.g. Mafia II Classic) now starts with Windows services on. The default startup selection switched RpcSs, BITS and the rest off, and "aggressive" also ended services.exe; the EOS overlay already got them because its browser crash-loops without them, but Steam's browser and the Steam Client Service did not. The player's setting is kept. Not yet confirmed on a phone.
 - Steam's machine InstallPath key is written for Valve's client.

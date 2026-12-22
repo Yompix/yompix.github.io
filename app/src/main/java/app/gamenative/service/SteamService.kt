@@ -5331,6 +5331,7 @@ class SteamService : Service(), IChallengeUrlChanged {
 
     private fun onLoggedOff(callback: LoggedOffCallback) {
         Timber.i("Logged off of Steam: ${callback.result}")
+        app.gamenative.yompix.IgnyxTimeline.mark("the app's own steam session was logged off: ${callback.result}")
 
         notificationHelper.notify("Disconnected...")
 

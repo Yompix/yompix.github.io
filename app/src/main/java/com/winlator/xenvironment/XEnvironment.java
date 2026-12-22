@@ -89,7 +89,22 @@ public class XEnvironment implements Iterable<EnvironmentComponent> {
         for (EnvironmentComponent environmentComponent : this) environmentComponent.stop();
     }
 
+    /** Ignyx Play: the last onPause left everything running because Valve's Steam client was still busy. */
+    private boolean pauseSkippedForSteam = false;
+
     public void onPause() {
+        // Ignyx Play: a frozen Steam client stops answering Valve's server, which then closes its
+        // connection; while Steam still has to prepare or start the game it keeps running behind menus
+        // and other apps. Only the microphone is released.
+        if (app.gamenative.yompix.IgnyxSteamNudge.INSTANCE.getKeepSteamRunning()) {
+            pauseSkippedForSteam = true;
+            app.gamenative.yompix.IgnyxTimeline.INSTANCE.mark("pause asked for, but steam is still starting the game: it keeps running");
+            MicrophoneComponent microphone = getComponent(MicrophoneComponent.class);
+            if (microphone != null) microphone.pause();
+            return;
+        }
+        pauseSkippedForSteam = false;
+        app.gamenative.yompix.IgnyxTimeline.INSTANCE.mark("game processes paused (menu or app in the background)");
         // Pause game processes FIRST
         pauseGameProcesses();
         // Stop Steam from counting playtime if the game stays suspended
@@ -106,6 +121,14 @@ public class XEnvironment implements Iterable<EnvironmentComponent> {
     }
 
     public void onResume() {
+        if (pauseSkippedForSteam) {
+            // Nothing but the microphone was paused.
+            pauseSkippedForSteam = false;
+            MicrophoneComponent microphone = getComponent(MicrophoneComponent.class);
+            if (microphone != null) microphone.resume();
+            return;
+        }
+        app.gamenative.yompix.IgnyxTimeline.INSTANCE.mark("game processes resumed");
         // Resume audio so it's ready when game processes wake up
         PulseAudioComponent pulseAudioComponent = getComponent(PulseAudioComponent.class);
         if (pulseAudioComponent != null) pulseAudioComponent.resume();

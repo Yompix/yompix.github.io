@@ -68,6 +68,10 @@ object IgnyxSteamSession {
         }
     }
 
+    /** How often Steam lost its connection to Valve's server since [fromOffset]. */
+    fun connectionLosses(steamDir: File, fromOffset: Long): Int =
+        newText(connectionLog(steamDir), fromOffset)?.lineSequence()?.count { it.contains("ConnectionDisconnected(") } ?: 0
+
     /** Answers Steam gets past by trying again by itself (busy or unreachable servers). */
     private fun isTemporary(answer: String): Boolean {
         val a = answer.lowercase().replace(" ", "")

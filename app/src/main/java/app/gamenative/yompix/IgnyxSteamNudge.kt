@@ -61,6 +61,18 @@ object IgnyxSteamNudge {
         }
 
     /**
+     * True from the start of a launch through Valve's client until the game itself runs (at most
+     * [WAIT_LIMIT_MS]): Steam must not be frozen then, also not while it restarts itself, or Valve's
+     * server closes its connection in the middle of preparing the game.
+     */
+    val keepSteamRunning: Boolean
+        get() {
+            val exe = activeExe
+            return exe.isNotEmpty() && System.currentTimeMillis() - activeSince <= WAIT_LIMIT_MS &&
+                exe !in IgnyxWatch.runningNames
+        }
+
+    /**
      * @param x86 Steam and the game run on the x86_64 Wine this launch (written into the outcome)
      * @param outcomeFile where what came of this start is written for the next start, or null
      */
@@ -94,6 +106,8 @@ object IgnyxSteamNudge {
                 var lastLogon: IgnyxSteamSession.Logon? = null
                 var signInNoticed = false
                 var refusals = 0
+                var answersSeen = 0
+                var connectionLosses = 0
                 var signedInTries = 0
                 while (generation == gen && tries < MAX_TRIES && System.currentTimeMillis() - startedAt < LOOP_LIMIT_MS) {
                     val names = IgnyxWatch.runningNames
@@ -111,8 +125,18 @@ object IgnyxSteamNudge {
                         IgnyxSteamSession.offsetOf(IgnyxSteamSession.connectionLog(steamDir)) == connOffset
                     ) {
                         val answers = newLogText(consoleLog, consoleOffset)?.let { IgnyxSteamX86.launchRefusals(it, gameId) }.orEmpty()
-                        if (answers.size > refusals) {
-                            refusals = answers.size
+                        val losses = if (answers.size > answersSeen) IgnyxSteamSession.connectionLosses(steamDir, connOffset) else connectionLosses
+                        if (answers.size > answersSeen && losses > connectionLosses) {
+                            // Steam lost its server since the last answer: that says nothing about whether
+                            // the game can be prepared here, so it is asked again (still at most MAX_TRIES).
+                            answersSeen = answers.size
+                            connectionLosses = losses
+                            IgnyxTimeline.mark(
+                                "steam could not start the game (its answer: ${answers.last().ifEmpty { "no reason given" }}), but it had lost its connection: not counted",
+                            )
+                        } else if (answers.size > answersSeen) {
+                            refusals += answers.size - answersSeen
+                            answersSeen = answers.size
                             val reason = answers.last().ifEmpty { "no reason given" }
                             IgnyxTimeline.mark("steam could not start the game (its answer: $reason), $refusals of $MAX_REFUSALS")
                             IgnyxSteamX86.writeOutcome(outcomeFile, IgnyxSteamX86.R_REFUSED, x86, reason)
