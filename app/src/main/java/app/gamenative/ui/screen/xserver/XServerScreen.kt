@@ -4983,6 +4983,7 @@ private fun setupXEnvironment(
     }
 
     app.gamenative.yompix.LogSender.markStart(logFile, appId)
+    app.gamenative.yompix.IgnyxLive.start(context, appId, runCatching { container?.rootDir }.getOrNull())
     // Ignyx Play: programs started/ended and file changes inside the emulator go into the launch steps.
     runCatching {
         val ignyxGameDir = if (gameSource == GameSource.STEAM) {

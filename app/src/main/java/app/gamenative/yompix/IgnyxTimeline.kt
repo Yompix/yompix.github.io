@@ -16,6 +16,8 @@ object IgnyxTimeline {
     private val entries = ArrayDeque<String>()
     @Volatile private var startedAt = 0L
     private var last = ""
+    /** How many steps were ever added, also those already dropped from [entries]. */
+    private var added = 0L
 
     fun start() = synchronized(this) {
         entries.clear()
@@ -40,7 +42,13 @@ object IgnyxTimeline {
         val since = if (startedAt > 0L) "%7.1fs".format(Locale.US, (now - startedAt) / 1000.0) else "      ?"
         val clock = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(now))
         entries.addLast("$clock +$since  $t")
+        added++
         while (entries.size > MAX) entries.removeFirst()
+    }
+
+    /** The steps added after the first [seen] ones, with the new count to ask with next time. */
+    fun newerThan(seen: Long): Pair<Long, List<String>> = synchronized(this) {
+        added to entries.toList().takeLast((added - seen).coerceIn(0L, entries.size.toLong()).toInt())
     }
 
     fun text(): String = synchronized(this) { if (entries.isEmpty()) "(empty)" else entries.joinToString("\n") }

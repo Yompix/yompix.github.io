@@ -3945,6 +3945,9 @@ https://t.me/yompixgames</string>
     <string name="ignyx_steam_refused_x86">Steam couldn\'t prepare this game for your account on the x86_64 Windows layer either. Close the game: the next start tells you what happens next.</string>
     <string name="ignyx_ceg_bionic">Steam\'s Windows client didn\'t start here. This time the game starts through Steam\'s Android client, which runs on the phone without emulation. You can change this in the game\'s settings.</string>
     <string name="ignyx_ceg_nosync">Steam\'s Android client didn\'t prepare the game either. One last try: Steam\'s Windows client again, with a different Wine setting while it prepares the game. You can change this in the game\'s settings.</string>
+    <string name="ignyx_live_title">Show launches to the developer</string>
+    <string name="ignyx_live_subtitle">While a game starts, a cleaned report goes to a private channel on ntfy.sh every minute, and the full log at the end. Switching this on copies the channel\'s code: give it only to the developer, once. No password, token, account name or address is sent.</string>
+    <string name="ignyx_live_code">Channel code copied: %1$s\nPaste it into the chat once.</string>
     <string name="ignyx_diagnostics_title">Detailed log for troubleshooting</string>
     <string name="ignyx_diagnostics_subtitle">Records every launch step. After every game (not only after a quick failure) a cleaned log is sent and its code is copied, so you can paste it to the developer. No password, token, account name or address goes into it.</string>
     <string name="ignyx_ceg_wow">Steam\'s 32-bit helper crashed while preparing the game. This time 32-bit programs run through Box64 on the same Wine. You can change this in the game\'s settings.</string>

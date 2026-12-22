@@ -166,6 +166,22 @@ fun SettingsGroupEmulation() {
                 PrefManager.ignyxDiagnostics = it
             },
         )
+        val ignyxLiveContext = androidx.compose.ui.platform.LocalContext.current
+        var ignyxLive by remember { mutableStateOf(app.gamenative.yompix.IgnyxLive.isOn(ignyxLiveContext)) }
+        SettingsSwitch(
+            colors = settingsTileColorsAlt(),
+            state = ignyxLive,
+            title = { Text(text = stringResource(R.string.ignyx_live_title)) },
+            subtitle = { Text(text = stringResource(R.string.ignyx_live_subtitle)) },
+            onCheckedChange = {
+                ignyxLive = it
+                app.gamenative.yompix.IgnyxLive.set(ignyxLiveContext, it)?.let { code ->
+                    val clipboard = ignyxLiveContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Ignyx Play", code))
+                    app.gamenative.ui.util.SnackbarManager.show(ignyxLiveContext.getString(R.string.ignyx_live_code, code))
+                }
+            },
+        )
         var ignyxPadKeyboard by remember { mutableStateOf(PrefManager.ignyxPadKeyboardForOldGames) }
         SettingsSwitch(
             colors = settingsTileColorsAlt(),

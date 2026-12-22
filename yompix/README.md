@@ -34,6 +34,9 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.37
+- Settings, Emulation, «Показывать запуск разработчику» (off by default, meant for the test period): once a minute the launch steps and the newest lines of Steam's own logs go, cleaned, to a random private ntfy.sh channel made on the phone (`IgnyxLive`), and the full log's code at the end. The code is copied when it is switched on.
+
 ## 0.9.36
 - 0.9.35 never got to try its fix on the phone: refusals remembered from 0.9.34 moved Mafia II Classic straight to the x86_64 Wine, where Valve's client first updates itself (seen: a long "Checking for available updates..."). On the first start with a new fix level, older refusals are now dropped and a game that never started on the x86_64 Wine goes back to the player's own Wine.
 - Fix level 16.

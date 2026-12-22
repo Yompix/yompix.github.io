@@ -98,6 +98,7 @@ object LogSender {
         IgnyxTimeline.mark("game ended: $reason, frames=${frames ?: -1}")
         IgnyxWatch.stop()
         IgnyxSteamNudge.stop()
+        IgnyxLive.stop()
         val ctx = context?.applicationContext ?: return
         val started = startedAt
         if (started == 0L) return
@@ -138,7 +139,8 @@ object LogSender {
             }
         }
         // Ignyx Play: with the detailed log switch on, every launch's log goes out, however it ended.
-        val forced = forceNextSend || runCatching { PrefManager.ignyxDiagnostics }.getOrDefault(false)
+        val live = runCatching { IgnyxLive.isOn(ctx) }.getOrDefault(false)
+        val forced = forceNextSend || live || runCatching { PrefManager.ignyxDiagnostics }.getOrDefault(false)
         forceNextSend = false
         if (ranMs > CRASH_WINDOW_MS && !forced) return
         val log = logFile
@@ -157,6 +159,7 @@ object LogSender {
                 val state = runCatching { ignyxState(container, id, ceg, cegOut) }.getOrElse { "(state unavailable)" }
                 val report = redact(buildReport(ctx, id, reason, ranMs, frames, log, containerJson, state, stuck, rootDir, started))
                 val code = upload(report)
+                if (live) IgnyxLive.ended(ctx, code)
                 // Ignyx Play: a copy goes to Downloads/IgnyxPlay too, so a log can be sent as a file when no
                 // paste site answers (the redacted report: no account details in it).
                 val savedFile = saveToDownloads(ctx, report)
@@ -181,6 +184,26 @@ object LogSender {
             }.onFailure { Timber.w(it, "Ignyx log send failed") }
         }
     }
+
+    private val LIVE_SKIP = listOf("steamid", "token", "account", "password", "login", "connect=", "persona", "friend", "cookie", "ticket", "country", "cellid", "machine", "hostname", "proxy")
+
+    /** The newest cleaned lines of Steam's own update, connection and console logs, for the live report. */
+    internal fun liveSteamLines(rootDir: File?, sinceMs: Long): List<String> = runCatching {
+        val logs = File(rootDir ?: return@runCatching emptyList<String>(), ".wine/drive_c/Program Files (x86)/Steam/logs")
+        listOf("bootstrap_log.txt", "connection_log.txt", "console_log.txt").flatMap { name ->
+            val f = File(logs, name)
+            if (!f.isFile || java.nio.file.Files.isSymbolicLink(f.toPath()) || f.lastModified() < sinceMs) return@flatMap emptyList<String>()
+            val tail = java.io.RandomAccessFile(f, "r").use { raf ->
+                val from = (raf.length() - 8_192L).coerceAtLeast(0L)
+                raf.seek(from)
+                val buf = ByteArray((raf.length() - from).toInt())
+                raf.readFully(buf)
+                String(buf, Charsets.UTF_8).lines().let { if (from > 0L) it.drop(1) else it }
+            }
+            tail.filter { l -> l.isNotBlank() && LIVE_SKIP.none { l.contains(it, ignoreCase = true) } }
+                .takeLast(12).map { name.substringBefore('_') + ": " + cleanCegText(scrub(it)).trim().take(200) }
+        }
+    }.getOrDefault(emptyList())
 
     private fun main(block: () -> Unit) = Handler(Looper.getMainLooper()).post { runCatching(block) }
 
