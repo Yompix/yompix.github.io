@@ -17,6 +17,7 @@ import java.io.File
  */
 object IgnyxServiceMode {
     const val EXE = "steamservice.exe"
+    const val WINDOW_EXE = "steamwebhelper.exe"
     private const val MARK = "# Ignyx Play: Steam's service"
     private const val FILE = "steam-service-mode.txt"
 
@@ -52,8 +53,20 @@ object IgnyxServiceMode {
 
     fun isSlow(index: Int): Boolean = MODES[index].name == "interpreter"
 
+    /**
+     * Steam's window (a browser) hung the same way with 0.9.45: a thread at 100 % in each of its processes, and
+     * then Steam handles no start request. Strict as well, without the slowest settings: Steam gives up on a
+     * window that takes too long to open.
+     */
+    private val WINDOW = listOf(
+        "BOX64_DYNAREC_SAFEFLAGS=2", "BOX64_DYNAREC_DF=0", "BOX64_DYNAREC_NATIVEFLAGS=0", "BOX64_DYNAREC_DIV0=1",
+        "BOX64_DYNAREC_STRONGMEM=2", "BOX64_DYNAREC_WEAKBARRIER=0", "BOX64_DYNAREC_BIGBLOCK=0",
+        "BOX64_DYNAREC_CALLRET=0", "BOX64_DYNAREC_WAIT=1",
+    )
+
     internal fun rcText(index: Int): String =
-        (listOf(MARK, "[$EXE]") + MODES[index].settings).joinToString("\n", postfix = "\n")
+        (listOf(MARK, "[$EXE]") + MODES[index].settings + listOf("", "[$WINDOW_EXE]") + WINDOW + listOf("", "[steam.exe]", "BOX64_DYNAREC_WAIT=1"))
+            .joinToString("\n", postfix = "\n")
 
     private fun modeFile(ignyxDir: File) = File(ignyxDir, FILE)
 

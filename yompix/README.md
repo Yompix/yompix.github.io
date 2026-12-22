@@ -337,3 +337,11 @@ The only thing that can leave your phone is a game log after a quick crash: it i
 - Trial: Steam and the game on the x86_64 Wine run with Wine's plain sync instead of esync. Not verified yet.
 - The report counts the packets sent and received every 10 s until the game runs.
 - Known: a Steam that was opened again crashes after 6 to 8 s; the reason is not known yet.
+
+## 0.9.46: Steam's window gets stricter Box64 settings too
+- Seen with 0.9.45 (plain sync): Steam lost its server once, reconnected by itself for the first time and then stayed
+  connected for more than four minutes. But all four `steamwebhelper.exe` processes had a thread at 100 %, and Steam
+  handled no start request.
+- `steamwebhelper.exe` gets stricter Box64 settings, `steam.exe` waits for translated code (`DYNAREC_WAIT=1`).
+- When two or more window processes are busy all the time, twice in a row, they are ended (at most four times) and
+  Steam opens its window again. Not verified on the phone yet.

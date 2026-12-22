@@ -52,6 +52,11 @@ object IgnyxSteamNudge {
     private const val HUNG_CPU = 50
     /** How long after Steam starts preparing the file its service is looked at. */
     private const val PREPARING_LOOK_MS = 25_000L
+    /** How often Steam's window is looked at, how busy each of its processes is when it hangs, and how often it is ended. */
+    private const val WINDOW_LOOK_MS = 30_000L
+    private const val WINDOW_HUNG_CPU = 70
+    private const val MAX_WINDOW_ENDS = 4
+    private const val WINDOW_OPEN_MS = 60_000L
     private const val TRAFFIC_STEP_MS = 10_000L
     private const val TRAFFIC_SAMPLES = 72
     /** A Steam that was just opened again needs this long to start and sign in; its older "Logged Off" lines don't count until then. */
@@ -148,6 +153,9 @@ object IgnyxSteamNudge {
                 var pendingAnswers = 0
                 var snapshots = 0
                 val ignyxDir = outcomeFile?.parentFile
+                var windowLookedAt = 0L
+                var windowHungSeen = 0
+                var windowEnds = 0
                 var serviceHung = false
                 var preparingSeen = 0
                 var preparingSince = 0L
@@ -283,6 +291,23 @@ object IgnyxSteamNudge {
                         snapshots++
                         snapshot("steam is signed in")
                     }
+                    // Steam's window hangs (two of its processes busy all the time, twice in a row): it handles no
+                    // start request then. Its processes are ended, and Steam opens a new window by itself.
+                    if (x86 && "steam.exe" in names && windowEnds < MAX_WINDOW_ENDS &&
+                        System.currentTimeMillis() - windowLookedAt >= WINDOW_LOOK_MS
+                    ) {
+                        windowLookedAt = System.currentTimeMillis()
+                        val text = runCatching { runBlocking { IgnyxStuckSnapshot.capture() } }.getOrDefault("")
+                        windowHungSeen = if (busyWindows(text) >= 2) windowHungSeen + 1 else 0
+                        if (windowHungSeen >= 2) {
+                            windowHungSeen = 0
+                            windowEnds++
+                            val ended = IgnyxStuckSnapshot.end(IgnyxServiceMode.WINDOW_EXE)
+                            IgnyxTimeline.mark("steam's window hangs: its processes ended ($ended), steam opens it again ($windowEnds of $MAX_WINDOW_ENDS)")
+                            // The next start request comes once the new window had time to open.
+                            lastNudge = System.currentTimeMillis() - NUDGE_GAP_MS + WINDOW_OPEN_MS
+                        }
+                    }
                     // Steam just began to prepare the file: is its service working on it, and how?
                     if (x86) {
                         val preparing = newLogText(consoleLog, consoleOffset)?.lines()
@@ -395,6 +420,11 @@ object IgnyxSteamNudge {
     /** How busy Steam's service is in a snapshot, in percent of a core (0 when it isn't there). */
     internal fun serviceCpu(snapshot: String): Int =
         Regex("(?im)^" + Regex.escape(IgnyxServiceMode.EXE) + " pid .*?, cpu (\\d+)%").find(snapshot)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+
+    /** How many processes of Steam's window are busy all the time in a snapshot. */
+    internal fun busyWindows(snapshot: String): Int =
+        Regex("(?im)^" + Regex.escape(IgnyxServiceMode.WINDOW_EXE) + " pid .*?, cpu (\\d+)%").findAll(snapshot)
+            .count { (it.groupValues[1].toIntOrNull() ?: 0) >= WINDOW_HUNG_CPU }
 
     private fun snapshot(why: String): String =
         runCatching {
