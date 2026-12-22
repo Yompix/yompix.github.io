@@ -14,8 +14,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      RUN_ID: '51046707622'
-      TAG: ignyx-play-0935-test
+      RUN_ID: '51071878041'
+      TAG: ignyx-play-0937-test
     steps:
       - name: Compare
         run: |
@@ -23,19 +23,19 @@ jobs:
           gh run download "$RUN_ID" -n IgnyxPlay-check -D new
           gh release download ignyx-play -p IgnyxPlay.apk -D old
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          mv new/*.apk new/IgnyxPlay-0.9.35.apk
-          for f in old/IgnyxPlay.apk new/IgnyxPlay-0.9.35.apk; do
+          mv new/*.apk new/IgnyxPlay-0.9.37.apk
+          for f in old/IgnyxPlay.apk new/IgnyxPlay-0.9.37.apk; do
             echo "=== $f"; ls -l "$f"; sha256sum "$f"; unzip -tq "$f"
             "$BT/aapt2" dump badging "$f" | grep -E "^package|dkVersion|native-code|testOnly|uses-split|debuggable" || true
             "$BT/apksigner" verify --verbose --print-certs "$f" | grep -vi "^WARNING" | head -30
             "$BT/zipalign" -c -P 16 4 "$f" && echo "zipalign ok" || echo "zipalign NOT ok"
             "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$f" > "$f.manifest.txt"
           done
-          diff old/IgnyxPlay.apk.manifest.txt new/IgnyxPlay-0.9.35.apk.manifest.txt || true
+          diff old/IgnyxPlay.apk.manifest.txt new/IgnyxPlay-0.9.37.apk.manifest.txt || true
           cert() { "$BT/apksigner" verify --print-certs "$1" | grep -m1 "SHA-256 digest" | awk '{print $NF}'; }
-          [ "$(cert old/IgnyxPlay.apk)" = "$(cert new/IgnyxPlay-0.9.35.apk)" ]
+          [ "$(cert old/IgnyxPlay.apk)" = "$(cert new/IgnyxPlay-0.9.37.apk)" ]
       - name: Publish
         run: |
-          gh release create "$TAG" new/IgnyxPlay-0.9.35.apk --prerelease --latest=false --target 9bc95baf0992fbef7184524bb8973710cba6dc81 \
-            --title "Ignyx Play 0.9.35 (проверка Mafia II Classic)" \
-            --notes "Пробная сборка 9bc95ba, ставится поверх 0.9.32. Основано на GameNative (GPL-3), исходный код: ветка ignyx-play-mafia2-wip."
+          gh release create "$TAG" new/IgnyxPlay-0.9.37.apk --prerelease --latest=false --target 5227edd6db91f2bee4308e8d7557085f6f2f8650 \
+            --title "Ignyx Play 0.9.37 (проверка Mafia II Classic)" \
+            --notes "Пробная сборка 5227edd, ставится поверх 0.9.32. Основано на GameNative (GPL-3), исходный код: ветка ignyx-play-mafia2-wip."
