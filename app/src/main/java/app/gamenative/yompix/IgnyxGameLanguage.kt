@@ -209,6 +209,7 @@ object IgnyxGameLanguage {
         if (chosen in store) return chosen
         val app = phoneLanguage()?.lowercase(Locale.ROOT)
         if (app != null && app != chosen && (app in store || app in depotLanguages)) return app
+        otherPhoneLanguage(chosen, store, depotLanguages)?.takeIf { languageFilesReady(steamAppId, it) }?.let { return it }
         if (ENGLISH in store || store.isEmpty()) return ENGLISH
         return storeOrder(container).firstOrNull { it in store } ?: ENGLISH
     }
@@ -347,7 +348,7 @@ object IgnyxGameLanguage {
         }
         val target = when (supported) {
             true -> wanted
-            false -> ENGLISH
+            false -> store?.let { otherPhoneLanguage(wanted, it, depotLanguages) } ?: ENGLISH
             null -> return null
         }
         if (target == current) return null
@@ -394,6 +395,28 @@ object IgnyxGameLanguage {
             it.language == language && (licensed == null || it.systemDefined || it.depotId in licensed)
         }
     }
+
+    /** True when [language] has no files of its own, or some of them are installed for [steamAppId]. */
+    private fun languageFilesReady(steamAppId: Int, language: String): Boolean = runCatching {
+        val appInfo = SteamService.getAppInfoOf(steamAppId) ?: return@runCatching false
+        val own = baseLanguageDepots(appInfo.depots.values).filter { it.language == language }.map { it.depotId }
+        if (own.isEmpty()) return@runCatching true
+        val installed = DepotManifestFiles.installedManifests(SteamService.getAppDirPath(steamAppId)).keys
+        own.any { it in installed }
+    }.getOrDefault(false)
+
+    /**
+     * A language from the phone's own list of languages (Settings, Languages, in the player's order) that the
+     * game has, other than [missing] and English, for a game without [missing]. Null when the player listed none
+     * the game has; English is the caller's last choice then, as before.
+     */
+    private fun otherPhoneLanguage(missing: String, store: Set<String>, depotLanguages: Set<String>): String? = runCatching {
+        // The system list, not the app's own language setting.
+        val list = android.content.res.Resources.getSystem().configuration.locales
+        (0 until list.size()).asSequence()
+            .mapNotNull { app.gamenative.html5.host.WebViewLocaleResolver.bcp47ToGoldberg(list[it].toLanguageTag()) }
+            .firstOrNull { it != missing && it != ENGLISH && (it in store || it in depotLanguages) }
+    }.getOrNull()
 
     /** The kept store list in the store's own order (its first language is the game's main one). */
     private fun storeOrder(container: Container): List<String> =
