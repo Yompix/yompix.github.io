@@ -42,6 +42,8 @@ object IgnyxSteamX86 {
     private const val K_LAUNCHES = "ignyxX86Launches"
     private const val K_REFUSALS = "ignyxX86Refusals"
     private const val K_LEVEL = "ignyxX86Level"
+    /** The fix level this game was last started with. */
+    private const val K_SEEN_LEVEL = "ignyxX86SeenLevel"
 
     const val S_NONE = ""
     /** Refused on the usual layer while offline: switch at the next online start. */
@@ -192,6 +194,26 @@ object IgnyxSteamX86 {
     fun allowsClientUpdate(container: Container): Boolean {
         val s = container.getExtra(K_STATE)
         return (s == S_ACTIVE || s == S_OK) && !container.wineVersion.contains("arm64ec")
+    }
+
+    /**
+     * The first start of a game with a build that brings new fixes: refusals seen with older builds no
+     * longer count, and a game moved to the x86_64 Wine because of them (without having started there)
+     * goes back to the player's own Wine and preset, so the fixes are tried on the usual layer first.
+     * A game that starts on the x86_64 Wine, or whose Wine the player picked by hand, stays as it is.
+     * True when older refusals must be dropped (caller saves the container).
+     */
+    fun onNewFixLevel(context: Context, container: Container, fixLevel: Int): Boolean {
+        if ((container.getExtra(K_SEEN_LEVEL).toIntOrNull() ?: 0) >= fixLevel) return false
+        container.putExtra(K_SEEN_LEVEL, fixLevel.toString())
+        val st = read(container)
+        if (st.state == S_PENDING) {
+            write(container, State())
+        } else if (st.state == S_ACTIVE && !container.wineVersion.contains("arm64ec") && container.getExtra(K_WINE).isNotEmpty()) {
+            val wine = apply(context, container, Plan(State(), Action.RESTORE))
+            IgnyxTimeline.mark("new fixes (level $fixLevel): back to the player's own Wine first ($wine)")
+        }
+        return true
     }
 
     /**

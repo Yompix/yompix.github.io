@@ -3151,7 +3151,11 @@ fun preLaunchApp(
             val x86 = app.gamenative.yompix.IgnyxSteamX86
             val appDir = withContext(Dispatchers.IO) { runCatching { SteamService.getAppDirPath(gameId) }.getOrNull() }
             if (appDir != null) {
+                val newFixes = withContext(Dispatchers.IO) { x86.onNewFixLevel(context, container, IGNYX_CEG_FIX_LEVEL) }
+                if (newFixes) container.saveData()
+                // A refusal seen with an older build says nothing about this one's fixes; a start still counts.
                 val outcome = withContext(Dispatchers.IO) { x86.takeOutcome(x86.outcomeFile(appDir)) }
+                    ?.takeUnless { newFixes && it.result == x86.R_REFUSED }
                 val needsPrepare = withContext(Dispatchers.IO) {
                     runCatching {
                         !app.gamenative.utils.MarkerUtils.hasMarker(appDir, app.gamenative.enums.Marker.STEAM_CEG_WRAPPED) &&
@@ -4224,4 +4228,4 @@ fun preLaunchApp(
 }
 
 /** Raised whenever a build adds a fix for Steam's per-account preparing, so every player's game gets fresh tries. */
-private const val IGNYX_CEG_FIX_LEVEL = 15
+private const val IGNYX_CEG_FIX_LEVEL = 16
