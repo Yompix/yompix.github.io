@@ -376,3 +376,5 @@ The only thing that can leave your phone is a game log after a quick crash: it i
 - The library opens as a console-style shelf (switched once, the layout menu keeps the others): the chosen cover springs
   forward, the others dim, the artwork drifts in, covers have a usable size on an upright phone.
 - Game page: measured speed by app version (FPS, share of smooth frames, minutes, change). Kept only on the phone.
+- Metro 2033 Redux and Metro: Last Light Redux start with light picture settings and, when the game language is Russian,
+  in Russian (`user.cfg`, each file changed once, the player's later choices stay). Not tried on the phone yet.
