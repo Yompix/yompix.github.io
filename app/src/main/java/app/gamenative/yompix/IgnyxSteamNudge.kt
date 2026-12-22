@@ -372,7 +372,6 @@ object IgnyxSteamNudge {
                 .forEach { IgnyxTimeline.mark(it.replace(Regex("\\s*\n\\s*"), "; ")) }
             text
         }.getOrDefault("")
-    }
 
     /** Closes Steam (its own -shutdown first) and opens it again with [args]. */
     private fun reopenSteam(gen: Int, driveC: File, args: String, run: (String) -> Unit) {
