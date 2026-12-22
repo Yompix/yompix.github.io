@@ -1691,7 +1691,8 @@ object PrefManager {
     // Show game recommendations in library
     private val SHOW_RECOMMENDATIONS = booleanPreferencesKey("show_recommendations")
     var showRecommendations: Boolean
-        get() = getPref(SHOW_RECOMMENDATIONS, true)
+        // Ignyx Play: these are GameNative's shop links, not ours.
+        get() = BuildConfig.SHARE_DATA && getPref(SHOW_RECOMMENDATIONS, true)
         set(value) {
             setPref(SHOW_RECOMMENDATIONS, value)
         }
@@ -2283,6 +2284,8 @@ object PrefManager {
         set(value) { setPref(ENABLE_NETWORK_LAUNCHER_CONNECTIVITY_NOTIFICATION, value) }
     private val SHARED_SHADER_CACHE = booleanPreferencesKey("shared_shader_cache")
     var sharedShaderCache: Boolean
-        get() = getPref(SHARED_SHADER_CACHE, true)
+        // Ignyx Play: the pools live on GameNative's server, which takes nothing from us. Recording for it only cost
+        // time while the game compiled shaders, and every file was thrown away afterwards.
+        get() = BuildConfig.SHARE_DATA && getPref(SHARED_SHADER_CACHE, true)
         set(value) { setPref(SHARED_SHADER_CACHE, value) }
 }

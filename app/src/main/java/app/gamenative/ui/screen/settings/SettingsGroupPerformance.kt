@@ -13,6 +13,13 @@ import app.gamenative.ui.theme.settingsTileColorsAlt
 import com.alorma.compose.settings.ui.SettingsGroup
 import app.gamenative.ui.component.settings.SettingsSwitch
 
+/** Whether this device has a performance driver, or may have one once a game has run. */
+internal fun powerControlUsable(): Boolean =
+    app.gamenative.BuildConfig.SHARE_DATA ||
+        app.gamenative.powercontrol.autotuning.DeviceGate.isDeviceSupported() ||
+        android.os.Build.MANUFACTURER.equals("samsung", ignoreCase = true) ||
+        runCatching { app.gamenative.powercontrol.PowerManager.isDriverSupported() }.getOrDefault(false)
+
 @Composable
 fun SettingsGroupPerformance() {
     SettingsGroup {
@@ -28,7 +35,7 @@ fun SettingsGroupPerformance() {
             },
         )
         var sharedShaderCache by rememberSaveable { mutableStateOf(PrefManager.sharedShaderCache) }
-        SettingsSwitch(
+        if (app.gamenative.BuildConfig.SHARE_DATA) SettingsSwitch(
             colors = settingsTileColorsAlt(),
             state = sharedShaderCache,
             title = { Text(stringResource(R.string.settings_performance_shared_shader_cache_title)) },

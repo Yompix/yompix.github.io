@@ -429,7 +429,7 @@ fun SettingsGroupInterface(
             },
         )
 
-        SettingsSwitch(
+        if (app.gamenative.BuildConfig.SHARE_DATA) SettingsSwitch(
             colors = settingsTileColorsAlt(),
             title = { Text(text = stringResource(R.string.settings_interface_show_recommendations_title)) },
             subtitle = { Text(text = stringResource(R.string.settings_interface_show_recommendations_subtitle)) },

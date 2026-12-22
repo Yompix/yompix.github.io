@@ -182,7 +182,8 @@ private fun SettingsScreenContent(
                 }
 
                 // Performance section
-                SettingsSection(
+                // Ignyx Play: power control works on a few handhelds and Samsung phones; elsewhere nothing is left here.
+                if (powerControlUsable()) SettingsSection(
                     title = stringResource(R.string.settings_performance_title),
                     icon = Icons.Default.Speed,
                     iconTint = PluviaTheme.colors.accentWarning,

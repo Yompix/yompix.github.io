@@ -220,7 +220,7 @@ object FossilizeManager {
             disableLayer(container)
             envVars.put("DISABLE_FOSSILIZE", "1")
             // Recordings from when custom games were uploaded.
-            if (ShaderCacheKey.isCustomGame(container)) runCatching { recordDir(container).deleteRecursively() }
+            if (!BuildConfig.SHARE_DATA || ShaderCacheKey.isCustomGame(container)) runCatching { recordDir(container).deleteRecursively() }
             return false
         }
         return try {

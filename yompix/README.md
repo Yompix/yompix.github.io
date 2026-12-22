@@ -358,3 +358,11 @@ The only thing that can leave your phone is a game log after a quick crash: it i
 - Less work beside the game: the launch watch (file events, a process look every 2 s) ends after 3 minutes, then one
   look every 20 s; a game whose last run went fine writes only Wine's errors to the log. Runs through Valve's own
   client keep both.
+
+## 0.9.48
+
+- No shader recording: the Fossilize layer recorded every pipeline of every store game for GameNative's shared pools,
+  whose server takes nothing from this app; the files were thrown away after each game. The pool lookup before a launch
+  is gone too.
+- Settings: gone are GameNative's shop recommendations, the shader upload switch and, on devices without a performance
+  driver, the power control section.
