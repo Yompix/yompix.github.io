@@ -2711,6 +2711,8 @@ fun XServerScreen(
                             PowerManager.gamescopeSession = sessionDisplay == SessionDisplay.GAMESCOPE
                             // Autostart performance driver after environment is set up
                             PowerManager.autoStart(container.rootDir)
+                            // Ignyx Play: performance hints for a 64-bit game's busiest threads (IgnyxCpuBoost).
+                            app.gamenative.yompix.IgnyxCpuBoost.start(context, container)
 
                             // Without the in-app X server no window maps here, so the container
                             // CPU list goes out over the winhandler on the first game content.

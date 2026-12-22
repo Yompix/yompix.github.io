@@ -342,6 +342,7 @@ object PowerManager {
         AdaptiveFpsCapController.stop()
         PerformanceMetricsCollector.stop()
         IgnyxThermalGuard.stop()
+        runCatching { app.gamenative.yompix.IgnyxCpuBoost.stop() }
         stopPowerControl()
         (driver as? PServerDriver)?.clearPowerCeilings()
         powerCapSteps = null
