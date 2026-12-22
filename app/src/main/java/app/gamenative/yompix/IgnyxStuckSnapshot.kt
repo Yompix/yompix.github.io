@@ -32,7 +32,7 @@ object IgnyxStuckSnapshot {
     @Volatile var lastGameRunning: Boolean? = null
         private set
 
-    private class ThreadInfo(val tid: String, val name: String, val state: String, val ticks: Long)
+    private class ThreadInfo(val tid: String, val name: String, val state: String, val ticks: Long, val kernel: Long)
 
     suspend fun capture(): String = withContext(Dispatchers.IO) {
         lastGameRunning = null
@@ -67,10 +67,11 @@ object IgnyxStuckSnapshot {
                 sb.append(exe).append(" pid ").append(dir.name).append(": threads ").append(after.size)
                     .append(", open files ").append(openFiles(dir)).append(", cpu ").append(pct(total)).append("%, states ").append(states).append('\n')
                 rows.sortedByDescending { it.second }.take(TOP_THREADS).forEach { (t, d) ->
+                    val kernel = (t.kernel - (before[t.tid]?.kernel ?: t.kernel)).coerceAtLeast(0)
                     val wchan = runCatching { File(dir, "task/${t.tid}/wchan").readText().trim() }.getOrDefault("?")
                         .take(40).ifEmpty { "-" }
                     sb.append("   ").append(t.name).append(" [").append(t.state).append("] cpu ").append(pct(d))
-                        .append("% wait ").append(wchan).append('\n')
+                        .append(if (kernel > 0) "% (kernel ${pct(kernel)}%) wait " else "% wait ").append(wchan).append('\n')
                 }
             }
             sb.toString().ifEmpty { "(game processes ended)" }
@@ -80,6 +81,22 @@ object IgnyxStuckSnapshot {
             "(snapshot failed: ${it.javaClass.simpleName})"
         }
     }
+
+    /** Ends this app's own processes running [exe]; for one that hangs so that Windows' own way can't end it. */
+    fun end(exe: String): Int = runCatching {
+        val myUid = android.os.Process.myUid()
+        File("/proc").listFiles { f -> f.name.all(Char::isDigit) }.orEmpty().count { dir ->
+            runCatching {
+                val uid = File(dir, "status").useLines { l -> l.firstOrNull { it.startsWith("Uid:") }?.split(Regex("\\s+"))?.getOrNull(1)?.toIntOrNull() }
+                val pid = dir.name.toInt()
+                if (uid != myUid || pid == android.os.Process.myPid()) return@runCatching false
+                val cmd = File(dir, "cmdline").readBytes().toString(Charsets.UTF_8).replace('\u0000', ' ').trim()
+                if (!exeName(cmd).equals(exe, ignoreCase = true)) return@runCatching false
+                android.os.Process.sendSignal(pid, android.os.Process.SIGNAL_KILL)
+                true
+            }.getOrDefault(false)
+        }
+    }.getOrDefault(0)
 
     /** How many files and connections the program holds, and how many it may (Wine's sync needs one for each object). */
     private fun openFiles(dir: File): String {
@@ -110,7 +127,7 @@ object IgnyxStuckSnapshot {
                 val state = rest.getOrNull(0) ?: "?"
                 val ticks = (rest.getOrNull(11)?.toLongOrNull() ?: 0L) + (rest.getOrNull(12)?.toLongOrNull() ?: 0L)
                 val name = stat.substring(stat.indexOf('(') + 1, close).take(24)
-                ThreadInfo(t.name, name, state, ticks)
+                ThreadInfo(t.name, name, state, ticks, rest.getOrNull(12)?.toLongOrNull() ?: 0L)
             }.getOrNull()
         }
 }

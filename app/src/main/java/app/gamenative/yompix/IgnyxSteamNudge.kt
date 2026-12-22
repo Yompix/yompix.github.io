@@ -30,6 +30,8 @@ import kotlinx.coroutines.runBlocking
  * waits three minutes for the file; code 16 (timeout) means that second answer never came. Seen on the
  * phone: the connection drops during that wait and Steam doesn't sign in again by itself. So a Steam that
  * stays signed out is closed the way `steam.exe -shutdown` does it and opened again with the same request.
+ * The reason seen for that drop is Steam's helper service hanging in Box64 (see [IgnyxServiceMode]): then
+ * the service is ended too and started again with the next Box64 mode.
  */
 object IgnyxSteamNudge {
     private const val FIRST_WAIT_MS = 110_000L
@@ -42,6 +44,14 @@ object IgnyxSteamNudge {
     /** Signed out this long without the game running: Steam (its own retry starts after about 15 s) is opened again. */
     private const val LOGGED_OFF_RESTART_MS = 40_000L
     private const val MAX_RESTARTS = 3
+    /** The same when Steam's service hangs: waiting longer changes nothing. */
+    private const val HUNG_RESTART_MS = 10_000L
+    /** The slow, exact Box64 mode gets this long to finish, also when the connection is gone meanwhile. */
+    private const val SLOW_MODE_MS = 240_000L
+    /** Steam's service busier than this (percent of a core) after the connection was lost: it hangs. */
+    private const val HUNG_CPU = 50
+    /** How long after Steam starts preparing the file its service is looked at. */
+    private const val PREPARING_LOOK_MS = 25_000L
     /** A Steam that was just opened again needs this long to start and sign in; its older "Logged Off" lines don't count until then. */
     private const val REOPEN_GRACE_MS = 180_000L
     /** How long Steam may take to close by itself before its processes are ended. */
@@ -91,10 +101,11 @@ object IgnyxSteamNudge {
      * @param x86 Steam and the game run on the x86_64 Wine this launch (written into the outcome)
      * @param outcomeFile where what came of this start is written for the next start, or null
      * @param steamArgs what Steam was started with, to open it again the same way; null: it is never restarted
+     * @param home the container's home folder, where Box64 reads the settings for Steam's service
      */
     fun start(
         gameId: Int, gameExe: String, driveC: File, x86: Boolean = false, outcomeFile: File? = null,
-        steamArgs: String? = null, run: (String) -> Unit,
+        steamArgs: String? = null, home: File? = null, run: (String) -> Unit,
     ) {
         val gen = ++generation
         val exe = gameExe.replace('\\', '/').substringAfterLast('/').lowercase(Locale.ROOT)
@@ -133,6 +144,10 @@ object IgnyxSteamNudge {
                 var reopenedAt = 0L
                 var pendingAnswers = 0
                 var snapshots = 0
+                val ignyxDir = outcomeFile?.parentFile
+                var serviceHung = false
+                var preparingSeen = 0
+                var preparingSince = 0L
                 while (generation == gen && tries < MAX_TRIES && System.currentTimeMillis() - startedAt < LOOP_LIMIT_MS) {
                     val names = IgnyxWatch.runningNames
                     if (exe in names) {
@@ -230,8 +245,9 @@ object IgnyxSteamNudge {
                             loggedOnAt = 0L
                             if (loggedOffAt == 0L && System.currentTimeMillis() - reopenedAt >= REOPEN_GRACE_MS) {
                                 loggedOffAt = System.currentTimeMillis()
-                                IgnyxSteamX86.markLinkLost(outcomeFile)
-                                snapshot("steam lost its connection")
+                                val busy = serviceCpu(snapshot("steam lost its connection"))
+                                serviceHung = x86 && busy >= HUNG_CPU
+                                if (serviceHung) IgnyxTimeline.mark("steam's service hangs ($busy% of a core)")
                             }
                         }
                         IgnyxSteamSession.Logon.REFUSED -> {
@@ -264,13 +280,37 @@ object IgnyxSteamNudge {
                         snapshots++
                         snapshot("steam is signed in")
                     }
+                    // Steam just began to prepare the file: is its service working on it, and how?
+                    if (x86) {
+                        val preparing = newLogText(consoleLog, consoleOffset)?.lines()
+                            ?.count { it.contains("AppID $gameId,") && it.contains("changed task to UpdatingDRM") } ?: 0
+                        if (preparing > preparingSeen) {
+                            preparingSeen = preparing
+                            preparingSince = System.currentTimeMillis()
+                        } else if (preparingSince != 0L && System.currentTimeMillis() - preparingSince >= PREPARING_LOOK_MS) {
+                            preparingSince = 0L
+                            snapshot("steam is preparing the game's file")
+                        }
+                    }
+                    val waitSignedOut = when {
+                        !serviceHung -> LOGGED_OFF_RESTART_MS
+                        ignyxDir != null && IgnyxServiceMode.isSlow(IgnyxServiceMode.current(ignyxDir)) -> SLOW_MODE_MS
+                        else -> HUNG_RESTART_MS
+                    }
                     if (steamArgs != null && loggedOffAt != 0L && restarts < MAX_RESTARTS && !bootstrapBusy &&
-                        System.currentTimeMillis() - loggedOffAt >= LOGGED_OFF_RESTART_MS && generation == gen
+                        System.currentTimeMillis() - loggedOffAt >= waitSignedOut && generation == gen
                     ) {
                         restarts++
                         IgnyxTimeline.mark("steam did not connect again by itself: opening it again ($restarts of $MAX_RESTARTS)")
                         IgnyxLaunchNotice.steamReconnecting()
+                        // Looked at again: a slow mode may have finished meanwhile, and then it is kept.
+                        if (serviceHung && ignyxDir != null && serviceCpu(snapshot("before opening steam again")) >= HUNG_CPU) {
+                            val next = IgnyxServiceMode.advance(ignyxDir)
+                            val ok = home != null && IgnyxServiceMode.write(home, ignyxDir)
+                            IgnyxTimeline.mark("next box64 mode for steam's service: ${IgnyxServiceMode.MODES[next].name}" + if (ok) "" else " (not set)")
+                        }
                         reopenSteam(gen, driveC, steamArgs, run)
+                        serviceHung = false
                         reopenedAt = System.currentTimeMillis()
                         loggedOffAt = 0L
                         firstSteamAt = 0L
@@ -319,14 +359,19 @@ object IgnyxSteamNudge {
         }
     }
 
-    private fun snapshot(why: String) {
+    /** How busy Steam's service is in a snapshot, in percent of a core (0 when it isn't there). */
+    internal fun serviceCpu(snapshot: String): Int =
+        Regex("(?im)^" + Regex.escape(IgnyxServiceMode.EXE) + " pid .*?, cpu (\\d+)%").find(snapshot)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+
+    private fun snapshot(why: String): String =
         runCatching {
             val text = runBlocking { IgnyxStuckSnapshot.capture() }
             IgnyxTimeline.mark("snapshot: $why")
             // One entry for each program: an entry is cut at 600 characters.
             text.split(Regex("\n(?=\\S)")).filter { it.startsWith("steam", ignoreCase = true) }.take(6)
                 .forEach { IgnyxTimeline.mark(it.replace(Regex("\\s*\n\\s*"), "; ")) }
-        }
+            text
+        }.getOrDefault("")
     }
 
     /** Closes Steam (its own -shutdown first) and opens it again with [args]. */
@@ -352,6 +397,14 @@ object IgnyxSteamNudge {
             goneWithin(SHUTDOWN_WAIT_MS)
         }
         if (generation != gen) return
+        // Steam's service stays behind (and may hang in the job of the Steam that is gone): the new Steam
+        // starts it again, with the Box64 mode set now.
+        if (IgnyxServiceMode.EXE in IgnyxWatch.runningNames) {
+            val ended = IgnyxStuckSnapshot.end(IgnyxServiceMode.EXE)
+            IgnyxTimeline.mark("steam's service ended ($ended)")
+            Thread.sleep(5_000L)
+            if (generation != gen) return
+        }
         batch("ignyx_steam_open.bat", "start \"\" $steam $args")
     }
 

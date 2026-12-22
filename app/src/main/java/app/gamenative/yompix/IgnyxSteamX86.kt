@@ -129,19 +129,6 @@ object IgnyxSteamX86 {
         runCatching { outcomeFile?.parentFile?.let { File(it, "steam-started.txt").writeText(System.currentTimeMillis().toString()) } }
     }
 
-    /** Steam lost its connection while it prepared the game: the next start tries without Wine's in-process sync. */
-    fun markLinkLost(outcomeFile: File?) {
-        runCatching {
-            outcomeFile?.parentFile?.let { it.mkdirs(); File(it, LINK_LOST).writeText(System.currentTimeMillis().toString()) }
-        }
-    }
-
-    /** True when Steam runs on the x86_64 Wine, lost its connection last time and has never started the game yet. */
-    fun wantsPlainSync(container: Container, appDirPath: String): Boolean =
-        allowsClientUpdate(container) && File(appDirPath, ".ignyx/$LINK_LOST").isFile && !startedFile(appDirPath).isFile
-
-    private const val LINK_LOST = "steam-link-lost.txt"
-
     /** Written as a whole (temp file + rename), so a start that is cut off never leaves half a file. */
     fun writeOutcome(file: File?, result: String, x86: Boolean, detail: String) {
         if (file == null) return

@@ -318,3 +318,14 @@ The only thing that can leave your phone is a game log after a quick crash: it i
   started once. This is a trial: why the connection drops is not known yet.
 - Reports include `custom_log.txt` (Steam's own log of preparing files) and what Steam's threads and open files
   look like while it is signed in and right after it loses its connection.
+
+## 0.9.44: Steam's helper service gets its own Box64 settings
+- Why the connection dropped (seen in the 0.9.43 report): when Steam prepares the per-account file, its service
+  `steamservice.exe` runs a Valve module on the thread "ClientModuleManager". That thread never finished (over 90 %
+  of a core until the end), the server dropped Steam about 60 s later, and Steam couldn't close ("failed to shut down").
+- `IgnyxServiceMode`: a `.box64rc` in this game's container gives only `steamservice.exe` stricter settings. Modes:
+  strict, interpreter, self-modifying. If the service hangs again, the next mode is taken in the same launch.
+  Whether one of them helps is not known until it has run on the phone.
+- Opening Steam again now also ends a service that was left behind.
+- The plain sync trial from 0.9.43 is gone: sync wasn't the cause.
+- Snapshots show how much of a thread's time is spent in the kernel, and one is taken 25 s after preparing starts.

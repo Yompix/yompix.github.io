@@ -5123,15 +5123,11 @@ private fun setupXEnvironment(
             envVars.remove("WRAPPER_MAX_IMAGE_COUNT")
         }
         if (!envVars.has("WINEESYNC")) envVars.put("WINEESYNC", "1")
-        // Steam lost its connection in the middle of preparing this game last time: until the game has started
-        // once, Wine's plain (server) sync is used, in case Steam's network threads wait on a missed wake-up.
+        // Steam's helper service hangs in Box64 while it prepares a per-account file: it gets its own settings.
         runCatching {
-            if (container.isLaunchRealSteam &&
-                app.gamenative.yompix.IgnyxSteamX86.wantsPlainSync(container, SteamService.getAppDirPath(ContainerUtils.extractGameIdFromContainerId(appId)))
-            ) {
-                SYNC_ENV_NAMES.forEach { envVars.put(it, "0") }
-                app.gamenative.yompix.IgnyxTimeline.mark("wine sync: plain (steam lost its connection last time)")
-            }
+            app.gamenative.yompix.IgnyxServiceMode.prepare(
+                container, SteamService.getAppDirPath(ContainerUtils.extractGameIdFromContainerId(appId)),
+            )
         }
         if (debugRun) {
             DebugRunParamsHolder.get(appId)?.let { DebugRunParams.applyToDebugEnv(envVars, appId, it) }
@@ -6017,6 +6013,7 @@ private fun getWineStartCommand(
                 gameId, nudgeExe, File(container.rootDir, ".wine/drive_c"),
                 x86 = !container.wineVersion.contains("arm64ec"), outcomeFile = nudgeOutcome,
                 steamArgs = steamArgs.takeIf { valveClient },
+                home = container.rootDir,
             ) { cmd ->
                 nudgeLauncher.execShellCommand(cmd, false)
             }

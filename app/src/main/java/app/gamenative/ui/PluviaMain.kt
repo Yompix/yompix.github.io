@@ -4229,4 +4229,4 @@ fun preLaunchApp(
 }
 
 /** Raised whenever a build adds a fix for Steam's per-account preparing, so every player's game gets fresh tries. */
-private const val IGNYX_CEG_FIX_LEVEL = 21
+private const val IGNYX_CEG_FIX_LEVEL = 22
