@@ -4580,13 +4580,36 @@ private fun runSteamHostCegPass(
     val plan = app.gamenative.yompix.IgnyxCegPlan.attempts(arm64ec, emulator)
     val matrix = StringBuilder()
     var last: CegAttemptResult? = null
+    // Ignyx Play: links inside Steam's folder are a known cause of Steam's "servers are too busy" answer for
+    // CEG games on PCs; which ones exist here goes into the log (names only).
+    runCatching {
+        val steamDir = File(imageFs.wineprefix, "drive_c/Program Files (x86)/Steam")
+        val links = steamDir.walkTopDown().maxDepth(3)
+            .filter { runCatching { java.nio.file.Files.isSymbolicLink(it.toPath()) }.getOrDefault(false) }
+            .take(20).map { it.relativeTo(steamDir).path }.toList()
+        app.gamenative.yompix.IgnyxTimeline.mark("steamhost env: links in the Steam folder: " + links.joinToString().ifEmpty { "none" })
+    }
     for ((index, attempt) in plan.withIndex()) {
-        val r = runSteamHostCegAttempt(steamAppId, imageFs, launcher, attempt, index + 1, plan.size)
+        // Ignyx Play: Steam's "servers are too busy" answer (code 55) is often temporary: the same try is
+        // repeated up to 3 times after 15, 30 and 45 s before the plan goes on. Nothing of the player's
+        // Steam files is deleted for it (sign-in and game data stay).
+        var r = runSteamHostCegAttempt(steamAppId, imageFs, launcher, attempt, index + 1, plan.size)
+        var busyRetries = 0
+        // A try that ran into the time limit is not repeated: four more of those would keep the player waiting.
+        while (r.result != "ok" && !r.timedOut && isSteamTooBusy(r) && busyRetries < CEG_BUSY_RETRIES) {
+            busyRetries++
+            app.gamenative.yompix.IgnyxTimeline.mark("steam error 55: retry $busyRetries/$CEG_BUSY_RETRIES of '${attempt.label}' in ${15 * busyRetries} s")
+            Thread.sleep(15_000L * busyRetries)
+            r = runSteamHostCegAttempt(steamAppId, imageFs, launcher, attempt, index + 1, plan.size)
+        }
         last = r
         if (matrix.isNotEmpty()) matrix.append(" | ")
         matrix.append(attempt.label).append(": ").append(r.cleanResult.ifEmpty { "no result" })
-            .append(" (").append(r.seconds).append(" s").append(if (r.timedOut) ", timeout" else "").append(')')
+            .append(" (").append(r.seconds).append(" s").append(if (r.timedOut) ", timeout" else "")
+            .append(if (busyRetries > 0) ", busy retries $busyRetries" else "").append(')')
         if (r.result == "ok") break
+        // Steam kept answering "too busy": other 32-bit layers get the same answer from its servers.
+        if (isSteamTooBusy(r)) break
         // A try that ran into the time limit means Steam itself is not answering (network, sign-in);
         // other 32-bit layers would wait just as long, so the rest is skipped.
         if (r.timedOut) break
@@ -4608,6 +4631,13 @@ private fun runSteamHostCegPass(
         onGameLaunchError?.invoke("Steam could not prepare the game executable (${cleanResult.ifEmpty { "steamhost gave no result" }})")
     }
 }
+
+/** How many times one try is repeated after Steam answers that its servers are too busy (code 55). */
+private const val CEG_BUSY_RETRIES = 3
+private val CEG_BUSY_RX = Regex("""(?i)too busy|\(\s*55\s*\)|code\D{0,3}55\b""")
+
+private fun isSteamTooBusy(r: CegAttemptResult): Boolean =
+    CEG_BUSY_RX.containsMatchIn(r.result) || CEG_BUSY_RX.containsMatchIn(r.stage)
 
 private class CegAttemptResult(
     val result: String,
