@@ -6750,6 +6750,10 @@ private suspend fun setupWineSystemFiles(
             extractSteamFiles(context, container, onExtractFileListener)
             app.gamenative.yompix.IgnyxSteamClient.prepare(context, File(ignyxDriveC, "Program Files (x86)/Steam"), afterExtract = true, allowUpdate = ignyxAllowUpdate)
             ignyxWriteSteamMachineKey(container)
+            // Valve's current client needs its Windows service registered, or it stops at "Install service".
+            if (app.gamenative.yompix.IgnyxValveClient.isInstalled(File(ignyxDriveC, "Program Files (x86)/Steam"))) {
+                app.gamenative.yompix.IgnyxSteamServiceSetup.prepare(ignyxDriveC, File(container.rootDir, ".wine/system.reg"))
+            }
         } else {
             extractSteamFiles(context, container, onExtractFileListener)
         }

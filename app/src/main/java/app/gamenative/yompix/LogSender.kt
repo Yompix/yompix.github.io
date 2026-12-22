@@ -190,7 +190,7 @@ object LogSender {
     /** The newest cleaned lines of Steam's own update, connection and console logs, for the live report. */
     internal fun liveSteamLines(rootDir: File?, sinceMs: Long): List<String> = runCatching {
         val logs = File(rootDir ?: return@runCatching emptyList<String>(), ".wine/drive_c/Program Files (x86)/Steam/logs")
-        listOf("bootstrap_log.txt", "connection_log.txt", "console_log.txt").flatMap { name ->
+        listOf("bootstrap_log.txt", "connection_log.txt", "console_log.txt", "service_log.txt", "steamui.txt", "gameprocess_log.txt").flatMap { name ->
             val f = File(logs, name)
             if (!f.isFile || java.nio.file.Files.isSymbolicLink(f.toPath()) || f.lastModified() < sinceMs) return@flatMap emptyList<String>()
             val tail = java.io.RandomAccessFile(f, "r").use { raf ->
@@ -492,7 +492,8 @@ object LogSender {
         val files = listOf("steamhost.log", "steamhost_service.log").map { File(steamDir, it) } +
             listOf("bootstrap_log.txt", "connection_log.txt", "stderr.txt", "drm_log.txt", "content_log.txt", "appinfo_log.txt",
                 // Why Steam's web view (steamwebhelper) did not come up: Steam's own console and the web view's logs.
-                "console_log.txt", "webhelper.txt", "cef_log.txt", "steamui_html.txt").map { File(logs, it) }
+                "console_log.txt", "service_log.txt", "steamui.txt", "gameprocess_log.txt", "webhelper.txt", "webhelper_js.txt",
+                "cef_log.txt", "steamui_html.txt").map { File(logs, it) }
         for (f in files) {
             val name = f.name
             if (!f.isFile || java.nio.file.Files.isSymbolicLink(f.toPath())) continue
@@ -675,10 +676,27 @@ object LogSender {
         ok
     }.onFailure { Timber.w(it, "log not saved to Downloads") }.getOrDefault(false)
 
+    /**
+     * A report over a paste service's limit loses the middle of the Wine log, not its end: the last lines
+     * before the game stopped are the ones that say why.
+     */
+    internal fun fitReport(report: String, max: Int): String {
+        if (report.length <= max) return report
+        val note = "\n... middle left out to fit ...\n"
+        val wine = report.indexOf("=== wine / dxvk log ===")
+        val logcat = report.indexOf("=== app logcat")
+        // The part before the Wine log and the first lines of it stay, up to half of the room.
+        val head = (if (wine in 0 until max / 2) wine + max / 10 else max / 2).coerceAtMost(max / 2)
+        val room = max - head - 2 * note.length
+        if (logcat <= head) return report.take(head) + note + report.takeLast(room)
+        val app = minOf(report.length - logcat, room / 4)
+        return report.take(head) + note + report.substring(maxOf(head, logcat - (room - app)), logcat) + note + report.takeLast(app)
+    }
+
     private fun upload(report: String): String? {
         val http = Net.http.newBuilder().callTimeout(60, TimeUnit.SECONDS).build()
         runCatching {
-            val body = report.take(PASTE_MAX).toRequestBody("text/plain; charset=utf-8".toMediaType())
+            val body = fitReport(report, PASTE_MAX).toRequestBody("text/plain; charset=utf-8".toMediaType())
             http.newCall(Request.Builder().url("https://paste.rs/").post(body).build()).execute().use { r ->
                 val url = r.body?.string()?.trim().orEmpty()
                 if (r.isSuccessful && url.startsWith("https://paste.rs/")) return url.removePrefix("https://")
@@ -686,7 +704,7 @@ object LogSender {
         }.onFailure { Timber.w(it, "paste.rs failed") }
         runCatching {
             val form = FormBody.Builder()
-                .add("content", report.take(DPASTE_MAX))
+                .add("content", fitReport(report, DPASTE_MAX))
                 .add("syntax", "text")
                 .add("expiry_days", "7")
                 .build()

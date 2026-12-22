@@ -294,3 +294,15 @@ Ignyx Play does not collect analytics and sends nothing to GameNative.
 The Ignyx Cloud settings base gets the game's name and the Mali chip name when it looks up settings (first launch, the players' settings list, the crash helper with its one signature word). Only when you sign in and tap «Поделиться» does it also get your phone model, chip, Android and app version, the allowlisted game settings, your mark, ticked problems and a short note. It never gets your Steam name, Steam login, saves or files.
 Your Steam login stays on your phone and goes only to Steam.
 The only thing that can leave your phone is a game log after a quick crash: it is cleaned of names and paths and posted to paste.rs (or dpaste.com), and you get a short code. Nobody can find the log without that code, and yompix sees it only if you send the code.
+
+## 0.9.42: Valve's client gets its Windows service
+
+- On the phone Valve's current 64-bit client started and signed in for the first time, then asked to
+  "Install service": `OpenService` failed, the Steam Client Service was not registered in the prefix.
+  After that it lost its connection and no longer reacted.
+- `IgnyxSteamServiceSetup` copies Valve's unchanged service files to `Common Files/Steam` and registers
+  the service in `system.reg` before Wine starts. Only when the client installed by the app is in use.
+- Reports over a paste service's limit now lose the middle of the Wine log instead of its end, and
+  `service_log.txt`, `steamui.txt`, `gameprocess_log.txt` and `webhelper_js.txt` are included.
+- Checked with 64-bit Wine 9.0 on a PC: the service is found by the service manager. Not checked there:
+  the 32-bit service program itself running.
