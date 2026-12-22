@@ -3874,4 +3874,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_speed_try_now">Den hurtigere processortilstand er slået til for dette spil, fordi det kørte langsomt sidst. Hvis det går ned, kommer den tidligere tilstand selv tilbage.</string>
     <string name="ignyx_speed_try_reverted">Spillet gik ned med den hurtigere processortilstand, så den tidligere tilstand er tilbage.</string>
     <string name="ignyx_game_language_fallback">Spillet har ikke %1$s, så det kører på %2$s. Du kan vælge et andet sprog i spillets indstillinger → Sprog.</string>
+    <string name="ignyx_speed_title">Hastighed på denne telefon</string>
+    <string name="ignyx_speed_row">%1$d FPS · %2$d%% jævnt · %3$d min</string>
+    <string name="ignyx_speed_hint">Målt mens du spillede, pr. appversion. Spil samme sted i spillet for en fair sammenligning.</string>
 </resources>

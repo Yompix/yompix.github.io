@@ -3889,4 +3889,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_speed_try_now">由于上次运行较慢，已为这个游戏开启更快的处理器模式。如果闪退，会自动恢复之前的模式。</string>
     <string name="ignyx_speed_try_reverted">游戏在更快的处理器模式下闪退了，已恢复之前的模式。</string>
     <string name="ignyx_game_language_fallback">这个游戏没有%1$s，所以将使用%2$s。可以在游戏设置 → 语言中选择其他语言。</string>
+    <string name="ignyx_speed_title">在这部手机上的速度</string>
+    <string name="ignyx_speed_row">%1$d FPS · 流畅 %2$d%% · %3$d 分钟</string>
+    <string name="ignyx_speed_hint">游玩时按应用版本测得。要公平比较，请在游戏的同一地点游玩。</string>
 </resources>

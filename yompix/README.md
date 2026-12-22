@@ -366,3 +366,13 @@ The only thing that can leave your phone is a game log after a quick crash: it i
   is gone too.
 - Settings: gone are GameNative's shop recommendations, the shader upload switch and, on devices without a performance
   driver, the power control section.
+- Frame limiter (Present path): a frame later than the cap asks for is released at once instead of being held for
+  uneven times; its helper thread sleeps instead of looking 2000 times a second. On a model the longest frames get
+  shorter, the average stays the same.
+- Box64 logging is off unless switched on in settings; the memory of the whole process is no longer added up every 10 s;
+  the steady picture knows the screen's current rate on the X11 display; frames counted twice on the copy path are not.
+- New loading screen: a living pixel fire (`IgnyxFire.kt`) with the play sign, rising embers and an ember progress bar.
+  The splash is no longer rebuilt on every frame while a game starts.
+- The library opens as a console-style shelf (switched once, the layout menu keeps the others): the chosen cover springs
+  forward, the others dim, the artwork drifts in, covers have a usable size on an upright phone.
+- Game page: measured speed by app version (FPS, share of smooth frames, minutes, change). Kept only on the phone.

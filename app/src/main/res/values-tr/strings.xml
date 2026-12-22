@@ -3684,4 +3684,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_speed_try_now">Geçen sefer yavaş çalıştığı için bu oyunda daha hızlı işlemci modu açık. Çökerse önceki mod kendiliğinden geri gelir.</string>
     <string name="ignyx_speed_try_reverted">Daha hızlı işlemci modunda oyun çöktü, bu yüzden önceki mod geri geldi.</string>
     <string name="ignyx_game_language_fallback">Bu oyunda %1$s yok, bu yüzden %2$s olacak. Başka bir dili oyun ayarları → Dil bölümünden seçebilirsin.</string>
+    <string name="ignyx_speed_title">Bu telefondaki hız</string>
+    <string name="ignyx_speed_row">%1$d FPS · %%%2$d akıcı · %3$d dk</string>
+    <string name="ignyx_speed_hint">Oynarken ölçüldü, uygulama sürümüne göre. Adil karşılaştırma için oyunun aynı yerinde oyna.</string>
 </resources>

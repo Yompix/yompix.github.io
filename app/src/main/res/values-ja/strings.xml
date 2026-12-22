@@ -3863,4 +3863,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_speed_try_now">前回動作が遅かったため、このゲームでは高速なプロセッサーモードがオンです。落ちた場合は元のモードに自動で戻ります。</string>
     <string name="ignyx_speed_try_reverted">高速なプロセッサーモードでゲームが落ちたため、元のモードに戻しました。</string>
     <string name="ignyx_game_language_fallback">このゲームには%1$sがないため、%2$sで表示されます。別の言語はゲーム設定 → 言語で選べます。</string>
+    <string name="ignyx_speed_title">この端末での速度</string>
+    <string name="ignyx_speed_row">%1$d FPS・なめらか %2$d%%・%3$d分</string>
+    <string name="ignyx_speed_hint">プレイ中にアプリのバージョンごとに計測。公平に比べるには、ゲーム内の同じ場所で遊んでください。</string>
 </resources>

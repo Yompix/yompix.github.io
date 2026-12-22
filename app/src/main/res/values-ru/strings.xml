@@ -3960,4 +3960,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_speed_try_now">Для этой игры включён быстрый режим процессора: в прошлый раз она шла медленно. Если она вылетит, прежний режим вернётся сам.</string>
     <string name="ignyx_speed_try_reverted">С быстрым режимом процессора игра закрылась слишком рано, поэтому прежний режим возвращён.</string>
     <string name="ignyx_game_language_fallback">В этой игре нет языка «%1$s», поэтому она будет на языке «%2$s». Другой язык можно выбрать в настройках игры → «Язык».</string>
+    <string name="ignyx_speed_title">Скорость на этом телефоне</string>
+    <string name="ignyx_speed_row">%1$d FPS · ровно %2$d%% · %3$d мин</string>
+    <string name="ignyx_speed_hint">Измерено во время игры, по версиям приложения. Чтобы сравнить честно, играй в одном и том же месте.</string>
 </resources>

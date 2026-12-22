@@ -101,6 +101,12 @@ object PowerManager {
     @Volatile
     var gamescopeSession: Boolean = false
 
+    /** Ignyx Play: the running game's id as the library names it (STEAM_1030830), empty without one. */
+    internal fun runningGameId(): String =
+        containerDir?.name?.substringAfter("xuser-", "").orEmpty()
+
+    internal fun contextOrNull(): Context? = if (::appContext.isInitialized) appContext else null
+
     /** Refresh rate the gamescope session reports as its display mode, 0 when none is reported. */
     @Volatile
     var panelRefreshHz: Int = 0

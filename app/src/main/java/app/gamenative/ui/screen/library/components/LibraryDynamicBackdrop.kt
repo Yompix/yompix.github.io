@@ -1,6 +1,8 @@
 package app.gamenative.ui.screen.library.components
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -105,6 +108,11 @@ internal fun LibraryDynamicBackdrop(
                     label = "backdrop_fade",
                 ) { targetInfo ->
                     if (targetInfo != null) {
+                        // Ignyx Play: each game's artwork settles in from slightly closer; read in the layer only.
+                        val settle = remember { Animatable(1.14f) }
+                        LaunchedEffect(Unit) {
+                            settle.animateTo(1.06f, tween(durationMillis = 1400, easing = LinearOutSlowInEasing))
+                        }
                         val imageUrls by produceState(
                             initialValue = GridImageUrls("", ""),
                             key1 = targetInfo.appId,
@@ -133,8 +141,8 @@ internal fun LibraryDynamicBackdrop(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
-                                        scaleX = 1.06f
-                                        scaleY = 1.06f
+                                        scaleX = settle.value
+                                        scaleY = settle.value
                                     }
                                     .then(if (hero == null) Modifier.alpha(0.38f).blur(DYNAMIC_BACKDROP_BLUR_RADIUS) else hero.artworkLook(fade = !banded)),
                                 imageModel = { currentImageUrl },

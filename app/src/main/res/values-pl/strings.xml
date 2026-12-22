@@ -3959,4 +3959,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_speed_try_now">Dla tej gry włączono szybszy tryb procesora, bo ostatnio działała wolno. Jeśli się wyłączy, poprzedni tryb wróci sam.</string>
     <string name="ignyx_speed_try_reverted">Z szybszym trybem procesora gra się wyłączyła, więc wrócił poprzedni tryb.</string>
     <string name="ignyx_game_language_fallback">Ta gra nie ma języka: %1$s, więc będzie w języku: %2$s. Inny język wybierzesz w ustawieniach gry → Język.</string>
+    <string name="ignyx_speed_title">Szybkość na tym telefonie</string>
+    <string name="ignyx_speed_row">%1$d FPS · płynnie %2$d%% · %3$d min</string>
+    <string name="ignyx_speed_hint">Zmierzone podczas gry, według wersji aplikacji. Dla uczciwego porównania graj w tym samym miejscu.</string>
 </resources>

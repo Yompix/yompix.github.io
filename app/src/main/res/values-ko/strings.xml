@@ -3868,4 +3868,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_speed_try_now">지난번에 느리게 실행되어 이 게임에 더 빠른 프로세서 모드를 켰습니다. 튕기면 이전 모드로 자동으로 돌아갑니다.</string>
     <string name="ignyx_speed_try_reverted">더 빠른 프로세서 모드에서 게임이 튕겨 이전 모드로 되돌렸습니다.</string>
     <string name="ignyx_game_language_fallback">이 게임에는 %1$s가 없어 %2$s로 실행됩니다. 다른 언어는 게임 설정 → 언어에서 고를 수 있습니다.</string>
+    <string name="ignyx_speed_title">이 휴대폰에서의 속도</string>
+    <string name="ignyx_speed_row">%1$d FPS · 부드러움 %2$d%% · %3$d분</string>
+    <string name="ignyx_speed_hint">플레이 중 앱 버전별로 측정했습니다. 공정하게 비교하려면 게임의 같은 장소에서 플레이하세요.</string>
 </resources>

@@ -401,6 +401,12 @@ private fun LibraryScreenContent(
 
     // Initialize layout if undecided
     LaunchedEffect(Unit) {
+        // Ignyx Play: the library opens as a console-style shelf; the layout menu still offers the others.
+        if (!PrefManager.ignyxShelfShown) {
+            PrefManager.ignyxShelfShown = true
+            savedPaneType = PaneType.ROW
+            PrefManager.libraryLayout = savedPaneType
+        }
         if (savedPaneType == PaneType.UNDECIDED) {
             savedPaneType = if (isViewWide) PaneType.GRID_HERO else PaneType.GRID_CAPSULE
             PrefManager.libraryLayout = savedPaneType

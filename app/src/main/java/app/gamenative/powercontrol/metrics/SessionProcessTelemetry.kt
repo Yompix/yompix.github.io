@@ -196,7 +196,8 @@ object SessionProcessTelemetry {
     }
 
     private fun sampleMemory() {
-        val pssKb = Debug.getPss()
+        // Ignyx Play: adding up the memory of this whole process every 10 s, only for a report nobody sends.
+        val pssKb = if (app.gamenative.BuildConfig.SHARE_DATA) Debug.getPss() else 0L
         if (pssKb > 0L) appPssMb.add((pssKb / 1024L).toInt())
         val am = activityManager ?: return
         am.getMemoryInfo(memoryInfo)

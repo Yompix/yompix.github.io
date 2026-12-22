@@ -16,7 +16,13 @@ import androidx.compose.ui.unit.Constraints
 import app.gamenative.theme.ThemeReflection
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.snapping.SnapPosition
@@ -140,9 +146,11 @@ private val SHELF_CARD_VERTICAL_PADDING = 4.dp
 private const val SHELF_WIDE_RESIZE_MS = 220
 private const val SHELF_COVER_POSE_MS = 400
 /** Steam's focus pop: translateZ(15px) under perspective(300px) for a cover, translateZ(7px) for the wide one. */
-private const val SHELF_FOCUS_POP = 300f / 285f
-private const val SHELF_FOCUS_POP_WIDE = 300f / 293f
-private val SHELF_FOCUS_IN = tween<Float>(durationMillis = 300, easing = CubicBezierEasing(0.16f, 0.86f, 0.43f, 0.99f))
+private const val SHELF_FOCUS_POP = 1.09f
+private const val SHELF_FOCUS_POP_WIDE = 1.045f
+/** Ignyx Play: the chosen cover comes forward with a light spring, the others step back into the dark. */
+private val SHELF_FOCUS_IN = spring<Float>(dampingRatio = 0.62f, stiffness = 420f)
+private const val SHELF_IDLE_ALPHA = 0.72f
 private val SHELF_FOCUS_OUT = tween<Float>(durationMillis = 400, easing = CubicBezierEasing(0f, 0.73f, 0.48f, 1f))
 /** A layer's camera distance is in Skia's camera unit, an inch of 72 pixels. */
 private const val CAMERA_DISTANCE_UNIT_PX = 72f
@@ -839,7 +847,16 @@ private fun shelfLayout(
         showSubtitle -> SHELF_LABEL_ROOM
         else -> SHELF_TITLE_ROOM
     }
-    val unit = minOf(screenHeight / CssValues.VIEWPORT_H.toFloat(), screenWidth / CssValues.VIEWPORT_W.toFloat())
+    val unit = if (screenHeight > screenWidth) {
+        // Ignyx Play: a phone held upright; Steam's share of the width would make thumbnails of the covers. The wide
+        // first tile fills the width instead.
+        minOf(
+            screenHeight / CssValues.VIEWPORT_H.toFloat(),
+            screenWidth * 0.86f / (HomeRowGeometry.COVER_H.toFloat() * SHELF_WIDE_ASPECT_RATIO),
+        )
+    } else {
+        minOf(screenHeight / CssValues.VIEWPORT_H.toFloat(), screenWidth / CssValues.VIEWPORT_W.toFloat())
+    }
     val titleOffset = PluviaTheme.shelfTitleOffsetPx
     val titleAbove = titleOffset < 0f
     val titleGap = unit * kotlin.math.abs(titleOffset)
@@ -1211,6 +1228,7 @@ private fun Modifier.shelfFocusPop(
     val scale = 1f + (full - 1f) * progress.value
     scaleX = scale
     scaleY = scale
+    alpha = (SHELF_IDLE_ALPHA + (1f - SHELF_IDLE_ALPHA) * progress.value).coerceIn(0f, 1f)
 }
 
 private const val PLAYTIME_LOAD_TRIES = 20
@@ -1311,13 +1329,21 @@ private fun ShelfLabel(
         verticalArrangement = if (shelf.titleAbove) Arrangement.Bottom else Arrangement.Top,
         horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        ThemedTitleText(
-            text = title,
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal, shadow = shadow),
-            color = titleColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        AnimatedContent(
+            targetState = title,
+            transitionSpec = {
+                (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 3 }) togetherWith fadeOut(tween(90))
+            },
+            label = "shelfTitle",
+        ) { shown ->
+            ThemedTitleText(
+                text = shown,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, shadow = shadow),
+                color = titleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         if (shelf.showSubtitle && (status != null || showStats)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val subtitleColor = PluviaTheme.subtitleColor(textColor.copy(alpha = 0.75f))

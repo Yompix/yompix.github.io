@@ -55,7 +55,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -102,7 +105,6 @@ import app.gamenative.data.localizedBody
 import app.gamenative.data.localizedLabel
 import app.gamenative.data.localizedTitle
 import app.gamenative.ui.screen.library.FeaturedCtaButton
-import app.gamenative.ui.theme.BrandGradient
 import app.gamenative.ui.theme.PluviaTheme
 import com.skydoves.landscapist.ImageOptions
 import com.skydoves.landscapist.coil.CoilImage
@@ -195,27 +197,8 @@ fun BootingSplash(
         var adImageFailed by remember(bootAd?.campaignId) { mutableStateOf(false) }
         val activeAd = if (adImageFailed) null else bootAd
 
-        val glowAlpha by infiniteTransition.animateFloat(
-            initialValue = 0.4f,
-            targetValue = 0.8f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(2000, easing = EaseInOutCubic),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "glowPulse",
-        )
-
-        val logoScale by infiniteTransition.animateFloat(
-            initialValue = 1f,
-            targetValue = 1.02f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(3000, easing = EaseInOutSine),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "logoScale",
-        )
-
-        val shimmerPosition by infiniteTransition.animateFloat(
+        // Kept as State and read only while drawing, so the splash is not rebuilt on every frame of a launch.
+        val shimmerPosition = infiniteTransition.animateFloat(
             initialValue = -0.3f,
             targetValue = 1.3f,
             animationSpec = infiniteRepeatable(
@@ -223,16 +206,6 @@ fun BootingSplash(
                 repeatMode = RepeatMode.Restart,
             ),
             label = "shimmer",
-        )
-
-        val particlePhase by infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(20000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "particlePhase",
         )
 
         val useHeroBackdrop = heroImageUrl.isNotEmpty() && !heroImageFailed
@@ -255,7 +228,7 @@ fun BootingSplash(
                     ),
             )
 
-            AmbientParticles(phase = particlePhase)
+            RisingEmbers()
 
             LaunchedEffect(visible, activeAd?.campaignId, adVideoUri) {
                 timber.log.Timber.tag("BootAdTrace").i(
@@ -353,6 +326,9 @@ fun BootingSplash(
                 )
             }
 
+            // The embers again over a game's artwork, which covers the ones behind it
+            if (useHeroBackdrop && activeAd == null) RisingEmbers()
+
             // Main content
             if (activeAd != null) {
                 BootAdContent(
@@ -384,8 +360,9 @@ fun BootingSplash(
                     progress = progress,
                     shimmerPosition = shimmerPosition,
                     modifier = Modifier
+                        .widthIn(max = 420.dp)
                         .fillMaxWidth(0.7f)
-                        .height(4.dp),
+                        .height(6.dp),
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))
@@ -596,7 +573,7 @@ private fun BootAdContent(
     backdrop: String,
     statusText: String,
     progress: Float,
-    shimmerPosition: Float,
+    shimmerPosition: State<Float>,
     scrimColor: Color,
     onSkip: (() -> Unit)?,
 ) {
@@ -1088,58 +1065,40 @@ private fun BootQuizCard(
     }
 }
 
-@Composable
-private fun AmbientParticles(
-    phase: Float,
-    modifier: Modifier = Modifier,
-) {
-    val particleColor = PluviaTheme.colors.accentCyan
+private val EMBER_GRADIENT = listOf(Color(0xFFFF3B5C), Color(0xFFFF7A2F), Color(0xFFFFD23F))
 
-    val particles = remember {
-        List(12) {
-            ParticleData(
-                baseX = Random.nextFloat(),
-                baseY = Random.nextFloat(),
-                size = Random.nextFloat() * 3f + 1f,
-                speed = Random.nextFloat() * 0.5f + 0.5f,
-                phaseOffset = Random.nextFloat() * 360f,
-            )
+/** Pixel embers that rise from the bottom of the screen and die out; 20 small squares, 24 steps a second. */
+@Composable
+private fun RisingEmbers(modifier: Modifier = Modifier) {
+    var nowMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) {
+        val start = withFrameMillis { it }
+        while (true) {
+            delay(IgnyxFire.STEP_MS - 8)
+            withFrameMillis { nowMs = it - start }
         }
     }
-
+    val embers = remember { List(20) { FloatArray(4) { Random.nextFloat() } } }
     Canvas(modifier = modifier.fillMaxSize()) {
-        particles.forEach { particle ->
-            val animatedPhase = (phase + particle.phaseOffset) * particle.speed
-            val radians = Math.toRadians(animatedPhase.toDouble())
-
-            val offsetX = (sin(radians) * 30).toFloat()
-            val offsetY = (sin(radians * 0.7) * 20).toFloat()
-
-            val x = particle.baseX * size.width + offsetX
-            val y = particle.baseY * size.height + offsetY
-            val alpha = (0.15f + 0.15f * sin(radians * 2).toFloat()).coerceIn(0f, 0.3f)
-
-            drawCircle(
-                color = particleColor.copy(alpha = alpha),
-                radius = particle.size.dp.toPx(),
-                center = Offset(x, y),
+        val t = nowMs / 1000f
+        embers.forEach { (x, start, speed, scale) ->
+            val phase = (start + t / (7f + speed * 7f)) % 1f
+            val side = (2f + scale * 2.5f).dp.toPx()
+            val sway = sin(t * (0.6f + speed) + start * 6.28f) * 14.dp.toPx()
+            drawRect(
+                color = if (scale > 0.6f) EMBER_GRADIENT[2] else if (scale > 0.3f) EMBER_GRADIENT[1] else EMBER_GRADIENT[0],
+                topLeft = Offset(x * size.width + sway, size.height * (1.04f - phase * 0.9f)),
+                size = androidx.compose.ui.geometry.Size(side, side),
+                alpha = ((1f - phase) * 0.55f).coerceIn(0f, 1f) * (phase * 8f).coerceAtMost(1f),
             )
         }
     }
 }
 
-private data class ParticleData(
-    val baseX: Float,
-    val baseY: Float,
-    val size: Float,
-    val speed: Float,
-    val phaseOffset: Float,
-)
-
 @Composable
 private fun ProgressBar(
     progress: Float,
-    shimmerPosition: Float,
+    shimmerPosition: State<Float>,
     modifier: Modifier = Modifier,
 ) {
     val isIndeterminate = progress < 0f
@@ -1147,7 +1106,7 @@ private fun ProgressBar(
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(2.dp))
+            .clip(RoundedCornerShape(3.dp))
             .background(PluviaTheme.colors.borderDefault.copy(alpha = 0.3f)),
     ) {
         // Progress fill with gradient
@@ -1155,10 +1114,10 @@ private fun ProgressBar(
             modifier = Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(actualProgress)
-                .clip(RoundedCornerShape(2.dp))
+                .clip(RoundedCornerShape(3.dp))
                 .background(
                     Brush.horizontalGradient(
-                        colors = BrandGradient,
+                        colors = EMBER_GRADIENT,
                     ),
                 ),
         )
@@ -1168,10 +1127,10 @@ private fun ProgressBar(
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(2.dp)),
+                    .clip(RoundedCornerShape(3.dp)),
             ) {
                 val shimmerWidth = size.width * 0.3f
-                val shimmerStart = (shimmerPosition * size.width) - shimmerWidth
+                val shimmerStart = (shimmerPosition.value * size.width) - shimmerWidth
                 val shimmerEnd = shimmerStart + shimmerWidth
 
                 drawRect(

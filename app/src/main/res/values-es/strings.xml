@@ -3898,4 +3898,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_speed_try_now">El modo de procesador más rápido está activado para este juego porque la última vez fue lento. Si se cierra, el modo anterior vuelve solo.</string>
     <string name="ignyx_speed_try_reverted">Con el modo de procesador más rápido el juego se cerró, así que volvió el modo anterior.</string>
     <string name="ignyx_game_language_fallback">Este juego no tiene %1$s, así que estará en %2$s. Puedes elegir otro idioma en los ajustes del juego → Idioma.</string>
+    <string name="ignyx_speed_title">Velocidad en este teléfono</string>
+    <string name="ignyx_speed_row">%1$d FPS · %2$d%% fluido · %3$d min</string>
+    <string name="ignyx_speed_hint">Medido mientras jugabas, por versión de la app. Para comparar bien, juega en el mismo lugar.</string>
 </resources>

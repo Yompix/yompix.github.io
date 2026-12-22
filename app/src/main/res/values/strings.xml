@@ -3976,4 +3976,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_speed_try_now">Faster processor mode is on for this game, since it ran slowly last time. If it crashes, the previous mode comes back by itself.</string>
     <string name="ignyx_speed_try_reverted">The game closed too soon with the faster processor mode, so the previous mode is back.</string>
     <string name="ignyx_game_language_fallback">This game has no %1$s, so it will be in %2$s. You can pick another language in the game settings → Language.</string>
+    <string name="ignyx_speed_title">Speed on this phone</string>
+    <string name="ignyx_speed_row">%1$d FPS · %2$d%% smooth · %3$d min</string>
+    <string name="ignyx_speed_hint">Measured while you played, by app version. To compare fairly, play the same place in the game.</string>
 </resources>

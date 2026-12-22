@@ -5,6 +5,7 @@ import app.gamenative.PrefManager
 import app.gamenative.powercontrol.autotuning.AdaptiveFpsCap
 import app.gamenative.powercontrol.metrics.PerformanceMetricsCollector
 import app.gamenative.powercontrol.metrics.ThermalHeadroom
+import app.gamenative.yompix.IgnyxPerfHistory
 import app.gamenative.yompix.IgnyxTimeline
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -105,6 +106,7 @@ object IgnyxSteadyPace {
         } catch (_: InterruptedException) {
         } finally {
             runCatching { restore(cap) }
+            runCatching { report.keep() }
         }
     }
 
@@ -147,11 +149,28 @@ object IgnyxSteadyPace {
     private class Report {
         private val rows = ArrayList<app.gamenative.powercontrol.metrics.MetricsSnapshot>()
         private var core = 0
+        // The whole session, for the game page's comparison between app versions
+        private val gameId = PowerManager.runningGameId()
+        private var readings = 0
+        private var fpsSum = 0.0
+        private var frames = 0L
+        private var late = 0L
+
+        fun keep() {
+            val context = PowerManager.contextOrNull() ?: return
+            IgnyxPerfHistory.add(context, gameId, readings, fpsSum, frames, late)
+        }
 
         fun sample() {
             val m = PowerManager.latestMetrics ?: return
             if (PluviaApp.isOverlayPaused || m.fps <= 0f) return
             rows.add(m)
+            if (m.fps >= LOADING_FPS) {
+                readings++
+                fpsSum += m.fps
+                frames += m.totalFrameCount
+                late += m.slowFrameCount
+            }
             core = maxOf(core, PerformanceMetricsCollector.latestCoreMaxPercent ?: 0)
             if (rows.size < SAMPLES_PER_LINE) return
             val gpu = rows.mapNotNull { it.gpuUsagePercent }

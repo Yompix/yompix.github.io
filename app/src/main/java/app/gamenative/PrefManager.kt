@@ -2055,6 +2055,13 @@ object PrefManager {
         get() = getPref(IGNYX_STEADY_PACE, true)
         set(value) = setPref(IGNYX_STEADY_PACE, value)
 
+    private val IGNYX_SHELF_SHOWN = booleanPreferencesKey("ignyx_shelf_shown")
+
+    /** Ignyx Play: the library was switched to the shelf once; from then on the player's own choice stays. */
+    var ignyxShelfShown: Boolean
+        get() = getPref(IGNYX_SHELF_SHOWN, false)
+        set(value) = setPref(IGNYX_SHELF_SHOWN, value)
+
     private val IGNYX_PAD_KEYBOARD_OLD_GAMES = booleanPreferencesKey("ignyx_pad_keyboard_old_games")
 
     /** Ignyx Play: games without gamepad support get the pad as keyboard and mouse. */

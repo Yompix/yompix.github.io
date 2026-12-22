@@ -927,6 +927,9 @@ fun XServerScreen(
 
         if (!isX11Display)
             applyPanelRefresh(refreshHz)
+        else
+            // Ignyx Play: the steady pace picks rates the screen shows evenly, so it has to know the current one.
+            PowerManager.panelRefreshHz = refreshHz
     }
 
     /**
@@ -2451,7 +2454,10 @@ fun XServerScreen(
                             if (frameRatingWindowId == -1 && window.isApplicationWindow()) {
                                 refreshFrameRatingTracking("content-update")
                             }
-                            if (window.id == frameRatingWindowId) {
+                            // Ignyx Play: the Vulkan renderer counts these frames itself; twice made 25 FPS look like 50.
+                            if (window.id == frameRatingWindowId &&
+                                ui.xServerView?.renderer !is com.winlator.renderer.VulkanRenderer
+                            ) {
                                 val frameTime = SystemClock.elapsedRealtime()
                                 (context as? Activity)?.runOnUiThread {
                                     ui.frameRating?.update(frameTime)

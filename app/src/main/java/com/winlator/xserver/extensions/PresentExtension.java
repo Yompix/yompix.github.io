@@ -115,8 +115,11 @@ public class PresentExtension implements Extension {
         cpuPacerThread = new Thread(() -> {
             while (!Thread.interrupted()) {
                 PendingIdle p = cpuQueue.peek();
+                // Ignyx Play: sleep until a frame is queued (offer() is followed by an unpark) instead of
+                // looking 2000 times a second, and keep the busy wait to the last 0.3 ms.
                 if (p == null) {
-                    java.util.concurrent.locks.LockSupport.parkNanos(500_000L);
+                    java.util.concurrent.locks.LockSupport.park();
+                    if (Thread.currentThread().isInterrupted()) return;
                     continue;
                 }
                 long now = System.nanoTime();
@@ -126,8 +129,8 @@ public class PresentExtension implements Extension {
                     }
                 } else {
                     long diff = p.targetNs - now;
-                    if (diff > 2_000_000L)
-                        java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
+                    if (diff > 400_000L)
+                        java.util.concurrent.locks.LockSupport.parkNanos(diff - 300_000L);
                     else
                         Thread.yield();
                 }
@@ -180,11 +183,16 @@ public class PresentExtension implements Extension {
         long now = System.nanoTime();
 
         WindowTiming wt = windowTimings.computeIfAbsent(window.id, k -> new WindowTiming());
-        if (wt.nextIdleNs <= now - frameNs) {
-            wt.nextIdleNs = now + frameNs;
-        } else {
-            wt.nextIdleNs += frameNs;
+        // Ignyx Play: a frame later than the cap asks for goes back at once. Before, the schedule trailed behind a
+        // game slower than its cap and buffers were held 17, 11, 5, 0 ms in turn, which made its pace uneven.
+        // A game faster than the cap still waits a full frame per buffer.
+        long next = wt.nextIdleNs + frameNs;
+        if (next <= now) {
+            wt.nextIdleNs = now;
+            sendIdleNotify(window, pixmap, serial, idleFence);
+            return;
         }
+        wt.nextIdleNs = next;
         long fireTime = wt.nextIdleNs - FIRE_EARLY_NS;
 
         android.view.Choreographer ch = tryGetChoreographer(renderer);
@@ -211,6 +219,7 @@ public class PresentExtension implements Extension {
                 }
             }
             cpuQueue.offer(new PendingIdle(window, pixmap, serial, idleFence, fireTime, 0));
+            java.util.concurrent.locks.LockSupport.unpark(cpuPacerThread);
         }
     }
 
