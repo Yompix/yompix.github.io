@@ -12,6 +12,7 @@ import timber.log.Timber
  * Ignyx Play: the Metro Redux games start with light picture settings and, when the game language is Russian, in
  * Russian. The game keeps both in `user.cfg`, one `name value` per line, which it writes itself on its first run.
  *
+ * The file sits in `4A Games/<game>/<user id>/`, so every folder there is looked through (each game has its own prefix).
  * Every `user.cfg` of the game is changed once and only in lines it already has, so what the player picks in the
  * game's own menu afterwards stays. Before the first run there is no file yet: a short one is left where the game
  * looks for it, and taken away again when the game did not pick it up.
@@ -26,10 +27,10 @@ class MetroReduxFix(override val gameId: String, private val folder: String) : K
         installPathWindows: String,
         container: Container,
     ): Boolean = runCatching {
-        val home = File(container.rootDir, ".wine/drive_c/users/${ImageFs.USER}/AppData/Local/4A Games/$folder")
+        val home = File(container.rootDir, ".wine/drive_c/users/${ImageFs.USER}/AppData/Local/4A Games")
         val russian = container.language.equals("russian", ignoreCase = true)
         val light = LIGHT + sizeOf(container.screenSize)
-        val seed = File(home, FILE)
+        val seed = File(home, "$folder/$FILE")
         // Fixes run twice in one launch, the second time with the language decided: "1" after the first, "2" after
         // the second, "3" once a later launch has checked whether the game picked the short file up.
         val seeded = container.getExtra(SEEDED)
@@ -41,7 +42,7 @@ class MetroReduxFix(override val gameId: String, private val folder: String) : K
         }
         if (seeded.isNullOrEmpty() || (seeded == "1" && untouched)) {
             if (seeded == "1" || !hasOwnFile(home, installPath)) {
-                home.mkdirs()
+                seed.parentFile?.mkdirs()
                 seed.writeText(seedText(light, russian), Charsets.ISO_8859_1)
                 container.putExtra(SEEDED, if (seeded == "1") "2" else "1")
                 container.saveData()
@@ -72,7 +73,7 @@ class MetroReduxFix(override val gameId: String, private val folder: String) : K
     }
 
     private fun ownFiles(home: File, installPath: String): List<File> =
-        (home.walkTopDown().maxDepth(3).filter { it.isFile && it.name.equals(FILE, ignoreCase = true) } +
+        (home.walkTopDown().maxDepth(4).filter { it.isFile && it.name.equals(FILE, ignoreCase = true) } +
             sequenceOf(File(installPath, FILE)).filter { it.isFile }).toList()
 
     private fun hasOwnFile(home: File, installPath: String) = ownFiles(home, installPath).isNotEmpty()
@@ -120,5 +121,5 @@ class MetroReduxFix(override val gameId: String, private val folder: String) : K
     }
 }
 
-val STEAM_Fix_286690: KeyedGameFix = MetroReduxFix("286690", "Metro 2033 Redux")
-val STEAM_Fix_287390: KeyedGameFix = MetroReduxFix("287390", "Metro LL Redux")
+val STEAM_Fix_286690: KeyedGameFix = MetroReduxFix("286690", "Metro 2033")
+val STEAM_Fix_287390: KeyedGameFix = MetroReduxFix("287390", "Metro LL")
