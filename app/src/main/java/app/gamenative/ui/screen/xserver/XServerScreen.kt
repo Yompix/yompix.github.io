@@ -7690,6 +7690,26 @@ private fun extractSteamFiles(
             }
             app.gamenative.yompix.IgnyxTimeline.mark("cleared Steam's ActiveProcess registry key before the headless client")
         }.onFailure { Timber.w(it, "Could not clear Steam's ActiveProcess key (non-fatal)") }
+        // Ignyx Play: the keys Steam's own Windows installer writes, which its 32-bit helper reads at start (a
+        // 32-bit program sees HKLM\Software\Valve\Steam through Wow6432Node). The app wrote only the user's
+        // keys; the machine key is added here the same way the installer does, with Wine stopped. Nothing
+        // is faked: no process id and no "running" state (Steam's client writes those itself when it starts).
+        runCatching {
+            val steamRoot = "C:\\Program Files (x86)\\Steam"
+            val machineKey = "Software\\Wow6432Node\\Valve\\Steam"
+            val before = WineRegistryEditor(File(container.rootDir, ".wine/system.reg")).use { editor ->
+                val had = editor.getStringValue(machineKey, "InstallPath")
+                if (had != steamRoot) editor.setStringValue(machineKey, "InstallPath", steamRoot)
+                had
+            }
+            val userKeys = WineRegistryEditor(File(container.rootDir, ".wine/user.reg")).use { editor ->
+                listOf("SteamExe", "SteamPath", "InstallPath").filter { editor.getStringValue("Software\\Valve\\Steam", it) != null }
+            }
+            app.gamenative.yompix.IgnyxTimeline.mark(
+                "steamhost env: machine InstallPath " + (if (before == steamRoot) "present" else if (before == null) "added" else "corrected") +
+                    ", user keys present: " + userKeys.joinToString().ifEmpty { "none" },
+            )
+        }.onFailure { Timber.w(it, "Could not write Steam's install keys (non-fatal)") }
         // Ignyx Play: the helper (steamhost32.exe) and steam.exe both stop with "client environment
         // invalid" right at start, and next to that text the helper reads %s\bin\SteamService.dll.
         // The tree is only extracted once (marker file), so a tree that lost files later (another
