@@ -65,7 +65,7 @@ object IgnyxStuckSnapshot {
                 val total = rows.sumOf { it.second }
                 val states = after.groupingBy { it.state }.eachCount().entries.joinToString(" ") { "${it.key}=${it.value}" }
                 sb.append(exe).append(" pid ").append(dir.name).append(": threads ").append(after.size)
-                    .append(", cpu ").append(pct(total)).append("%, states ").append(states).append('\n')
+                    .append(", open files ").append(openFiles(dir)).append(", cpu ").append(pct(total)).append("%, states ").append(states).append('\n')
                 rows.sortedByDescending { it.second }.take(TOP_THREADS).forEach { (t, d) ->
                     val wchan = runCatching { File(dir, "task/${t.tid}/wchan").readText().trim() }.getOrDefault("?")
                         .take(40).ifEmpty { "-" }
@@ -79,6 +79,15 @@ object IgnyxStuckSnapshot {
             if (it is CancellationException) throw it
             "(snapshot failed: ${it.javaClass.simpleName})"
         }
+    }
+
+    /** How many files and connections the program holds, and how many it may (Wine's sync needs one for each object). */
+    private fun openFiles(dir: File): String {
+        val used = runCatching { File(dir, "fd").list()?.size }.getOrNull() ?: return "?"
+        val limit = runCatching {
+            File(dir, "limits").useLines { l -> l.firstOrNull { it.startsWith("Max open files") }?.split(Regex("\\s{2,}"))?.getOrNull(1) }
+        }.getOrNull() ?: "?"
+        return "$used of $limit"
     }
 
     private fun pct(ticks: Long): String =

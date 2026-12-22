@@ -129,6 +129,19 @@ object IgnyxSteamX86 {
         runCatching { outcomeFile?.parentFile?.let { File(it, "steam-started.txt").writeText(System.currentTimeMillis().toString()) } }
     }
 
+    /** Steam lost its connection while it prepared the game: the next start tries without Wine's in-process sync. */
+    fun markLinkLost(outcomeFile: File?) {
+        runCatching {
+            outcomeFile?.parentFile?.let { it.mkdirs(); File(it, LINK_LOST).writeText(System.currentTimeMillis().toString()) }
+        }
+    }
+
+    /** True when Steam runs on the x86_64 Wine, lost its connection last time and has never started the game yet. */
+    fun wantsPlainSync(container: Container, appDirPath: String): Boolean =
+        allowsClientUpdate(container) && File(appDirPath, ".ignyx/$LINK_LOST").isFile && !startedFile(appDirPath).isFile
+
+    private const val LINK_LOST = "steam-link-lost.txt"
+
     /** Written as a whole (temp file + rename), so a start that is cut off never leaves half a file. */
     fun writeOutcome(file: File?, result: String, x86: Boolean, detail: String) {
         if (file == null) return
@@ -168,13 +181,25 @@ object IgnyxSteamX86 {
      * Steam's own "could not start this game" lines for [gameId] in the console log text written
      * during this launch, one per start attempt (ActionID), each with Steam's short reason.
      */
-    fun launchRefusals(consoleText: String, gameId: Int): List<String> =
-        consoleText.lineSequence().mapNotNull { LAUNCH_FAILED.find(it) }
-            .filter { it.groupValues[1] == gameId.toString() }
-            .distinctBy { it.groupValues[2] }
-            .map { it.groupValues[3].trim().take(120) }
+    fun launchRefusals(consoleText: String, gameId: Int): List<String> {
+        // A Steam that was opened again counts its attempts from 1 again.
+        var steamStart = 0
+        return consoleText.lineSequence().mapNotNull { line ->
+            if (line.contains("System startup time:")) steamStart++
+            LAUNCH_FAILED.find(line)?.let { steamStart to it }
+        }
+            .filter { (_, m) -> m.groupValues[1] == gameId.toString() }
+            .distinctBy { (start, m) -> start to m.groupValues[2] }
+            .map { (_, m) -> m.groupValues[3].trim().take(120) }
             .filter { reason -> NOT_A_PREPARE_REFUSAL.none { reason.lowercase().contains(it) } }
             .toList()
+    }
+
+    /**
+     * Code 16 (timeout) in the preparing step: Steam's server took the request and answered "pending",
+     * and the finished file wasn't announced within Steam's three minutes. Not a refusal.
+     */
+    fun isStillPreparing(reason: String): Boolean = reason.contains("UpdatingDRM") && Regex("\\b16\\b").containsMatchIn(reason)
 
     // ---- the container ----
 

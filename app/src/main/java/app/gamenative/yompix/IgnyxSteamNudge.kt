@@ -3,6 +3,7 @@ package app.gamenative.yompix
 import java.io.File
 import java.util.Locale
 import kotlin.concurrent.thread
+import kotlinx.coroutines.runBlocking
 
 /**
  * Ignyx Play: Valve's own Steam client can restart itself once while it starts (its updater), and the
@@ -24,6 +25,11 @@ import kotlin.concurrent.thread
  * "LaunchApp failed" line for this game, while signed in), or when Steam never started it after
  * several requests while signed in. After two such refusals in one launch no more requests are sent
  * (each one only asks Steam's server again for the same answer).
+ *
+ * Valve's current client asks the server to prepare the game's per-account file, is told "pending" and
+ * waits three minutes for the file; code 16 (timeout) means that second answer never came. Seen on the
+ * phone: the connection drops during that wait and Steam doesn't sign in again by itself. So a Steam that
+ * stays signed out is closed the way `steam.exe -shutdown` does it and opened again with the same request.
  */
 object IgnyxSteamNudge {
     private const val FIRST_WAIT_MS = 110_000L
@@ -33,6 +39,15 @@ object IgnyxSteamNudge {
     private const val LOOP_LIMIT_MS = 30 * 60_000L
     private const val MAX_TRIES = 8
     private const val UNKNOWN_LOGON_AFTER_MS = 6 * 60_000L
+    /** Signed out this long without the game running: Steam (its own retry starts after about 15 s) is opened again. */
+    private const val LOGGED_OFF_RESTART_MS = 40_000L
+    private const val MAX_RESTARTS = 3
+    /** A Steam that was just opened again needs this long to start and sign in; its older "Logged Off" lines don't count until then. */
+    private const val REOPEN_GRACE_MS = 180_000L
+    /** How long Steam may take to close by itself before its processes are ended. */
+    private const val SHUTDOWN_WAIT_MS = 30_000L
+    /** "Still preparing" answers (code 16) that are asked again before one counts as a refusal. */
+    private const val MAX_PENDING = 4
     @Volatile private var generation = 0
     @Volatile private var activeExe = ""
     @Volatile private var activeSince = 0L
@@ -75,8 +90,12 @@ object IgnyxSteamNudge {
     /**
      * @param x86 Steam and the game run on the x86_64 Wine this launch (written into the outcome)
      * @param outcomeFile where what came of this start is written for the next start, or null
+     * @param steamArgs what Steam was started with, to open it again the same way; null: it is never restarted
      */
-    fun start(gameId: Int, gameExe: String, driveC: File, x86: Boolean = false, outcomeFile: File? = null, run: (String) -> Unit) {
+    fun start(
+        gameId: Int, gameExe: String, driveC: File, x86: Boolean = false, outcomeFile: File? = null,
+        steamArgs: String? = null, run: (String) -> Unit,
+    ) {
         val gen = ++generation
         val exe = gameExe.replace('\\', '/').substringAfterLast('/').lowercase(Locale.ROOT)
         if (gameId <= 0 || exe.isEmpty()) return
@@ -109,6 +128,11 @@ object IgnyxSteamNudge {
                 var answersSeen = 0
                 var connectionLosses = 0
                 var signedInTries = 0
+                var loggedOffAt = 0L
+                var restarts = 0
+                var reopenedAt = 0L
+                var pendingAnswers = 0
+                var snapshots = 0
                 while (generation == gen && tries < MAX_TRIES && System.currentTimeMillis() - startedAt < LOOP_LIMIT_MS) {
                     val names = IgnyxWatch.runningNames
                     if (exe in names) {
@@ -134,6 +158,10 @@ object IgnyxSteamNudge {
                             IgnyxTimeline.mark(
                                 "steam could not start the game (its answer: ${answers.last().ifEmpty { "no reason given" }}), but it had lost its connection: not counted",
                             )
+                        } else if (answers.size > answersSeen && pendingAnswers < MAX_PENDING && IgnyxSteamX86.isStillPreparing(answers.last())) {
+                            pendingAnswers++
+                            answersSeen = answers.size
+                            IgnyxTimeline.mark("steam's server is still preparing the game's file (its answer: ${answers.last()}): asking again")
                         } else if (answers.size > answersSeen) {
                             refusals += answers.size - answersSeen
                             answersSeen = answers.size
@@ -198,7 +226,14 @@ object IgnyxSteamNudge {
                     when (session.logon) {
                         IgnyxSteamSession.Logon.LOGGED_ON -> if (loggedOnAt == 0L) loggedOnAt = System.currentTimeMillis()
                         // Signed out again (Steam lost its server or restarts): wait for the next sign-in.
-                        IgnyxSteamSession.Logon.LOGGED_OFF -> loggedOnAt = 0L
+                        IgnyxSteamSession.Logon.LOGGED_OFF -> {
+                            loggedOnAt = 0L
+                            if (loggedOffAt == 0L && System.currentTimeMillis() - reopenedAt >= REOPEN_GRACE_MS) {
+                                loggedOffAt = System.currentTimeMillis()
+                                IgnyxSteamX86.markLinkLost(outcomeFile)
+                                snapshot("steam lost its connection")
+                            }
+                        }
                         IgnyxSteamSession.Logon.REFUSED -> {
                             loggedOnAt = 0L
                             if (!signInNoticed) {
@@ -222,6 +257,27 @@ object IgnyxSteamNudge {
                         }
                     }
                     val bootstrapBusy = IgnyxSteamSession.bootstrapBusy(steamDir, bootOffset, BOOTSTRAP_QUIET_MS)
+                    if (session.logon != IgnyxSteamSession.Logon.LOGGED_OFF) loggedOffAt = 0L
+                    if (session.logon == IgnyxSteamSession.Logon.LOGGED_ON) reopenedAt = 0L
+                    // What a healthy, signed-in Steam looks like, to compare with one that lost its connection.
+                    if (x86 && snapshots == 0 && session.logon == IgnyxSteamSession.Logon.LOGGED_ON) {
+                        snapshots++
+                        snapshot("steam is signed in")
+                    }
+                    if (steamArgs != null && loggedOffAt != 0L && restarts < MAX_RESTARTS && !bootstrapBusy &&
+                        System.currentTimeMillis() - loggedOffAt >= LOGGED_OFF_RESTART_MS && generation == gen
+                    ) {
+                        restarts++
+                        IgnyxTimeline.mark("steam did not connect again by itself: opening it again ($restarts of $MAX_RESTARTS)")
+                        IgnyxLaunchNotice.steamReconnecting()
+                        reopenSteam(gen, driveC, steamArgs, run)
+                        reopenedAt = System.currentTimeMillis()
+                        loggedOffAt = 0L
+                        firstSteamAt = 0L
+                        steamSince = 0L
+                        // The new Steam starts with the request itself; the next one waits a full gap.
+                        lastNudge = System.currentTimeMillis()
+                    }
                     if (steamSince != 0L && System.currentTimeMillis() - steamSince >= STEAM_STEADY_MS &&
                         System.currentTimeMillis() - lastNudge >= NUDGE_GAP_MS &&
                         // If Steam wrote nothing to its connection log this launch (another client build,
@@ -261,6 +317,42 @@ object IgnyxSteamNudge {
                 }
             }
         }
+    }
+
+    private fun snapshot(why: String) {
+        runCatching {
+            val text = runBlocking { IgnyxStuckSnapshot.capture() }
+            IgnyxTimeline.mark("snapshot: $why")
+            // One entry for each program: an entry is cut at 600 characters.
+            text.split(Regex("\n(?=\\S)")).filter { it.startsWith("steam", ignoreCase = true) }.take(6)
+                .forEach { IgnyxTimeline.mark(it.replace(Regex("\\s*\n\\s*"), "; ")) }
+        }
+    }
+
+    /** Closes Steam (its own -shutdown first) and opens it again with [args]. */
+    private fun reopenSteam(gen: Int, driveC: File, args: String, run: (String) -> Unit) {
+        val steam = "\"C:\\Program Files (x86)\\Steam\\steam.exe\""
+        fun batch(name: String, body: String) {
+            File(driveC, name).writeText("@echo off\r\n$body\r\n")
+            // A command returns only when everything it opened has ended, so none of them is waited for.
+            thread(name = "ignyx-steam-reopen", isDaemon = true) { runCatching { run("wine cmd /c C:\\$name") } }
+        }
+        fun goneWithin(ms: Long): Boolean {
+            val until = System.currentTimeMillis() + ms
+            while (System.currentTimeMillis() < until && generation == gen) {
+                Thread.sleep(3_000L)
+                if ("steam.exe" !in IgnyxWatch.runningNames) return true
+            }
+            return "steam.exe" !in IgnyxWatch.runningNames
+        }
+        batch("ignyx_steam_close.bat", "start \"\" $steam -shutdown")
+        if (!goneWithin(SHUTDOWN_WAIT_MS) && generation == gen) {
+            IgnyxTimeline.mark("steam did not close by itself: ending it")
+            batch("ignyx_steam_end.bat", "taskkill /f /im steam.exe\r\ntaskkill /f /im steamwebhelper.exe")
+            goneWithin(SHUTDOWN_WAIT_MS)
+        }
+        if (generation != gen) return
+        batch("ignyx_steam_open.bat", "start \"\" $steam $args")
     }
 
     /** True when Steam's content log, since this launch, says this game's files are missing. */

@@ -3922,6 +3922,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nothing">Nothing to undo.</string>
     <string name="ignyx_ceg_failed">Steam didn\'t prepare this game\'s file for your account, and without it the game closes itself. Start the game again with the internet on: if Steam\'s client can\'t run on this Wine, the app tries another one for this game by itself.</string>
     <string name="ignyx_ceg_offline">The first start of this game needs the internet: Steam prepares its file for your account once. Turn off “Steam Offline Mode”, connect to the internet and start it again.</string>
+    <string name="ignyx_steam_reconnecting">Steam lost its connection to Valve while preparing the game. Opening it again, please wait.</string>
     <string name="ignyx_steam_sign_in">Steam hasn\'t signed in to your account, so it can\'t start the game. Open Steam\'s window and sign in there yourself (your password goes only into Steam\'s own window, the app never sees it), then start the game again.</string>
     <string name="ignyx_steam_sign_in_refused">Steam\'s server didn\'t accept the saved sign-in. Open Steam\'s window and sign in there yourself (your password goes only into Steam\'s own window, the app never sees it), then start the game again.</string>
     <string name="ignyx_black_gone_title">The game closed on its own</string>

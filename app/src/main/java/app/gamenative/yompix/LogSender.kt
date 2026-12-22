@@ -190,7 +190,7 @@ object LogSender {
     /** The newest cleaned lines of Steam's own update, connection and console logs, for the live report. */
     internal fun liveSteamLines(rootDir: File?, sinceMs: Long): List<String> = runCatching {
         val logs = File(rootDir ?: return@runCatching emptyList<String>(), ".wine/drive_c/Program Files (x86)/Steam/logs")
-        listOf("bootstrap_log.txt", "connection_log.txt", "console_log.txt", "service_log.txt", "steamui.txt", "gameprocess_log.txt").flatMap { name ->
+        listOf("bootstrap_log.txt", "connection_log.txt", "console_log.txt", "custom_log.txt", "service_log.txt", "steamui.txt", "gameprocess_log.txt").flatMap { name ->
             val f = File(logs, name)
             if (!f.isFile || java.nio.file.Files.isSymbolicLink(f.toPath()) || f.lastModified() < sinceMs) return@flatMap emptyList<String>()
             val tail = java.io.RandomAccessFile(f, "r").use { raf ->
@@ -492,7 +492,7 @@ object LogSender {
         val files = listOf("steamhost.log", "steamhost_service.log").map { File(steamDir, it) } +
             listOf("bootstrap_log.txt", "connection_log.txt", "stderr.txt", "drm_log.txt", "content_log.txt", "appinfo_log.txt",
                 // Why Steam's web view (steamwebhelper) did not come up: Steam's own console and the web view's logs.
-                "console_log.txt", "service_log.txt", "steamui.txt", "gameprocess_log.txt", "webhelper.txt", "webhelper_js.txt",
+                "console_log.txt", "custom_log.txt", "service_log.txt", "steamui.txt", "gameprocess_log.txt", "webhelper.txt", "webhelper_js.txt",
                 "cef_log.txt", "steamui_html.txt").map { File(logs, it) }
         for (f in files) {
             val name = f.name

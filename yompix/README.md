@@ -306,3 +306,15 @@ The only thing that can leave your phone is a game log after a quick crash: it i
   `service_log.txt`, `steamui.txt`, `gameprocess_log.txt` and `webhelper_js.txt` are included.
 - Checked with 64-bit Wine 9.0 on a PC: the service is found by the service manager. Not checked there:
   the 32-bit service program itself running.
+
+## 0.9.43: Steam is opened again when it loses its connection while preparing a game
+- What code 16 means, from Valve's 64-bit client: the server took the request for the game's per-account
+  file and answered "pending"; the client then waits 180 seconds for the finished file. On the phone the
+  connection dropped during that wait and Steam didn't sign in again by itself, so the answer never came.
+- A Steam that stays signed out for 40 s while the game hasn't started is closed (`-shutdown`, ended only if
+  it doesn't close) and opened again with the same request, at most three times in one launch.
+- Code 16 while preparing is no longer counted as a refusal the first four times: it is asked again.
+- If the connection was lost, the next start uses Wine's plain sync instead of esync until the game has
+  started once. This is a trial: why the connection drops is not known yet.
+- Reports include `custom_log.txt` (Steam's own log of preparing files) and what Steam's threads and open files
+  look like while it is signed in and right after it loses its connection.

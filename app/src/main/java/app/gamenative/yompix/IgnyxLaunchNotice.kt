@@ -58,6 +58,15 @@ object IgnyxLaunchNotice {
         }
     }
 
+    /** Steam lost its server while preparing the game and is opened again: the player only has to wait. */
+    fun steamReconnecting() {
+        val ctx = appContext ?: return
+        Handler(Looper.getMainLooper()).post {
+            runCatching { SnackbarManager.show(ctx.getString(R.string.ignyx_steam_reconnecting)) }
+                .onFailure { Timber.w(it, "Ignyx reconnect notice not shown") }
+        }
+    }
+
     /**
      * Valve's client never started signing in, or Steam's server refused the saved sign-in: only the
      * player can sign in, in Steam's own window (the app never asks for or sees a password).

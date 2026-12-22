@@ -5123,6 +5123,16 @@ private fun setupXEnvironment(
             envVars.remove("WRAPPER_MAX_IMAGE_COUNT")
         }
         if (!envVars.has("WINEESYNC")) envVars.put("WINEESYNC", "1")
+        // Steam lost its connection in the middle of preparing this game last time: until the game has started
+        // once, Wine's plain (server) sync is used, in case Steam's network threads wait on a missed wake-up.
+        runCatching {
+            if (container.isLaunchRealSteam &&
+                app.gamenative.yompix.IgnyxSteamX86.wantsPlainSync(container, SteamService.getAppDirPath(ContainerUtils.extractGameIdFromContainerId(appId)))
+            ) {
+                SYNC_ENV_NAMES.forEach { envVars.put(it, "0") }
+                app.gamenative.yompix.IgnyxTimeline.mark("wine sync: plain (steam lost its connection last time)")
+            }
+        }
         if (debugRun) {
             DebugRunParamsHolder.get(appId)?.let { DebugRunParams.applyToDebugEnv(envVars, appId, it) }
             PerfSampler.armCpuProfile(DebugRunParamsHolder.get(appId)?.attach?.contains(DebugRunParams.ATTACH_CPU) == true)
@@ -5989,25 +5999,28 @@ private fun getWineStartCommand(
             // What came of this start (Steam started the game, or said it could not) is kept for the
             // next start of this game, which may move Steam to the x86_64 Wine (IgnyxSteamX86).
             val nudgeOutcome = runCatching { app.gamenative.yompix.IgnyxSteamX86.outcomeFile(SteamService.getAppDirPath(gameId)) }.getOrNull()
-            app.gamenative.yompix.IgnyxSteamNudge.start(
-                gameId, nudgeExe, File(container.rootDir, ".wine/drive_c"),
-                x86 = !container.wineVersion.contains("arm64ec"), outcomeFile = nudgeOutcome,
-            ) { cmd ->
-                nudgeLauncher.execShellCommand(cmd, false)
-            }
             // Valve's documented client options only. -vgui only matters to the packaged (2022) client
             // and is ignored by current ones, so it stays. The web view's GPU work runs as a thread of
             // its main process (-cef-in-process-gpu, as CrossOver does for steamwebhelper under Wine),
             // one process fewer to start under the x86 emulator, and Chromium's own GPU/renderer hang
             // timers are off (-cef-disable-hang-timeouts): under emulation a slow first page is not a
             // hang. Both are in Valve's option list; a client that doesn't know an option ignores it.
-            "\"C:\\\\Program Files (x86)\\\\Steam\\\\steam.exe\" -silent -vgui -tcp " +
-                    "-nobigpicture -nofriendsui -nochatui -nointro " +
-                    "-cef-disable-gpu -cef-disable-gpu-compositing -cef-disable-sandbox " +
-                    "-cef-in-process-gpu -cef-disable-hang-timeouts " +
-                    // The app checked the current client's files itself; the packaged one keeps its own start.
-                    (if (app.gamenative.yompix.IgnyxValveClient.isInstalled(File(container.rootDir, ".wine/drive_c/Program Files (x86)/Steam"))) "-noverifyfiles " else "") +
-                    "-applaunch $gameId"
+            val valveClient = app.gamenative.yompix.IgnyxValveClient.isInstalled(File(container.rootDir, ".wine/drive_c/Program Files (x86)/Steam"))
+            val steamArgs = "-silent -vgui -tcp " +
+                "-nobigpicture -nofriendsui -nochatui -nointro " +
+                "-cef-disable-gpu -cef-disable-gpu-compositing -cef-disable-sandbox " +
+                "-cef-in-process-gpu -cef-disable-hang-timeouts " +
+                // The app checked the current client's files itself; the packaged one keeps its own start.
+                (if (valveClient) "-noverifyfiles " else "") +
+                "-applaunch $gameId"
+            app.gamenative.yompix.IgnyxSteamNudge.start(
+                gameId, nudgeExe, File(container.rootDir, ".wine/drive_c"),
+                x86 = !container.wineVersion.contains("arm64ec"), outcomeFile = nudgeOutcome,
+                steamArgs = steamArgs.takeIf { valveClient },
+            ) { cmd ->
+                nudgeLauncher.execShellCommand(cmd, false)
+            }
+            "\"C:\\\\Program Files (x86)\\\\Steam\\\\steam.exe\" $steamArgs"
         } else if (container.isLaunchHeadlessSteam) {
             val appDirPath = SteamService.getAppDirPath(gameId)
             // Mirror Steam's LaunchApp: the app's launch config supplies executable,

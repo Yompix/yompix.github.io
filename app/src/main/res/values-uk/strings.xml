@@ -3852,6 +3852,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_tr_err_nothing">Нічого повертати.</string>
     <string name="ignyx_ceg_failed">Steam не підготував файл цієї гри під твій акаунт, а без нього гра сама закривається. Запусти гру ще раз з інтернетом: якщо клієнт Steam не працює на цій версії Wine, застосунок сам спробує для гри іншу.</string>
     <string name="ignyx_ceg_offline">Перший запуск цієї гри потрібен з інтернетом: Steam один раз готує її файл під твій акаунт. Вимкни «Режим Офлайн Steam», підключи інтернет і запусти ще раз.</string>
+    <string name="ignyx_steam_reconnecting">Steam втратив зв\'язок із Valve, поки готував гру. Відкриваю його знову, зачекай.</string>
     <string name="ignyx_steam_sign_in">Steam не увійшов у твій акаунт, тому не може запустити гру. Відкрий вікно Steam і увійди там сам (пароль вводиться лише у вікні Steam, застосунок його не бачить), потім запусти гру ще раз.</string>
     <string name="ignyx_steam_sign_in_refused">Сервер Steam не прийняв збережений вхід. Відкрий вікно Steam і увійди там сам (пароль вводиться лише у вікні Steam, застосунок його не бачить), потім запусти гру ще раз.</string>
     <string name="ignyx_black_gone_title">Гра закрилася сама</string>
