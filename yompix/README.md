@@ -34,6 +34,10 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.40
+- 0.9.39 on the phone, log EJCYWNWRF: Valve's client was downloaded and checked in 30 s, but not installed: "ZipException Entry at offset zero has invalid LFH signature". Three of Valve's zips don't begin with a file entry; desktop Java reads them, Android's own ZipFile refuses them. They are read with commons-compress now (already part of the app). What was downloaded is reused.
+- Fix level 19.
+
 ## 0.9.39
 - 0.9.38 on the phone, log EERMU5459: on the x86_64 Wine Valve's client (packaged 2022 one) asked for its update list, the server's name was found and the certificate arrived, then it stood still at the certificate's revocation check (yr2.c.lencr.org) for a minute: "Download failed: http error 0". The same step stood still on Starlink and on mobile data. It also asks for the 32-bit list, whose client stopped at 1769731672; the current one is 64-bit (`steam_client_win64`, 1797451042 on 22 Dec 2026).
 - For the x86_64 mode the app now downloads Valve's current 64-bit client itself (`IgnyxValveClient`, about 270 MB once), from Valve's own update servers, checks every package against the SHA-256 sums in Valve's list, unpacks it next to the old client and then swaps the program files (`IgnyxValvePackages`). Games, saves, config and the sign-in stay. The client's own updater is blocked while this one is installed. Certificate checks are not weakened anywhere. If the download fails, a dialog says so and what is already here is kept.

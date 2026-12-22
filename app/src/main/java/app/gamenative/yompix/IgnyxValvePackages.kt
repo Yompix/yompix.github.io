@@ -6,7 +6,7 @@ import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.zip.CRC32
 import java.util.zip.CheckedInputStream
-import java.util.zip.ZipFile
+import org.apache.commons.compress.archivers.zip.ZipFile
 import org.tukaani.xz.LZMAInputStream
 
 /**
@@ -106,12 +106,15 @@ object IgnyxValvePackages {
     private fun le32(b: ByteArray, at: Int): Long =
         (0..3).fold(0L) { acc, i -> acc or ((b[at + i].toLong() and 0xff) shl (8 * i)) }
 
-    /** Read through the zip's own directory: some of Valve's zips don't begin with a file entry. */
+    /**
+     * Read through the zip's own directory: some of Valve's zips don't begin with a file entry, and Android's
+     * own ZipFile refuses those ("Entry at offset zero has invalid LFH signature"), so commons-compress reads them.
+     */
     private fun unzip(file: File, dest: File): Int {
         val root = dest.canonicalPath + File.separator
         var count = 0
-        ZipFile(file).use { zip ->
-            for (e in zip.entries()) {
+        ZipFile.builder().setFile(file).get().use { zip ->
+            for (e in zip.entriesInPhysicalOrder) {
                 val name = e.name.replace('\\', '/')
                 val out = File(dest, name)
                 if (!(out.canonicalPath + File.separator).startsWith(root)) throw IOException("Unexpected path in a Steam package")
