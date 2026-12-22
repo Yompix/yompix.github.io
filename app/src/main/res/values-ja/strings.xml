@@ -3847,6 +3847,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_ceg_timeout">ゲームのファイルを準備中に Steam が数分間応答しなかったため、待つのをやめました。インターネット接続を確認して、ゲームをもう一度起動してください。繰り返す場合は、アプリで Steam からサインアウトして、もう一度サインインしてください。</string>
     <string name="ignyx_log_sent">ログを送信しました: %1$s\nコードをコピーしました。チャットに貼り付けてください。</string>
     <string name="ignyx_log_not_sent">ログを送信できませんでした。インターネットに接続されていますか？ ログは保存され、次のクラッシュ後に送信されます。</string>
+    <string name="ignyx_log_saved_file">ログを送信できませんでしたが、「ダウンロード/IgnyxPlay」に保存しました。そのファイルをチャットで送ってください。</string>
     <string name="ignyx_game_language_auto">ゲームの言語：%1$s（アプリと同じ）。変更はゲームの設定 → 言語 から。</string>
     <string name="ignyx_needs_steam_label">このゲームの Steam 版は現在うまく動きません。Steam がアカウントごとにファイルを準備する必要があり、スマートフォンでは通常失敗します。新しいエディション（Definitive や Remastered など）をお持ちの場合は、そちらをお試しください。</string>
     <string name="ignyx_speed_try_started">このゲームは動作が遅かったため、次回の起動から高速なプロセッサーモードを使います。落ちるようになったら、元のモードに自動で戻ります。</string>

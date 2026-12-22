@@ -3611,4 +3611,5 @@ https://t.me/yompixgames</string>
     <string name="ignyx_speed_try_now">La modalità processore più veloce è attiva per questo gioco, perché l’ultima volta andava lento. Se si chiude, la modalità precedente torna da sola.</string>
     <string name="ignyx_speed_try_reverted">Con la modalità processore più veloce il gioco si è chiuso, quindi è tornata la modalità precedente.</string>
     <string name="ignyx_game_language_fallback">Questo gioco non ha l’%1$s, quindi sarà in %2$s. Puoi scegliere un’altra lingua nelle impostazioni del gioco → Lingua.</string>
+    <string name="ignyx_log_saved_file">Registro non inviato, ma salvato in «Download/IgnyxPlay». Invia quel file nella chat.</string>
 </resources>

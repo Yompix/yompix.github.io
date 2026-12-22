@@ -4614,6 +4614,21 @@ private fun runSteamHostCegPass(
         // other 32-bit layers would wait just as long, so the rest is skipped.
         if (r.timedOut) break
     }
+    // Ignyx Play: Steam's client lost its connection (or kept answering "too busy", which is what it answers
+    // without one). One more try of the same plan step with a public DNS server for Wine instead of the
+    // network's own: a network whose DNS the Windows client cannot use (IPv6-only, a VPN, a private DNS
+    // setting) then still reaches Steam. Only for this preparing step; the game keeps the phone's DNS.
+    last?.let { prev ->
+        if (prev.result != "ok" && !prev.timedOut && isSteamTooBusy(prev)) {
+            val base = plan.firstOrNull() ?: return@let
+            val dnsTry = base.copy(label = base.label + ", public DNS", env = base.env + ("ANDROID_RESOLV_DNS" to CEG_PUBLIC_DNS))
+            app.gamenative.yompix.IgnyxTimeline.mark("steam connection: one more try with public DNS $CEG_PUBLIC_DNS")
+            val r2 = runSteamHostCegAttempt(steamAppId, imageFs, launcher, dnsTry, plan.size, plan.size)
+            last = r2
+            matrix.append(" | ").append(dnsTry.label).append(": ").append(r2.cleanResult.ifEmpty { "no result" })
+                .append(" (").append(r2.seconds).append(" s").append(if (r2.timedOut) ", timeout" else "").append(')')
+        }
+    }
     val r = last ?: return
     app.gamenative.yompix.LogSender.cegNote = matrix.toString() + (if (r.stage.isNotEmpty()) "; last Steam stage: '${r.stage}'" else "")
     val result = r.result
@@ -4632,9 +4647,12 @@ private fun runSteamHostCegPass(
     }
 }
 
+/** Public DNS server for the last try of the CEG pass after a lost Steam connection. */
+private const val CEG_PUBLIC_DNS = "8.8.8.8"
+
 /** How many times one try is repeated after Steam answers that its servers are too busy (code 55). */
 private const val CEG_BUSY_RETRIES = 3
-private val CEG_BUSY_RX = Regex("""(?i)too busy|\(\s*55\s*\)|code\D{0,3}55\b""")
+private val CEG_BUSY_RX = Regex("""(?i)too busy|\(\s*55\s*\)|code\D{0,3}55\b|could not connect|connection error|no connection|offline mode""")
 
 private fun isSteamTooBusy(r: CegAttemptResult): Boolean =
     CEG_BUSY_RX.containsMatchIn(r.result) || CEG_BUSY_RX.containsMatchIn(r.stage)

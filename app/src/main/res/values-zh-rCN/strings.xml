@@ -3873,6 +3873,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_ceg_timeout">Steam 在准备这款游戏的文件时几分钟都没有回应，所以我停止了等待。请检查网络并重新启动游戏。如果再次出现，请在应用中退出 Steam 后重新登录。</string>
     <string name="ignyx_log_sent">日志已发送：%1$s\n代码已复制，粘贴到聊天里即可。</string>
     <string name="ignyx_log_not_sent">日志未发送：没有网络？日志已保存，会在下次崩溃后发送。</string>
+    <string name="ignyx_log_saved_file">日志未能发送，但已保存在“下载/IgnyxPlay”中。请在聊天中发送该文件。</string>
     <string name="ignyx_game_language_auto">游戏语言：%1$s（与应用相同）。可在游戏设置 → 语言 中更改。</string>
     <string name="ignyx_needs_steam_label">该游戏的 Steam 版本目前运行不佳：Steam 需要为你的账号准备它的文件，而在手机上这通常会失败。如果你拥有该游戏的较新版本（例如 Definitive 或 Remastered），请试试那个版本。</string>
     <string name="ignyx_speed_try_started">这个游戏运行较慢，所以从下次启动起将使用更快的处理器模式。如果开始闪退，会自动恢复之前的模式。</string>

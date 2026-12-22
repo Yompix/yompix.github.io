@@ -3862,6 +3862,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_ceg_timeout">Steam кілька хвилин не відповідав, поки готував файл цієї гри, і я перестав чекати. Запусти гру ще раз з інтернетом: якщо клієнт Steam не працює на цій версії Wine, застосунок сам спробує для гри іншу.</string>
     <string name="ignyx_log_sent">Журнал надіслано: %1$s\nКод скопійовано, встав його в чат.</string>
     <string name="ignyx_log_not_sent">Журнал не надіслався: немає інтернету? Він збережений, надішлю після наступного вильоту.</string>
+    <string name="ignyx_log_saved_file">Журнал не надіслано, але він збережений у теці «Завантаження/IgnyxPlay». Надішліть цей файл у чат.</string>
     <string name="library_uninstall_failed">Не вдалося видалити: %1$s</string>
     <string name="epic_uninstall_error">Помилка видалення: %1$s</string>
     <string name="curated_lists_title">Добірки Steam</string>

@@ -157,6 +157,9 @@ object LogSender {
                 val state = runCatching { ignyxState(container, id, ceg, cegOut) }.getOrElse { "(state unavailable)" }
                 val report = redact(buildReport(ctx, id, reason, ranMs, frames, log, containerJson, state, stuck, rootDir, started))
                 val code = upload(report)
+                // Ignyx Play: a copy goes to Downloads/IgnyxPlay too, so a log can be sent as a file when no
+                // paste site answers (the redacted report: no account details in it).
+                val savedFile = saveToDownloads(ctx, report)
                 if (code != null) {
                     ctx.getSharedPreferences("ignyxplay", Context.MODE_PRIVATE).edit().putString("last_code", code).apply()
                     main {
@@ -169,7 +172,9 @@ object LogSender {
                     val f = File(ctx.getExternalFilesDir(null), "ignyx_report.txt")
                     f.writeText(report)
                     main {
-                        val msg = ctx.getString(app.gamenative.R.string.ignyx_log_not_sent)
+                        val msg = ctx.getString(
+                            if (savedFile) app.gamenative.R.string.ignyx_log_saved_file else app.gamenative.R.string.ignyx_log_not_sent,
+                        )
                         SnackbarManager.show(msg)
                     }
                 }
@@ -630,6 +635,22 @@ object LogSender {
         t = Regex("\\b7656119\\d{10}\\b").replace(t, "<steam_id>")
         return t
     }
+
+    /** Writes [report] to Downloads/IgnyxPlay as a new text file (Android 10 and later). True when it was written. */
+    private fun saveToDownloads(ctx: Context, report: String): Boolean = runCatching {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@runCatching false
+        val name = "IgnyxPlay-log-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".txt"
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
+            put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
+            put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/IgnyxPlay")
+        }
+        val resolver = ctx.contentResolver
+        val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return@runCatching false
+        val ok = resolver.openOutputStream(uri)?.use { it.write(report.toByteArray(Charsets.UTF_8)); true } ?: false
+        if (!ok) resolver.delete(uri, null, null)
+        ok
+    }.onFailure { Timber.w(it, "log not saved to Downloads") }.getOrDefault(false)
 
     private fun upload(report: String): String? {
         val http = Net.http.newBuilder().callTimeout(60, TimeUnit.SECONDS).build()

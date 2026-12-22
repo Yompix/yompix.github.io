@@ -3825,6 +3825,7 @@ https://t.me/yompixgames</string>
     <string name="ignyx_ceg_timeout">Steam hat beim Vorbereiten der Spieldatei mehrere Minuten nicht geantwortet, daher habe ich aufgehört zu warten. Prüfe die Internetverbindung und starte das Spiel erneut. Passiert das wieder, melde dich in der App bei Steam ab und wieder an.</string>
     <string name="ignyx_log_sent">Protokoll gesendet: %1$s\nDer Code ist kopiert, füge ihn in den Chat ein.</string>
     <string name="ignyx_log_not_sent">Das Protokoll wurde nicht gesendet: kein Internet? Es ist gespeichert und geht nach dem nächsten Absturz raus.</string>
+    <string name="ignyx_log_saved_file">Protokoll nicht gesendet, aber in „Downloads/IgnyxPlay“ gespeichert. Sende diese Datei im Chat.</string>
     <string name="ignyx_game_language_auto">Spielsprache: %1$s, wie in der App. Ändern kannst du sie in den Spieleinstellungen → Sprache.</string>
     <string name="ignyx_needs_steam_label">Diese Steam-Version des Spiels läuft vorerst schlecht: Steam muss ihre Datei für dein Konto vorbereiten, und auf einem Handy klappt das meist nicht. Wenn du eine neuere Ausgabe des Spiels besitzt (etwa Definitive oder Remastered), probiere diese.</string>
     <string name="ignyx_speed_try_started">Das Spiel lief langsam, daher bekommt es ab dem nächsten Start den schnelleren Prozessormodus. Stürzt es ab, kommt der vorherige Modus von selbst zurück.</string>
