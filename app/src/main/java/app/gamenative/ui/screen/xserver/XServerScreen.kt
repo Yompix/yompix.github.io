@@ -4983,7 +4983,7 @@ private fun setupXEnvironment(
     }
 
     app.gamenative.yompix.LogSender.markStart(logFile, appId)
-    app.gamenative.yompix.IgnyxLive.start(context, appId, runCatching { container?.rootDir }.getOrNull())
+    app.gamenative.yompix.IgnyxLive.start(context, "START $appId", runCatching { container?.rootDir }.getOrNull())
     // Ignyx Play: programs started/ended and file changes inside the emulator go into the launch steps.
     runCatching {
         val ignyxGameDir = if (gameSource == GameSource.STEAM) {
@@ -6004,7 +6004,10 @@ private fun getWineStartCommand(
             "\"C:\\\\Program Files (x86)\\\\Steam\\\\steam.exe\" -silent -vgui -tcp " +
                     "-nobigpicture -nofriendsui -nochatui -nointro " +
                     "-cef-disable-gpu -cef-disable-gpu-compositing -cef-disable-sandbox " +
-                    "-cef-in-process-gpu -cef-disable-hang-timeouts -applaunch $gameId"
+                    "-cef-in-process-gpu -cef-disable-hang-timeouts " +
+                    // The app checked the current client's files itself; the packaged one keeps its own start.
+                    (if (app.gamenative.yompix.IgnyxValveClient.isInstalled(File(container.rootDir, ".wine/drive_c/Program Files (x86)/Steam"))) "-noverifyfiles " else "") +
+                    "-applaunch $gameId"
         } else if (container.isLaunchHeadlessSteam) {
             val appDirPath = SteamService.getAppDirPath(gameId)
             // Mirror Steam's LaunchApp: the app's launch config supplies executable,
@@ -6743,9 +6746,9 @@ private suspend fun setupWineSystemFiles(
             // On the x86_64 Wine mode for a game Steam refused to prepare (IgnyxSteamX86), the client
             // may update itself instead.
             val ignyxAllowUpdate = app.gamenative.yompix.IgnyxSteamX86.allowsClientUpdate(container)
-            app.gamenative.yompix.IgnyxSteamClient.prepare(File(ignyxDriveC, "Program Files (x86)/Steam"), allowUpdate = ignyxAllowUpdate)
+            app.gamenative.yompix.IgnyxSteamClient.prepare(context, File(ignyxDriveC, "Program Files (x86)/Steam"), allowUpdate = ignyxAllowUpdate)
             extractSteamFiles(context, container, onExtractFileListener)
-            app.gamenative.yompix.IgnyxSteamClient.prepare(File(ignyxDriveC, "Program Files (x86)/Steam"), afterExtract = true, allowUpdate = ignyxAllowUpdate)
+            app.gamenative.yompix.IgnyxSteamClient.prepare(context, File(ignyxDriveC, "Program Files (x86)/Steam"), afterExtract = true, allowUpdate = ignyxAllowUpdate)
             ignyxWriteSteamMachineKey(container)
         } else {
             extractSteamFiles(context, container, onExtractFileListener)

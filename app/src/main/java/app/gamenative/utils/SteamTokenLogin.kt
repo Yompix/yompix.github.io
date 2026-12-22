@@ -245,6 +245,8 @@ class SteamTokenLogin(
     /** True unless a steam.cfg in the client's folder blocks its self-update (BootStrapperInhibitAll=Enable). */
     private fun clientMayUpdateItself(): Boolean = runCatching {
         val steamDir = File(imageFs.wineprefix, "drive_c/Program Files (x86)/Steam")
+        // The current client the app installs itself reads the sign-in from the same place as an updated one.
+        if (app.gamenative.yompix.IgnyxValveClient.isInstalled(steamDir)) return@runCatching true
         val cfgs = steamDir.listFiles()?.filter { it.isFile && it.name.equals("steam.cfg", ignoreCase = true) }.orEmpty()
         cfgs.none { f ->
             f.length() <= 64 * 1024 && f.readText().removePrefix("\uFEFF").split(Regex("\r?\n")).any { line ->

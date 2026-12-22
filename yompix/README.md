@@ -34,6 +34,12 @@ The signing key in yompix/ is a public test key for test builds only. Every buil
 - Game menu item renamed «Моды и свои файлы»: the existing local mod import (zip, files or a
   folder from phone storage) with tracked placement and undo. No third-party files are bundled.
 
+## 0.9.39
+- 0.9.38 on the phone, log EERMU5459: on the x86_64 Wine Valve's client (packaged 2022 one) asked for its update list, the server's name was found and the certificate arrived, then it stood still at the certificate's revocation check (yr2.c.lencr.org) for a minute: "Download failed: http error 0". The same step stood still on Starlink and on mobile data. It also asks for the 32-bit list, whose client stopped at 1769731672; the current one is 64-bit (`steam_client_win64`, 1797451042 on 22 Dec 2026).
+- For the x86_64 mode the app now downloads Valve's current 64-bit client itself (`IgnyxValveClient`, about 270 MB once), from Valve's own update servers, checks every package against the SHA-256 sums in Valve's list, unpacks it next to the old client and then swaps the program files (`IgnyxValvePackages`). Games, saves, config and the sign-in stay. The client's own updater is blocked while this one is installed. Certificate checks are not weakened anywhere. If the download fails, a dialog says so and what is already here is kept.
+- The live report starts when Play is pressed, not only at the game screen.
+- Not known yet: whether this client's window and sign-in work under Box64. Fix level 18.
+
 ## 0.9.38
 - 0.9.37 on the phone, log 7NYUEYVWZ: Steam (packaged 2022 client) was signed in, its connection log shows no loss, a pause no longer froze it, and Mafia II Classic still got code 55 about a minute after the start request. So freezing was not the (only) cause of code 55.
 - A game with an executable Steam has not prepared yet now goes straight to the x86_64 Wine, where Valve's client may update itself. Whether the current client works there is not known yet; the live report should show where it stops.

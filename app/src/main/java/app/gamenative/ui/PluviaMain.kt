@@ -2996,6 +2996,7 @@ fun preLaunchApp(
         }
 
         app.gamenative.yompix.IgnyxTimeline.start()
+        app.gamenative.yompix.IgnyxLive.start(context, "PLAY $appId", runCatching { container.rootDir }.getOrNull())
         app.gamenative.yompix.IgnyxTimeline.mark(
             "game $appId: wine=${container.wineVersion} emulator=${container.emulator} " +
                 "steam=${when { container.isLaunchBionicSteam -> "android client"; container.isLaunchHeadlessSteam -> "headless client"; container.isLaunchRealSteam -> "client"; else -> "emulator" }} " +
@@ -4228,4 +4229,4 @@ fun preLaunchApp(
 }
 
 /** Raised whenever a build adds a fix for Steam's per-account preparing, so every player's game gets fresh tries. */
-private const val IGNYX_CEG_FIX_LEVEL = 17
+private const val IGNYX_CEG_FIX_LEVEL = 18

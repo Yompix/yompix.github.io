@@ -41,6 +41,7 @@ class LaunchDependencies {
             HybridX64FilesDependency,
             HybridAcRuntimesDependency,
             DotNetFramework40Dependency,
+            app.gamenative.yompix.IgnyxValveClient,
         )
 
         private var dependenciesProvider: () -> List<LaunchDependency> = { launchDependencies }

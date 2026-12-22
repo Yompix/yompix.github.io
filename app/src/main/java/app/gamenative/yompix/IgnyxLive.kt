@@ -31,6 +31,8 @@ object IgnyxLive {
     private const val MAX_BYTES = 3800
     private val ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
     @Volatile private var generation = 0
+    /** Steps already sent, kept from the loading screen to the game screen. */
+    @Volatile private var seen = 0L
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -51,16 +53,15 @@ object IgnyxLive {
         return code
     }
 
-    /** Called when a game screen opens. */
-    fun start(context: Context, appId: String, rootDir: File?) {
+    /** Called when Play is pressed and again when the game screen opens; [title] says which. */
+    fun start(context: Context, title: String, rootDir: File?) {
         val gen = ++generation
         val ctx = context.applicationContext
         if (!isOn(ctx)) return
         val startedAt = System.currentTimeMillis()
         thread(name = "ignyx-live", isDaemon = true) {
             runCatching {
-                send(ctx, "START $appId, Ignyx Play ${app.gamenative.BuildConfig.VERSION_NAME}")
-                var seen = 0L
+                send(ctx, "$title, Ignyx Play ${app.gamenative.BuildConfig.VERSION_NAME}")
                 var lastSteam = emptySet<String>()
                 var sent = 0
                 Thread.sleep(FIRST_MS)
