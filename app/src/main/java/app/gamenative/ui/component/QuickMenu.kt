@@ -1649,6 +1649,17 @@ private fun PerformanceHudQuickMenuTab(
             },
             accentColor = accentColor,
         )
+        var steadyPaceOn by remember { mutableStateOf(app.gamenative.PrefManager.ignyxSteadyPace) }
+        QuickMenuToggleRow(
+            title = stringResource(R.string.ignyx_steady_pace),
+            subtitle = stringResource(R.string.ignyx_steady_pace_desc),
+            enabled = steadyPaceOn,
+            onToggle = {
+                steadyPaceOn = !steadyPaceOn
+                app.gamenative.PrefManager.ignyxSteadyPace = steadyPaceOn
+            },
+            accentColor = accentColor,
+        )
         Spacer(modifier = Modifier.height(8.dp))
 
         // ── FPS Limiter (topmost) ────────────────────────────────────────

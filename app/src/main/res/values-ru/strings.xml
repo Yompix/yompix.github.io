@@ -3687,6 +3687,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_heat_guard">Защита от перегрева</string>
     <string name="ignyx_heat_guard_desc">Когда телефон греется, FPS снижается на шаг, пока телефон сам резко не сбросил частоты</string>
     <string name="ignyx_heat_lowered">Телефон греется: FPS снижен до %1$d</string>
+    <string name="ignyx_steady_pace">Ровная картинка</string>
+    <string name="ignyx_steady_pace_desc">Если игра не держит FPS, приложение выбирает частоту пониже, но ровную, без рывков</string>
     <string name="ignyx_screenshot">Снимок экрана</string>
     <string name="ignyx_screenshot_saved">Снимок сохранён в Галерею</string>
     <string name="ignyx_screenshot_failed">Не получилось сделать снимок</string>

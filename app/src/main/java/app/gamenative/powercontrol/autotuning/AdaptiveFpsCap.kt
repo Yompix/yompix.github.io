@@ -44,7 +44,7 @@ data class FpsCapSnapshot(
  * Pure JVM logic: no Android, sysfs or engine dependency. The owner applies the returned change
  * and calls [commit] only when the apply succeeded.
  */
-class AdaptiveFpsCap {
+class AdaptiveFpsCap(private val ladderOf: (Int) -> List<Int> = { ladderFor(it) }) {
     companion object {
         const val TRIGGER_REASON = "fps:deficit"
         const val RECOVERY_PROBE_REASON = "recovery:probe"
@@ -132,7 +132,7 @@ class AdaptiveFpsCap {
 
         lastAppliedCapFps = observedCapFps
         userCapFps = observedCapFps
-        ladder = ladderFor(observedCapFps)
+        ladder = ladderOf(observedCapFps)
         rungIndex = 0
         triggerCycles = 0
         resetRecovery()

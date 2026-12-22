@@ -345,3 +345,13 @@ The only thing that can leave your phone is a game log after a quick crash: it i
 - `steamwebhelper.exe` gets stricter Box64 settings, `steam.exe` waits for translated code (`DYNAREC_WAIT=1`).
 - When two or more window processes are busy all the time, twice in a row, they are ended (at most four times) and
   Steam opens its window again. Not verified on the phone yet.
+
+## 0.9.47: steady picture
+- When a game can't keep the frame cap for half a minute, the cap moves to the next rate the screen shows evenly
+  (120 Hz: 60, 40, 30), and the higher rate is tried again after a steady minute. The rules existed in the app but ran
+  only on devices with a vendor performance driver. Works for every game, no root; switch "Steady picture" in the quick
+  menu, on by default. The player's cap stays the ceiling, the heat guard keeps priority.
+- The performance hints for 64-bit games follow the current cap instead of a fixed 30 FPS budget.
+- The report gets one line a minute with FPS, frame times, CPU, GPU and heat. Not measured on the phone yet.
+- 0.9.46 on the phone: Steam accepted the start request for Mafia II Classic and stayed connected, but the preparing
+  step ended with code 55 after exactly 101 s, twice, while Steam's service was busy. Open.

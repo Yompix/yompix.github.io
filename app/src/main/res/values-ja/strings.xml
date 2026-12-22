@@ -3764,6 +3764,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_heat_guard">発熱対策</string>
     <string name="ignyx_heat_guard_desc">スマホが熱くなると、スマホ自体が大きく速度を落とす前に FPS を 1 段階下げます</string>
     <string name="ignyx_heat_lowered">スマホが熱くなっています: FPS を %1$d に下げました</string>
+    <string name="ignyx_steady_pace">なめらかな表示</string>
+    <string name="ignyx_steady_pace_desc">ゲームがFPSを維持できないとき、カクつかない一定の低めのFPSに保ちます</string>
     <string name="ignyx_screenshot">スクリーンショット</string>
     <string name="ignyx_screenshot_saved">スクリーンショットをギャラリーに保存しました</string>
     <string name="ignyx_screenshot_failed">スクリーンショットを撮れませんでした</string>

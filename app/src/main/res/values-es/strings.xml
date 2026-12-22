@@ -3799,6 +3799,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_heat_guard">Protección contra calor</string>
     <string name="ignyx_heat_guard_desc">Cuando el móvil se calienta, los FPS bajan un nivel antes de que el propio móvil se frene en seco</string>
     <string name="ignyx_heat_lowered">El móvil está caliente: FPS bajados a %1$d</string>
+    <string name="ignyx_steady_pace">Imagen estable</string>
+    <string name="ignyx_steady_pace_desc">Si el juego no mantiene sus FPS, se fija en una tasa más baja y uniforme, sin tirones</string>
     <string name="ignyx_screenshot">Captura de pantalla</string>
     <string name="ignyx_screenshot_saved">Captura guardada en la Galería</string>
     <string name="ignyx_screenshot_failed">No se pudo hacer la captura de pantalla</string>

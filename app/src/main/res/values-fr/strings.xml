@@ -3801,6 +3801,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_heat_guard">Protection contre la chauffe</string>
     <string name="ignyx_heat_guard_desc">Quand le téléphone chauffe, les FPS baissent d\'un cran avant qu\'il ne ralentisse fortement de lui-même</string>
     <string name="ignyx_heat_lowered">Le téléphone chauffe : FPS réduits à %1$d</string>
+    <string name="ignyx_steady_pace">Image régulière</string>
+    <string name="ignyx_steady_pace_desc">Si le jeu ne tient pas ses FPS, il est maintenu à une cadence plus basse mais régulière, sans saccades</string>
     <string name="ignyx_screenshot">Capture d\'écran</string>
     <string name="ignyx_screenshot_saved">Capture d\'écran enregistrée dans la Galerie</string>
     <string name="ignyx_screenshot_failed">Impossible de faire une capture d\'écran</string>

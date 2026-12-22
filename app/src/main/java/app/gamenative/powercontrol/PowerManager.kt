@@ -219,6 +219,7 @@ object PowerManager {
 
         appContext.let { PerformanceMetricsCollector.start(it) }
         runCatching { IgnyxThermalGuard.start(appContext) }
+        runCatching { IgnyxSteadyPace.start() }
 
         isGameStarted = true
         if (gamescopeSession) {
@@ -341,7 +342,9 @@ object PowerManager {
         saveProfile()
         AdaptiveFpsCapController.stop()
         PerformanceMetricsCollector.stop()
+        // The heat guard first: it gives back the cap it found, then the steady pace gives back the player's.
         IgnyxThermalGuard.stop()
+        IgnyxSteadyPace.stop()
         runCatching { app.gamenative.yompix.IgnyxCpuBoost.stop() }
         stopPowerControl()
         (driver as? PServerDriver)?.clearPowerCeilings()
@@ -368,7 +371,9 @@ object PowerManager {
         saveProfile()
         AdaptiveFpsCapController.pause()
         PerformanceMetricsCollector.pause()
+        // The heat guard first: it gives back the cap it found, then the steady pace gives back the player's.
         IgnyxThermalGuard.stop()
+        IgnyxSteadyPace.stop()
         stopPowerControl()
     }
 
@@ -392,6 +397,7 @@ object PowerManager {
         }
         PerformanceMetricsCollector.resume()
         runCatching { IgnyxThermalGuard.start(appContext) }
+        runCatching { IgnyxSteadyPace.start() }
     }
 
     /**

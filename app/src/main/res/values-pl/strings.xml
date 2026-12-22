@@ -3860,6 +3860,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_heat_guard">Ochrona przed przegrzaniem</string>
     <string name="ignyx_heat_guard_desc">Gdy telefon się nagrzeje, FPS spada o stopień, zanim telefon sam mocno zwolni</string>
     <string name="ignyx_heat_lowered">Telefon jest gorący: FPS obniżone do %1$d</string>
+    <string name="ignyx_steady_pace">Równy obraz</string>
+    <string name="ignyx_steady_pace_desc">Jeśli gra nie utrzymuje FPS, działa z niższą, równą częstotliwością bez szarpania</string>
     <string name="ignyx_screenshot">Zrzut ekranu</string>
     <string name="ignyx_screenshot_saved">Zrzut ekranu zapisany w Galerii</string>
     <string name="ignyx_screenshot_failed">Nie udało się zrobić zrzutu ekranu</string>

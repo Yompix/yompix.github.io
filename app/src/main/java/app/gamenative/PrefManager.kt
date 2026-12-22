@@ -2042,11 +2042,17 @@ object PrefManager {
         set(value) = setPref(IGNYX_RENDER_SCALE, if (value in app.gamenative.utils.IgnyxScreenFit.RENDER_SCALES) value else 100)
 
     private val IGNYX_THERMAL_GUARD = booleanPreferencesKey("ignyx_thermal_guard")
+    private val IGNYX_STEADY_PACE = booleanPreferencesKey("ignyx_steady_pace")
 
     /** Ignyx Play: lower the FPS cap a step when the phone runs hot, before it throttles. */
     var ignyxThermalGuard: Boolean
         get() = getPref(IGNYX_THERMAL_GUARD, true)
         set(value) = setPref(IGNYX_THERMAL_GUARD, value)
+
+    /** Ignyx Play: hold a frame rate the game can keep and the screen shows evenly. */
+    var ignyxSteadyPace: Boolean
+        get() = getPref(IGNYX_STEADY_PACE, true)
+        set(value) = setPref(IGNYX_STEADY_PACE, value)
 
     private val IGNYX_PAD_KEYBOARD_OLD_GAMES = booleanPreferencesKey("ignyx_pad_keyboard_old_games")
 

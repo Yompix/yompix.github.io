@@ -3775,6 +3775,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_heat_guard">Varmebeskyttelse</string>
     <string name="ignyx_heat_guard_desc">Når telefonen bliver varm, går FPS et trin ned, før den selv bremser kraftigt</string>
     <string name="ignyx_heat_lowered">Telefonen er varm: FPS sænket til %1$d</string>
+    <string name="ignyx_steady_pace">Jævnt billede</string>
+    <string name="ignyx_steady_pace_desc">Hvis spillet ikke kan holde sin FPS, holdes det på en lavere, jævn hastighed uden ryk</string>
     <string name="ignyx_screenshot">Skærmbillede</string>
     <string name="ignyx_screenshot_saved">Skærmbillede gemt i Galleri</string>
     <string name="ignyx_screenshot_failed">Kunne ikke tage et skærmbillede</string>

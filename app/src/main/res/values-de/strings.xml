@@ -3742,6 +3742,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_heat_guard">Hitzeschutz</string>
     <string name="ignyx_heat_guard_desc">Wenn das Handy heiß wird, sinken die FPS eine Stufe, bevor es sich selbst stark drosselt</string>
     <string name="ignyx_heat_lowered">Handy ist heiß: FPS auf %1$d gesenkt</string>
+    <string name="ignyx_steady_pace">Gleichmäßiges Bild</string>
+    <string name="ignyx_steady_pace_desc">Wenn das Spiel seine FPS nicht hält, läuft es mit einer niedrigeren, gleichmäßigen Rate ohne Ruckeln</string>
     <string name="ignyx_screenshot">Screenshot</string>
     <string name="ignyx_screenshot_saved">Screenshot in der Galerie gespeichert</string>
     <string name="ignyx_screenshot_failed">Screenshot konnte nicht erstellt werden</string>

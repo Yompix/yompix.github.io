@@ -3847,6 +3847,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_heat_guard">Heat protection</string>
     <string name="ignyx_heat_guard_desc">When the phone gets hot, FPS goes down a step before it slows itself down hard</string>
     <string name="ignyx_heat_lowered">Phone is hot: FPS lowered to %1$d</string>
+    <string name="ignyx_steady_pace">Steady picture</string>
+    <string name="ignyx_steady_pace_desc">If the game can\'t keep its FPS, it is held at a lower, even rate without jerks</string>
     <string name="ignyx_screenshot">Screenshot</string>
     <string name="ignyx_screenshot_saved">Screenshot saved to Gallery</string>
     <string name="ignyx_screenshot_failed">Could not take a screenshot</string>

@@ -3769,6 +3769,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_heat_guard">발열 보호</string>
     <string name="ignyx_heat_guard_desc">휴대폰이 뜨거워지면, 휴대폰이 스스로 크게 느려지기 전에 FPS를 한 단계 낮춥니다</string>
     <string name="ignyx_heat_lowered">휴대폰이 뜨겁습니다: FPS를 %1$d(으)로 낮췄습니다</string>
+    <string name="ignyx_steady_pace">고른 화면</string>
+    <string name="ignyx_steady_pace_desc">게임이 FPS를 유지하지 못하면 끊김 없는 더 낮고 고른 속도로 유지합니다</string>
     <string name="ignyx_screenshot">스크린샷</string>
     <string name="ignyx_screenshot_saved">스크린샷을 갤러리에 저장했습니다</string>
     <string name="ignyx_screenshot_failed">스크린샷을 찍지 못했습니다</string>

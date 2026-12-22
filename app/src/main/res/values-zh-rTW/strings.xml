@@ -3781,6 +3781,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_heat_guard">過熱保護</string>
     <string name="ignyx_heat_guard_desc">手機發熱時，先把 FPS 降一檔，避免手機自己大幅降速</string>
     <string name="ignyx_heat_lowered">手機過熱：FPS 已降到 %1$d</string>
+    <string name="ignyx_steady_pace">畫面平穩</string>
+    <string name="ignyx_steady_pace_desc">遊戲無法維持幀率時，會穩定在較低但均勻的幀率，避免卡頓</string>
     <string name="ignyx_screenshot">截圖</string>
     <string name="ignyx_screenshot_saved">截圖已儲存到相簿</string>
     <string name="ignyx_screenshot_failed">無法截圖</string>

@@ -21,7 +21,7 @@ import timber.log.Timber
  * Why: in a heavy 64-bit game the GPU often waits (a few percent busy) while the CPU side is short. The
  * phone's governor sees load spread over many emulator threads and does not raise the clocks of the one
  * thread the frame waits on. Here the game's hottest threads (found once every few seconds from /proc, same
- * app user only) join one hint session, and every frame time is reported against a 30 FPS budget: a frame
+ * app user only) join one hint session, and every frame time is reported against the current frame cap's budget: a frame
  * slower than that makes the system boost those threads; faster frames let it relax (the hint only raises a
  * floor, it never lowers clocks below what the phone would choose on its own).
  *
@@ -30,6 +30,11 @@ import timber.log.Timber
  */
 object IgnyxCpuBoost {
     private const val TARGET_FRAME_NS = 33_333_333L
+
+    /** The time one frame may take at the game's current cap: 60 FPS at most, 30 at least. */
+    private fun targetFrameNs(): Long =
+        app.gamenative.powercontrol.PowerManager.targetFps.let { if (it <= 0) TARGET_FRAME_NS else 1_000_000_000L / it.coerceIn(30, 60) }
+
     private const val MAX_THREADS = 6
     private const val MIN_THREAD_PCT = 8
     private const val TICK_MS = 1000L
@@ -77,6 +82,7 @@ object IgnyxCpuBoost {
         var lastFrameNs = 0L
         var tick = 0
         var refused = false
+        var target = 0L
         try {
             while (running) {
                 Thread.sleep(TICK_MS)
@@ -92,12 +98,19 @@ object IgnyxCpuBoost {
                             IgnyxTimeline.mark("cpu boost: the phone did not accept the game's threads")
                         } else {
                             if (session == null) IgnyxTimeline.mark("cpu boost: on for ${hot.size} game threads")
+                            if (next !== session) target = 0L
                             session = next
                             tids = hot
                         }
                     }
                 }
                 val s = session ?: continue
+                // The budget follows the cap (steady pace, heat guard, the player's choice).
+                val want = targetFrameNs()
+                if (want != target) {
+                    runCatching { s.updateTargetWorkDuration(want) }
+                    target = want
+                }
                 val now = System.nanoTime()
                 val since = maxOf(lastFrameNs + 1, now - 2 * TICK_MS * 1_000_000L)
                 val n = FrameTimeRing.copySince(since, frames)

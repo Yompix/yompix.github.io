@@ -3585,6 +3585,8 @@ https://t.me/yompixgames</string>
     <string name="ignyx_heat_guard">Isı koruması</string>
     <string name="ignyx_heat_guard_desc">Telefon ısınınca, telefon kendini sertçe yavaşlatmadan önce FPS bir kademe düşer</string>
     <string name="ignyx_heat_lowered">Telefon sıcak: FPS %1$d değerine düşürüldü</string>
+    <string name="ignyx_steady_pace">Dengeli görüntü</string>
+    <string name="ignyx_steady_pace_desc">Oyun FPS\'ini koruyamazsa, takılmadan daha düşük ve dengeli bir hızda tutulur</string>
     <string name="ignyx_screenshot">Ekran görüntüsü</string>
     <string name="ignyx_screenshot_saved">Ekran görüntüsü Galeri\'ye kaydedildi</string>
     <string name="ignyx_screenshot_failed">Ekran görüntüsü alınamadı</string>

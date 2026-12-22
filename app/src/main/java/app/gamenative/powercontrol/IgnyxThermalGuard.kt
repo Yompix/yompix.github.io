@@ -38,6 +38,9 @@ object IgnyxThermalGuard {
     @Volatile private var userCap: Int? = null
     /** The cap the guard set last, to tell when the player changed it since. */
     @Volatile private var guardCap: Int = 0
+    /** The guard has lowered the cap and still holds it. */
+    fun isActing(): Boolean = userCap != null
+
     private var coolSinceMs = 0L
     private var lastStepMs = 0L
 
