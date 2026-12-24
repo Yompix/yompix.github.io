@@ -156,6 +156,9 @@ html = sub('<button data-p="speed">', STATSBTN + '<button data-p="speed">', html
 html = sub('<!-- ================= ПОДІЇ ================= -->', STATSSEC + '<!-- ================= ПОДІЇ ================= -->', html)
 html = sub('Працює, поки програма запущена.', 'Працює, поки плата ввімкнена.', html)
 html = sub('<div class="card c8"><h2>Програма</h2><div class="set">', '<div class="card c8"><h2>Програма</h2><div class="set"><div class="srow"><div class="t"><b>Прошивка плати</b><span>Завантажити на плату новий файл .bin по Wi-Fi. Налаштування збережуться.</span></div><a class="pill ghost" href="/update" style="text-decoration:none">Оновити плату</a></div>', html)
+# «Небо» веде на сторінку самої тарілки: там її справжня карта перешкод. Вкладка окрема (щоразу та сама), щоб монітор і його графік лишалися відкритими
+html = sub('function go(p) {', '''function go(p) {
+  if (p === 'sky') { const u = 'http://192.168.100.1/', w = window.open(u, 'starlinkDish'); if (w) w.focus(); else location.href = u; return; }''', html)
 # по http браузер не дає navigator.clipboard — копіюємо запасним способом
 html = sub('navigator.clipboard.writeText(pretty)', 'copyText(pretty)', html)
 html = sub('function exportReport(copy) {', '''function copyText(t) {

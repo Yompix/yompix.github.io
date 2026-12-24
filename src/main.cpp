@@ -25,7 +25,7 @@
 #include "page.h"
 #include "board.h"
 
-#define FW_VER "ESP-2.5"
+#define FW_VER "ESP-2.6"
 static WebServer server(80);
 static Preferences prefs;
 static SemaphoreHandle_t mx;
@@ -170,7 +170,7 @@ static void addEvent(int type, const String& text) { events.push_back({ nowMs(),
 struct Snap {
   bool dishOk = false; String state = "Тарілка не відповідає", err; uint32_t uptime = 0; float down = 0, up = 0, ping = 0, drop = 0, obstr = 0, az = 0, el = 0;
   int dis = 0; bool snrOk = false, obsNow = false, gpsInhibit = false, gpsValid = false, gpsKnown = false, stowed = false, swReady = false, heating = false;
-  int gpsSats = 0, swState = 0, rebootHour = 0, deferral = 0; String sw, hw, alerts, diag = "{}";
+  int gpsSats = 0, swState = 0, rebootHour = 0, deferral = 0; String sw, hw, alerts, dishId, diag = "{}";
 };
 static Snap S;
 
@@ -368,8 +368,8 @@ static void pollDish() {
       auto en = [](uint64_t v, std::initializer_list<const char*> l) -> String { size_t i = 0; for (auto x : l) { if (i++ == v) return x; } return "код " + String((unsigned)v); };
       auto lim = [](uint64_t v) -> String { switch (v) { case 0: case 1: return "немає"; case 2: return "обмеження тарифу"; case 3: return "ваш ліміт"; case 5: return "перевищено ліміт даних"; case 6: return "низька швидкість за тарифом"; default: return "код " + String((unsigned)v); } };
       uint64_t mob = U64(st, 1017), cos = U64(st, 1020), swu = U64(st, 1021), rr = U64(st, 1032), dl = U64(st, 1044), ul = U64(st, 1045), dis = U64(st, 1024), eth = U64(st, 1016); s.dis = (int)dis;
-      String masked = id.length() > 8 ? id.substring(0, 4) + "…" + id.substring(id.length() - 4) : id;
-      String d = "{\"hw\":" + js(s.hw) + ",\"sw\":" + js(s.sw) + ",\"id\":" + js(masked) + ",\"country\":" + js(country) + ",\"bootcount\":" + String((unsigned)boots) + ",\"uptime\":" + String(s.uptime) + ",\"eth\":" + String((unsigned)eth);
+      s.dishId = id;
+      String d = "{\"hw\":" + js(s.hw) + ",\"sw\":" + js(s.sw) + ",\"id\":" + js(id) + ",\"country\":" + js(country) + ",\"bootcount\":" + String((unsigned)boots) + ",\"uptime\":" + String(s.uptime) + ",\"eth\":" + String((unsigned)eth);
       d += ",\"mobility\":" + js(en(mob, { "стаціонарна", "переносна", "мобільна (в русі)" })) + ",\"service\":" + js(en(cos, { "невідомо", "домашній", "бізнес", "бізнес+", "авіація" }));
       d += ",\"update\":" + js(en(swu, { "невідомо", "актуальна", "завантажує", "перевіряє", "записує", "перевіряє після запису", "потрібен перезапуск", "вимкнено", "помилка" }));
       d += ",\"rebootReason\":" + js(en(rr, { "—", "вручну", "втрата зв'язку", "оновлення (одразу)", "оновлення (за розкладом)", "із застосунку", "EMC", "скидання до заводських", "тест", "перегрів / живлення", "збій процесу", "радіочастина не готова", "втрата зв'язку (відкладено)", "оновлення", "збій", "збій", "збій", "збій ядра" }));
@@ -605,7 +605,9 @@ static void handleApi() {
     return;
   }
   if (path == "/api/export") {
-    xSemaphoreTake(mx, portMAX_DELAY); String d = S.diag; xSemaphoreGive(mx);
+    xSemaphoreTake(mx, portMAX_DELAY); String d = S.diag, id = S.dishId; xSemaphoreGive(mx);
+    // на сторінці номер тарілки повний, а у звіті, який пересилають іншим людям, лишається скороченим
+    if (id.length() > 8) d.replace(js(id), js(id.substring(0, 4) + "…" + id.substring(id.length() - 4)));
     struct tm t; char ts[32] = ""; if (getLocalTime(&t, 0)) strftime(ts, sizeof ts, "%Y-%m-%d %H:%M:%S", &t);
     return sendJson("{\"app\":\"Starlink Monitor " FW_VER "\",\"time\":\"" + String(ts) + "\",\"diag\":" + d + ",\"state\":" + stateJson() + ",\"events\":" + eventsJson(200) + "}");
   }
