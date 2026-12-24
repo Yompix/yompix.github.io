@@ -4,19 +4,10 @@
 #include <esp_task_wdt.h>
 static const int LED_NET = PIN_LED_NET, LED_GPS = PIN_LED_GPS, LED_BRD = PIN_LED_BRD;
 static volatile bool wipeReq = false;
-enum LedMode : uint8_t { L_OFF, L_ON, L_SLOW, L_FAST, L_BEAT };
-static volatile uint8_t ledMode[3] = { L_OFF, L_OFF, L_BEAT };
+enum LedMode : uint8_t { L_OFF, L_ON };
+static volatile uint8_t ledMode[3] = { L_OFF, L_OFF, L_ON };
 static const char* ledText[3] = { "", "", "" };
 
-static bool ledLevel(uint8_t m, uint32_t t) {
-  switch (m) {
-    case L_ON: return true;
-    case L_SLOW: return (t % 2000) < 1000;            // раз на 2 секунди
-    case L_FAST: return (t % 300) < 150;              // часто-часто
-    case L_BEAT: return (t % 1000) < 80;              // короткий спалах щосекунди — «серце» плати
-    default: return false;
-  }
-}
 static uint32_t staleSec() {   // скільки секунд мовчить найповільніша частина програми
   uint32_t now = millis(), w = 0;
   for (uint32_t h : { (uint32_t)hbNet, (uint32_t)hbLan, (uint32_t)hbSync }) if (h && now - h > w) w = now - h;
@@ -27,7 +18,7 @@ static void ledTask(void*) {
   for (int p : { LED_NET, LED_GPS, LED_BRD }) { pinMode(p, OUTPUT); digitalWrite(p, LOW); }
   esp_task_wdt_init(30, true);   // якщо плата намертво зависне на 30 с — апаратний перезапуск
   esp_task_wdt_add(nullptr);
-  uint32_t holdFrom = 0, lastState = 0, ackUntil = 0, lastNet = 0; bool resetDone = false, netSeen = false;
+  uint32_t holdFrom = 0, lastState = 0, ackUntil = 0, lastNet = 0, lastGps = 0; bool resetDone = false, netSeen = false, gpsSeen = false;
   for (;;) {
     uint32_t t = millis();
     esp_task_wdt_reset();
@@ -45,15 +36,18 @@ static void ledTask(void*) {
             : s.dis > 1 ? "не горить: Starlink вимкнув обслуговування (підписка, акаунт або місце)"
             : s.stowed ? "не горить: тарілка складена, інтернету немає" : "не горить: тарілка на зв'язку, але інтернету немає (шукає супутники або перешкода)";
         }
-        if (!wifi || !s.dishOk || !s.gpsKnown) { ledMode[1] = L_OFF; ledText[1] = "не горить: немає даних від тарілки"; }
-        else if (s.gpsInhibit) { ledMode[1] = L_SLOW; ledText[1] = "повільно блимає: GPS вимкнено, тарілка його ігнорує"; }
-        else if (s.gpsValid) { ledMode[1] = L_ON; ledText[1] = "горить: GPS увімкнений і ловить супутники"; }
-        else { ledMode[1] = L_FAST; ledText[1] = "часто блимає: GPS увімкнений, але не ловить (можливо, глушіння)"; }
+        // лампочка 2 — так само: GPS ловить супутники — горить, інакше ні. Вимкнений GPS гасить її одразу, короткі збої до 10 секунд не помітні
+        bool data = wifi && s.dishOk && s.gpsKnown;
+        if (data && !s.gpsInhibit && s.gpsValid) { gpsSeen = true; lastGps = t; ledMode[1] = L_ON; ledText[1] = "горить: GPS увімкнений і ловить супутники"; }
+        else if (!gpsSeen || t - lastGps >= 10000 || (data && s.gpsInhibit)) {
+          gpsSeen = false; ledMode[1] = L_OFF;
+          ledText[1] = !data ? "не горить: немає даних від тарілки" : s.gpsInhibit ? "не горить: GPS вимкнено, тарілка його ігнорує" : "не горить: GPS увімкнений, але не ловить (можливо, глушіння)";
+        }
         xSemaphoreGive(mx);
       }
       uint32_t st = staleSec();
-      if (st < 60) { ledMode[2] = L_BEAT; ledText[2] = "коротко спалахує щосекунди: плата працює нормально"; }
-      else { ledMode[2] = L_FAST; ledText[2] = "часто блимає: частина програми не відповідає, плата скоро сама перезапуститься"; }
+      if (st < 60) { ledMode[2] = L_ON; ledText[2] = "горить: плата працює нормально"; }
+      else { ledMode[2] = L_OFF; ledText[2] = "не горить: частина програми не відповідає, плата скоро сама перезапуститься"; }
       if (st > 180) {   // щось зависло на 3 хвилини — зберігаємо, що можна, і перезапускаємось
         if (xSemaphoreTake(mx, pdMS_TO_TICKS(2000)) == pdTRUE) { addEvent(EV_ALERT, "Плата перезапускається сама: частина програми зависла"); xSemaphoreGive(mx); saveAll(); }
         delay(200); ESP.restart();
@@ -68,7 +62,7 @@ static void ledTask(void*) {
     else if (resetDone && holdFrom) { lv[0] = lv[1] = lv[2] = true; }                                           // готово — усі три горять, можна відпускати
     else if ((int32_t)(ackUntil - t) > 0) lv[0] = lv[1] = lv[2] = true;   // коротке натискання BOOT прийнято — короткий спалах усіх трьох
     else if (ledsOff) lv[0] = lv[1] = lv[2] = false;   // вимкнено в налаштуваннях: темно, але кнопка BOOT показує свої підказки
-    else for (int i = 0; i < 3; i++) lv[i] = ledLevel(ledMode[i], t);
+    else for (int i = 0; i < 3; i++) lv[i] = ledMode[i] == L_ON;   // самі лампочки ніколи не блимають
     digitalWrite(LED_NET, lv[0]); digitalWrite(LED_GPS, lv[1]); digitalWrite(LED_BRD, lv[2]); onboardLed(lv[2], true);
     vTaskDelay(pdMS_TO_TICKS(25));
   }

@@ -25,7 +25,7 @@
 #include "page.h"
 #include "board.h"
 
-#define FW_VER "ESP-2.4"
+#define FW_VER "ESP-2.5"
 static WebServer server(80);
 static Preferences prefs;
 static SemaphoreHandle_t mx;
