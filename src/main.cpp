@@ -56,7 +56,7 @@ public:
 };
 static LGFX lcd;
 static lgfx::LGFX_Sprite strip(&lcd);
-static int stripH = 120;
+static int stripH = 60;   // висота смуги: 60 рядків — це 38 КБ пам'яті. Смуга 120 малює лише на ~10% швидше, а пам'ять потрібна мережі
 
 static DishData D; static History H; static SkyMap M; static UiState U;
 static SemaphoreHandle_t mx;
@@ -248,7 +248,7 @@ static void webSetup() {
     xSemaphoreTake(mx, portMAX_DELAY); DishData d = D; int cn = rowN + L.over, cs = L.src; uint32_t ct = L.took; xSemaphoreGive(mx);
     char col[8]; uint16_t c = stateColor(d); snprintf(col, sizeof col, "%s", c == GREEN ? "#4fd1a5" : c == YEL ? "#f2c14e" : "#ff5c5c");
     String j = "{\"ok\":" + String(d.ok ? "true" : "false") + ",\"state\":\"" + stateText(d) + "\",\"color\":\"" + col + "\",\"down\":" + String(d.down, 2) + ",\"up\":" + String(d.up, 2) + ",\"ping\":" + String(d.ping, 1) +
-      ",\"obstr\":" + String(d.obstr, 4) + ",\"uptime\":" + String(d.uptime) + ",\"hw\":\"" + d.hw + "\",\"sw\":\"" + d.sw + "\",\"alerts\":\"" + d.alerts + "\",\"ver\":\"" FW_VER "\",\"screen\":\"" + lcd.name() + "\",\"clients\":" + String(cn) + ",\"unknown\":" + String(U.unk) + ",\"clientsFrom\":" + String(cs) + ",\"clientsMs\":" + String(ct) + ",\"heap\":" + String(ESP.getFreeHeap()) + "}";
+      ",\"obstr\":" + String(d.obstr, 4) + ",\"uptime\":" + String(d.uptime) + ",\"hw\":\"" + d.hw + "\",\"sw\":\"" + d.sw + "\",\"alerts\":\"" + d.alerts + "\",\"ver\":\"" FW_VER "\",\"screen\":\"" + lcd.name() + "\",\"clients\":" + String(cn) + ",\"unknown\":" + String(U.unk) + ",\"clientsFrom\":" + String(cs) + ",\"clientsMs\":" + String(ct) + ",\"heap\":" + String(heap_caps_get_free_size(MALLOC_CAP_8BIT)) + ",\"heapMin\":" + String(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT)) + "}";
     server.send(200, "application/json; charset=utf-8", j); });
   server.on("/update", HTTP_GET, [] { server.send(200, "text/html; charset=utf-8", FPSTR(UPD)); });
   server.on("/update", HTTP_POST, [] { bool ok = !Update.hasError(); server.send(200, "text/html; charset=utf-8", ok ? "<meta charset=utf-8><body style='background:#000;color:#fff;font:16px sans-serif;padding:20px'>Готово! Екран перезапускається…" : "<meta charset=utf-8>Помилка оновлення"); delay(800); if (ok) ESP.restart(); },
@@ -339,7 +339,7 @@ void setup() {
   lcd.init(); applyDisplay(); fontsInit();
   xTaskCreatePinnedToCore(bootTask, "boot", 3072, nullptr, 1, nullptr, 0);
   strip.setColorDepth(16);
-  if (!strip.createSprite(320, 120)) { stripH = 60; if (!strip.createSprite(320, 60)) { stripH = 30; strip.createSprite(320, 30); } }
+  if (!strip.createSprite(320, stripH)) { stripH = 30; strip.createSprite(320, stripH); }
   render([] { drawSplash("Запускаюсь…"); });
   uint16_t cal[8]; bool have = prefs.getBytes(calKey(), cal, sizeof cal) == sizeof cal; if (have) lcd.setTouchCalibrate(cal);
   if (!have || prefs.getBool("recal", false)) calibrate();

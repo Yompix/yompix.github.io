@@ -65,7 +65,7 @@ static inline uint16_t mix565(uint16_t a, uint16_t b, float t) {
   return ((int)(ar + (br - ar) * t) << 11) | ((int)(ag + (bg - ag) * t) << 5) | (int)(ab + (bb - ab) * t);
 }
 
-// ---------- обгортки малювання зі зсувом по Y (екран малюється двома смугами) ----------
+// ---------- обгортки малювання зі зсувом по Y (екран малюється смугами) ----------
 static lgfx::LovyanGFX* G = nullptr; static int OY = 0;
 static lgfx::VLWfont vf12, vf16, vf22, vf44; static lgfx::PointerWrapper pw12, pw16, pw22, pw44;
 static void fontsInit() { pw12.set(F12); vf12.loadFont(&pw12); pw16.set(F16); vf16.loadFont(&pw16); pw22.set(F22); vf22.loadFont(&pw22); pw44.set(F44); vf44.loadFont(&pw44); }
