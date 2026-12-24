@@ -9,7 +9,9 @@
 // ---------- дані ----------
 struct DishData {
   bool ok = false;          // тарілка відповідає
-  int state = 0;            // 1 підключено, 2 шукає, 3 завантажується
+  int state = 0;            // 1 підключено, 2 немає зв'язку, 3 завантажується
+  int cause = 0;            // причина обриву (DishOutage.Cause), 0 — невідома
+  float az = 0;             // куди дивиться тарілка, градуси від півночі
   float down = 0, up = 0, ping = 0, drop = 0, obstr = 0, snr = 0;
   bool obsNow = false, stowed = false, heating = false, gpsValid = false, swReady = false;
   int gpsSats = 0;
@@ -18,7 +20,7 @@ struct DishData {
 };
 #define HN 150                // історія: 150 точок по 2 с = 5 хв
 struct History { float down[HN] = {}, up[HN] = {}, ping[HN] = {}; int n = 0; void add(float d, float u, float p) { memmove(down, down + 1, (HN - 1) * 4); memmove(up, up + 1, (HN - 1) * 4); memmove(ping, ping + 1, (HN - 1) * 4); down[HN - 1] = d; up[HN - 1] = u; ping[HN - 1] = p; if (n < HN) n++; } };
-struct SkyMap { int rows = 0, cols = 0; float minEl = 25; bool ok = false; uint8_t v[128 * 128]; int clear = 0, bad = 0, none = 0; };   // v: 255 = не бачила, 0..254 = якість
+struct SkyMap { int rows = 0, cols = 0, frame = 0; float minEl = 25; bool ok = false; uint8_t v[128 * 128]; int clear = 0, bad = 0, none = 0; };   // v: 255 = не бачила, 0..254 = якість; frame: 2 = карта відносно самої тарілки, інакше північ угорі
 struct UiState {
   int page = 0;              // 0 огляд, 1 небо, 2 графік, 3 тарілка, 4 налаштування
   int bright = 80; bool inv = false, flip = false, night = true, led = true;
@@ -66,12 +68,16 @@ static void fmtSpeed(char* b, size_t n, float v) { if (v >= 100) snprintf(b, n, 
 static void fmtDur(char* b, size_t n, uint32_t s) { uint32_t d = s / 86400, h = s % 86400 / 3600, m = s % 3600 / 60; if (d) snprintf(b, n, "%u д %u год", (unsigned)d, (unsigned)h); else if (h) snprintf(b, n, "%u год %u хв", (unsigned)h, (unsigned)m); else snprintf(b, n, "%u хв", (unsigned)m); }
 
 // ---------- шапка і вкладки ----------
-static const char* stateText(const DishData& d) { if (!d.ok) return "Немає тарілки"; if (d.stowed) return "Тарілка складена"; return d.state == 1 ? (d.obsNow ? "Перешкода!" : "Підключено") : d.state == 2 ? "Шукає супутники" : d.state == 3 ? "Завантажується" : "Невідомо"; }
+static const char* causeText(int c) {
+  switch (c) { case 2: return "Тарілка складена"; case 3: return "Перегрів тарілки"; case 5: return "Немає супутників"; case 6: return "Перешкода!"; case 7: return "Немає сигналу"; case 8: return "Немає інтернету";
+    case 9: return "Тарілка повертається"; case 10: return "Перевірка кабелю"; case 11: return "Режим сну"; case 14: return "Передавач вимкнено"; default: return "Шукає супутники"; }
+}
+static const char* stateText(const DishData& d) { if (!d.ok) return "Немає тарілки"; if (d.stowed) return "Тарілка складена"; return d.state == 1 ? (d.obsNow ? "Перешкода!" : "Підключено") : d.state == 2 ? causeText(d.cause) : d.state == 3 ? "Завантажується" : "Невідомо"; }
 static uint16_t stateColor(const DishData& d) { if (!d.ok) return RED; if (d.state == 1 && !d.obsNow && !d.stowed) return GREEN; return YEL; }
 static void drawHeader(const DishData& d, const UiState& u) {
   FR(0, 0, 320, 30, BG);
   uint16_t sc = stateColor(d); CI(14, 15, 5, sc); CI(14, 15, 9, mix565(BG, sc, .18f)); CI(14, 15, 5, sc);
-  Txt(28, 20, stateText(d), vf16, TEXT);
+  Txt(28, 20, u.wifiOk ? stateText(d) : "Немає Wi-Fi", vf16, TEXT);
   int x = 312;
   if (u.clock[0]) { Txt(x, 20, u.clock, vf16, MUTED, 2); x -= TxtW(u.clock, vf16) + 10; }
   // Wi-Fi: 3 дуги-стовпчики
@@ -130,7 +136,7 @@ static void pageOverview(const DishData& d, const History& h) {
   RR(8, 150, 304, 52, 10, SURF);
   Txt(16, 165, "Завантаження за 5 хв", vf12, MUTED); snprintf(b, sizeof b, "до %.0f", vmax); Txt(304, 165, b, vf12, MUTED, 2);
   sparkline(14, 170, 292, 28, h.down, h.n, ACC, vmax);
-  if (!d.ok && d.err[0]) { RR(8, 128, 304, 18, 6, mix565(BG, RED, .2f)); Txt(160, 141, d.err, vf12, RED, 1); }
+  if (!d.ok && d.err[0]) { RR(8, 128, 192, 18, 6, mix565(BG, RED, .2f)); Txt(104, 141, d.err, vf12, RED, 1); }
 }
 
 // ---------- сторінка «Небо»: карта перешкод згори ----------
@@ -138,12 +144,16 @@ static void pageSky(const DishData& d, const SkyMap& m) {
   const int cx = 104, cy = 122, R = 76;
   // фон кола
   CI(cx, cy, R + 3, LINEC); CI(cx, cy, R + 1, C(0x0A0F1A));
+  // Карта буває північчю вгору або відносно самої тарілки (frame 2: низ карти — куди дивиться тарілка, правий край — на 90° далі за годинниковою).
+  // Другу повертаємо на азимут тарілки — так само робить власна сторінка тарілки.
+  bool ut = m.frame == 2; float ca = cosf(d.az * .01745329f), sa = sinf(d.az * .01745329f);
   if (m.ok) {
     for (int y = cy - R; y <= cy + R; y++) {
       if (y - OY < 0 || y - OY >= G->height()) continue;
       for (int x = cx - R; x <= cx + R; x++) {
         float dx = (float)(x - cx) / R, dy = (float)(y - cy) / R, rr = dx * dx + dy * dy; if (rr > 1) continue;
-        int mx = (int)((dx * .5f + .5f) * (m.cols - 1) + .5f), my = (int)((dy * .5f + .5f) * (m.rows - 1) + .5f);
+        float gx = ut ? dx * ca + dy * sa : dx, gy = ut ? dx * sa - dy * ca : dy;
+        int mx = (int)((gx * .5f + .5f) * (m.cols - 1) + .5f), my = (int)((gy * .5f + .5f) * (m.rows - 1) + .5f);
         uint8_t v = m.v[my * m.cols + mx];
         uint16_t c = v == 255 ? C(0x0E1320) : v < 128 ? mix565(C(0x5A1418), RED, v / 128.f * 0 + .85f) : mix565(C(0x13305E), ACC, (v - 128) / 126.f * .6f + .2f);
         PX(x, y, c);
@@ -234,7 +244,7 @@ static void drawSetup(const char* ap) {
   Txt(16, 104, "2. Відкриється сторінка (або зайдіть", vf12, MUTED);
   Txt(26, 122, "на 192.168.4.1) — оберіть Wi-Fi", vf12, MUTED);
   Txt(26, 140, "Starlink і введіть пароль", vf12, MUTED);
-  Txt(16, 168, "3. Екран сам перезапуститься", vf12, MUTED);
+  Txt(16, 168, "3. Далі екран усе зробить сам", vf12, MUTED);
 }
 
 // ---------- заставка ----------

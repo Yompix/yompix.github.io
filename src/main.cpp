@@ -13,22 +13,45 @@
 #include <LovyanGFX.hpp>
 #include "ui.h"
 
-#define FW_VER "1.0"
+#define FW_VER "1.1"
 
-// ---------- плата: екран ILI9341 (HSPI), сенсор XPT2046 (окрема шина), підсвітка GPIO21 ----------
+// ---------- плата: екран 240x320 (HSPI), сенсор XPT2046 (окрема шина), підсвітка GPIO21 ----------
+// «Жовті плати» продають із двома різними екранами: ILI9341 (старіші, один USB) і ST7789 (новіші, два USB). Команди в них різні:
+// якщо переплутати, картинка розсипається на смуги й міняються кольори. Тому під час запуску питаємо в самого екрана, хто він.
+enum { SCR_ILI = 1, SCR_ST = 2 };
+#define SCR_CS 15
 class LGFX : public lgfx::LGFX_Device {
-  lgfx::Panel_ILI9341 _panel; lgfx::Bus_SPI _bus; lgfx::Light_PWM _light; lgfx::Touch_XPT2046 _touch;
+  lgfx::Panel_ILI9341 _ili; lgfx::Panel_ST7789 _st; lgfx::Bus_SPI _bus; lgfx::Light_PWM _light; lgfx::Touch_XPT2046 _touch;
+  template <class P> void use(P& p) {
+    auto c = p.config(); c.pin_cs = SCR_CS; c.pin_rst = -1; c.pin_busy = -1; c.panel_width = 240; c.panel_height = 320; c.bus_shared = false; p.config(c);
+    p.setBus(&_bus); p.setLight(&_light); p.setTouch(&_touch); setPanel(&p);
+  }
+  static uint32_t readReg(lgfx::IBus& b, uint8_t cmd) {
+    b.beginTransaction(); digitalWrite(SCR_CS, HIGH); b.writeCommand(0, 8); b.wait();
+    digitalWrite(SCR_CS, LOW); b.writeCommand(cmd, 8); b.beginRead(1); uint32_t r = 0; for (int i = 0; i < 4; i++) r |= (uint32_t)(b.readData(8) & 0xFF) << (i * 8);
+    b.endTransaction(); digitalWrite(SCR_CS, HIGH); return r;
+  }
 public:
+  uint32_t id = 0, stat = 0; int type = 0;
   LGFX() {
     { auto c = _bus.config(); c.spi_host = HSPI_HOST; c.spi_mode = 0; c.freq_write = 40000000; c.freq_read = 16000000; c.spi_3wire = false; c.use_lock = true;
-      c.dma_channel = SPI_DMA_CH_AUTO; c.pin_sclk = 14; c.pin_mosi = 13; c.pin_miso = 12; c.pin_dc = 2; _bus.config(c); _panel.setBus(&_bus); }
-    { auto c = _panel.config(); c.pin_cs = 15; c.pin_rst = -1; c.pin_busy = -1; c.panel_width = 240; c.panel_height = 320; c.offset_x = 0; c.offset_y = 0;
-      c.offset_rotation = 0; c.dummy_read_pixel = 8; c.dummy_read_bits = 1; c.readable = true; c.invert = false; c.rgb_order = false; c.dlen_16bit = false; c.bus_shared = false; _panel.config(c); }
-    { auto c = _light.config(); c.pin_bl = 21; c.invert = false; c.freq = 12000; c.pwm_channel = 7; _light.config(c); _panel.setLight(&_light); }
-    { auto c = _touch.config(); c.x_min = 200; c.x_max = 3800; c.y_min = 240; c.y_max = 3800; c.pin_int = 36; c.bus_shared = false; c.offset_rotation = 0;
-      c.spi_host = VSPI_HOST; c.freq = 1000000; c.pin_sclk = 25; c.pin_mosi = 32; c.pin_miso = 39; c.pin_cs = 33; _touch.config(c); _panel.setTouch(&_touch); }
-    setPanel(&_panel);
+      c.dma_channel = SPI_DMA_CH_AUTO; c.pin_sclk = 14; c.pin_mosi = 13; c.pin_miso = 12; c.pin_dc = 2; _bus.config(c); }
+    { auto c = _light.config(); c.pin_bl = 21; c.invert = false; c.freq = 12000; c.pwm_channel = 7; _light.config(c); }
+    { auto c = _touch.config(); c.x_min = 300; c.x_max = 3900; c.y_min = 3700; c.y_max = 200; c.pin_int = 36; c.bus_shared = false; c.offset_rotation = 0;
+      c.spi_host = VSPI_HOST; c.freq = 1000000; c.pin_sclk = 25; c.pin_mosi = 32; c.pin_miso = 39; c.pin_cs = 33; _touch.config(c); }
   }
+  // хто відповідає: SCR_ILI, SCR_ST або 0 (мовчить). Заразом скидає регістри екрана — після оновлення по Wi-Fi там лишаються старі.
+  int detect() {
+    pinMode(SCR_CS, OUTPUT); digitalWrite(SCR_CS, HIGH);
+    lgfx::Bus_SPI b; auto c = b.config(); c.spi_host = HSPI_HOST; c.spi_mode = 0; c.freq_write = 8000000; c.freq_read = 8000000; c.spi_3wire = false; c.use_lock = true;
+    c.dma_channel = 0; c.pin_sclk = 14; c.pin_mosi = 13; c.pin_miso = 12; c.pin_dc = 2; b.config(c); b.init();
+    int t = 0;
+    for (int i = 0; i < 3 && !t; i++) { if (i) delay(50); id = readReg(b, 0x04); stat = readReg(b, 0x09); t = (id & 0xFF) == 0x85 ? SCR_ST : (id & 0xFF) == 0 && (stat & 0xFFFFFF) ? SCR_ILI : 0; }
+    b.beginTransaction(); digitalWrite(SCR_CS, LOW); b.writeCommand(0x01, 8); b.wait(); b.endTransaction(); digitalWrite(SCR_CS, HIGH); delay(150);
+    b.release(); return t;
+  }
+  void select(int t) { type = t; auto c = _touch.config(); c.offset_rotation = t == SCR_ILI ? 0 : 2; _touch.config(c); if (t == SCR_ILI) use(_ili); else use(_st); }
+  const char* name() const { return type == SCR_ILI ? "ILI9341" : "ST7789"; }
 };
 static LGFX lcd;
 static lgfx::LGFX_Sprite strip(&lcd);
@@ -64,7 +87,7 @@ static bool next(const uint8_t*& p, const uint8_t* e, uint32_t& f, int& wt, uint
   switch (wt) {
     case 0: return varint(p, e, v);
     case 1: if (p + 8 > e) return false; memcpy(&v, p, 8); p += 8; return true;
-    case 2: { uint64_t l; if (!varint(p, e, l) || p + l > e) return false; b.p = p; b.n = (size_t)l; p += l; return true; }
+    case 2: { uint64_t l; if (!varint(p, e, l) || l > (uint64_t)(e - p)) return false; b.p = p; b.n = (size_t)l; p += l; return true; }
     case 5: { if (p + 4 > e) return false; uint32_t x; memcpy(&x, p, 4); v = x; p += 4; return true; }
     default: return false;
   }
@@ -80,9 +103,28 @@ static PB SUB(PB m, uint32_t f) { PB s; field(m, f, nullptr, &s); return s; }
 static void STR(PB m, uint32_t f, char* out, size_t n) { PB s; out[0] = 0; if (field(m, f, nullptr, &s)) { size_t l = s.n < n - 1 ? s.n : n - 1; memcpy(out, s.p, l); out[l] = 0; } }
 
 // ---------- gRPC-web до тарілки ----------
-static std::vector<uint8_t> rx;
-static bool grpc(uint32_t req, PB& msg, char* err, size_t en) {
-  WiFiClient c; c.setTimeout(4);
+// Відповідь читаємо потоком: карта перешкод важить ~60 КБ, а найбільший вільний шматок пам'яті менший (поруч буфер екрана).
+struct Body {
+  WiFiClient& c; bool chunked = false, end = false; long left = -1; uint32_t t0 = millis(), pos = 0; int n = 0, i = 0; uint8_t buf[512];
+  explicit Body(WiFiClient& x) : c(x) {}
+  bool fill() {
+    if (end) return false;
+    if (chunked && left <= 0) { if (left == 0) c.readStringUntil('\n'); String l = c.readStringUntil('\n'); left = strtol(l.c_str(), nullptr, 16); }
+    if (left != 0 && !(chunked && left < 0)) while (millis() - t0 < 8000) {
+      int a = c.read(buf, left > 0 && left < (long)sizeof buf ? left : sizeof buf);
+      if (a > 0) { n = a; i = 0; if (left > 0) left -= a; return true; }
+      if (!c.connected() && !c.available()) break; delay(2);
+    }
+    end = true; return false;
+  }
+  int get() { if (i >= n && !fill()) return -1; pos++; return buf[i++]; }
+  bool read(void* d, uint32_t k) { uint8_t* o = (uint8_t*)d; while (k--) { int b = get(); if (b < 0) return false; if (o) *o++ = (uint8_t)b; } return true; }   // d = nullptr — пропустити
+  bool var(uint64_t& v) { v = 0; for (int s = 0; s < 64; s += 7) { int b = get(); if (b < 0) return false; v |= (uint64_t)(b & 0x7F) << s; if (!(b & 0x80)) return true; } return false; }
+  bool skip(int wt) { uint64_t v; switch (wt) { case 0: return var(v); case 1: return read(nullptr, 8); case 2: return var(v) && v < 1000000 && read(nullptr, (uint32_t)v); case 5: return read(nullptr, 4); default: return false; } }
+};
+// надсилає запит і доходить до кадру з даними; len — довжина повідомлення
+static bool grpcOpen(uint32_t req, WiFiClient& c, Body& b, uint32_t& len, char* err, size_t en) {
+  c.setTimeout(4);
   if (!c.connect(U.dishIp, 9201, 2500)) { snprintf(err, en, "Немає зв'язку з тарілкою"); return false; }
   uint8_t pl[16]; size_t n = 0; auto pv = [&](uint64_t v) { while (v >= 0x80) { pl[n++] = (uint8_t)(v | 0x80); v >>= 7; } pl[n++] = (uint8_t)v; };
   pv((1 << 3) | 0); pv(1); pv(((uint64_t)req << 3) | 2); pv(0);   // Request{ id: 1, <req>: {} }
@@ -90,22 +132,22 @@ static bool grpc(uint32_t req, PB& msg, char* err, size_t en) {
   c.printf("POST /SpaceX.API.Device.Device/Handle HTTP/1.1\r\nHost: %s:9201\r\nContent-Type: application/grpc-web+proto\r\nX-Grpc-Web: 1\r\nAccept: application/grpc-web+proto\r\nContent-Length: %u\r\nConnection: close\r\n\r\n", U.dishIp, (unsigned)(n + 5));
   c.write(fr, n + 5);
   // заголовки
-  String st = c.readStringUntil('\n'); if (st.indexOf(" 200") < 0) { snprintf(err, en, "Тарілка: %s", st.substring(9, 30).c_str()); return false; }
-  bool chunked = false; long clen = -1;
-  while (true) { String h = c.readStringUntil('\n'); h.trim(); if (h.isEmpty()) break; h.toLowerCase(); if (h.startsWith("transfer-encoding:") && h.indexOf("chunked") > 0) chunked = true; if (h.startsWith("content-length:")) clen = h.substring(15).toInt(); }
-  rx.clear(); uint32_t t0 = millis(); uint8_t buf[1024];
-  auto readN = [&](size_t want) { while (want && millis() - t0 < 8000) { int a = c.read(buf, want < sizeof buf ? want : sizeof buf); if (a > 0) { rx.insert(rx.end(), buf, buf + a); want -= a; } else if (!c.connected() && !c.available()) break; else delay(2); } };
-  if (chunked) { while (millis() - t0 < 8000) { String l = c.readStringUntil('\n'); long sz = strtol(l.c_str(), nullptr, 16); if (sz <= 0) break; readN(sz); c.readStringUntil('\n'); if (rx.size() > 90000) break; } }
-  else if (clen >= 0) readN((size_t)clen);
-  else readN(90000);
-  c.stop();
+  String st = c.readStringUntil('\n'); if (st.indexOf(" 200") < 0) { snprintf(err, en, "Тарілка: %s", st.length() > 9 ? st.substring(9, 30).c_str() : "не відповіла"); return false; }
+  while (true) { String h = c.readStringUntil('\n'); h.trim(); if (h.isEmpty()) break; h.toLowerCase(); if (h.startsWith("transfer-encoding:") && h.indexOf("chunked") > 0) b.chunked = true; if (h.startsWith("content-length:")) b.left = h.substring(15).toInt(); }
+  if (b.chunked) b.left = -1;
+  b.t0 = millis();
   // кадри gRPC-web: [прапорець][довжина 4 байти][дані]
-  size_t i = 0;
-  while (i + 5 <= rx.size()) {
-    uint8_t flag = rx[i]; uint32_t l = ((uint32_t)rx[i + 1] << 24) | (rx[i + 2] << 16) | (rx[i + 3] << 8) | rx[i + 4]; i += 5; if (i + l > rx.size()) break;
-    if (!(flag & 0x80)) { msg.p = rx.data() + i; msg.n = l; return true; }
-    i += l;
+  for (;;) {
+    uint8_t h[5]; if (!b.read(h, 5)) break;
+    len = ((uint32_t)h[1] << 24) | ((uint32_t)h[2] << 16) | ((uint32_t)h[3] << 8) | h[4]; if (!(h[0] & 0x80)) return true;
+    if (!b.read(nullptr, len)) break;
   }
+  snprintf(err, en, "Незрозуміла відповідь"); return false;
+}
+static std::vector<uint8_t> rx;
+static bool grpc(uint32_t req, PB& msg, char* err, size_t en) {   // невелика відповідь цілком
+  WiFiClient c; Body b(c); uint32_t len = 0; if (!grpcOpen(req, c, b, len, err, en)) return false;
+  if (len <= 16384) { rx.resize(len); if (b.read(rx.data(), len)) { msg.p = rx.data(); msg.n = len; return true; } }
   snprintf(err, en, "Незрозуміла відповідь"); return false;
 }
 
@@ -113,9 +155,10 @@ static void pollStatus() {
   PB msg; char err[48]; DishData d;
   if (grpc(1004, msg, err, sizeof err)) {
     PB st; if (field(msg, 2004, nullptr, &st)) {
-      d.ok = true; d.state = (int)U64(st, 1006); if (!d.state) d.state = 1;
+      d.ok = true; d.state = (int)U64(st, 1006);   // старі прошивки тарілки; нові замість цього шлють причину обриву (1014)
+      PB out; if (!d.state) { if (field(st, 1014, nullptr, &out)) { d.cause = (int)U64(out, 1); d.state = d.cause == 1 ? 3 : 2; } else d.state = 1; }
       d.snr = F32(st, 1001); d.drop = F32(st, 1003); d.down = F32(st, 1007) / 1e6f; d.up = F32(st, 1008) / 1e6f; d.ping = F32(st, 1009);
-      d.uptime = (uint32_t)U64(SUB(st, 2), 1); d.stowed = U64(st, 1010) != 0;
+      d.uptime = (uint32_t)U64(SUB(st, 2), 1); d.stowed = U64(st, 1010) != 0; PB al2 = SUB(st, 1027); d.az = al2.n ? F32(al2, 4) : F32(st, 1011);
       PB gps = SUB(st, 1015); d.gpsValid = U64(gps, 1) != 0; d.gpsSats = (int)U64(gps, 2);
       PB ob = SUB(st, 1004); d.obstr = F32(ob, 1); d.obsNow = U64(ob, 5) != 0;
       PB di = SUB(st, 1); STR(di, 2, d.hw, sizeof d.hw); STR(di, 3, d.sw, sizeof d.sw);
@@ -128,19 +171,27 @@ static void pollStatus() {
   xSemaphoreTake(mx, portMAX_DELAY); D = d; if (d.ok) H.add(d.down, d.up, d.ping); xSemaphoreGive(mx);
 }
 static void pollMap() {
-  PB msg; char err[48]; if (!grpc(2008, msg, err, sizeof err)) return;
-  PB m; if (!field(msg, 2008, nullptr, &m)) return;
-  int rows = (int)U64(m, 1), cols = (int)U64(m, 2); float me = F32(m, 4); if (rows <= 0 || cols <= 0 || rows > 128 || cols > 128) return;
-  static SkyMap t; t.rows = rows; t.cols = cols; t.minEl = me > 0 ? me : 25; t.clear = t.bad = t.none = 0;
-  int k = 0; const uint8_t* p = m.p; const uint8_t* e = m.p + m.n; uint32_t f; int wt; uint64_t v; PB b;
-  auto put = [&](float x) { if (k >= rows * cols) return; int y = k / cols, xx = k % cols; float dx = (xx - cols / 2.f) / (cols / 2.f), dy = (y - rows / 2.f) / (rows / 2.f); bool in = dx * dx + dy * dy <= 1;
-    uint8_t q = x < 0 || isnan(x) ? 255 : (uint8_t)constrain((int)(x * 254), 0, 254); t.v[k++] = q;
-    if (in) { if (q == 255) t.none++; else if (q < 127) t.bad++; else t.clear++; } };
-  while (next(p, e, f, wt, v, b)) if (f == 3) {
-    if (wt == 2) for (size_t i = 0; i + 4 <= b.n; i += 4) { float x; memcpy(&x, b.p + i, 4); put(x); }
-    else if (wt == 5) { uint32_t u = (uint32_t)v; float x; memcpy(&x, &u, 4); put(x); }
+  WiFiClient c; Body b(c); uint32_t len = 0; char err[48]; if (!grpcOpen(2008, c, b, len, err, sizeof err)) return;
+  static SkyMap t; t.rows = t.cols = t.frame = 0; t.minEl = 25; t.clear = t.bad = t.none = 0;
+  int k = 0; uint64_t key, v; uint32_t end = b.pos + len;
+  auto put = [&](float x) { if (k < (int)sizeof t.v) t.v[k] = x < 0 || isnan(x) ? 255 : (uint8_t)constrain((int)(x * 254), 0, 254); k++; };
+  while (b.pos < end) {
+    if (!b.var(key)) return;
+    if ((key >> 3) != 2008 || (key & 7) != 2) { if (!b.skip(key & 7)) return; continue; }
+    if (!b.var(v)) return; uint32_t e = b.pos + (uint32_t)v;
+    while (b.pos < e) {   // DishGetObstructionMapResponse
+      if (!b.var(key)) return; uint32_t f = (uint32_t)(key >> 3); int wt = key & 7; float x;
+      if (wt == 0) { if (!b.var(v)) return; int q = v > 1000 ? 1000 : (int)v; if (f == 1) t.rows = q; else if (f == 2) t.cols = q; else if (f == 6) t.frame = q; }
+      else if (wt == 5) { if (!b.read(&x, 4)) return; if (f == 3) put(x); else if (f == 4 && x > 0) t.minEl = x; }
+      else if (wt == 2 && f == 3) { if (!b.var(v)) return; for (uint32_t j = 0; j + 4 <= v; j += 4) { if (!b.read(&x, 4)) return; put(x); } }
+      else if (!b.skip(wt)) return;
+    }
   }
-  if (k != rows * cols) return;
+  if (t.rows <= 0 || t.cols <= 0 || k > (int)sizeof t.v || k != t.rows * t.cols) return;
+  for (int j = 0; j < k; j++) {
+    float dx = (j % t.cols - t.cols / 2.f) / (t.cols / 2.f), dy = (j / t.cols - t.rows / 2.f) / (t.rows / 2.f); if (dx * dx + dy * dy > 1) continue;
+    if (t.v[j] == 255) t.none++; else if (t.v[j] < 127) t.bad++; else t.clear++;
+  }
   t.ok = true; xSemaphoreTake(mx, portMAX_DELAY); M = t; xSemaphoreGive(mx);
 }
 static void netTask(void*) {
@@ -162,7 +213,7 @@ static const char PAGE[] PROGMEM = R"HTML(<!doctype html><html lang="uk"><head><
 <body><main><h1>Starlink Display</h1><div class="s"><span class="d" id="dot"></span><span id="st">…</span></div>
 <div class="g"><div class="c"><div class="l">Завантаження</div><div class="v" id="dn">—</div><div class="u">Мбіт/с</div></div><div class="c"><div class="l">Віддача</div><div class="v" id="up">—</div><div class="u">Мбіт/с</div></div>
 <div class="c"><div class="l">Пінг</div><div class="v" id="pg">—</div><div class="u">мс</div></div><div class="c"><div class="l">Перешкоди</div><div class="v" id="ob">—</div><div class="u">%</div></div></div>
-<p class="l" id="info"></p><p><a href="/update">Оновити прошивку екрана</a></p><div class="f">Starlink Display __VER__ · yompix · <a href="https://t.me/yompixgames">t.me/yompixgames</a></div></main>
+<p class="l" id="info"></p><p><a href="/update">Оновити прошивку екрана</a></p><div class="f">Starlink Display __VER__ · екран __SCR__ · yompix · <a href="https://t.me/yompixgames">t.me/yompixgames</a></div></main>
 <script>async function t(){try{const r=await fetch('/api');const j=await r.json();
 st.textContent=j.state;dot.style.background=j.color;dn.textContent=j.ok?j.down.toFixed(1):'—';up.textContent=j.ok?j.up.toFixed(1):'—';pg.textContent=j.ok?Math.round(j.ping):'—';ob.textContent=j.ok?(j.obstr*100).toFixed(1):'—';
 info.textContent=(j.hw?('Тарілка '+j.hw+' · прошивка '+j.sw):'')+(j.alerts?(' · Попередження: '+j.alerts):'')}catch(e){}}t();setInterval(t,2000)</script></body></html>)HTML";
@@ -171,12 +222,12 @@ static const char UPD[] PROGMEM = R"HTML(<!doctype html><html lang="uk"><head><m
 <body><main><h2>Оновити прошивку</h2><p>Оберіть файл <b>StarlinkDisplay.bin</b>. Не вимикайте живлення, доки екран не перезапуститься.</p>
 <form method="POST" action="/update" enctype="multipart/form-data"><input type="file" name="f" accept=".bin"><br><br><button>Оновити</button></form></main></body></html>)HTML";
 static void webSetup() {
-  server.on("/", [] { String p = FPSTR(PAGE); p.replace("__VER__", FW_VER); server.send(200, "text/html; charset=utf-8", p); });
+  server.on("/", [] { String p = FPSTR(PAGE); p.replace("__VER__", FW_VER); p.replace("__SCR__", lcd.name()); server.send(200, "text/html; charset=utf-8", p); });
   server.on("/api", [] {
     xSemaphoreTake(mx, portMAX_DELAY); DishData d = D; xSemaphoreGive(mx);
     char col[8]; uint16_t c = stateColor(d); snprintf(col, sizeof col, "%s", c == GREEN ? "#4fd1a5" : c == YEL ? "#f2c14e" : "#ff5c5c");
     String j = "{\"ok\":" + String(d.ok ? "true" : "false") + ",\"state\":\"" + stateText(d) + "\",\"color\":\"" + col + "\",\"down\":" + String(d.down, 2) + ",\"up\":" + String(d.up, 2) + ",\"ping\":" + String(d.ping, 1) +
-      ",\"obstr\":" + String(d.obstr, 4) + ",\"uptime\":" + String(d.uptime) + ",\"hw\":\"" + d.hw + "\",\"sw\":\"" + d.sw + "\",\"alerts\":\"" + d.alerts + "\"}";
+      ",\"obstr\":" + String(d.obstr, 4) + ",\"uptime\":" + String(d.uptime) + ",\"hw\":\"" + d.hw + "\",\"sw\":\"" + d.sw + "\",\"alerts\":\"" + d.alerts + "\",\"ver\":\"" FW_VER "\",\"screen\":\"" + lcd.name() + "\"}";
     server.send(200, "application/json; charset=utf-8", j); });
   server.on("/update", HTTP_GET, [] { server.send(200, "text/html; charset=utf-8", FPSTR(UPD)); });
   server.on("/update", HTTP_POST, [] { bool ok = !Update.hasError(); server.send(200, "text/html; charset=utf-8", ok ? "<meta charset=utf-8><body style='background:#000;color:#fff;font:16px sans-serif;padding:20px'>Готово! Екран перезапускається…" : "<meta charset=utf-8>Помилка оновлення"); delay(800); if (ok) ESP.restart(); },
@@ -188,10 +239,15 @@ static void webSetup() {
 }
 
 // ---------- дотики ----------
+static const char* calKey() { return lcd.type == SCR_ILI ? "cal" : "cal2"; }   // у кожного екрана своє калібрування
 static void calibrate() {
-  render([] { drawMsg("Калібрування дотику", "Торкайтеся стилусом стрілок у кутах", "по черзі"); }); delay(1800);
+  render([] { drawMsg("Калібрування дотику", "Торкніться екрана, щоб почати,", "а потім — стрілок у кутах по черзі"); });
+  int32_t x, y; uint32_t t0 = millis();
+  while (!lcd.getTouchRaw(&x, &y)) { if (millis() - t0 > 40000) return; delay(20); }   // ніхто не торкається — не зупиняємо запуск, лишаємо як було
+  while (lcd.getTouchRaw(&x, &y)) delay(20);
+  delay(300); prefs.remove("recal");
   uint16_t cal[8]; lcd.fillScreen(BG); lcd.calibrateTouch(cal, TFT_WHITE, TFT_BLACK, 18);
-  prefs.putBytes("cal", cal, sizeof cal); lcd.setTouchCalibrate(cal);
+  prefs.putBytes(calKey(), cal, sizeof cal); lcd.setTouchCalibrate(cal);
 }
 static bool touching = false; static int tx0, ty0, tx1, ty1; static uint32_t lastDraw = 0; static bool dirty = true;
 static void onTap(int x, int y) {
@@ -204,7 +260,7 @@ static void onTap(int x, int y) {
   else if (hit(B_FLIP, x, y)) U.flip = !U.flip;
   else if (hit(B_LED, x, y)) U.led = !U.led;
   else if (hit(B_CAL, x, y)) { calibrate(); }
-  else if (hit(B_WIFI, x, y)) { render([] { drawMsg("Інший Wi-Fi", "Екран перезапуститься і створить", "мережу Starlink-Display"); }); delay(1500); WiFiManager wm; wm.resetSettings(); ESP.restart(); }
+  else if (hit(B_WIFI, x, y)) { render([] { drawMsg("Інший Wi-Fi", "Екран перезапуститься і створить", "мережу Starlink-Display"); }); delay(1500); prefs.remove("netok"); WiFiManager wm; wm.resetSettings(); ESP.restart(); }
   else return;
   saveSettings(); applyDisplay(); dirty = true;
 }
@@ -218,6 +274,20 @@ static void touchLoop() {
   }
 }
 
+// ---------- кнопка BOOT на звороті ----------
+// Коротко — заново калібрувати дотик. Тримати 2 с і відпустити — інший тип екрана (якщо картинка розсипана на смуги).
+static void bootTask(void*) {
+  uint32_t t0 = 0;
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(20));
+    if (digitalRead(0) == LOW) { if (!t0) t0 = millis() | 1; continue; }
+    if (!t0) continue;
+    uint32_t held = millis() - t0; t0 = 0; if (held < 100) continue;
+    if (held >= 2000) prefs.putUChar("scr", lcd.type == SCR_ILI ? SCR_ST : SCR_ILI); else prefs.putBool("recal", true);
+    delay(100); ESP.restart();
+  }
+}
+
 // ---------- запуск ----------
 void setup() {
   Serial.begin(115200);
@@ -225,20 +295,27 @@ void setup() {
   mx = xSemaphoreCreateMutex();
   prefs.begin("sd", false);
   U.bright = prefs.getInt("bright", 80); U.inv = prefs.getBool("inv", false); U.flip = prefs.getBool("flip", false); U.night = prefs.getBool("night", true); U.led = prefs.getBool("led", true);
-  if (digitalRead(0) == LOW) { U.inv = !U.inv; prefs.putBool("inv", U.inv); }   // кнопка BOOT при ввімкненні — перемкнути інверсію
+  int found = lcd.detect(), forced = prefs.getUChar("scr", 0);   // forced — вибрали кнопкою BOOT
+  lcd.select(forced ? forced : found ? found : SCR_ST);          // екран не назвався — беремо ST7789: з його командами картинка ціла на обох
+  Serial.printf("Екран: %s (%s), відповідь %06X / %06X\n", lcd.name(), forced ? "вибрано кнопкою" : found ? "впізнано" : "не впізнано", (unsigned)(lcd.id & 0xFFFFFF), (unsigned)(lcd.stat & 0xFFFFFF));
   lcd.init(); applyDisplay(); fontsInit();
+  xTaskCreatePinnedToCore(bootTask, "boot", 3072, nullptr, 1, nullptr, 0);
   strip.setColorDepth(16);
   if (!strip.createSprite(320, 120)) { stripH = 60; if (!strip.createSprite(320, 60)) { stripH = 30; strip.createSprite(320, 30); } }
   render([] { drawSplash("Запускаюсь…"); });
-  uint16_t cal[8]; if (prefs.getBytes("cal", cal, sizeof cal) == sizeof cal) lcd.setTouchCalibrate(cal); else calibrate();
+  uint16_t cal[8]; bool have = prefs.getBytes(calKey(), cal, sizeof cal) == sizeof cal; if (have) lcd.setTouchCalibrate(cal);
+  if (!have || prefs.getBool("recal", false)) calibrate();
 
-  WiFi.mode(WIFI_STA); WiFi.setHostname("starlink-display");
-  WiFiManager wm; wm.setTitle("Starlink Display"); wm.setConfigPortalTimeout(0); wm.setConnectTimeout(20);
-  wm.setAPCallback([](WiFiManager*) { render([] { drawSetup("Starlink-Display"); }); });
   render([] { drawSplash("Підключаюсь до Wi-Fi…"); });
-  wm.autoConnect("Starlink-Display");
-  WiFi.setAutoReconnect(true);
-  MDNS.begin("starlink-display");
+  WiFi.mode(WIFI_STA); WiFi.setHostname("starlink-display"); WiFi.setAutoReconnect(true);
+  { WiFiManager wm;
+    if (prefs.getBool("netok", false) && wm.getWiFiIsSaved()) {   // ця мережа вже працювала: після вимкнення світла роутер вмикається довше за екран, тому не відкриваємо налаштування, а чекаємо на неї
+      WiFi.begin(); for (uint32_t t0 = millis(); WiFi.status() != WL_CONNECTED && millis() - t0 < 10000;) delay(100);
+    } else {
+      wm.setTitle("Starlink Display"); wm.setConfigPortalTimeout(0); wm.setConnectTimeout(20);
+      wm.setAPCallback([](WiFiManager*) { render([] { drawSetup("Starlink-Display"); }); });
+      if (wm.autoConnect("Starlink-Display")) prefs.putBool("netok", true);
+    } }
   configTzTime("EET-2EEST,M3.5.0/3,M10.5.0/4", "pool.ntp.org", "time.google.com");
   webSetup();
   xTaskCreatePinnedToCore(netTask, "net", 8192, nullptr, 1, nullptr, 0);
@@ -248,6 +325,9 @@ void loop() {
   server.handleClient();
   touchLoop();
   uint32_t now = millis();
+  static uint32_t netAt = 0; static bool online = false; bool up = WiFi.status() == WL_CONNECTED; if (up && !online) MDNS.begin("starlink-display"); online = up;
+  if (up) netAt = now;
+  else if (now - netAt > 30000) { netAt = now; WiFi.disconnect(); WiFi.begin(); }   // мережі немає — пробуємо знову кожні 30 с
   if (dirty || now - lastDraw > 1000) {
     U.wifiOk = WiFi.status() == WL_CONNECTED; U.rssi = WiFi.RSSI();
     snprintf(U.ip, sizeof U.ip, "%s", U.wifiOk ? WiFi.localIP().toString().c_str() : ""); snprintf(U.ssid, sizeof U.ssid, "%s", WiFi.SSID().c_str());
