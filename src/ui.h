@@ -13,7 +13,7 @@ struct DishData {
   int cause = 0;            // причина обриву (DishOutage.Cause), 0 — невідома
   float az = 0;             // куди дивиться тарілка, градуси від півночі
   float down = 0, up = 0, ping = 0, drop = 0, obstr = 0, snr = 0;
-  bool obsNow = false, stowed = false, heating = false, gpsValid = false, swReady = false;
+  bool obsNow = false, stowed = false, heating = false, gpsKnown = false, gpsValid = false, gpsOff = false, swReady = false;   // gpsOff: тарілка не користується GPS
   int gpsSats = 0;
   uint32_t uptime = 0;
   char hw[24] = "", sw[48] = "", alerts[96] = "", err[48] = "";
@@ -24,6 +24,7 @@ struct SkyMap { int rows = 0, cols = 0, frame = 0; float minEl = 25; bool ok = f
 struct UiState {
   int page = 0;              // 0 огляд, 1 небо, 2 графік, 3 тарілка, 4 налаштування
   int bright = 80; bool inv = false, flip = false, night = true, led = true;
+  bool autoGps = false, gpsBad = false;   // «Авто-GPS» увімкнено; gpsBad — тарілка не виконує команду
   bool wifiOk = false; int rssi = 0; char ip[20] = "", ssid[33] = "", clock[8] = "", dishIp[20] = "192.168.100.1";
   const char* toast = nullptr; uint32_t toastUntil = 0;
 };
@@ -120,7 +121,11 @@ static void card(int x, int y, int w, int h, const char* label, const char* valu
   int vw = Txt(x + 10, y + h - 9, value, vf22, vc);
   Txt(x + 14 + vw, y + h - 9, unit, vf12, MUTED);
 }
-static void pageOverview(const DishData& d, const History& h) {
+static void gpsPill(const DishData& d, const UiState& u) {   // видно, що «Авто-GPS» увімкнено
+  uint16_t c = d.gpsOff ? GREEN : YEL; const char* t = d.gpsOff || !d.gpsKnown ? "Авто-GPS увімкнено" : u.gpsBad ? "Авто-GPS: не вийшло" : "Авто-GPS: вимикаю…";
+  RR(8, 128, TxtW(t, vf12) + 30, 18, 9, mix565(BG, c, .16f)); CI(19, 137, 3, c); Txt(28, 141, t, vf12, c);
+}
+static void pageOverview(const DishData& d, const History& h, const UiState& u) {
   char b[24];
   // швидкість завантаження — головна цифра
   arrow(20, 64, 9, true, ACC);
@@ -137,6 +142,7 @@ static void pageOverview(const DishData& d, const History& h) {
   Txt(16, 165, "Завантаження за 5 хв", vf12, MUTED); snprintf(b, sizeof b, "до %.0f", vmax); Txt(304, 165, b, vf12, MUTED, 2);
   sparkline(14, 170, 292, 28, h.down, h.n, ACC, vmax);
   if (!d.ok && d.err[0]) { RR(8, 128, 192, 18, 6, mix565(BG, RED, .2f)); Txt(104, 141, d.err, vf12, RED, 1); }
+  else if (u.autoGps) gpsPill(d, u);
 }
 
 // ---------- сторінка «Небо»: карта перешкод згори ----------
@@ -209,8 +215,8 @@ static void pageDish(const DishData& d, const UiState& u) {
   fmtDur(b, sizeof b, d.uptime); kv(y, "Час роботи", d.ok ? b : "—"); y += 18;
   kv(y, "Модель", d.hw[0] ? d.hw : "—"); y += 18;
   kv(y, "Прошивка", d.sw[0] ? d.sw : "—"); y += 18;
-  if (d.gpsValid) snprintf(b, sizeof b, "є фіксація, %d супутників", d.gpsSats); else snprintf(b, sizeof b, "немає фіксації");
-  kv(y, "GPS", d.ok ? b : "—", d.gpsValid ? TEXT : YEL); y += 18;
+  if (d.gpsOff) snprintf(b, sizeof b, u.autoGps ? "вимкнено · Авто-GPS" : "вимкнено"); else if (d.gpsValid) snprintf(b, sizeof b, "є фіксація, %d супутників", d.gpsSats); else snprintf(b, sizeof b, "немає фіксації");
+  kv(y, "GPS", d.ok ? b : "—", d.gpsOff && u.autoGps ? GREEN : d.gpsValid ? TEXT : YEL); y += 18;
   kv(y, "Підігрів (сніг)", d.heating ? "працює" : "вимкнений"); y += 18;
   kv(y, "Попередження", d.alerts[0] ? d.alerts : "немає", d.alerts[0] ? YEL : GREEN); y += 18;
   snprintf(b, sizeof b, "%s · %d дБм", u.ssid, u.rssi); kv(y, "Wi-Fi екрана", u.wifiOk ? b : "немає", u.wifiOk ? TEXT : RED); y += 18;
@@ -219,19 +225,20 @@ static void pageDish(const DishData& d, const UiState& u) {
 
 // ---------- сторінка «Ще» (налаштування) ----------
 struct Btn { int x, y, w, h; };
-static const Btn B_MINUS = { 196, 40, 40, 30 }, B_PLUS = { 272, 40, 40, 30 }, B_NIGHT = { 252, 76, 60, 30 }, B_INV = { 252, 112, 60, 30 }, B_FLIP = { 252, 148, 60, 30 }, B_CAL = { 8, 184, 96, 20 }, B_WIFI = { 112, 184, 96, 20 }, B_LED = { 216, 184, 96, 20 };
-static bool hit(const Btn& b, int x, int y) { return x >= b.x - 4 && x < b.x + b.w + 4 && y >= b.y - 4 && y < b.y + b.h + 4; }
+static const Btn B_GPS = { 252, 34, 60, 26 }, B_MINUS = { 196, 64, 40, 26 }, B_PLUS = { 272, 64, 40, 26 }, B_NIGHT = { 252, 94, 60, 26 }, B_INV = { 252, 124, 60, 26 }, B_FLIP = { 252, 154, 60, 26 }, B_CAL = { 8, 184, 96, 20 }, B_WIFI = { 112, 184, 96, 20 }, B_LED = { 216, 184, 96, 20 };
+static bool hit(const Btn& b, int x, int y) { return x >= b.x - 4 && x < b.x + b.w + 4 && y >= b.y - 2 && y < b.y + b.h + 2; }
 static void pill(const Btn& b, const char* t, bool on, bool primary = false) {
   RR(b.x, b.y, b.w, b.h, b.h / 2, primary ? RAISE : on ? ACC : RAISE);
   Txt(b.x + b.w / 2, b.y + b.h / 2 + 5, t, b.h < 24 ? vf12 : vf16, on && !primary ? 0x0000 : TEXT, 1);
 }
 static void pageSettings(const UiState& u) {
   char b[40];
-  Txt(12, 61, "Яскравість", vf16, TEXT);
-  pill(B_MINUS, "–", false, true); snprintf(b, sizeof b, "%d%%", u.bright); Txt(254, 61, b, vf16, TEXT, 1); pill(B_PLUS, "+", false, true);
-  Txt(12, 97, "Тьмяніше вночі (22–7)", vf16, TEXT); pill(B_NIGHT, u.night ? "так" : "ні", u.night);
-  Txt(12, 133, "Інверсія кольорів", vf16, TEXT); Txt(12, 147, "якщо екран «негативом»", vf12, MUTED); pill(B_INV, u.inv ? "так" : "ні", u.inv);
-  Txt(12, 169, "Перевернути екран", vf16, TEXT); pill(B_FLIP, u.flip ? "так" : "ні", u.flip);
+  int w = Txt(12, 52, "Авто-GPS", vf16, TEXT); Txt(20 + w, 52, "сам вимикає GPS", vf12, MUTED); pill(B_GPS, u.autoGps ? "так" : "ні", u.autoGps);
+  Txt(12, 82, "Яскравість", vf16, TEXT);
+  pill(B_MINUS, "–", false, true); snprintf(b, sizeof b, "%d%%", u.bright); Txt(254, 82, b, vf16, TEXT, 1); pill(B_PLUS, "+", false, true);
+  Txt(12, 112, "Тьмяніше вночі (22–7)", vf16, TEXT); pill(B_NIGHT, u.night ? "так" : "ні", u.night);
+  w = Txt(12, 142, "Інверсія кольорів", vf16, TEXT); Txt(20 + w, 142, "якщо негатив", vf12, MUTED); pill(B_INV, u.inv ? "так" : "ні", u.inv);
+  Txt(12, 172, "Перевернути екран", vf16, TEXT); pill(B_FLIP, u.flip ? "так" : "ні", u.flip);
   pill(B_CAL, "Калібрувати", false, true); pill(B_WIFI, "Інший Wi-Fi", false, true); pill(B_LED, u.led ? "Лампочка: так" : "Лампочка: ні", false, true);
 }
 
@@ -263,6 +270,6 @@ static void drawMsg(const char* title, const char* l1, const char* l2) {
 static void drawAll(const DishData& d, const History& h, const SkyMap& m, const UiState& u) {
   FR(0, 0, 320, 240, BG);
   drawHeader(d, u);
-  switch (u.page) { case 0: pageOverview(d, h); break; case 1: pageSky(d, m); break; case 2: pageGraph(d, h); break; case 3: pageDish(d, u); break; default: pageSettings(u); }
+  switch (u.page) { case 0: pageOverview(d, h, u); break; case 1: pageSky(d, m); break; case 2: pageGraph(d, h); break; case 3: pageDish(d, u); break; default: pageSettings(u); }
   drawTabs(u);
 }

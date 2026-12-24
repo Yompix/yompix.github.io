@@ -1,5 +1,6 @@
 // Starlink Display — окремий екранчик Starlink на платі ESP32-2432S028 («жовта плата» 2.8")
-// Підключається до Wi-Fi Starlink і сам читає тарілку (192.168.100.1:9201, лише ЧИТАННЯ — нічого не змінює).
+// Підключається до Wi-Fi Starlink і сам читає тарілку (192.168.100.1:9201).
+// Тільки читає. Єдиний виняток — «Авто-GPS» (вимкнено, доки не ввімкнуть у «Ще»): тоді вимикає на тарілці GPS.
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiManager.h>
@@ -13,7 +14,7 @@
 #include <LovyanGFX.hpp>
 #include "ui.h"
 
-#define FW_VER "1.1"
+#define FW_VER "1.2"
 
 // ---------- плата: екран 240x320 (HSPI), сенсор XPT2046 (окрема шина), підсвітка GPIO21 ----------
 // «Жовті плати» продають із двома різними екранами: ILI9341 (старіші, один USB) і ST7789 (новіші, два USB). Команди в них різні:
@@ -72,7 +73,7 @@ static void applyDisplay() {
   int b = U.bright; struct tm t; if (U.night && getLocalTime(&t, 0) && (t.tm_hour >= 22 || t.tm_hour < 7)) b = b / 4;
   lcd.setBrightness(map(constrain(b, 3, 100), 0, 100, 0, 255));
 }
-static void saveSettings() { prefs.putInt("bright", U.bright); prefs.putBool("inv", U.inv); prefs.putBool("flip", U.flip); prefs.putBool("night", U.night); prefs.putBool("led", U.led); }
+static void saveSettings() { prefs.putInt("bright", U.bright); prefs.putBool("inv", U.inv); prefs.putBool("flip", U.flip); prefs.putBool("night", U.night); prefs.putBool("led", U.led); prefs.putBool("agps", U.autoGps); }
 static void led(uint16_t col) {   // RGB-світлодіод на звороті (активний нулем), ледь-ледь
   int r = U.led && col == RED ? 30 : U.led && col == YEL ? 25 : 0, g = U.led && col == GREEN ? 8 : U.led && col == YEL ? 10 : 0;
   analogWrite(4, 255 - r); analogWrite(16, 255 - g); analogWrite(17, 255);
@@ -122,12 +123,12 @@ struct Body {
   bool var(uint64_t& v) { v = 0; for (int s = 0; s < 64; s += 7) { int b = get(); if (b < 0) return false; v |= (uint64_t)(b & 0x7F) << s; if (!(b & 0x80)) return true; } return false; }
   bool skip(int wt) { uint64_t v; switch (wt) { case 0: return var(v); case 1: return read(nullptr, 8); case 2: return var(v) && v < 1000000 && read(nullptr, (uint32_t)v); case 5: return read(nullptr, 4); default: return false; } }
 };
-// надсилає запит і доходить до кадру з даними; len — довжина повідомлення
-static bool grpcOpen(uint32_t req, WiFiClient& c, Body& b, uint32_t& len, char* err, size_t en) {
+// надсилає запит і доходить до кадру з даними; len — довжина повідомлення; arg 0/1 — команда «ні/так», -1 — просто запит
+static bool grpcOpen(uint32_t req, WiFiClient& c, Body& b, uint32_t& len, char* err, size_t en, int arg = -1) {
   c.setTimeout(4);
   if (!c.connect(U.dishIp, 9201, 2500)) { snprintf(err, en, "Немає зв'язку з тарілкою"); return false; }
   uint8_t pl[16]; size_t n = 0; auto pv = [&](uint64_t v) { while (v >= 0x80) { pl[n++] = (uint8_t)(v | 0x80); v >>= 7; } pl[n++] = (uint8_t)v; };
-  pv((1 << 3) | 0); pv(1); pv(((uint64_t)req << 3) | 2); pv(0);   // Request{ id: 1, <req>: {} }
+  pv((1 << 3) | 0); pv(1); pv(((uint64_t)req << 3) | 2); if (arg < 0) pv(0); else { pv(2); pv((1 << 3) | 0); pv(arg); }   // Request{ id: 1, <req>: {} або { 1: arg } }
   uint8_t fr[24] = { 0, 0, 0, 0, (uint8_t)n }; memcpy(fr + 5, pl, n);
   c.printf("POST /SpaceX.API.Device.Device/Handle HTTP/1.1\r\nHost: %s:9201\r\nContent-Type: application/grpc-web+proto\r\nX-Grpc-Web: 1\r\nAccept: application/grpc-web+proto\r\nContent-Length: %u\r\nConnection: close\r\n\r\n", U.dishIp, (unsigned)(n + 5));
   c.write(fr, n + 5);
@@ -145,8 +146,8 @@ static bool grpcOpen(uint32_t req, WiFiClient& c, Body& b, uint32_t& len, char* 
   snprintf(err, en, "Незрозуміла відповідь"); return false;
 }
 static std::vector<uint8_t> rx;
-static bool grpc(uint32_t req, PB& msg, char* err, size_t en) {   // невелика відповідь цілком
-  WiFiClient c; Body b(c); uint32_t len = 0; if (!grpcOpen(req, c, b, len, err, en)) return false;
+static bool grpc(uint32_t req, PB& msg, char* err, size_t en, int arg = -1) {   // невелика відповідь цілком
+  WiFiClient c; Body b(c); uint32_t len = 0; if (!grpcOpen(req, c, b, len, err, en, arg)) return false;
   if (len <= 16384) { rx.resize(len); if (b.read(rx.data(), len)) { msg.p = rx.data(); msg.n = len; return true; } }
   snprintf(err, en, "Незрозуміла відповідь"); return false;
 }
@@ -159,7 +160,7 @@ static void pollStatus() {
       PB out; if (!d.state) { if (field(st, 1014, nullptr, &out)) { d.cause = (int)U64(out, 1); d.state = d.cause == 1 ? 3 : 2; } else d.state = 1; }
       d.snr = F32(st, 1001); d.drop = F32(st, 1003); d.down = F32(st, 1007) / 1e6f; d.up = F32(st, 1008) / 1e6f; d.ping = F32(st, 1009);
       d.uptime = (uint32_t)U64(SUB(st, 2), 1); d.stowed = U64(st, 1010) != 0; PB al2 = SUB(st, 1027); d.az = al2.n ? F32(al2, 4) : F32(st, 1011);
-      PB gps = SUB(st, 1015); d.gpsValid = U64(gps, 1) != 0; d.gpsSats = (int)U64(gps, 2);
+      PB gps; d.gpsKnown = field(st, 1015, nullptr, &gps); d.gpsValid = U64(gps, 1) != 0; d.gpsSats = (int)U64(gps, 2); d.gpsOff = U64(gps, 4) != 0;
       PB ob = SUB(st, 1004); d.obstr = F32(ob, 1); d.obsNow = U64(ob, 5) != 0;
       PB di = SUB(st, 1); STR(di, 2, d.hw, sizeof d.hw); STR(di, 3, d.sw, sizeof d.sw);
       PB al = SUB(st, 1005);
@@ -194,11 +195,26 @@ static void pollMap() {
   }
   t.ok = true; xSemaphoreTake(mx, portMAX_DELAY); M = t; xSemaphoreGive(mx);
 }
+// ---------- «Авто-GPS» ----------
+// Те саме, що в інших програмах Starlink Monitor: після кожного перезапуску тарілка знову вмикає GPS, а екран одразу його вимикає.
+// Коли режим вимикають, GPS повертаємо — але тільки якщо вимикали його ми (gpsme).
+static void autoGpsStep(const DishData& d) {
+  static uint32_t at = 0, wait = 0; static int tries = 0; static bool prev = false, mine = prefs.getBool("gpsme", false);
+  bool on = U.autoGps; if (on != prev) { prev = on; tries = 0; wait = 0; }   // щойно перемкнули — діємо одразу
+  if (!d.ok || !d.gpsKnown) return;
+  if (!on && mine && !d.gpsOff) { mine = false; prefs.remove("gpsme"); }
+  if (on ? d.gpsOff : !mine) { tries = 0; wait = 0; U.gpsBad = false; return; }   // усе вже так, як треба
+  if (millis() - at < wait) return;
+  U.gpsBad = tries > 0;   // команду вже надсилали, а нічого не змінилося
+  if (on && !mine) { mine = true; prefs.putBool("gpsme", true); }
+  PB m; char err[48]; grpc(2014, m, err, sizeof err, on ? 1 : 0);   // чи подіяло — видно з наступного опитування
+  at = millis(); wait = ++tries < 4 ? 15000 : 300000;
+}
 static void netTask(void*) {
   uint32_t lastMap = 0;
   for (;;) {
     if (WiFi.status() == WL_CONNECTED) {
-      pollStatus();
+      pollStatus(); autoGpsStep(D);
       if (wantMap || millis() - lastMap > (U.page == 1 ? 60000UL : 300000UL)) { pollMap(); lastMap = millis(); wantMap = false; }
     } else { xSemaphoreTake(mx, portMAX_DELAY); D.ok = false; snprintf(D.err, sizeof D.err, "Немає Wi-Fi"); xSemaphoreGive(mx); }
     vTaskDelay(pdMS_TO_TICKS(2000));
@@ -255,6 +271,7 @@ static void onTap(int x, int y) {
   if (U.page != 4) return;
   if (hit(B_MINUS, x, y)) U.bright = max(5, U.bright - 10);
   else if (hit(B_PLUS, x, y)) U.bright = min(100, U.bright + 10);
+  else if (hit(B_GPS, x, y)) U.autoGps = !U.autoGps;
   else if (hit(B_NIGHT, x, y)) U.night = !U.night;
   else if (hit(B_INV, x, y)) U.inv = !U.inv;
   else if (hit(B_FLIP, x, y)) U.flip = !U.flip;
@@ -294,7 +311,7 @@ void setup() {
   pinMode(0, INPUT_PULLUP); pinMode(4, OUTPUT); pinMode(16, OUTPUT); pinMode(17, OUTPUT); digitalWrite(4, HIGH); digitalWrite(16, HIGH); digitalWrite(17, HIGH);
   mx = xSemaphoreCreateMutex();
   prefs.begin("sd", false);
-  U.bright = prefs.getInt("bright", 80); U.inv = prefs.getBool("inv", false); U.flip = prefs.getBool("flip", false); U.night = prefs.getBool("night", true); U.led = prefs.getBool("led", true);
+  U.bright = prefs.getInt("bright", 80); U.inv = prefs.getBool("inv", false); U.flip = prefs.getBool("flip", false); U.night = prefs.getBool("night", true); U.led = prefs.getBool("led", true); U.autoGps = prefs.getBool("agps", false);
   int found = lcd.detect(), forced = prefs.getUChar("scr", 0);   // forced — вибрали кнопкою BOOT
   lcd.select(forced ? forced : found ? found : SCR_ST);          // екран не назвався — беремо ST7789: з його командами картинка ціла на обох
   Serial.printf("Екран: %s (%s), відповідь %06X / %06X\n", lcd.name(), forced ? "вибрано кнопкою" : found ? "впізнано" : "не впізнано", (unsigned)(lcd.id & 0xFFFFFF), (unsigned)(lcd.stat & 0xFFFFFF));
