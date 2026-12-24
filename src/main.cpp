@@ -6,6 +6,8 @@
 #include <WebServer.h>
 #include <Update.h>
 #include <Preferences.h>
+#include <nvs_flash.h>
+#include <esp_partition.h>
 #include <ESPmDNS.h>
 #include <lwip/sockets.h>
 #include <time.h>
@@ -23,7 +25,7 @@
 #include "page.h"
 #include "board.h"
 
-#define FW_VER "ESP-2.3"
+#define FW_VER "ESP-2.4"
 static WebServer server(80);
 static Preferences prefs;
 static SemaphoreHandle_t mx;
@@ -486,7 +488,7 @@ static bool hostOk(const String& h) {   // захист від «DNS rebinding»
   return false;
 }
 static bool sameSite(const String& url, const String& host) { return url.startsWith("http://" + host + "/") || url == "http://" + host; }
-static const char* FORGOT = "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><body style=\"background:#000;color:#eee;font:16px sans-serif;padding:20px;max-width:520px\"><h3>Потрібен пароль панелі</h3><p>Логін: <b>admin</b>.</p><p><b>Забули пароль?</b> Підійдіть до плати й затисніть кнопку <b>BOOT</b> на 10 секунд (плата має бути ввімкнена). Коли всі три лампочки загоряться, відпустіть. Пароль стане стандартним <b>starlink</b> — увійдіть із ним і одразу задайте новий у червоній смузі вгорі сторінки.</p><p>Скинути пароль можна лише кнопкою на самій платі — через мережу це неможливо.</p><p><a style=\"color:#5b9bff\" href=\"/\">Спробувати знову</a></p>";
+static const char* FORGOT = "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><body style=\"background:#000;color:#eee;font:16px sans-serif;padding:20px;max-width:520px\"><h3>Потрібен пароль панелі</h3><p>Логін: <b>admin</b>.</p><p><b>Забули пароль?</b> Підійдіть до плати й затисніть кнопку <b>BOOT</b> на 10 секунд (плата має бути ввімкнена). Коли всі три лампочки загоряться, відпустіть. <b>Плата зітре все</b>: Wi-Fi, пароль, код синхронізації, налаштування, імена пристроїв і статистику. Потім підключіться до мережі «Starlink-Monitor», налаштуйте Wi-Fi знову й увійдіть зі стандартним паролем <b>starlink</b>.</p><p>Скинути пароль можна лише кнопкою на самій платі — через мережу це неможливо.</p><p><a style=\"color:#5b9bff\" href=\"/\">Спробувати знову</a></p>";
 static bool guard() {   // пароль панелі + захист від запитів з чужих сайтів + пауза після багатьох невдалих входів
   uint32_t ip = (uint32_t)server.client().remoteIP(), now = millis();
   auto it = authFails.find(ip); if (it != authFails.end() && it->second.until && (int32_t)(it->second.until - now) > 0) { server.send(429, "text/plain; charset=utf-8", "Забагато невдалих спроб входу. Зачекайте 10 хвилин."); return false; }
@@ -691,11 +693,25 @@ static const char UPD_WEAK[] PROGMEM = R"HTML(<!doctype html><html lang="uk"><he
 <style>body{margin:0;background:#000;color:#f2f4f5;font:15px system-ui,sans-serif}main{max-width:520px;margin:auto;padding:18px}a{color:#5b9bff}</style></head>
 <body><main><h2>Спершу змініть пароль панелі</h2><p>Зі стандартним паролем будь-хто в мережі Starlink міг би залити на плату свою прошивку. Відкрийте головну сторінку — вгорі червона смуга з формою зміни пароля.</p><p><a href="/">← На головну</a></p></main></body></html>)HTML";
 
+// Повне скидання: стирає все, що плата запам'ятала (Wi-Fi, пароль, код, налаштування, пристрої, статистику, події). Сама прошивка лишається.
+// Виконується на самому початку запуску, поки жодна частина програми ще нічого не пише. Позначка "wipe" лежить у NVS, а NVS стираємо останнім:
+// якщо посеред стирання зникне живлення, наступний запуск доведе справу до кінця.
+static void factoryWipe() {
+  prefs.end();
+  const esp_partition_t* p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, "spiffs");
+  bool ok = !p || esp_partition_erase_range(p, 0, p->size) == ESP_OK;
+  if (ok) { nvs_flash_deinit(); ok = nvs_flash_erase() == ESP_OK; }
+  Serial.println(ok ? "Повне скидання виконано" : "Повне скидання не вдалося");
+  if (ok) { delay(100); ESP.restart(); }
+  nvs_flash_init(); prefs.begin("smesp", false);   // не вдалося — працюємо далі, наступний запуск спробує ще раз
+}
+
 static bool otaOk = false, otaWrongBoard = false;
 void setup() {
   Serial.begin(115200);
   mx = xSemaphoreCreateMutex(); saveMx = xSemaphoreCreateMutex();
   prefs.begin("smesp", false);
+  if (prefs.getBool("wipe", false)) factoryWipe();
   dishIp = prefs.getString("dishIp", ""); if (!dishIp.length()) dishIp = "192.168.100.1";
   routerIp = prefs.getString("routerIp", ""); panelPass = prefs.getString("pass", "starlink"); autoGps = prefs.getBool("autoGps", false); ledsOff = prefs.getBool("ledsOff", false);
   pairCode = prefs.getString("pair", ""); if (pairCode.length() != 6) { pairCode = newPairCode(); prefs.putString("pair", pairCode); }
@@ -785,9 +801,11 @@ void setup() {
 void loop() {
   hbLoop = millis();
   server.handleClient();
-  if (passResetReq) {   // кнопку BOOT тримали 10 секунд
-    passResetReq = false; bootPressMs = millis(); panelPass = "starlink"; prefs.putString("pass", panelPass); authFails.clear();
-    xSemaphoreTake(mx, portMAX_DELAY); addEvent(EV_ALERT, "Пароль панелі скинуто кнопкою на платі. Задайте новий пароль."); xSemaphoreGive(mx);
+  // кнопку BOOT тримали 10 секунд — повне скидання. Чекаємо, поки її відпустять: перезапуск із затиснутою BOOT може перевести плату в режим прошивки
+  if (wipeReq && digitalRead(PIN_BOOT) == HIGH) {
+    wipeReq = false;
+    if (prefs.putBool("wipe", true)) { delay(300); ESP.restart(); }   // без saveAll(): зберігати вже нічого
+    factoryWipe();   // позначку записати не вдалося (пам'ять налаштувань повна) — стираємо одразу
   }
   if (restartReq && millis() - restartReq > 1500) { saveAll(); delay(300); ESP.restart(); }
   delay(2);
