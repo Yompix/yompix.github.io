@@ -9,9 +9,10 @@ static volatile uint8_t ledMode[3] = { L_OFF, L_OFF, L_ON };
 static const char* ledText[3] = { "", "", "" };
 
 static uint32_t staleSec() {   // скільки секунд мовчить найповільніша частина програми
-  uint32_t now = millis(), w = 0;
-  for (uint32_t h : { (uint32_t)hbNet, (uint32_t)hbLan, (uint32_t)hbSync }) if (h && now - h > w) w = now - h;
-  if (hbLoop && now - hbLoop > 420000 && now - hbLoop - 420000 > w) w = now - hbLoop - 420000;   // вебсторінці даємо більше часу (повільні клієнти)
+  // спершу читаємо позначки й лише потім час: інакше свіжіша позначка з іншого ядра дала б «мовчить 49 днів» і зайвий перезапуск
+  uint32_t hs[3] = { hbNet, hbLan, hbSync }, hl = hbLoop, now = millis(), w = 0;
+  for (uint32_t h : hs) if (h && now - h > w) w = now - h;
+  if (hl && now - hl > 420000 && now - hl - 420000 > w) w = now - hl - 420000;   // вебсторінці даємо більше часу (повільні клієнти)
   return w / 1000;
 }
 static void ledTask(void*) {
@@ -60,7 +61,7 @@ static void ledTask(void*) {
     bool lv[3];
     if (holdFrom && !resetDone) { bool f = (t % 200) < 100; lv[0] = lv[1] = lv[2] = (t - holdFrom > 2000) && f; }   // тримаєте кнопку — усі три блимають
     else if (resetDone && holdFrom) { lv[0] = lv[1] = lv[2] = true; }                                           // готово — усі три горять, можна відпускати
-    else if ((int32_t)(ackUntil - t) > 0) lv[0] = lv[1] = lv[2] = true;   // коротке натискання BOOT прийнято — короткий спалах усіх трьох
+    else if (ackUntil && ackUntil - t <= 300) lv[0] = lv[1] = lv[2] = true;   // коротке натискання BOOT прийнято — короткий спалах усіх трьох
     else if (ledsOff) lv[0] = lv[1] = lv[2] = false;   // вимкнено в налаштуваннях: темно, але кнопка BOOT показує свої підказки
     else for (int i = 0; i < 3; i++) lv[i] = ledMode[i] == L_ON;   // самі лампочки ніколи не блимають
     digitalWrite(LED_NET, lv[0]); digitalWrite(LED_GPS, lv[1]); digitalWrite(LED_BRD, lv[2]); onboardLed(lv[2], true);

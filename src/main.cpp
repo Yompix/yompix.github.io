@@ -49,7 +49,7 @@ static bool next(const uint8_t*& p, const uint8_t* e, uint32_t& f, int& wt, uint
   switch (wt) {
     case 0: return varint(p, e, v);
     case 1: if (p + 8 > e) return false; memcpy(&v, p, 8); p += 8; return true;
-    case 2: { uint64_t l; if (!varint(p, e, l) || p + l > e) return false; b.p = p; b.n = (size_t)l; p += l; return true; }
+    case 2: { uint64_t l; if (!varint(p, e, l) || l > (uint64_t)(e - p)) return false; b.p = p; b.n = (size_t)l; p += l; return true; }
     case 5: { if (p + 4 > e) return false; uint32_t x; memcpy(&x, p, 4); v = x; p += 4; return true; }
     default: return false;
   }
@@ -91,7 +91,7 @@ static bool grpcWeb(const std::vector<uint8_t>& body, PB& msg, String& err) {
   c.stop();
   size_t i = 0; bool ok = false;
   while (i + 5 <= rxbuf.size()) {
-    uint8_t flag = rxbuf[i]; uint32_t l = ((uint32_t)rxbuf[i + 1] << 24) | (rxbuf[i + 2] << 16) | (rxbuf[i + 3] << 8) | rxbuf[i + 4]; i += 5; if (i + l > rxbuf.size()) break;
+    uint8_t flag = rxbuf[i]; uint32_t l = ((uint32_t)rxbuf[i + 1] << 24) | (rxbuf[i + 2] << 16) | (rxbuf[i + 3] << 8) | rxbuf[i + 4]; i += 5; if (l > rxbuf.size() - i) break;
     if (!(flag & 0x80)) { msg.p = rxbuf.data() + i; msg.n = l; ok = true; }
     else if (!ok) { err = String((const char*)rxbuf.data() + i).substring(0, min<uint32_t>(l, 80)); }
     i += l;
@@ -146,7 +146,7 @@ static bool grpcH2c(const String& ip, const std::vector<uint8_t>& fr, PB& msg, S
   { std::vector<uint8_t> o; uint8_t z[8] = {}; h2frame(o, 7, 0, 0, z, 8); sendAll(s, o.data(), o.size()); }
   close(s);
   size_t i = 0; bool ok = false;
-  while (i + 5 <= rxbuf.size()) { uint32_t n = ((uint32_t)rxbuf[i + 1] << 24) | (rxbuf[i + 2] << 16) | (rxbuf[i + 3] << 8) | rxbuf[i + 4]; if (i + 5 + n > rxbuf.size()) break; msg.p = rxbuf.data() + i + 5; msg.n = n; ok = true; i += 5 + n; }
+  while (i + 5 <= rxbuf.size()) { uint32_t n = ((uint32_t)rxbuf[i + 1] << 24) | (rxbuf[i + 2] << 16) | (rxbuf[i + 3] << 8) | rxbuf[i + 4]; if (n > rxbuf.size() - i - 5) break; msg.p = rxbuf.data() + i + 5; msg.n = n; ok = true; i += 5 + n; }
   if (!ok && err.isEmpty()) err = rxbuf.empty() ? "порожня відповідь" : "незрозуміла відповідь";
   return ok;
 }
@@ -383,12 +383,12 @@ static void pollDish() {
   } else s.err = err;
   xSemaphoreTake(mx, portMAX_DELAY); dishEvents(s); dishStats(s); S = s; xSemaphoreGive(mx);
   // авто-GPS: тарілка знову ввімкнула GPS — вимикаємо
-  static uint32_t autoNext = 0; static int fails = 0;
-  if (autoGps && s.dishOk && s.gpsKnown && !s.gpsInhibit && millis() > autoNext) {
+  static uint32_t autoAt = 0, autoWait = 0; static int fails = 0;
+  if (autoGps && s.dishOk && s.gpsKnown && !s.gpsInhibit && millis() - autoAt >= autoWait) {
     PB m; String e; bool ok = grpcWeb(makeInhibitGps(true), m, e);   // чи справді вимкнувся — видно з наступного опитування
     xSemaphoreTake(mx, portMAX_DELAY);
-    if (ok) { fails = 0; autoNext = millis() + 20000; addEvent(EV_DISH, "GPS автоматично вимкнено — тарілка знову його увімкнула (перезапуск або оновлення)"); }
-    else { fails++; autoNext = millis() + (fails < 3 ? 30000 : 300000); if (fails == 1) addEvent(EV_ALERT, "Не вдалося автоматично вимкнути GPS — спробую ще"); }
+    if (ok) { fails = 0; autoAt = millis(); autoWait = 20000; addEvent(EV_DISH, "GPS автоматично вимкнено — тарілка знову його увімкнула (перезапуск або оновлення)"); }
+    else { fails++; autoAt = millis(); autoWait = fails < 3 ? 30000 : 300000; if (fails == 1) addEvent(EV_ALERT, "Не вдалося автоматично вимкнути GPS — спробую ще"); }
     xSemaphoreGive(mx);
   }
 }
@@ -491,7 +491,7 @@ static bool sameSite(const String& url, const String& host) { return url.startsW
 static const char* FORGOT = "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><body style=\"background:#000;color:#eee;font:16px sans-serif;padding:20px;max-width:520px\"><h3>Потрібен пароль панелі</h3><p>Логін: <b>admin</b>.</p><p><b>Забули пароль?</b> Підійдіть до плати й затисніть кнопку <b>BOOT</b> на 10 секунд (плата має бути ввімкнена). Коли всі три лампочки загоряться, відпустіть. <b>Плата зітре все</b>: Wi-Fi, пароль, код синхронізації, налаштування, імена пристроїв і статистику. Потім підключіться до мережі «Starlink-Monitor», налаштуйте Wi-Fi знову й увійдіть зі стандартним паролем <b>starlink</b>.</p><p>Скинути пароль можна лише кнопкою на самій платі — через мережу це неможливо.</p><p><a style=\"color:#5b9bff\" href=\"/\">Спробувати знову</a></p>";
 static bool guard() {   // пароль панелі + захист від запитів з чужих сайтів + пауза після багатьох невдалих входів
   uint32_t ip = (uint32_t)server.client().remoteIP(), now = millis();
-  auto it = authFails.find(ip); if (it != authFails.end() && it->second.until && (int32_t)(it->second.until - now) > 0) { server.send(429, "text/plain; charset=utf-8", "Забагато невдалих спроб входу. Зачекайте 10 хвилин."); return false; }
+  auto it = authFails.find(ip); if (it != authFails.end() && it->second.until && it->second.until - now <= 600000) { server.send(429, "text/plain; charset=utf-8", "Забагато невдалих спроб входу. Зачекайте 10 хвилин."); return false; }
   String host = server.header("Host");
   if (!hostOk(host)) { server.send(403, "text/plain", "forbidden host"); return false; }
   if (panelPass.length() && !server.authenticate("admin", panelPass.c_str())) {
@@ -533,7 +533,7 @@ static String stateJson() {
 }
 static String eventsJson(int maxN) {
   xSemaphoreTake(mx, portMAX_DELAY); String o = "["; int n = 0;
-  for (auto it = events.rbegin(); it != events.rend() && n < maxN; ++it, ++n) { if (n) o += ","; o += "{\"t\":" + String((double)it->t, 0) + ",\"type\":" + String(it->type) + ",\"text\":" + js(it->text) + "}"; }
+  for (auto it = events.rbegin(); it != events.rend() && n < maxN; ++it, ++n) { if (n) o += ","; o += "{\"t\":" + String((double)(it->t / 1000), 0) + ",\"type\":" + String(it->type) + ",\"text\":" + js(it->text) + "}"; }
   xSemaphoreGive(mx); return o + "]";
 }
 // статистика: віддаємо частинами, щоб не тримати все в пам'яті одразу
@@ -579,7 +579,12 @@ static void sendJson(const String& s) { server.sendHeader("Cache-Control", "no-s
 static String newPairCode() { char b[8]; snprintf(b, 8, "%06u", (unsigned)(esp_random() % 1000000)); return b; }
 static void handleApi() {
   if (!guard()) return;
-  String path = server.uri(); auto a = args();
+  String path = server.uri();
+  // Усе, що щось змінює або надсилає тарілці команду, — лише POST. Посилання чи картинка з чужого сайту вміють тільки GET,
+  // а параметр ?plain=… інакше потрапив би в args() так само, як тіло POST.
+  bool readOnly = path == "/api/state" || path == "/api/events" || path == "/api/diag" || path == "/api/export" || path == "/api/ips";
+  if (server.method() != HTTP_POST && !(readOnly && server.method() == HTTP_GET)) { server.send(405, "text/plain", "method not allowed"); return; }
+  auto a = args();
   auto okJson = [](bool ok, const String& err) { return String("{\"ok\":") + jb(ok) + ",\"err\":" + js(err) + "}"; };
   auto denied = [&](const String& base) { String s = base; return "{\"denied\":" + js(DENY) + "," + s.substring(1); };
   if (path == "/api/state") return sendJson(stateJson());
@@ -674,7 +679,9 @@ static void handleApi() {
   if (path == "/api/setGps" && a.size()) {
     if (weakPass()) return sendJson(denied(stateJson()));
     bool want = a[0] == "true"; if (!want && autoGps) { autoGps = false; prefs.putBool("autoGps", false); }
-    PB m; String err; grpcWeb(makeInhibitGps(want), m, err); return sendJson(stateJson());
+    PB m; String err; bool ok = grpcWeb(makeInhibitGps(want), m, err); String s = stateJson();
+    if (!ok) s = "{\"toast\":" + js("Тарілка не прийняла команду GPS" + (err.length() ? " (" + err + ")" : String(""))) + "," + s.substring(1);
+    return sendJson(s);
   }
   if (path == "/api/checkDishUpdate") {
     PB m; String err; String out = "{\"ok\":false}";
@@ -777,7 +784,7 @@ void setup() {
       HTTPUpload& up = server.upload();
       if (up.status == UPLOAD_FILE_START) {   // пароль, свій сайт, не стандартний пароль — інакше нічого не пишемо
         String host = server.header("Host"), org = server.header("Origin"), ref = server.header("Referer");
-        uint32_t rip = (uint32_t)server.client().remoteIP(); auto lf = authFails.find(rip); bool locked = lf != authFails.end() && lf->second.until && (int32_t)(lf->second.until - millis()) > 0;
+        uint32_t rip = (uint32_t)server.client().remoteIP(); auto lf = authFails.find(rip); bool locked = lf != authFails.end() && lf->second.until && lf->second.until - millis() <= 600000;
         otaOk = !locked && !weakPass() && hostOk(host) && server.authenticate("admin", panelPass.c_str()) && (org.length() ? org == "http://" + host : (!ref.length() || sameSite(ref, host)));
         otaWrongBoard = false; if (otaOk) Update.begin(UPDATE_SIZE_UNKNOWN);
       } else if (!otaOk) return;
@@ -796,7 +803,7 @@ void setup() {
   xTaskCreatePinnedToCore(netTask, "net", 12288, nullptr, 1, nullptr, CORE_NET);
   xTaskCreatePinnedToCore(lanTask, "lan", 8192, nullptr, 1, nullptr, CORE_NET);
   xTaskCreatePinnedToCore(syncTask, "sync", 8192, nullptr, 1, nullptr, CORE_APP);
-  xTaskCreatePinnedToCore(ledTask, "leds", 4096, nullptr, 2, nullptr, CORE_APP);
+  xTaskCreatePinnedToCore(ledTask, "leds", 8192, nullptr, 2, nullptr, CORE_APP);
 }
 void loop() {
   hbLoop = millis();

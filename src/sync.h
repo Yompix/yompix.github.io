@@ -104,8 +104,8 @@ static void syncServe(int c, uint32_t peer) {
   };
   uint32_t now = millis();
   if (!sameLan(peer)) return reply("403 Forbidden", "");
-  if (globalUntil && (int32_t)(globalUntil - now) > 0) return reply("429 Too Many Requests", "");
-  Lock& lk = syncLocks[peer]; if (lk.until && (int32_t)(lk.until - now) > 0) return reply("429 Too Many Requests", "");
+  if (globalUntil && globalUntil - now <= 600000) return reply("429 Too Many Requests", "");
+  Lock& lk = syncLocks[peer]; if (lk.until && lk.until - now <= 600000) return reply("429 Too Many Requests", "");
   String req; char b[512]; int r; int he = -1; long clen = 0;
   uint32_t deadline = millis() + 6000;   // увесь запит — не довше 6 секунд, щоб повільний «співрозмовник» не завісив синхронізацію
   while (req.length() < 2048 && (int32_t)(deadline - millis()) > 0) { r = recv(c, b, sizeof b, 0); if (r <= 0) break; req.concat(b, r); he = req.indexOf("\r\n\r\n"); if (he >= 0) break; }

@@ -92,7 +92,7 @@ extra = r"""<script>
   const gbs = b => b > 0 ? (b / 1e9 < 10 ? (b / 1e9).toFixed(2) : (b / 1e9).toFixed(1)) : '0';
   const hm = s => { s = s || 0; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? h + ' год ' + m + ' хв' : m + ' хв'; };
   const dstr = d => String(d).replace(/^(\d{4})(\d\d)(\d\d)$/, '$3.$2');
-  const tstr = ms => { if (!ms || ms < 1e12) return '—'; const d = new Date(ms); return d.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }); };
+  const tstr = s => { if (!s || s < 1e9) return '—'; const d = new Date(s * 1000); return d.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }); };
   function bars(el, arr, val, l0, l1, t0, t1) {
     const max = Math.max(1, ...arr.map(val)); el.innerHTML = arr.map(r => { const v = val(r), up = r.up || 0; return '<div title="' + E(r.t) + '" style="height:' + Math.max(2, v / max * 100) + '%"><i style="height:' + (v ? up / v * 100 : 0) + '%"></i></div>'; }).join('');
     $$(l0).textContent = t0; $$(l1).textContent = t1;
@@ -155,6 +155,15 @@ html = html[:i] + PAIR + '\n        ' + LEDCARD + html[j:]
 html = sub('<button data-p="speed">', STATSBTN + '<button data-p="speed">', html)
 html = sub('<!-- ================= ПОДІЇ ================= -->', STATSSEC + '<!-- ================= ПОДІЇ ================= -->', html)
 html = sub('Працює, поки програма запущена.', 'Працює, поки плата ввімкнена.', html)
+html = sub('<div class="card c8"><h2>Програма</h2><div class="set">', '<div class="card c8"><h2>Програма</h2><div class="set"><div class="srow"><div class="t"><b>Прошивка плати</b><span>Завантажити на плату новий файл .bin по Wi-Fi. Налаштування збережуться.</span></div><a class="pill ghost" href="/update" style="text-decoration:none">Оновити плату</a></div>', html)
+# по http браузер не дає navigator.clipboard — копіюємо запасним способом
+html = sub('navigator.clipboard.writeText(pretty)', 'copyText(pretty)', html)
+html = sub('function exportReport(copy) {', '''function copyText(t) {
+  if (navigator.clipboard) return navigator.clipboard.writeText(t);
+  return new Promise((res, rej) => { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(a); a.select(); const ok = document.execCommand('copy'); a.remove(); ok ? res() : rej(); });
+}
+function exportReport(copy) {''', html)
+html = sub(".then(r => toast(r.ok ? 'Адреси збережено'", ".then(r => r.denied || toast(r.ok ? 'Адреси збережено'", html)
 html = html.replace('<head>', '<head>' + shim, 1) if '<head>' in html else shim + html
 html = html.replace('</body>', extra + '\n</body>', 1)
 data = gzip.compress(html.encode('utf-8'), 9)
