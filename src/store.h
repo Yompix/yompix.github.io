@@ -8,7 +8,7 @@ struct Saver {   // пише файл шматками по кілобайту: 
   String path, buf; File f; bool ok; size_t total = 0;
   explicit Saver(const char* p) : path(p) { f = LittleFS.open(path + ".tmp", "w"); ok = (bool)f; buf.reserve(1200); }
   void add(const String& s) { buf += s; if (buf.length() >= 1000) flush(); }
-  void flush() { if (ok && buf.length() && f.print(buf) != buf.length()) ok = false; total += buf.length(); buf = ""; }
+  void flush() { if (ok && buf.length() && f.print(buf) != buf.length()) ok = false; total += buf.length(); buf = ""; delay(4); }   // пауза: під час запису вся плата стоїть, а сторінка чекає
   bool done() {   // записалося все — підміняємо старий файл; ні — лишається старий
     flush(); String tmp = path + ".tmp"; if (f) f.close();
     if (ok) { File t = LittleFS.open(tmp, "r"); ok = t && t.size() == total; if (t) t.close(); }

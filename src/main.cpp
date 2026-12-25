@@ -662,7 +662,7 @@ void setup() {
       server.send(200, "text/html; charset=utf-8", ok ? "<meta charset=utf-8><body style='background:#000;color:#fff;font:16px sans-serif;padding:20px'>Готово! Плата перезапускається…" : "<meta charset=utf-8>Помилка оновлення: файл не підходить або пошкоджений");
       if (ok) { saveAll(); delay(800); ESP.restart(); } },
     [] {
-      HTTPUpload& up = server.upload();
+      HTTPUpload& up = server.upload(); server.upMark(up.status == UPLOAD_FILE_START || up.status == UPLOAD_FILE_WRITE);
       if (up.status == UPLOAD_FILE_START) {   // пароль, свій сайт, не стандартний пароль — інакше нічого не пишемо
         String host = server.header("Host"), org = server.header("Origin"), ref = server.header("Referer");
         uint32_t rip = (uint32_t)server.client().remoteIP(); auto lf = authFails.find(rip); bool locked = lf != authFails.end() && lf->second.until && lf->second.until - millis() <= 600000;

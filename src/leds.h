@@ -46,7 +46,7 @@ static void ledTask(void*) {
         }
         xSemaphoreGive(mx);
       }
-      uint32_t st = staleSec();
+      server.upWatch(); uint32_t st = staleSec();
       if (st < 60) { ledMode[2] = L_ON; ledText[2] = "горить: плата працює нормально"; }
       else { ledMode[2] = L_OFF; ledText[2] = "не горить: частина програми не відповідає, плата скоро сама перезапуститься"; }
       if (st > 180) {   // щось зависло на 3 хвилини — зберігаємо, що можна, і перезапускаємось
