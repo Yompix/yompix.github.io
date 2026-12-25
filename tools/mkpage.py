@@ -111,7 +111,7 @@ extra = r"""<script>
       $$('stKnown').textContent = dv.length; $$('stOn').textContent = on; $$('stMon').textContent = gbs(mon) + ' ГБ';
       $$('stDevSub').textContent = '⚠ — не позначені як «моє». Трафік видно лише для пристроїв, підключених через Wi-Fi роутера Starlink.';
       $$('stSub').textContent = 'що плата зібрала про мережу · ' + (s.ver || '');
-      $$('stFoot').textContent = s.router + ' · ' + s.scan + ' · Пам\'ять плати: ' + Math.round(s.fsUsed / 1024) + ' з ' + Math.round(s.fsTotal / 1024) + ' КБ. Плата зберігає 62 дні по днях і 48 годин по годинах, до 160 пристроїв.';
+      $$('stFoot').textContent = s.router + ' · ' + s.scan + ' · Пам\'ять плати: ' + Math.round(s.fsUsed / 1024) + ' з ' + Math.round(s.fsTotal / 1024) + ' КБ, оперативної вільно ' + Math.round(s.heap / 1024) + ' КБ (найменше було ' + Math.round(s.heapMin / 1024) + '). Плата зберігає 62 дні по днях і 48 годин по годинах, до 160 пристроїв.';
     }).catch(() => { $$('stSub').textContent = 'не вдалося завантажити'; });
   }
   function csv() {
@@ -167,6 +167,40 @@ html = sub('function exportReport(copy) {', '''function copyText(t) {
 }
 function exportReport(copy) {''', html)
 html = sub(".then(r => toast(r.ok ? 'Адреси збережено'", ".then(r => r.denied || toast(r.ok ? 'Адреси збережено'", html)
+# На телефоні бічне меню займало понад половину екрана, і кнопки сторінок були за його краєм: там лишаємо самі значки
+html = sub('@media (prefers-reduced-motion:reduce){*{transition:none!important}}', """@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-width:720px){
+.shell{grid-template-columns:52px minmax(0,1fr)} aside{padding:14px 6px 12px} main{padding:16px 12px 30px}
+.logo{padding:0 0 14px;justify-content:center} .logo div,.unit,.side-foot{display:none}
+.menu button{font-size:0;gap:0;justify-content:center;padding:11px 0} .menu button.on::before{left:-6px}
+.menu .cnt{position:absolute;right:1px;top:1px;min-width:16px;height:16px;font-size:10px;padding:0 4px}
+.ph,.warnbar,.srow{flex-wrap:wrap} .srow{gap:10px 12px;padding:14px 16px} .srow .t{flex:1 1 170px}
+.big b{font-size:24px} .big b small{font-size:11px;margin-left:2px} .dl{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:12px;padding:14px 16px 18px}
+main .spd-tiles{gap:6px} main .spd-tile{padding:10px 8px;min-width:0} main .spd-tile b{font-size:20px} main .spd-tile label{font-size:11px} main .spd-tile label i{display:none}
+}""", html)
+# Кнопка «Очистити події»
+html = sub('<span class="sub">усе, що відбувалося з тарілкою та мережею</span></div>', '<span class="sub">усе, що відбувалося з тарілкою та мережею</span><span class="grow"></span><button class="pill ghost" id="evClear">Очистити події</button></div>', html)
+html = sub("document.querySelectorAll('#evChips button')", '''$('evClear').onclick = () => modal('Очистити всі події?', 'Плата зітре весь журнал подій, повернути його не можна. Пристрої, їхні імена й статистика залишаться.', [
+  ['Очистити', 'danger', () => api('clearEvents').then(r => { if (!r.ok) throw 0; evGen++; S.events = []; renderEvents(); renderLastEvents(); toast('Події очищено'); }).catch(() => toast('Не вдалося очистити. Спробуйте ще раз.'))], ['Скасувати', 'ghost']]);
+document.querySelectorAll('#evChips button')''', html)
+html = sub('Подій поки немає. Програма записує їх, поки працює (навіть згорнута в трей).', 'Подій поки немає. Плата записує їх, поки ввімкнена.', html)
+# Плата слабша за комп'ютер: поки вона не відповіла, вдруге те саме не питаємо, а «не відповідає» показуємо, лише коли мовчить понад 6 секунд
+i = html.index('function poll() {'); j = html.index('// ================= відмальовування', i)
+html = html[:i] + '''const busy = {}; let okAt = performance.now(), evGen = 0;
+function once(name, ms, run) {
+  if (busy[name]) return; busy[name] = 1; const c = new AbortController(), k = setTimeout(() => c.abort(), ms);
+  run({ signal: c.signal }).finally(() => { clearTimeout(k); busy[name] = 0; });
+}
+function poll() {
+  once('state', 10000, o => fetch('/api/state', o).then(r => r.json()).then(s => { okAt = performance.now(); update(s); })
+    .catch(() => { if (performance.now() - okAt > 6000) update({ dishOk: false, state: 'Плата не відповідає', devices: (S.s && S.s.devices) || [] }); }));
+}
+function loadEvents() {
+  const g = evGen; once('events', 20000, o => fetch('/api/events', o).then(r => r.json()).then(e => { if (g !== evGen) return; S.events = e; renderEvents(); renderLastEvents(); }).catch(() => {}));
+}
+function requestSky() { once('sky', 45000, () => api('requestSky').then(m => { if (m && m.rows) { S.map = m; HSKY.setMap(m); drawSky(); } }).catch(() => {})); }
+
+''' + html[j:]
 html = html.replace('<head>', '<head>' + shim, 1) if '<head>' in html else shim + html
 html = html.replace('</body>', extra + '\n</body>', 1)
 data = gzip.compress(html.encode('utf-8'), 9)

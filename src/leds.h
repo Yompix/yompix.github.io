@@ -12,14 +12,14 @@ static uint32_t staleSec() {   // скільки секунд мовчить н�
   // спершу читаємо позначки й лише потім час: інакше свіжіша позначка з іншого ядра дала б «мовчить 49 днів» і зайвий перезапуск
   uint32_t hs[3] = { hbNet, hbLan, hbSync }, hl = hbLoop, now = millis(), w = 0;
   for (uint32_t h : hs) if (h && now - h > w) w = now - h;
-  if (hl && now - hl > 420000 && now - hl - 420000 > w) w = now - hl - 420000;   // вебсторінці даємо більше часу (повільні клієнти)
+  if (hl && now - hl > 60000 && now - hl - 60000 > w) w = now - hl - 60000;   // вебсторінці даємо на хвилину більше (повільні відвідувачі)
   return w / 1000;
 }
 static void ledTask(void*) {
   for (int p : { LED_NET, LED_GPS, LED_BRD }) { pinMode(p, OUTPUT); digitalWrite(p, LOW); }
   esp_task_wdt_init(30, true);   // якщо плата намертво зависне на 30 с — апаратний перезапуск
   esp_task_wdt_add(nullptr);
-  uint32_t holdFrom = 0, lastState = 0, ackUntil = 0, lastNet = 0, lastGps = 0; bool resetDone = false, netSeen = false, gpsSeen = false;
+  uint32_t holdFrom = 0, lastState = 0, ackUntil = 0, lastNet = 0, lastGps = 0, lastMem = 0, lowFrom = 0; bool resetDone = false, netSeen = false, gpsSeen = false;
   for (;;) {
     uint32_t t = millis();
     esp_task_wdt_reset();
@@ -51,6 +51,12 @@ static void ledTask(void*) {
       else { ledMode[2] = L_OFF; ledText[2] = "не горить: частина програми не відповідає, плата скоро сама перезапуститься"; }
       if (st > 180) {   // щось зависло на 3 хвилини — зберігаємо, що можна, і перезапускаємось
         if (xSemaphoreTake(mx, pdMS_TO_TICKS(2000)) == pdTRUE) { addEvent(EV_ALERT, "Плата перезапускається сама: частина програми зависла"); xSemaphoreGive(mx); saveAll(); }
+        delay(200); ESP.restart();
+      }
+      // пам'ять майже закінчилася й сама не звільняється — краще зберегти все й перезапуститися зараз, ніж зависнути потім
+      if (t - lastMem > 5000) { lastMem = t; if (heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) >= 8000) lowFrom = 0; else if (!lowFrom) lowFrom = t | 1; }
+      if (lowFrom && t - lowFrom > 40000) {
+        if (xSemaphoreTake(mx, pdMS_TO_TICKS(2000)) == pdTRUE) { addEvent(EV_ALERT, "Плата перезапускається сама: закінчилася пам'ять"); xSemaphoreGive(mx); saveAll(); }
         delay(200); ESP.restart();
       }
     }

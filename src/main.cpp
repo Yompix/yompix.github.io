@@ -11,6 +11,7 @@
 #include <ESPmDNS.h>
 #include <lwip/sockets.h>
 #include <time.h>
+#include <atomic>
 #include <vector>
 #include <deque>
 #include <map>
@@ -25,8 +26,12 @@
 #include "page.h"
 #include "board.h"
 
-#define FW_VER "ESP-2.6"
-static WebServer server(80);
+#define FW_VER "ESP-2.7"
+static volatile uint32_t hbNet = 0, hbLan = 0, hbSync = 0, hbLoop = 0;   // коли кожна частина програми востаннє «відмітилась»
+static volatile uint32_t bootPressMs = 0, restartReq = 0;                // коротке натискання BOOT; запит на перезапуск
+static volatile uint32_t netOkMs = 0, uiAt = 0;                          // коли мережа востаннє відповідала; коли сторінка в браузері востаннє питала стан
+#include "web.h"
+static Web server(80);
 static Preferences prefs;
 static SemaphoreHandle_t mx;
 static String dishIp = "192.168.100.1", routerIp = "", panelPass = "starlink";
@@ -41,115 +46,7 @@ static String js(const String& s) {
 static String jn(double v) { if (isnan(v) || isinf(v)) return "0"; char b[24]; snprintf(b, 24, "%.4f", v); return b; }
 static const char* jb(bool b) { return b ? "true" : "false"; }
 
-// ================= protobuf =================
-struct PB { const uint8_t* p = nullptr; size_t n = 0; };
-static bool varint(const uint8_t*& p, const uint8_t* e, uint64_t& v) { v = 0; int s = 0; while (p < e && s < 64) { uint8_t b = *p++; v |= (uint64_t)(b & 0x7F) << s; if (!(b & 0x80)) return true; s += 7; } return false; }
-static bool next(const uint8_t*& p, const uint8_t* e, uint32_t& f, int& wt, uint64_t& v, PB& b) {
-  if (p >= e) return false; uint64_t k; if (!varint(p, e, k)) return false; f = (uint32_t)(k >> 3); wt = k & 7;
-  switch (wt) {
-    case 0: return varint(p, e, v);
-    case 1: if (p + 8 > e) return false; memcpy(&v, p, 8); p += 8; return true;
-    case 2: { uint64_t l; if (!varint(p, e, l) || l > (uint64_t)(e - p)) return false; b.p = p; b.n = (size_t)l; p += l; return true; }
-    case 5: { if (p + 4 > e) return false; uint32_t x; memcpy(&x, p, 4); v = x; p += 4; return true; }
-    default: return false;
-  }
-}
-static bool field(PB m, uint32_t want, uint64_t* v = nullptr, PB* sub = nullptr, int* wto = nullptr) {
-  const uint8_t* p = m.p; const uint8_t* e = m.p + m.n; uint32_t f; int wt; uint64_t x = 0; PB b; bool found = false;
-  while (next(p, e, f, wt, x, b)) if (f == want) { if (v) *v = x; if (sub) *sub = b; if (wto) *wto = wt; found = true; }
-  return found;
-}
-static uint64_t U64(PB m, uint32_t f) { uint64_t v = 0; field(m, f, &v); return v; }
-static float F32(PB m, uint32_t f) { uint64_t v; if (!field(m, f, &v)) return NAN; uint32_t u = (uint32_t)v; float x; memcpy(&x, &u, 4); return x; }
-static float F0(PB m, uint32_t f) { float x = F32(m, f); return isnan(x) ? 0 : x; }
-static PB SUB(PB m, uint32_t f) { PB s; field(m, f, nullptr, &s); return s; }
-static String STR(PB m, uint32_t f) { PB s; if (!field(m, f, nullptr, &s)) return ""; String o; o.reserve(s.n); for (size_t i = 0; i < s.n; i++) o += (char)s.p[i]; return o; }
-static void pv(std::vector<uint8_t>& o, uint64_t v) { while (v >= 0x80) { o.push_back((uint8_t)(v | 0x80)); v >>= 7; } o.push_back((uint8_t)v); }
-
-// ---------- запити до тарілки (ті самі байти, що й у ПК-версії) ----------
-static std::vector<uint8_t> frameIt(const std::vector<uint8_t>& r) { std::vector<uint8_t> f = { 0, (uint8_t)(r.size() >> 24), (uint8_t)(r.size() >> 16), (uint8_t)(r.size() >> 8), (uint8_t)r.size() }; f.insert(f.end(), r.begin(), r.end()); return f; }
-static std::vector<uint8_t> makeRequest(uint32_t field) { std::vector<uint8_t> r; pv(r, (1 << 3) | 0); pv(r, 1); pv(r, ((uint64_t)field << 3) | 2); pv(r, 0); return frameIt(r); }
-static std::vector<uint8_t> makeCmd(uint32_t field, const std::vector<uint8_t>& in) { std::vector<uint8_t> r; pv(r, (1 << 3) | 0); pv(r, 1); pv(r, ((uint64_t)field << 3) | 2); pv(r, in.size()); r.insert(r.end(), in.begin(), in.end()); return frameIt(r); }
-static std::vector<uint8_t> makeStow(bool unstow) { std::vector<uint8_t> in; if (unstow) { pv(in, (1 << 3) | 0); pv(in, 1); } return makeCmd(2002, in); }
-static std::vector<uint8_t> makeInhibitGps(bool inh) { std::vector<uint8_t> in; pv(in, (1 << 3) | 0); pv(in, inh ? 1 : 0); return makeCmd(2014, in); }
-static std::vector<uint8_t> makeInhibitRf(bool on) { std::vector<uint8_t> in; if (on) { pv(in, (1 << 3) | 0); pv(in, 1); } return makeCmd(2026, in); }
-
-static thread_local std::vector<uint8_t> rxbuf;   // окремий буфер для кожного потоку (опитування і вебсервер)
-// gRPC-web (тарілка): повертає повідомлення в msg (вказує всередину rxbuf — використати до наступного виклику)
-static bool grpcWeb(const std::vector<uint8_t>& body, PB& msg, String& err) {
-  WiFiClient c; c.setTimeout(4);
-  if (!c.connect(dishIp.c_str(), 9201, 2500)) { err = "немає з'єднання з тарілкою"; return false; }
-  c.printf("POST /SpaceX.API.Device.Device/Handle HTTP/1.1\r\nHost: %s:9201\r\nContent-Type: application/grpc-web+proto\r\nX-Grpc-Web: 1\r\nAccept: application/grpc-web+proto\r\nContent-Length: %u\r\nConnection: close\r\n\r\n", dishIp.c_str(), (unsigned)body.size());
-  c.write(body.data(), body.size());
-  String st = c.readStringUntil('\n'); if (st.indexOf(" 200") < 0) { err = "HTTP " + st.substring(9, 12); return false; }
-  bool chunked = false; long clen = -1;
-  while (true) { String h = c.readStringUntil('\n'); h.trim(); if (h.isEmpty()) break; h.toLowerCase(); if (h.startsWith("transfer-encoding:") && h.indexOf("chunked") > 0) chunked = true; if (h.startsWith("content-length:")) clen = h.substring(15).toInt(); }
-  rxbuf.clear(); uint32_t t0 = millis(); uint8_t buf[1024];
-  auto readN = [&](size_t want) { while (want && millis() - t0 < 8000) { int a = c.read(buf, want < sizeof buf ? want : sizeof buf); if (a > 0) { rxbuf.insert(rxbuf.end(), buf, buf + a); want -= a; } else if (!c.connected() && !c.available()) break; else delay(2); } };
-  if (chunked) { while (millis() - t0 < 8000) { String l = c.readStringUntil('\n'); long sz = strtol(l.c_str(), nullptr, 16); if (sz <= 0) break; readN(sz); c.readStringUntil('\n'); if (rxbuf.size() > 100000) break; } }
-  else if (clen >= 0) readN((size_t)clen); else readN(100000);
-  c.stop();
-  size_t i = 0; bool ok = false;
-  while (i + 5 <= rxbuf.size()) {
-    uint8_t flag = rxbuf[i]; uint32_t l = ((uint32_t)rxbuf[i + 1] << 24) | (rxbuf[i + 2] << 16) | (rxbuf[i + 3] << 8) | rxbuf[i + 4]; i += 5; if (l > rxbuf.size() - i) break;
-    if (!(flag & 0x80)) { msg.p = rxbuf.data() + i; msg.n = l; ok = true; }
-    else if (!ok) { err = String((const char*)rxbuf.data() + i).substring(0, min<uint32_t>(l, 80)); }
-    i += l;
-  }
-  if (!ok && err.isEmpty()) err = "порожня відповідь";
-  return ok;
-}
-// gRPC через HTTP/2 без шифрування (роутер Starlink, порт 9000) — перенесено з ПК-версії
-static bool sendAll(int s, const uint8_t* d, size_t n) { size_t o = 0; while (o < n) { int k = send(s, d + o, n - o, 0); if (k <= 0) return false; o += k; } return true; }
-static bool recvAll(int s, uint8_t* b, size_t n) { size_t o = 0; while (o < n) { int r = recv(s, b + o, n - o, 0); if (r <= 0) return false; o += r; } return true; }
-static void h2frame(std::vector<uint8_t>& o, uint8_t type, uint8_t flags, uint32_t sid, const uint8_t* p, size_t n) {
-  uint8_t h[9] = { (uint8_t)(n >> 16), (uint8_t)(n >> 8), (uint8_t)n, type, flags, (uint8_t)((sid >> 24) & 0x7f), (uint8_t)(sid >> 16), (uint8_t)(sid >> 8), (uint8_t)sid };
-  o.insert(o.end(), h, h + 9); if (n) o.insert(o.end(), p, p + n);
-}
-static void hlit(std::vector<uint8_t>& o, const String& k, const String& v) { o.push_back(0); o.push_back(k.length()); o.insert(o.end(), k.begin(), k.end()); o.push_back(v.length()); o.insert(o.end(), v.begin(), v.end()); }
-static bool grpcH2c(const String& ip, const std::vector<uint8_t>& fr, PB& msg, String& err) {
-  int s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP); if (s < 0) { err = "socket"; return false; }
-  timeval tv{ 3, 0 }; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv); setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
-  sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = htons(9000); inet_pton(AF_INET, ip.c_str(), &a.sin_addr);
-  {   // з'єднання з тайм-аутом 2,5 с, щоб «мовчазний» роутер не гальмував опитування тарілки
-    int fl = fcntl(s, F_GETFL, 0); fcntl(s, F_SETFL, fl | O_NONBLOCK);
-    int r = connect(s, (sockaddr*)&a, sizeof a);
-    if (r != 0) {
-      fd_set w; FD_ZERO(&w); FD_SET(s, &w); timeval ct{ 2, 500000 }; int e = 0; socklen_t el = sizeof e;
-      if (errno != EINPROGRESS || select(s + 1, nullptr, &w, nullptr, &ct) <= 0 || getsockopt(s, SOL_SOCKET, SO_ERROR, &e, &el) != 0 || e) { close(s); err = "порт закритий"; return false; }
-    }
-    fcntl(s, F_SETFL, fl);
-  }
-  std::vector<uint8_t> out; const char* pre = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"; out.insert(out.end(), pre, pre + 24);
-  h2frame(out, 4, 0, 0, nullptr, 0);
-  std::vector<uint8_t> hb; hlit(hb, ":method", "POST"); hlit(hb, ":scheme", "http"); hlit(hb, ":path", "/SpaceX.API.Device.Device/Handle"); hlit(hb, ":authority", ip + ":9000"); hlit(hb, "content-type", "application/grpc"); hlit(hb, "te", "trailers");
-  h2frame(out, 1, 0x4, 1, hb.data(), hb.size()); h2frame(out, 0, 0x1, 1, fr.data(), fr.size());
-  if (!sendAll(s, out.data(), out.size())) { close(s); err = "send"; return false; }
-  rxbuf.clear(); bool done = false; std::vector<uint8_t> p;
-  for (int g = 0; g < 300 && !done; g++) {
-    uint8_t h[9]; if (!recvAll(s, h, 9)) { err = "немає відповіді"; break; }
-    uint32_t len = (h[0] << 16) | (h[1] << 8) | h[2]; uint8_t type = h[3], fl = h[4]; uint32_t sid = ((h[5] & 0x7f) << 24) | (h[6] << 16) | (h[7] << 8) | h[8];
-    if (len > 200000) { err = "bad frame"; break; }
-    p.resize(len); if (len && !recvAll(s, p.data(), len)) { err = "обрив"; break; }
-    std::vector<uint8_t> o;
-    if (type == 4 && !(fl & 1)) { h2frame(o, 4, 1, 0, nullptr, 0); sendAll(s, o.data(), o.size()); }
-    else if (type == 6 && !(fl & 1)) { h2frame(o, 6, 1, 0, p.data(), p.size()); sendAll(s, o.data(), o.size()); }
-    else if (type == 0 && sid == 1) {
-      size_t pad = (fl & 0x8) && len ? p[0] : 0, off = (fl & 0x8) ? 1 : 0; if (len > off + pad) rxbuf.insert(rxbuf.end(), p.begin() + off, p.end() - pad);
-      if (len) { uint8_t wu[4] = { (uint8_t)(len >> 24), (uint8_t)(len >> 16), (uint8_t)(len >> 8), (uint8_t)len }; h2frame(o, 8, 0, 0, wu, 4); h2frame(o, 8, 0, 1, wu, 4); sendAll(s, o.data(), o.size()); }
-      if (fl & 1) done = true;
-    }
-    else if (type == 1 && sid == 1 && (fl & 1)) done = true;
-    else if (type == 3 && sid == 1) { err = "RST_STREAM"; break; }
-    else if (type == 7) { err = "GOAWAY"; break; }
-  }
-  { std::vector<uint8_t> o; uint8_t z[8] = {}; h2frame(o, 7, 0, 0, z, 8); sendAll(s, o.data(), o.size()); }
-  close(s);
-  size_t i = 0; bool ok = false;
-  while (i + 5 <= rxbuf.size()) { uint32_t n = ((uint32_t)rxbuf[i + 1] << 24) | (rxbuf[i + 2] << 16) | (rxbuf[i + 3] << 8) | rxbuf[i + 4]; if (n > rxbuf.size() - i - 5) break; msg.p = rxbuf.data() + i + 5; msg.n = n; ok = true; i += 5 + n; }
-  if (!ok && err.isEmpty()) err = rxbuf.empty() ? "порожня відповідь" : "незрозуміла відповідь";
-  return ok;
-}
+#include "grpc.h"
 static String refusal(bool sent, PB msg, const String& err) {
   if (!sent) return err.isEmpty() ? "немає відповіді" : err;
   PB st = SUB(msg, 2); if (!st.p) return "тарілка відповіла без підтвердження";
@@ -159,14 +56,12 @@ static String refusal(bool sent, PB msg, const String& err) {
   return "код " + String((unsigned)code) + (m.length() ? ": " + m : "");
 }
 
-
 // ================= стан =================
-enum { EV_CONN = 1, EV_OBSTR = 2, EV_DEV = 3, EV_DISH = 4, EV_ROUTER = 5, EV_ALERT = 6 };
-struct Ev { int64_t t; int type; String text; };
-static std::deque<Ev> events;
+#include "events.h"
 static int64_t nowMs() { struct timeval tv; gettimeofday(&tv, nullptr); return (int64_t)tv.tv_sec * 1000 + tv.tv_usec / 1000; }
 static bool timeValid() { return time(nullptr) > 1700000000; }
-static void addEvent(int type, const String& text) { events.push_back({ nowMs(), type, text }); while (events.size() > 400) events.pop_front(); }   // під mx
+static void addEvent(int type, const String& text) { events.add((uint32_t)time(nullptr), type, text); }   // під mx
+static String durTxt(int64_t s) { return s < 60 ? String((int)s) + " с" : s < 3600 ? String((int)(s / 60)) + " хв" : String((int)(s / 3600)) + " год " + String((int)(s % 3600 / 60)) + " хв"; }
 struct Snap {
   bool dishOk = false; String state = "Тарілка не відповідає", err; uint32_t uptime = 0; float down = 0, up = 0, ping = 0, drop = 0, obstr = 0, az = 0, el = 0;
   int dis = 0; bool snrOk = false, obsNow = false, gpsInhibit = false, gpsValid = false, gpsKnown = false, stowed = false, swReady = false, heating = false;
@@ -175,25 +70,30 @@ struct Snap {
 static Snap S;
 
 // ---------- пристрої: усе, що плата знає про кожен пристрій мережі (зберігається у пам'яті плати) ----------
-#define OFFLINE_MS 300000UL     // пристрій «у мережі», якщо його бачили за останні 5 хв
+#define OFFLINE_MS 300000       // коли шукаємо самі: пристрій «у мережі», якщо його бачили за останні 5 хв
 #define MAXDEV 160
+typedef uint64_t Mac;           // MAC-адреса числом
+#define HIDDEN (1ULL << 40)     // роутер показав лише початок адреси (AA:BB:CC:XX:XX:XX): замість кінця — позначка імені. Цей біт у справжніх пристроїв завжди нуль
 struct Dev {
-  String mac, ip, rname, host, iface;            // rname — ім'я від роутера Starlink, host — з DHCP / mDNS / NetBIOS
-  int signal = 0; bool blocked = false;
-  float down = -1, up = -1; uint64_t prx = 0, ptx = 0; uint32_t pt = 0;
-  uint32_t seenMs = 0, routerMs = 0, nameTryMs = 0; uint8_t nameTries = 0;
-  bool newPending = false; uint32_t newAt = 0;
-  int64_t first = 0, last = 0; uint32_t onTotal = 0, onToday = 0; int onDay = 0, seenDay = 0;
-  String nick; bool trusted = false; int64_t lts = 0;            // підпис («моє», ім'я) і час його зміни (мс)
-  int day = 0; double dDown = 0, dUp = 0; int mon = 0; double mDown = 0, mUp = 0;   // трафік пристрою
+  Mac mac = 0; uint32_t ip = 0;                  // ip — як в IPAddress, 0 — невідома
+  String rname, given, host, nick;               // ім'я від роутера; ім'я із застосунку Starlink; ім'я з DHCP / mDNS / NetBIOS; ваш підпис
+  int8_t signal = 0; uint8_t iface = 0, nameTries = 0; bool blocked = false, trusted = false, newPending = false, oldCnt = false;   // iface: 1 — кабель, 2 — 2.4 ГГц, 3 і 4 — 5 ГГц
+  float down = -1, up = -1; uint64_t prx = 0, ptx = 0; uint32_t pt = 0;   // швидкість і останні лічильники роутера (oldCnt — старого зразка)
+  uint32_t seenMs = 0, nameTryMs = 0, newAt = 0;
+  uint32_t first = 0, last = 0, onTotal = 0, onToday = 0; int onDay = 0, seenDay = 0;
+  int64_t lts = 0;                                                         // коли змінено підпис (мс)
+  int day = 0, mon = 0; double dDown = 0, dUp = 0, mDown = 0, mUp = 0;     // трафік пристрою
 };
-static std::map<String, Dev> devs;               // MAC -> пристрій
+static std::map<Mac, Dev> devs;
 struct RLabel { String nick; bool trusted = false; int64_t ts = 0; };
 static std::map<String, RLabel> remoteLabels;    // підписи з телефону/ПК для пристроїв, яких плата ще не бачила (ключ синхронізації)
-static String routerStatus = "роутер ще не опитано"; static int routerUp = -1; static uint32_t routerOkMs = 0;
-static String scanStatus = "сканую мережу…";
-static String myMac;
-static bool dbEmptyAtBoot = true, learningDone = false;
+static bool labelsDirty = false;
+static String routerStatus = "питаю список у роутера…"; static int routerUp = -1;
+static uint32_t listAt = 0;                      // коли роутер востаннє віддав список; 0 — ще жодного разу
+static bool scanMode = false;                    // списку немає — шукаємо пристрої самі
+static String scanStatus = "у мережі: —";
+static Mac myMac = 0, gateMac = 0;               // сама плата; роутер (шлюз мережі)
+static bool dbEmptyAtBoot = true, learningDone = false, hiddenKnown = false;   // hiddenKnown: плата вже бачила список, де роутер ховає адреси
 static volatile bool needSave = false; static uint32_t saveAt = 0;
 static volatile bool syncSoon = false;
 static int ymd() { if (!timeValid()) return 0; struct tm t; time_t now = time(nullptr); localtime_r(&now, &t); return (t.tm_year + 1900) * 10000 + (t.tm_mon + 1) * 100 + t.tm_mday; }
@@ -239,36 +139,48 @@ static String lowerU8(const String& s) {   // як toLowerCase у Java: лати
   }
   return o;
 }
-static String syncKey(const Dev& d) {   // той самий ключ, що в застосунку Android і програмі на ПК
-  String m = d.mac.substring(0, 8); m.toLowerCase();
-  return m + "|" + lowerU8(d.rname.length() ? d.rname : d.ip);
+static uint32_t gwNum() { static uint32_t own = 0; static bool init = false; if (!init) { init = true; IPAddress a; if (routerIp.length() && a.fromString(routerIp)) own = (uint32_t)a; } return own ? own : (uint32_t)WiFi.gatewayIP(); }   // адреса з налаштувань міняється лише разом із перезапуском
+static String ipStr(uint32_t ip) { return ip ? IPAddress(ip).toString() : String(); }
+static Mac macOf(const uint8_t* b) { Mac m = 0; for (int i = 0; i < 6; i++) m = m << 8 | b[i]; return m; }
+static bool validMac(Mac m) { return m && m != 0xFFFFFFFFFFFFULL && !(m & HIDDEN); }
+static String macKey(Mac m) { char b[20]; snprintf(b, sizeof b, "%02X:%02X:%02X:%02X:%02X:%02X", (unsigned)(m >> 40) & 255, (unsigned)(m >> 32) & 255, (unsigned)(m >> 24) & 255, (unsigned)(m >> 16) & 255, (unsigned)(m >> 8) & 255, (unsigned)m & 255); return b; }
+static String macTxt(Mac m) { String s = macKey(m & ~HIDDEN); return m & HIDDEN ? s.substring(0, 8) + ":XX:XX:XX" : s; }
+static Mac keyMac(const String& s) {   // навпаки: з тексту; 0 — це не MAC-адреса
+  if (s.length() != 17) return 0; Mac m = 0; for (int i = 0; i < 17; i++) { char c = s[i]; if (i % 3 == 2) { if (c != ':') return 0; } else { if (!isxdigit((uint8_t)c)) return 0; m = m << 4 | (c <= '9' ? c - '0' : (c | 32) - 'a' + 10); } } return m;
 }
-static bool online(const Dev& d) { return d.mac == myMac || (d.seenMs && millis() - d.seenMs < OFFLINE_MS); }
-static String gwIp();
+static String syncKey(const Dev& d) {   // той самий ключ, що в застосунку Android і програмі на ПК: початок MAC-адреси та ім'я від роутера
+  String m = macTxt(d.mac).substring(0, 8); m.toLowerCase();
+  return m + "|" + lowerU8(d.rname.length() ? d.rname : ipStr(d.ip));
+}
+static bool online(const Dev& d) {   // є список від роутера — «у мережі» той, хто в останньому списку; немає — кого самі бачили за останні 5 хв
+  if (d.mac == myMac) return true; if (!scanMode && d.mac == gateMac) return listAt; if (!d.seenMs) return false;
+  return scanMode ? (int32_t)(millis() - d.seenMs) < OFFLINE_MS : listAt && (int32_t)(d.seenMs - listAt) >= 0;
+}
+static bool isGate(const Dev& d) { return d.mac == gateMac || (d.ip && d.ip == gwNum()); }
 static String dname(const Dev& d) {
-  if (d.nick.length()) return d.nick; if (d.rname.length()) return d.rname; if (d.host.length()) return d.host;
+  if (d.nick.length()) return d.nick; if (d.given.length()) return d.given; if (d.rname.length()) return d.rname; if (d.host.length()) return d.host;
   if (d.mac == myMac) return "Starlink Monitor (ця плата)";
-  if (d.ip.length() && d.ip == gwIp()) return "Роутер (шлюз мережі)";
+  if (isGate(d)) return "Роутер (шлюз мережі)";
   return "(ім'я невідоме)";
 }
 static String guessType(const Dev& d) {
-  const String& mac = d.mac; String h = d.rname + " " + d.host; h.toLowerCase();
-  if (mac == myMac) return "Ця плата (Starlink Monitor ESP)";
-  if (d.ip.length() && d.ip == gwIp()) return "Роутер";
+  String h = d.rname + " " + d.host + " " + d.given; h.toLowerCase();
+  if (d.mac == myMac) return "Ця плата (Starlink Monitor ESP)";
+  if (isGate(d)) return "Роутер";
   if (h.indexOf("iphone") >= 0) return "iPhone"; if (h.indexOf("ipad") >= 0) return "iPad"; if (h.indexOf("macbook") >= 0 || h.indexOf("imac") >= 0) return "Mac";
   if (h.indexOf("galaxy") >= 0 || h.indexOf("redmi") >= 0 || h.indexOf("poco") >= 0 || h.indexOf("android") >= 0 || h.indexOf("xiaomi") >= 0 || h.indexOf("samsung") >= 0 || h.indexOf("huawei") >= 0 || h.indexOf("oppo") >= 0 || h.indexOf("realme") >= 0) return "Android-телефон";
   if (h.indexOf("desktop") >= 0 || h.indexOf("laptop") >= 0 || h.indexOf("pc") >= 0 || h.indexOf("win") >= 0) return "Комп'ютер"; if (h.indexOf("tv") >= 0) return "Телевізор";
   if (h.indexOf("esp") >= 0) return "Плата ESP";
-  unsigned b0 = strtoul(mac.substring(0, 2).c_str(), nullptr, 16); if (b0 & 2) return "Телефон / планшет / ноутбук";
+  if (d.mac >> 41 & 1) return "Телефон / планшет / ноутбук";
   return "Пристрій";
 }
 static void applyRemote(Dev& d) {   // під mx: підпис з телефону/ПК, що чекав на цей пристрій
   if (remoteLabels.empty()) return;
   auto it = remoteLabels.find(syncKey(d)); if (it == remoteLabels.end()) return;
   if (it->second.ts > d.lts) { d.nick = it->second.nick; d.trusted = it->second.trusted; d.lts = it->second.ts; needSave = true; }
-  remoteLabels.erase(it);
+  remoteLabels.erase(it); labelsDirty = true;
 }
-static Dev& getDev(const String& mac) {   // під mx
+static Dev& getDev(Mac mac) {   // під mx
   auto it = devs.find(mac); if (it != devs.end()) return it->second;
   if (devs.size() >= MAXDEV) {   // місце закінчилося: забуваємо найдавніший чужий пристрій без підпису
     auto victim = devs.end();
@@ -281,9 +193,9 @@ static Dev& getDev(const String& mac) {   // під mx
   needSave = true;
   return d;
 }
-static void noteSeen(Dev& d) {   // під mx: пристрій щойно відповів / з'явився у списку роутера
-  uint32_t now = millis(); d.seenMs = now ? now : 1;
-  if (timeValid()) { int64_t t = time(nullptr); if (!d.first) d.first = t; d.last = t; int td = ymd(); if (d.seenDay != td) { d.seenDay = td; dayRec().uniq++; } }
+static void noteSeen(Dev& d, uint32_t now) {   // під mx: пристрій щойно відповів / є у списку роутера
+  d.seenMs = now ? now : 1;
+  if (timeValid()) { uint32_t t = time(nullptr); if (!d.first) d.first = t; d.last = t; int td = ymd(); if (d.seenDay != td) { d.seenDay = td; dayRec().uniq++; } }
 }
 static void addTraffic(Dev& d, double down, double up) {
   int t = ymd(); if (!t) return;
@@ -292,32 +204,30 @@ static void addTraffic(Dev& d, double down, double up) {
 }
 static double todayBytes(const Dev& d) { return d.day == ymd() ? d.dDown + d.dUp : 0; }
 static double monthBytes(const Dev& d) { return d.mon == ymd() / 100 ? d.mDown + d.mUp : 0; }
-static String normMac(const String& raw) {
-  if (raw.length() == 6) { char b[20]; snprintf(b, 20, "%02X:%02X:%02X:%02X:%02X:%02X", (uint8_t)raw[0], (uint8_t)raw[1], (uint8_t)raw[2], (uint8_t)raw[3], (uint8_t)raw[4], (uint8_t)raw[5]); return b; }
-  String m = raw; m.toUpperCase(); m.replace("-", ":"); return m;
-}
-static String macStr(const uint8_t* m) { char b[20]; snprintf(b, 20, "%02X:%02X:%02X:%02X:%02X:%02X", m[0], m[1], m[2], m[3], m[4], m[5]); return b; }
-static bool validMac(const String& m) { return m.length() == 17 && m != "00:00:00:00:00:00" && m != "FF:FF:FF:FF:FF:FF" && !(strtoul(m.substring(0, 2).c_str(), nullptr, 16) & 1); }
-static String gwIp() { return routerIp.length() ? routerIp : WiFi.gatewayIP().toString(); }
-
 
 // ---------- опитування тарілки ----------
+static String bootWhy() {   // чому плата запустилася: якщо після збою — це видно в подіях
+  switch (esp_reset_reason()) {
+    case ESP_RST_BROWNOUT: return "Плату перезапущено через слабке живлення (спробуйте інший кабель або блок)";
+    case ESP_RST_PANIC: case ESP_RST_INT_WDT: case ESP_RST_TASK_WDT: case ESP_RST_WDT: return "Плату перезапущено після збою програми";
+    default: return "Плату запущено";
+  }
+}
 static void dishEvents(const Snap& s) {
   static bool init = false, prevOk = false, prevObs = false; static int64_t offSince = 0, obsSince = 0, lossSince = 0; static String prevState, prevAlerts, prevSw; static int prevInh = -1, prevValid = -1, prevStow = -1, prevSwState = -1; static bool prevReady = false;
   int64_t now = time(nullptr);
-  auto dur = [](int64_t s) { return s < 60 ? String((int)s) + " с" : s < 3600 ? String((int)(s / 60)) + " хв" : String((int)(s / 3600)) + " год " + String((int)(s % 3600 / 60)) + " хв"; };
-  if (!init) { init = true; prevOk = s.dishOk; prevState = s.state; prevAlerts = s.alerts; prevObs = s.obsNow; prevInh = s.gpsInhibit; prevValid = s.gpsValid; addEvent(EV_DISH, s.dishOk ? "Плату запущено, тарілка на зв'язку" : "Плату запущено, тарілка не відповідає"); return; }
+  if (!init) { init = true; prevOk = s.dishOk; prevState = s.state; prevAlerts = s.alerts; prevObs = s.obsNow; prevInh = s.gpsInhibit; prevValid = s.gpsValid; addEvent(EV_DISH, bootWhy() + (s.dishOk ? ", тарілка на зв'язку" : ", тарілка не відповідає")); return; }
   if (prevOk && !s.dishOk) { offSince = now; addEvent(EV_CONN, "Тарілка перестала відповідати"); }
-  if (!prevOk && s.dishOk) addEvent(EV_CONN, "Тарілка знову відповідає" + (offSince ? " — не було " + dur(now - offSince) : String()));
+  if (!prevOk && s.dishOk) addEvent(EV_CONN, "Тарілка знову відповідає" + (offSince ? " — не було " + durTxt(now - offSince) : String()));
   if (s.dishOk && prevOk && s.state != prevState) {
     bool wasOk = prevState == "Підключено", isOk = s.state == "Підключено";
     if (wasOk && !isOk) { lossSince = now; addEvent(EV_CONN, "Зв'язок із супутниками пропав: " + s.state); }
-    else if (!wasOk && isOk) addEvent(EV_CONN, "Зв'язок із супутниками відновлено" + (lossSince ? " — не було " + dur(now - lossSince) : String()));
+    else if (!wasOk && isOk) addEvent(EV_CONN, "Зв'язок із супутниками відновлено" + (lossSince ? " — не було " + durTxt(now - lossSince) : String()));
     else addEvent(EV_DISH, "Стан тарілки: " + s.state);
   }
   if (s.dishOk) {
     if (!prevObs && s.obsNow) obsSince = now;
-    if (prevObs && !s.obsNow && obsSince && now - obsSince >= 3) addEvent(EV_OBSTR, "Перешкода на шляху сигналу тривала " + dur(now - obsSince));
+    if (prevObs && !s.obsNow && obsSince && now - obsSince >= 3) addEvent(EV_OBSTR, "Перешкода на шляху сигналу тривала " + durTxt(now - obsSince));
     if (s.alerts != prevAlerts) {
       auto has = [](const String& list, const String& x) { return ("," + list + ",").indexOf(", " + x + ",") >= 0 || ("," + list + ",").indexOf("," + x + ",") >= 0; };
       int p = 0; while (p < (int)s.alerts.length()) { int e = s.alerts.indexOf(", ", p); if (e < 0) e = s.alerts.length(); String x = s.alerts.substring(p, e); if (x.length() && !has(prevAlerts, x)) addEvent(EV_ALERT, "Попередження тарілки: " + x); p = e + 2; }
@@ -346,8 +256,9 @@ static void dishStats(const Snap& s) {   // під mx: щосекундний о
 }
 
 static void pollDish() {
-  Snap s; PB msg; String err;
-  if (grpcWeb(makeRequest(1004), msg, err)) {
+  static std::vector<uint8_t> mem; Snap s; PB msg; String err;
+  if (grpc(1004, mem, msg, err)) {
+    netOkMs = millis();
     PB st; if (field(msg, 2004, nullptr, &st)) {
       s.dishOk = true; int state = (int)U64(st, 1006); if (!state) state = 1;
       s.state = state == 1 ? "Підключено" : state == 2 ? "Шукає супутники" : state == 3 ? "Завантажується" : "Невідомо";
@@ -385,7 +296,7 @@ static void pollDish() {
   // авто-GPS: тарілка знову ввімкнула GPS — вимикаємо
   static uint32_t autoAt = 0, autoWait = 0; static int fails = 0;
   if (autoGps && s.dishOk && s.gpsKnown && !s.gpsInhibit && millis() - autoAt >= autoWait) {
-    PB m; String e; bool ok = grpcWeb(makeInhibitGps(true), m, e);   // чи справді вимкнувся — видно з наступного опитування
+    PB m; String e; bool ok = grpc(2014, mem, m, e, 1);   // чи справді вимкнувся — видно з наступного опитування
     xSemaphoreTake(mx, portMAX_DELAY);
     if (ok) { fails = 0; autoAt = millis(); autoWait = 20000; addEvent(EV_DISH, "GPS автоматично вимкнено — тарілка знову його увімкнула (перезапуск або оновлення)"); }
     else { fails++; autoAt = millis(); autoWait = fails < 3 ? 30000 : 300000; if (fails == 1) addEvent(EV_ALERT, "Не вдалося автоматично вимкнути GPS — спробую ще"); }
@@ -393,82 +304,36 @@ static void pollDish() {
   }
 }
 
-// ---------- карта перешкод ----------
-static int mapRows = 0, mapCols = 0; static float mapMinEl = 25; static std::vector<int16_t> mapV;   // якість ×1000, -1 = не бачила
-static bool pollMap() {
-  PB msg; String err; if (!grpcWeb(makeRequest(2008), msg, err)) return false;
-  PB m; if (!field(msg, 2008, nullptr, &m)) return false;
-  int rows = (int)U64(m, 1), cols = (int)U64(m, 2); float me = F32(m, 4); if (rows <= 0 || cols <= 0 || rows * cols > 40000) return false;
-  std::vector<int16_t> v; v.reserve(rows * cols);
-  const uint8_t* p = m.p; const uint8_t* e = m.p + m.n; uint32_t f; int wt; uint64_t x; PB b;
-  auto put = [&](float y) { v.push_back(isnan(y) || y < 0 ? -1 : (int16_t)constrain((int)(y * 1000), 0, 30000)); };
-  while (next(p, e, f, wt, x, b)) if (f == 3) { if (wt == 2) for (size_t i = 0; i + 4 <= b.n; i += 4) { float y; memcpy(&y, b.p + i, 4); put(y); } else if (wt == 5) { uint32_t u = (uint32_t)x; float y; memcpy(&y, &u, 4); put(y); } }
-  if ((int)v.size() != rows * cols) return false;
-  xSemaphoreTake(mx, portMAX_DELAY); mapRows = rows; mapCols = cols; if (!isnan(me) && me > 0) mapMinEl = me; mapV.swap(v); xSemaphoreGive(mx);
-  return true;
-}
-
-// ---------- роутер: імена, тип підключення, трафік ----------
-static void pollRouter() {
-  PB msg; String err; bool ok = false; String src;
-  if (grpcH2c(gwIp(), makeRequest(3002), msg, err)) ok = true, src = "роутер Starlink";
-  else { String e2; if (grpcWeb(makeRequest(3002), msg, e2)) ok = true, src = "тарілку"; else err += "; тарілка: " + e2; }
-  PB wc; if (ok && !field(msg, 3002, nullptr, &wc)) { ok = false; err = "без списку клієнтів"; }
-  xSemaphoreTake(mx, portMAX_DELAY);
-  uint32_t now = millis();
-  if (!ok) {
-    routerStatus = "Роутер Starlink не віддає список (" + err + ") — пристрої знаходжу скануванням мережі";
-    if (routerUp == 1) addEvent(EV_ROUTER, "Немає зв'язку з роутером Starlink");
-    routerUp = 0;
-    for (auto& [m, d] : devs) if (d.routerMs && now - d.routerMs > 45000) { d.down = d.up = -1; }
-    xSemaphoreGive(mx); return;
-  }
-  if (routerUp == 0) addEvent(EV_ROUTER, "Зв'язок з роутером Starlink відновлено"); routerUp = 1; routerOkMs = now;
-  const uint8_t* p = wc.p; const uint8_t* e = wc.p + wc.n; uint32_t f; int wt; uint64_t v; PB b; int n = 0;
-  while (next(p, e, f, wt, v, b)) if (f == 1 && wt == 2) {
-    PB c = b; String mac = normMac(STR(c, 2)), ip = clean(STR(c, 3), 40), name = clean(STR(c, 1), 60);
-    if (mac.indexOf('X') >= 0 || !validMac(mac)) continue;
-    Dev& d = getDev(mac); n++;
-    if (ip.length()) d.ip = ip;
-    if (name.length()) d.rname = name;
-    d.routerMs = now; noteSeen(d); applyRemote(d);
-    int swt = 0; uint64_t sv = 0; if (field(c, 4, &sv, nullptr, &swt)) { if (swt == 5) { uint32_t u = (uint32_t)sv; float x; memcpy(&x, &u, 4); d.signal = isnan(x) ? 0 : (int)lroundf(x); } else d.signal = (int)(int32_t)sv; }
-    uint64_t ifc = U64(c, 9); d.iface = ifc == 1 ? "Кабель" : ifc == 2 ? "Wi-Fi 2.4 ГГц" : ifc == 3 ? "Wi-Fi 5 ГГц" : ""; d.blocked = U64(c, 42) != 0;
-    uint64_t rx = 0, tx = 0; bool hasB = false; PB rs, ts; int w1 = 0, w2 = 0;
-    if (field(c, 5, nullptr, &rs, &w1) && field(c, 6, nullptr, &ts, &w2) && w1 == 2 && w2 == 2) { rx = U64(rs, 1); tx = U64(ts, 1); hasB = true; }
-    else if (field(c, 13) && field(c, 14)) { rx = U64(c, 13); tx = U64(c, 14); hasB = true; }
-    if (hasB && d.pt && rx >= d.prx && tx >= d.ptx && now > d.pt) {
-      float dt = (now - d.pt) / 1000.f; double dn = (double)(tx - d.ptx), up = (double)(rx - d.prx);
-      if (dt < 120) { d.down = dn * 8.f / dt / 1e6f; d.up = up * 8.f / dt / 1e6f; } else { d.down = d.up = 0; }
-      if (dn + up < 5e11) addTraffic(d, dn, up);
-    }
-    if (hasB) { d.prx = rx; d.ptx = tx; d.pt = now; }
-  }
-  for (auto& [m, d] : devs) if (d.routerMs != now) { d.down = d.up = -1; d.pt = 0; }
-  routerStatus = "✔ Імена отримано через " + src + " (" + String(n) + ")";
-  xSemaphoreGive(mx);
-}
-static volatile uint32_t hbNet = 0, hbLan = 0, hbSync = 0, hbLoop = 0;
-static volatile uint32_t bootPressMs = 0, restartReq = 0;   // коротке натискання BOOT; запит на перезапуск   // коли кожна частина програми востаннє «відмітилась»
-#include "lan.h"
 #include "store.h"
+
+// ---------- Wi-Fi: якщо зв'язок пропав, плата сама під'єднується знову ----------
+static bool wifiWatch() {   // щосекунди; true — плата в мережі
+  static uint32_t okAt = 0, tryAt = 0, kickAt = 0; static bool was = true; uint32_t now = millis(); bool up = WiFi.status() == WL_CONNECTED && (uint32_t)WiFi.localIP();
+  if (up) {
+    if (!was) { was = true; netOkMs = now; uint32_t gap = (now - okAt) / 1000; if (gap >= 60) { xSemaphoreTake(mx, portMAX_DELAY); addEvent(EV_CONN, "Плата знову в мережі Wi-Fi — не було " + durTxt(gap)); xSemaphoreGive(mx); } }
+    okAt = now;   // «під'єднано», але вже 4 хвилини не відповідає ніхто — під'єднуємося наново, не частіше ніж раз на 10 хвилин
+    if ((int32_t)(now - netOkMs) > 240000 && (!kickAt || now - kickAt > 600000)) { kickAt = now; WiFi.disconnect(); delay(300); WiFi.begin(); }
+    return true;
+  }
+  was = false;
+  if (now - okAt > 30000 && now - tryAt > 30000) { tryAt = now; WiFi.disconnect(); delay(100); WiFi.begin(); }
+  if (now - okAt > 1800000) { saveAll(); delay(200); ESP.restart(); }   // пів години без Wi-Fi: можливо, річ у самій платі
+  return false;
+}
+#include "clients.h"
+#include "lan.h"
 #include "sync.h"
 #include "leds.h"
 
-static volatile bool needMap = false;
 static void netTask(void*) {
-  uint32_t lastRouter = 0, lastSave = millis(); bool timeFixed = false;
+  uint32_t lastSave = millis(); bool timeFixed = false;
   for (;;) {
     uint32_t t0 = millis(); hbNet = t0;
     if (!timeFixed && timeValid()) {   // години з'явилися: події, записані до цього, отримують справжній час
-      timeFixed = true; int64_t boot = nowMs() - millis();
-      xSemaphoreTake(mx, portMAX_DELAY); for (auto& e : events) if (e.t < 1000000000000LL) e.t += boot; xSemaphoreGive(mx);
+      timeFixed = true; uint32_t boot = time(nullptr) - millis() / 1000;
+      xSemaphoreTake(mx, portMAX_DELAY); events.fixTime(boot); if (evCleared && evCleared < 1000000000) { evCleared += boot; prefs.putUInt("evClr", evCleared); } xSemaphoreGive(mx);
     }
-    if (WiFi.status() == WL_CONNECTED) {
-      pollDish();
-      if (millis() - lastRouter > 15000 || lastRouter == 0) { pollRouter(); lastRouter = millis(); }
-      if (needMap) { pollMap(); needMap = false; }
-    }
+    if (wifiWatch()) pollDish();
     // у пам'ять плати: раз на 15 хв, а після зміни підписів — за пів хвилини
     if (needSave && !saveAt) saveAt = millis() + 30000;
     if (timeValid() && (millis() - lastSave > 900000 || (saveAt && (int32_t)(millis() - saveAt) >= 0))) { saveAll(); lastSave = millis(); saveAt = 0; }
@@ -510,63 +375,91 @@ static const char* NEEDBOOT = "Натисніть коротко кнопку BO
 static const char* DENY = "Спершу змініть пароль панелі (червона смуга вгорі сторінки). Зі стандартним паролем будь-хто в мережі Starlink міг би керувати тарілкою.";
 
 // ================= відповіді інтерфейсу (той самий формат, що в ПК-версії) =================
-static String stateJson() {
+// Відповіді йдуть частинами по ~1,5 КБ: замок mx тримаємо, лише поки готуємо черговий шматок, а надсилаємо вже без нього.
+template <class F> static void putDevs(F fn) {   // fn дописує в рядок один пристрій
+  Mac k = 0; bool any = false;
+  for (String o;; o = "") {
+    xSemaphoreTake(mx, portMAX_DELAY); auto it = any ? devs.upper_bound(k) : devs.begin();
+    for (; it != devs.end() && o.length() < 1000; ++it) { k = it->first; any = true; fn(it->second, o); }
+    bool end = it == devs.end(); xSemaphoreGive(mx); server.put(o); if (end || server.gone()) return;
+  }
+}
+static void putState() {   // без фігурної дужки на початку
   xSemaphoreTake(mx, portMAX_DELAY);
-  Snap& s = S; String o; o.reserve(6144);
-  o = "{\"dishOk\":" + String(jb(s.dishOk)) + ",\"state\":" + js(s.dishOk ? s.state : String("Тарілка не відповідає")) + ",\"uptime\":" + String(s.uptime) + ",\"down\":" + jn(s.down) + ",\"up\":" + jn(s.up) + ",\"ping\":" + jn(s.ping) + ",\"drop\":" + jn(s.drop);
+  const Snap& s = S; String o; o.reserve(2600);
+  o = "\"dishOk\":" + String(jb(s.dishOk)) + ",\"state\":" + js(s.dishOk ? s.state : String("Тарілка не відповідає")) + ",\"uptime\":" + String(s.uptime) + ",\"down\":" + jn(s.down) + ",\"up\":" + jn(s.up) + ",\"ping\":" + jn(s.ping) + ",\"drop\":" + jn(s.drop);
   o += ",\"snrOk\":" + String(jb(s.snrOk)) + ",\"obstr\":" + jn(s.obstr) + ",\"obstructedNow\":" + jb(s.obsNow) + ",\"gpsInhibit\":" + jb(s.gpsInhibit) + ",\"gpsValid\":" + jb(s.gpsValid) + ",\"gpsSats\":" + String(s.gpsSats);
   o += ",\"ver\":\"" FW_VER "\",\"swState\":" + String(s.swState) + ",\"swReady\":" + jb(s.swReady) + ",\"rebootHour\":" + String(s.rebootHour) + ",\"deferral\":" + String(s.deferral) + ",\"sw\":" + js(s.sw);
   o += ",\"newVer\":\"\",\"updNotes\":\"\",\"cfgLocked\":false,\"checkUpd\":false,\"autoGps\":" + String(jb(autoGps)) + ",\"stowed\":" + jb(s.stowed) + ",\"az\":" + jn(s.az) + ",\"el\":" + jn(s.el);
   o += ",\"alerts\":" + js(s.alerts) + ",\"syncStatus\":" + js(routerStatus + " · " + scanStatus) + ",\"pairCode\":" + js(pairCode) + ",\"syncInfo\":" + js(syncInfo) + ",\"weakPass\":" + jb(weakPass()) + ",\"leds\":" + ledsJson() + ",\"ledsOff\":" + String(jb(ledsOff)) + ",\"board\":\"" BOARD_NAME "\",\"pins\":[" + String(PIN_LED_NET) + "," + String(PIN_LED_GPS) + "," + String(PIN_LED_BRD) + "]" + ",\"known\":" + String(devs.size()) + ",\"devices\":[";
+  xSemaphoreGive(mx); server.put(o); o = String();
   double today = 0; bool first = true;
-  for (auto& [mac, d] : devs) {
-    if (!online(d)) continue;
-    double tb = todayBytes(d); today += tb;
-    String conn = d.iface.length() ? d.iface + (d.signal ? ", " + String(d.signal) + " дБм" : "") : (mac == myMac ? "ця плата" : routerUp == 1 ? "у мережі (не через Wi-Fi роутера)" : "у мережі");
+  putDevs([&](const Dev& d, String& o) {
+    if (!online(d)) return;
+    static const char* const IF[] = { "", "Кабель", "Wi-Fi 2.4 ГГц", "Wi-Fi 5 ГГц", "Wi-Fi 5 ГГц" };
+    double tb = todayBytes(d); today += tb; String conn = d.iface < 5 ? IF[d.iface] : "";
+    if (conn.length()) { if (d.signal && d.iface != 1) conn += ", " + String(d.signal) + " дБм"; } else conn = d.mac == myMac ? "ця плата" : isGate(d) ? "головний роутер" : "у мережі";
     if (!first) o += ","; first = false;
-    o += "{\"key\":" + js(mac) + ",\"name\":" + js(dname(d)) + ",\"nick\":" + js(d.nick) + ",\"ip\":" + js(d.ip) + ",\"conn\":" + js(conn) + ",\"mac\":" + js(mac) + ",\"type\":" + js(guessType(d)) +
-      ",\"trusted\":" + jb(d.trusted || mac == myMac) + ",\"down\":" + jn(d.down) + ",\"up\":" + jn(d.up) + ",\"today\":" + jn(tb) + ",\"month\":" + jn(monthBytes(d)) + ",\"blocked\":" + jb(d.blocked) + "}";
-  }
-  o += "],\"todayBytes\":" + jn(today) + "}";
-  xSemaphoreGive(mx);
-  return o;
+    o += "{\"key\":" + js(macKey(d.mac)) + ",\"name\":" + js(dname(d)) + ",\"nick\":" + js(d.nick) + ",\"ip\":" + js(ipStr(d.ip)) + ",\"conn\":" + js(conn) + ",\"mac\":" + js(macTxt(d.mac)) + ",\"type\":" + js(guessType(d)) +
+      ",\"trusted\":" + jb(d.trusted || d.mac == myMac) + ",\"down\":" + jn(d.down) + ",\"up\":" + jn(d.up) + ",\"today\":" + jn(tb) + ",\"month\":" + jn(monthBytes(d)) + ",\"blocked\":" + jb(d.blocked) + "}";
+  });
+  server.put("],\"todayBytes\":" + jn(today) + "}");
 }
-static String eventsJson(int maxN) {
-  xSemaphoreTake(mx, portMAX_DELAY); String o = "["; int n = 0;
-  for (auto it = events.rbegin(); it != events.rend() && n < maxN; ++it, ++n) { if (n) o += ","; o += "{\"t\":" + String((double)(it->t / 1000), 0) + ",\"type\":" + String(it->type) + ",\"text\":" + js(it->text) + "}"; }
-  xSemaphoreGive(mx); return o + "]";
-}
-// статистика: віддаємо частинами, щоб не тримати все в пам'яті одразу
-static void sendStats() {
-  server.setContentLength(CONTENT_LENGTH_UNKNOWN); server.sendHeader("Cache-Control", "no-store"); server.send(200, "application/json; charset=utf-8", "");
-  std::vector<String> keys;
-  xSemaphoreTake(mx, portMAX_DELAY);
-  keys.reserve(devs.size()); for (auto& [m, d] : devs) keys.push_back(m);
-  String o = "{\"now\":" + String((double)time(nullptr), 0) + ",\"ver\":\"" FW_VER "\",\"router\":" + js(routerStatus) + ",\"scan\":" + js(scanStatus) + ",\"sync\":" + js(syncInfo) +
-    ",\"lastSweep\":" + String(lastSweepMs ? (millis() - lastSweepMs) / 1000 : 0) + ",\"fsUsed\":" + String(fsOk ? (unsigned)LittleFS.usedBytes() : 0) + ",\"fsTotal\":" + String(fsOk ? (unsigned)LittleFS.totalBytes() : 0) + ",\"heap\":" + String(ESP.getFreeHeap()) + ",\"days\":[";
-  bool f = true;
-  for (auto& r : days) { char b[200]; snprintf(b, sizeof b, "%s{\"d\":%d,\"down\":%.0f,\"up\":%.0f,\"maxDev\":%u,\"uniq\":%u,\"off\":%u,\"obs\":%u,\"ping\":%.1f}", f ? "" : ",", r.d, r.down, r.up, r.maxDev, r.uniq, r.off, r.obs, r.pingN ? r.pingSum / r.pingN : 0.0); o += b; f = false; }
-  o += "],\"hours\":["; f = true;
-  for (auto& r : hours) { char b[160]; snprintf(b, sizeof b, "%s{\"h\":%d,\"down\":%.0f,\"up\":%.0f,\"devs\":%u,\"ping\":%.1f}", f ? "" : ",", r.h, r.down, r.up, r.devs, r.pingN ? r.pingSum / r.pingN : 0.0); o += b; f = false; }
-  o += "],\"devices\":[";
-  xSemaphoreGive(mx);
-  server.sendContent(o);
-  f = true;
-  for (size_t i = 0; i < keys.size(); i += 15) {
-    String c; c.reserve(6000);
+static void sendState(const String& extra = "") { server.open(); server.put("{" + extra); putState(); server.done(); }   // extra — додаткові поля з комою наприкінці
+static void putEvents(int maxN) {
+  xSemaphoreTake(mx, portMAX_DELAY); EvLog::Cur c = events.last(); xSemaphoreGive(mx);
+  server.put("["); bool more = true; int n = 0;
+  for (String o; more && !server.gone(); o = "") {
     xSemaphoreTake(mx, portMAX_DELAY);
-    for (size_t k = i; k < keys.size() && k < i + 15; k++) {
-      auto it = devs.find(keys[k]); if (it == devs.end()) continue; Dev& d = it->second; int td = ymd();
-      char nums[260];
-      snprintf(nums, sizeof nums, ",\"online\":%s,\"first\":%lld,\"last\":%lld,\"onToday\":%u,\"onTotal\":%u,\"today\":%.0f,\"month\":%.0f,\"dDown\":%.0f,\"dUp\":%.0f,\"mDown\":%.0f,\"mUp\":%.0f,\"trusted\":%s}",
-        jb(online(d)), (long long)d.first, (long long)d.last, d.onDay == td ? d.onToday : 0, d.onTotal, todayBytes(d), monthBytes(d), d.day == td ? d.dDown : 0.0, d.day == td ? d.dUp : 0.0, d.mon == td / 100 ? d.mDown : 0.0, d.mon == td / 100 ? d.mUp : 0.0, jb(d.trusted || d.mac == myMac));
-      c += String(f ? "" : ",") + "{\"mac\":" + js(d.mac) + ",\"ip\":" + js(d.ip) + ",\"name\":" + js(dname(d)) + ",\"nick\":" + js(d.nick) + ",\"rname\":" + js(d.rname) + ",\"host\":" + js(d.host) + ",\"type\":" + js(guessType(d)) + nums;
-      f = false;
-    }
-    xSemaphoreGive(mx);
-    server.sendContent(c);
+    while (o.length() < 1000) { uint32_t t; uint8_t type, p[EVTXT]; size_t k; if (n >= maxN || !events.prev(c, t, type, p, k)) { more = false; break; } if (n++) o += ","; o += "{\"t\":" + String(t) + ",\"type\":" + String(type) + ",\"text\":" + js(EvLog::text(p, k)) + "}"; }
+    xSemaphoreGive(mx); server.put(o);
   }
-  server.sendContent("]}"); server.sendContent("");
+  server.put("]");
+}
+static void sendEvents() {   // журнал чималий, а міняється рідко: якщо в браузера вже є саме такий — лише кажемо «не змінився»
+  static const uint32_t boot = esp_random(); char tag[28]; snprintf(tag, sizeof tag, "\"%08x-%u\"", (unsigned)boot, (unsigned)events.ver);
+  if (server.same(tag, "application/json; charset=utf-8")) return; server.open(tag); putEvents(EVMAX); server.done();
+}
+static void sendStats() {
+  server.open(); String o; o.reserve(1400);
+  xSemaphoreTake(mx, portMAX_DELAY);
+  o = "{\"now\":" + String((double)time(nullptr), 0) + ",\"ver\":\"" FW_VER "\",\"router\":" + js(routerStatus) + ",\"scan\":" + js(scanStatus) + ",\"sync\":" + js(syncInfo) + ",\"lastSweep\":" + String(lastSweepMs ? (millis() - lastSweepMs) / 1000 : 0);
+  xSemaphoreGive(mx);
+  o += ",\"fsUsed\":" + String(fsOk ? (unsigned)LittleFS.usedBytes() : 0) + ",\"fsTotal\":" + String(fsOk ? (unsigned)LittleFS.totalBytes() : 0) + ",\"heap\":" + String((unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT)) + ",\"heapMin\":" + String((unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT)) + ",\"up\":" + String(millis() / 1000) + ",\"days\":[";
+  for (size_t i = 0;; i++) { char b[200]; xSemaphoreTake(mx, portMAX_DELAY); bool on = i < days.size(); if (on) { const DayRec& r = days[i]; snprintf(b, sizeof b, "%s{\"d\":%d,\"down\":%.0f,\"up\":%.0f,\"maxDev\":%u,\"uniq\":%u,\"off\":%u,\"obs\":%u,\"ping\":%.1f}", i ? "," : "", r.d, r.down, r.up, r.maxDev, r.uniq, r.off, r.obs, r.pingN ? r.pingSum / r.pingN : 0.0); } xSemaphoreGive(mx); if (!on) break; o += b; if (o.length() > 1000) { server.put(o); o = ""; } }
+  o += "],\"hours\":[";
+  for (size_t i = 0;; i++) { char b[160]; xSemaphoreTake(mx, portMAX_DELAY); bool on = i < hours.size(); if (on) { const HourRec& r = hours[i]; snprintf(b, sizeof b, "%s{\"h\":%d,\"down\":%.0f,\"up\":%.0f,\"devs\":%u,\"ping\":%.1f}", i ? "," : "", r.h, r.down, r.up, r.devs, r.pingN ? r.pingSum / r.pingN : 0.0); } xSemaphoreGive(mx); if (!on) break; o += b; if (o.length() > 1000) { server.put(o); o = ""; } }
+  server.put(o + "],\"devices\":["); bool first = true; int td = ymd();
+  putDevs([&](const Dev& d, String& o) {
+    char nums[260];
+    snprintf(nums, sizeof nums, ",\"online\":%s,\"first\":%u,\"last\":%u,\"onToday\":%u,\"onTotal\":%u,\"today\":%.0f,\"month\":%.0f,\"dDown\":%.0f,\"dUp\":%.0f,\"mDown\":%.0f,\"mUp\":%.0f,\"trusted\":%s}",
+      jb(online(d)), d.first, d.last, d.onDay == td ? d.onToday : 0, d.onTotal, todayBytes(d), monthBytes(d), d.day == td ? d.dDown : 0.0, d.day == td ? d.dUp : 0.0, d.mon == td / 100 ? d.mDown : 0.0, d.mon == td / 100 ? d.mUp : 0.0, jb(d.trusted || d.mac == myMac));
+    o += String(first ? "" : ",") + "{\"mac\":" + js(macTxt(d.mac)) + ",\"ip\":" + js(ipStr(d.ip)) + ",\"name\":" + js(dname(d)) + ",\"nick\":" + js(d.nick) + ",\"rname\":" + js(d.rname) + ",\"host\":" + js(d.host) + ",\"type\":" + js(guessType(d)) + nums; first = false;
+  });
+  server.put("]}"); server.done();
+}
+static void sendJson(const String& s) { server.sendHeader("Cache-Control", "no-store"); server.send(200, "application/json; charset=utf-8", s); }
+static void sendMap() {   // карта перешкод: 60 КБ у тарілки, тож нічого не накопичуємо — що прийшло від тарілки, одразу віддаємо браузеру
+  WiFiClient c; Body b(c); uint32_t len = 0; String err; if (!grpcOpen(2008, c, b, len, err)) return sendJson("{}");
+  b.lim = 15000; server.open(); server.put("{\"snr\":["); int rows = 0, cols = 0, k = 0; float me = 25; bool ok = true; uint64_t key = 0, v = 0; uint32_t end = b.pos + len;
+  auto cell = [&](float x) {   // якість від 0 до 1; -1 — тарілка туди ще не дивилась
+    char t[12]; int n = 0; if (k++) t[n++] = ',';
+    if (isnan(x) || x < 0) { t[n++] = '-'; t[n++] = '1'; } else { unsigned q = x > 30 ? 3000 : (unsigned)(x * 100 + .5f); n += snprintf(t + n, sizeof t - n, q % 100 ? "%u.%02u" : "%u", q / 100, q % 100); }
+    server.put(t, n);
+  };
+  while (ok && b.pos < end && !server.gone()) {
+    if (!(ok = b.var(key))) break; if (key != (2008 << 3 | 2)) { ok = b.skip(key & 7); continue; }
+    if (!(ok = b.var(v))) break; uint32_t e = b.pos + (uint32_t)v;
+    while (ok && b.pos < e && !server.gone()) {   // DishGetObstructionMapResponse
+      if (!(ok = b.var(key))) break; uint32_t f = (uint32_t)(key >> 3); int wt = key & 7; float x;
+      if (wt == 0) { ok = b.var(v); if (f == 1) rows = v > 1000 ? 0 : (int)v; else if (f == 2) cols = v > 1000 ? 0 : (int)v; }
+      else if (wt == 5) { ok = b.read(&x, 4); if (ok && f == 3) cell(x); else if (ok && f == 4 && x > 0) me = x; }
+      else if (wt == 2 && f == 3) { ok = b.var(v) && v <= 160000; for (uint32_t j = 0; ok && j + 4 <= v && !server.gone(); j += 4) if ((ok = b.read(&x, 4))) cell(x); }
+      else ok = b.skip(wt);
+    }
+  }
+  if (!ok || rows <= 0 || cols <= 0 || k != rows * cols) rows = cols = 0;   // обірвалось посередині — сторінка лишить попередню карту
+  server.put("],\"rows\":" + String(rows) + ",\"cols\":" + String(cols) + ",\"frame\":0,\"minEl\":" + jn(me) + "}"); server.done();
 }
 static std::vector<String> args() {   // тіло POST: значення через «&», закодовані encodeURIComponent
   std::vector<String> r; String b = server.arg("plain"); int p = 0;
@@ -575,7 +468,6 @@ static std::vector<String> args() {   // тіло POST: значення чер�
   while (r.size() < 8) { int e = b.indexOf('&', p); if (e < 0) { r.push_back(dec(b.substring(p))); break; } r.push_back(dec(b.substring(p, e))); p = e + 1; }
   return r;
 }
-static void sendJson(const String& s) { server.sendHeader("Cache-Control", "no-store"); server.send(200, "application/json; charset=utf-8", s); }
 static String newPairCode() { char b[8]; snprintf(b, 8, "%06u", (unsigned)(esp_random() % 1000000)); return b; }
 static void handleApi() {
   if (!guard()) return;
@@ -584,32 +476,22 @@ static void handleApi() {
   // а параметр ?plain=… інакше потрапив би в args() так само, як тіло POST.
   bool readOnly = path == "/api/state" || path == "/api/events" || path == "/api/diag" || path == "/api/export" || path == "/api/ips";
   if (server.method() != HTTP_POST && !(readOnly && server.method() == HTTP_GET)) { server.send(405, "text/plain", "method not allowed"); return; }
-  auto a = args();
+  auto a = args(); std::vector<uint8_t> mem; PB m; String err;   // відповідь тарілки на команду
   auto okJson = [](bool ok, const String& err) { return String("{\"ok\":") + jb(ok) + ",\"err\":" + js(err) + "}"; };
-  auto denied = [&](const String& base) { String s = base; return "{\"denied\":" + js(DENY) + "," + s.substring(1); };
-  if (path == "/api/state") return sendJson(stateJson());
-  if (path == "/api/events") return sendJson(eventsJson(400));
+  const String no = "\"denied\":" + js(DENY) + ",";
+  if (path == "/api/state") { uiAt = millis() | 1; return sendState(); }
+  if (path == "/api/events") return sendEvents();
   if (path == "/api/stats") return sendStats();
   if (path == "/api/diag") { xSemaphoreTake(mx, portMAX_DELAY); String d = S.diag; xSemaphoreGive(mx); return sendJson(d); }
-  if (path == "/api/requestSky") {
-    pollMap();
-    xSemaphoreTake(mx, portMAX_DELAY);
-    if (mapV.empty()) { xSemaphoreGive(mx); return sendJson("{}"); }
-    std::vector<int16_t> mv = mapV; int rows = mapRows, cols = mapCols; float me = mapMinEl;
-    xSemaphoreGive(mx);
-    server.setContentLength(CONTENT_LENGTH_UNKNOWN); server.sendHeader("Cache-Control", "no-store"); server.send(200, "application/json; charset=utf-8", "");
-    server.sendContent("{\"rows\":" + String(rows) + ",\"cols\":" + String(cols) + ",\"frame\":0,\"minEl\":" + jn(me) + ",\"snr\":[");
-    String chunk; chunk.reserve(2200);
-    for (size_t i = 0; i < mv.size(); i++) { if (i) chunk += ','; int16_t v = mv[i]; if (v < 0) chunk += "-1"; else { char b[12]; snprintf(b, 12, "%.2f", v / 1000.f); chunk += b; } if (chunk.length() > 2000) { server.sendContent(chunk); chunk = ""; } }
-    chunk += "]}"; server.sendContent(chunk); server.sendContent("");
-    return;
-  }
+  if (path == "/api/requestSky") return sendMap();
+  if (path == "/api/clearEvents") return sendJson(clearEvents() ? "{\"ok\":true}" : "{\"ok\":false}");
   if (path == "/api/export") {
     xSemaphoreTake(mx, portMAX_DELAY); String d = S.diag, id = S.dishId; xSemaphoreGive(mx);
     // на сторінці номер тарілки повний, а у звіті, який пересилають іншим людям, лишається скороченим
     if (id.length() > 8) d.replace(js(id), js(id.substring(0, 4) + "…" + id.substring(id.length() - 4)));
     struct tm t; char ts[32] = ""; if (getLocalTime(&t, 0)) strftime(ts, sizeof ts, "%Y-%m-%d %H:%M:%S", &t);
-    return sendJson("{\"app\":\"Starlink Monitor " FW_VER "\",\"time\":\"" + String(ts) + "\",\"diag\":" + d + ",\"state\":" + stateJson() + ",\"events\":" + eventsJson(200) + "}");
+    server.open(); server.put("{\"app\":\"Starlink Monitor " FW_VER "\",\"time\":\"" + String(ts) + "\",\"diag\":" + d + ",\"state\":{"); d = String(); putState();
+    server.put(",\"events\":"); putEvents(200); server.put("}"); return server.done();
   }
   if (path == "/api/ips") return sendJson("{\"dish\":" + js(dishIp) + ",\"router\":" + js(routerIp) + "}");
   if (path == "/api/setIps" && a.size() >= 2) {
@@ -624,7 +506,7 @@ static void handleApi() {
   if (path == "/api/setOption" && a.size() >= 2) {
     if (a[0] == "autoGps") {
       bool want = a[1] == "true";
-      if (want && weakPass()) return sendJson(denied(opts));
+      if (want && weakPass()) return sendJson("{" + no + opts.substring(1));
       autoGps = want; prefs.putBool("autoGps", autoGps); xSemaphoreTake(mx, portMAX_DELAY); addEvent(EV_DISH, autoGps ? "Увімкнено авто-GPS: плата сама вимикатиме GPS, якщо тарілка його ввімкне" : "Авто-GPS вимкнено"); xSemaphoreGive(mx);
     }
     if (a[0] == "ledsOff") {   // лампочки: зі стандартним паролем чужий у мережі міг би їх увімкнути, тож потрібен свій пароль або BOOT
@@ -636,11 +518,11 @@ static void handleApi() {
   }
   if (path == "/api/setLabel" && a.size() >= 3) {
     xSemaphoreTake(mx, portMAX_DELAY);
-    auto it = devs.find(a[0]);
+    auto it = devs.find(keyMac(a[0]));
     if (it != devs.end()) { Dev& d = it->second; d.nick = clean(a[1], 80); d.trusted = a[2] == "true"; d.lts = nowMs(); needSave = true; syncSoon = true; }
-    xSemaphoreGive(mx); return sendJson(stateJson());
+    xSemaphoreGive(mx); return sendState();
   }
-  if (path == "/api/trustAll") { xSemaphoreTake(mx, portMAX_DELAY); int64_t t = nowMs(); for (auto& [m, d] : devs) if (online(d) && !d.trusted) { d.trusted = true; d.lts = t; } needSave = true; syncSoon = true; xSemaphoreGive(mx); return sendJson(stateJson()); }
+  if (path == "/api/trustAll") { xSemaphoreTake(mx, portMAX_DELAY); int64_t t = nowMs(); for (auto& [m, d] : devs) if (online(d) && !d.trusted) { d.trusted = true; d.lts = t; } needSave = true; syncSoon = true; xSemaphoreGive(mx); return sendState(); }
   if (path == "/api/setPass" && a.size() >= 2) {
     if (weakPass() && !ownerNear()) return sendJson(okJson(false, NEEDBOOT));
     String p = a[0]; bool ok = p == a[1] && p.length() >= 8 && p.length() <= 32 && p != "starlink" && p != "12345678" && p != "password";
@@ -658,40 +540,36 @@ static void handleApi() {
     return sendJson(okJson(true, ""));
   }
   if (path == "/api/stow" && a.size()) {
-    if (weakPass()) return sendJson(denied(stateJson()));
-    bool unstow = a[0] == "unstow"; PB m; String err; bool ok = grpcWeb(makeStow(unstow), m, err) && field(m, 2002);
+    if (weakPass()) return sendState(no);
+    bool unstow = a[0] == "unstow"; bool ok = grpc(2002, mem, m, err, unstow ? 1 : -1) && field(m, 2002);
     xSemaphoreTake(mx, portMAX_DELAY); addEvent(EV_DISH, ok ? (unstow ? "Команда: розкласти тарілку" : "Команда: скласти тарілку") : "Тарілка не прийняла команду " + String(unstow ? "«розкласти»" : "«скласти»") + (err.length() ? " (" + err + ")" : "")); xSemaphoreGive(mx);
-    String s = stateJson(); s = "{\"toast\":" + js(ok ? (unstow ? "Тарілка розкладається. Це займе до хвилини." : "Тарілка складається. Інтернет пропаде, доки ви її не розкладете.") : "Тарілка не прийняла команду. Можливо, ваша модель не вміє складатися сама.") + "," + s.substring(1);
-    return sendJson(s);
+    return sendState("\"toast\":" + js(ok ? (unstow ? "Тарілка розкладається. Це займе до хвилини." : "Тарілка складається. Інтернет пропаде, доки ви її не розкладете.") : "Тарілка не прийняла команду. Можливо, ваша модель не вміє складатися сама.") + ",");
   }
   if (path == "/api/reboot" && a.size()) {   // кнопка з подвійним підтвердженням в інтерфейсі
     if (weakPass()) return sendJson("{\"ok\":false,\"err\":\"спершу змініть пароль панелі\",\"denied\":" + js(DENY) + "}");
-    bool router = a[0] == "router"; PB m; String err; std::vector<uint8_t> b = makeCmd(1001, {});
-    bool ok = router ? grpcH2c(gwIp(), b, m, err) : grpcWeb(b, m, err);
+    bool router = a[0] == "router", ok; if (router) { WiFiClient c; H2Body b(c); uint32_t len; ok = h2Open(gwNum(), 1001, c, b, len, err); } else ok = grpc(1001, mem, m, err);
     xSemaphoreTake(mx, portMAX_DELAY); addEvent(EV_DISH, ok ? (router ? "Команда: перезавантажити роутер" : "Команда: перезавантажити тарілку") : String("Не вдалося перезавантажити ") + (router ? "роутер" : "тарілку") + (err.length() ? " (" + err + ")" : "")); xSemaphoreGive(mx);
     return sendJson(okJson(ok, err));
   }
   if (path == "/api/inhibitRf" && a.size()) {   // теж із подвійним підтвердженням
     if (weakPass()) return sendJson("{\"ok\":false,\"err\":\"спершу змініть пароль панелі\",\"denied\":" + js(DENY) + "}");
-    bool on = a[0] == "true"; PB m; String err; bool sent = grpcWeb(makeInhibitRf(on), m, err), ok = sent && field(m, 2026);
+    bool on = a[0] == "true"; bool sent = grpc(2026, mem, m, err, on ? 1 : -1), ok = sent && field(m, 2026);
     if (!ok) err = refusal(sent, m, err);
     xSemaphoreTake(mx, portMAX_DELAY); addEvent(EV_DISH, ok ? (on ? "Випромінювання тарілки вимкнено (Inhibit RF)" : "Випромінювання тарілки увімкнено") : "Тарілка не прийняла команду Inhibit RF" + (err.length() ? " (" + err + ")" : String())); xSemaphoreGive(mx);
     return sendJson(okJson(ok, err));
   }
   if (path == "/api/setGps" && a.size()) {
-    if (weakPass()) return sendJson(denied(stateJson()));
+    if (weakPass()) return sendState(no);
     bool want = a[0] == "true"; if (!want && autoGps) { autoGps = false; prefs.putBool("autoGps", false); }
-    PB m; String err; bool ok = grpcWeb(makeInhibitGps(want), m, err); String s = stateJson();
-    if (!ok) s = "{\"toast\":" + js("Тарілка не прийняла команду GPS" + (err.length() ? " (" + err + ")" : String(""))) + "," + s.substring(1);
-    return sendJson(s);
+    return sendState(grpc(2014, mem, m, err, want ? 1 : 0) ? String() : "\"toast\":" + js("Тарілка не прийняла команду GPS" + (err.length() ? " (" + err + ")" : String(""))) + ",");
   }
   if (path == "/api/checkDishUpdate") {
-    PB m; String err; String out = "{\"ok\":false}";
-    if (grpcWeb(makeRequest(1004), m, err)) { PB st; if (field(m, 2004, nullptr, &st)) out = "{\"ok\":true,\"sw\":" + js(STR(SUB(st, 1), 3)) + ",\"swState\":" + String((unsigned)U64(st, 1021)) + ",\"swReady\":" + jb(U64(st, 1030) != 0) + "}"; }
+    String out = "{\"ok\":false}";
+    if (grpc(1004, mem, m, err)) { PB st; if (field(m, 2004, nullptr, &st)) out = "{\"ok\":true,\"sw\":" + js(STR(SUB(st, 1), 3)) + ",\"swState\":" + String((unsigned)U64(st, 1021)) + ",\"swReady\":" + jb(U64(st, 1030) != 0) + "}"; }
     return sendJson(out);
   }
   if (path == "/api/speedResult" && a.size() >= 3) { xSemaphoreTake(mx, portMAX_DELAY); addEvent(EV_CONN, "Тест швидкості: ↓ " + clean(a[0], 10) + "  ↑ " + clean(a[1], 10) + " Мбіт/с, затримка " + clean(a[2], 10) + " мс"); xSemaphoreGive(mx); return sendJson("{\"ok\":true}"); }
-  sendJson(stateJson());
+  sendState();
 }
 
 static const char UPD[] PROGMEM = R"HTML(<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Оновлення</title>
@@ -718,7 +596,7 @@ static void factoryWipe() {
 static bool otaOk = false, otaWrongBoard = false;
 void setup() {
   Serial.begin(115200);
-  mx = xSemaphoreCreateMutex(); saveMx = xSemaphoreCreateMutex();
+  mx = xSemaphoreCreateMutex(); saveMx = xSemaphoreCreateMutex(); events.begin();
   prefs.begin("smesp", false);
   if (prefs.getBool("wipe", false)) factoryWipe();
   dishIp = prefs.getString("dishIp", ""); if (!dishIp.length()) dishIp = "192.168.100.1";
@@ -770,11 +648,12 @@ void setup() {
 #endif   // роутера ще немає — за 20 секунд спробуємо знову
   takePass();
   WiFi.setAutoReconnect(true); WiFi.setSleep(false);
-  myMac = WiFi.macAddress(); myMac.toUpperCase();
+  { uint8_t m[6] = {}; WiFi.macAddress(m); myMac = macOf(m); }
+  netOkMs = millis();
   MDNS.begin("starlink"); MDNS.addService("http", "tcp", 80);
   configTzTime("EET-2EEST,M3.5.0/3,M10.5.0/4", "pool.ntp.org", "time.google.com");
-  const char* hk[] = { "Origin", "Host", "Referer" }; server.collectHeaders(hk, 3);
-  server.on("/", [] { if (!guard()) return; server.sendHeader("Content-Encoding", "gzip"); server.sendHeader("Cache-Control", "no-cache"); server.send_P(200, "text/html; charset=utf-8", (const char*)PAGE_GZ, PAGE_GZ_LEN); });
+  const char* hk[] = { "Origin", "Host", "Referer", "If-None-Match" }; server.collectHeaders(hk, 4);
+  server.on("/", [] { if (!guard()) return; char tag[40]; snprintf(tag, sizeof tag, "\"" FW_VER "-%u\"", (unsigned)PAGE_GZ_LEN); server.page(PAGE_GZ, PAGE_GZ_LEN, tag); });
   server.on("/update", HTTP_GET, [] { if (!guard()) return; server.send(200, "text/html; charset=utf-8", FPSTR(weakPass() ? UPD_WEAK : UPD)); });
   server.on("/update", HTTP_POST, [] {
       if (!guard()) { if (Update.isRunning()) Update.abort(); return; }
