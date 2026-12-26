@@ -5721,7 +5721,10 @@ void main(){
       for (const g of L.GRID) { const hz = L.halfW('z', g), hx = L.halfW('x', g); rect(-L.EDGE, g - hz, L.EDGE, g + hz, '#9da2a6'); rect(g - hx, -L.EDGE, g + hx, L.EDGE, '#9da2a6'); }
       for (const s of L.mapShapes.buildings) { const col = s[4] === 'station' ? '#b0553a' : s[4] === 'shop' ? '#c79a3e' : s[4] === 'kiosk' ? '#b08850' : s[4] === 'garage' ? '#5d5b57' : '#6d7178'; rect(s[0], s[1], s[2], s[3], col); x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(U(Math.max(s[0], s[2])), V(Math.max(s[1], s[3])), Math.abs(s[2] - s[0]) * K, 2); }
       const label = (p, txt, col) => { if (!p) return; x.font = 'bold 15px Arial, sans-serif'; x.textAlign = 'center'; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,0.7)'; x.strokeText(txt, U(p[0]), V(p[2]) - 12); x.fillStyle = col; x.fillText(txt, U(p[0]), V(p[2]) - 12); };
-      label(L.pois.station, I.t('poi_station'), '#ffb08a'); label(L.pois.shop, I.t('poi_shop'), '#ffd98a'); label(L.pois.home, I.t('poi_home'), '#ffffff'); label(L.pois.park, I.t('poi_park'), '#bfe3a6');
+      label(L.pois.station, I.t('poi_station'), '#ffb08a');
+      // places you can walk into: round badge + name (shown on the minimap and the big map)
+      const badge = (p, ch, bg, txt) => { if (!p) return; const u = U(p[0]), v = V(p[2]); x.beginPath(); x.arc(u, v, 13, 0, 7); x.fillStyle = bg; x.fill(); x.lineWidth = 3; x.strokeStyle = '#fff'; x.stroke(); x.font = 'bold 15px Arial, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#fff'; x.fillText(ch, u, v + 5); x.font = 'bold 14px Arial, sans-serif'; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,0.75)'; x.strokeText(txt, u, v - 19); x.fillStyle = '#fff'; x.fillText(txt, u, v - 19); };
+      badge(L.pois.shop, 'Г', '#2f7a3a', I.t('place_shop')); badge(L.pois.cafe, 'К', '#a0522d', I.t('place_cafe')); badge(L.pois.sto, 'С', '#c23a1c', I.t('place_sto')); label(L.pois.home, I.t('poi_home'), '#ffffff'); label(L.pois.park, I.t('poi_park'), '#bfe3a6');
       this.mapImg = { c, E, K, U, V };
       return this.mapImg;
     },
