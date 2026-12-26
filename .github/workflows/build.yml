@@ -17,12 +17,16 @@ jobs:
           pip install -q platformio
           set -o pipefail
           pio run 2>&1 | tee build.log
-          B=.pio/build/cyd
           BA=$(find ~/.platformio/packages/framework-arduinoespressif32 -name boot_app0.bin | head -1)
           ET=$(find ~/.platformio/packages -name esptool.py | head -1)
-          python $ET --chip esp32 merge_bin -o StarlinkDisplay-full.bin --flash_mode dio --flash_freq 40m --flash_size 4MB \
-            0x1000 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 $BA 0x10000 $B/firmware.bin 2>&1 | tee -a build.log
-          cp $B/firmware.bin StarlinkDisplay.bin
+          pack() {
+            B=.pio/build/$1
+            python $ET --chip esp32 merge_bin -o $2-full.bin --flash_mode dio --flash_freq 40m --flash_size 4MB \
+              0x1000 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 $BA 0x10000 $B/firmware.bin 2>&1 | tee -a build.log
+            cp $B/firmware.bin $2.bin
+          }
+          pack cyd StarlinkDisplay        # плата 2.8"
+          pack cyd24 StarlinkDisplay-2.4  # плата 2.4"
           ls -la *.bin
       - name: Publish release
         if: github.ref == 'refs/heads/esp-display'
@@ -30,8 +34,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete esp-display --yes --cleanup-tag || true
-          gh release create esp-display StarlinkDisplay-full.bin StarlinkDisplay.bin --target "$GITHUB_SHA" --title "Starlink Display — ESP32-2432S028" \
-            --notes "StarlinkDisplay-full.bin — перша прошивка через браузер (адреса 0x0). StarlinkDisplay.bin — оновлення по Wi-Fi через сторінку екрана. Підходить для обох варіантів плати: з екраном ILI9341 і з ST7789 (два USB)."
+          gh release create esp-display StarlinkDisplay-full.bin StarlinkDisplay.bin StarlinkDisplay-2.4-full.bin StarlinkDisplay-2.4.bin --target "$GITHUB_SHA" --title "Starlink Display — «жовті плати» 2.8 і 2.4" \
+            --notes "**Плата 2.8 (ESP32-2432S028):** StarlinkDisplay-full.bin — перша прошивка через браузер (адреса 0x0), StarlinkDisplay.bin — оновлення по Wi-Fi через сторінку екрана.
+
+          **Плата 2.4 (ESP32-2432S024):** StarlinkDisplay-2.4-full.bin — перша прошивка через браузер (адреса 0x0), StarlinkDisplay-2.4.bin — оновлення по Wi-Fi.
+
+          Який стоїть екран (ILI9341 чи ST7789) і сенсор, прошивка впізнає сама."
       - name: Save log on failure
         if: failure() || github.ref == 'refs/heads/esp-display-dev'
         run: |

@@ -1,4 +1,4 @@
-// Starlink Display — окремий екранчик Starlink на платі ESP32-2432S028 («жовта плата» 2.8")
+// Starlink Display — окремий екранчик Starlink на «жовтих платах» ESP32-2432S028 (2.8") і ESP32-2432S024 (2.4", збирається з -DBOARD_24)
 // Підключається до Wi-Fi Starlink і сам читає тарілку (192.168.100.1:9201).
 // Тільки читає. Єдиний виняток — «Авто-GPS» (вимкнено, доки не ввімкнуть у «Ще»): тоді вимикає на тарілці GPS.
 #include <Arduino.h>
@@ -16,17 +16,53 @@
 
 #define FW_VER "1.3"
 
-// ---------- плата: екран 240x320 (HSPI), сенсор XPT2046 (окрема шина), підсвітка GPIO21 ----------
+// ---------- плата: екран 240x320 (HSPI), сенсор, підсвітка ----------
+// Плата 2.8": сенсор XPT2046 на окремій шині, підсвітка GPIO21. Плата 2.4": підсвітка GPIO27, а сенсор буває різний (див. findTouch).
+#ifdef BOARD_24
+#define BIN_NAME "StarlinkDisplay-2.4.bin"
+#define PIN_BL 27
+enum { TCH_NONE, TCH_BUS, TCH_OWN, TCH_CAP };   // сенсор: немає; XPT2046 на шині екрана; XPT2046 на своїй шині; ємнісний CST820
+#else
+#define BIN_NAME "StarlinkDisplay.bin"
+#define PIN_BL 21
+#endif
 // «Жовті плати» продають із двома різними екранами: ILI9341 (старіші, один USB) і ST7789 (новіші, два USB). Команди в них різні:
 // якщо переплутати, картинка розсипається на смуги й міняються кольори. Тому під час запуску питаємо в самого екрана, хто він.
 enum { SCR_ILI = 1, SCR_ST = 2 };
 #define SCR_CS 15
+#define TCH_CS 33
 class LGFX : public lgfx::LGFX_Device {
   lgfx::Panel_ILI9341 _ili; lgfx::Panel_ST7789 _st; lgfx::Bus_SPI _bus; lgfx::Light_PWM _light; lgfx::Touch_XPT2046 _touch;
   template <class P> void use(P& p) {
     auto c = p.config(); c.pin_cs = SCR_CS; c.pin_rst = -1; c.pin_busy = -1; c.panel_width = 240; c.panel_height = 320; c.bus_shared = false; p.config(c);
     p.setBus(&_bus); p.setLight(&_light); p.setTouch(&_touch); setPanel(&p);
+#ifdef BOARD_24
+    if (tch == TCH_CAP) p.setTouch(&_cap); else if (tch == TCH_NONE) p.setTouch(nullptr);   // без сенсора порожню лінію не слухаємо: завади скидалися б на дотики
+#endif
   }
+#ifdef BOARD_24
+  lgfx::Touch_CST816S _cap;   // CST820 розмовляє так само, як CST816S
+  // Чи є на цій шині XPT2046? Без натиску він завжди відповідає однаково: Z1 ≈ 0, Z2 ≈ 4095. Порожня лінія на обидва питання каже те саме.
+  static bool xptHere(int host) {
+    alignas(4) uint8_t d[52] = {}; for (int i = 0; i < 16; i++) d[i * 3] = i & 1 ? 0xC1 : 0xB1; d[48] = 0x80;
+    lgfx::spi::beginTransaction(host, 1000000, 0); digitalWrite(TCH_CS, LOW); lgfx::spi::readBytes(host, d, sizeof d); digitalWrite(TCH_CS, HIGH); lgfx::spi::endTransaction(host);
+    int n = 0; auto z = [&](int i) { return (d[i * 3 + 1] << 8 | d[i * 3 + 2]) >> 3; };
+    for (int i = 0; i < 16; i += 2) n += z(i + 1) < 4096 && z(i + 1) > z(i) + 500;
+    return n > 6;
+  }
+  // Зовні плати 2.4" не відрізнити: S024R — XPT2046 на одній шині з екраном, S024C — ємнісний CST820, S024N — без сенсора,
+  // у деяких клонів — XPT2046 на своїй шині, як на платі 2.8". Тому питаємо самі мікросхеми.
+  static int findTouch() {
+    if (xptHere(HSPI_HOST)) return TCH_BUS;
+    // CST820 засинає за кілька секунд і тоді мовчить, доки його не торкнуться. Тому скидаємо, питаємо одразу й просимо більше не спати (0xFE)
+    pinMode(25, OUTPUT); digitalWrite(25, LOW); delay(10); digitalWrite(25, HIGH); lgfx::i2c::init(0, TCH_CS, 32).has_value();
+    uint8_t reg = 0xA7, v = 0;
+    for (int i = 0; i < 15; i++) { delay(20); if (lgfx::i2c::transactionWriteRead(0, 0x15, &reg, 1, &v, 1).has_value()) { lgfx::i2c::writeRegister8(0, 0x15, 0xFE, 1).has_value(); return TCH_CAP; } }
+    lgfx::i2c::release(0).has_value(); pinMode(TCH_CS, OUTPUT); digitalWrite(TCH_CS, HIGH);
+    lgfx::spi::init(VSPI_HOST, 25, 39, 32).has_value(); if (xptHere(VSPI_HOST)) return TCH_OWN;
+    lgfx::spi::release(VSPI_HOST); pinMode(25, OUTPUT); digitalWrite(25, HIGH); return TCH_NONE;
+  }
+#endif
   static uint32_t readReg(lgfx::IBus& b, uint8_t cmd) {
     b.beginTransaction(); digitalWrite(SCR_CS, HIGH); b.writeCommand(0, 8); b.wait();
     digitalWrite(SCR_CS, LOW); b.writeCommand(cmd, 8); b.beginRead(1); uint32_t r = 0; for (int i = 0; i < 4; i++) r |= (uint32_t)(b.readData(8) & 0xFF) << (i * 8);
@@ -34,24 +70,42 @@ class LGFX : public lgfx::LGFX_Device {
   }
 public:
   uint32_t id = 0, stat = 0; int type = 0;
+#ifdef BOARD_24
+  int tch = TCH_NONE;
+  const char* touchName() const { return tch == TCH_NONE ? "немає" : tch == TCH_CAP ? "CST820" : "XPT2046"; }
+#endif
   LGFX() {
     { auto c = _bus.config(); c.spi_host = HSPI_HOST; c.spi_mode = 0; c.freq_write = 40000000; c.freq_read = 16000000; c.spi_3wire = false; c.use_lock = true;
       c.dma_channel = SPI_DMA_CH_AUTO; c.pin_sclk = 14; c.pin_mosi = 13; c.pin_miso = 12; c.pin_dc = 2; _bus.config(c); }
-    { auto c = _light.config(); c.pin_bl = 21; c.invert = false; c.freq = 12000; c.pwm_channel = 7; _light.config(c); }
+    { auto c = _light.config(); c.pin_bl = PIN_BL; c.invert = false; c.freq = 12000; c.pwm_channel = 7; _light.config(c); }
     { auto c = _touch.config(); c.x_min = 300; c.x_max = 3900; c.y_min = 3700; c.y_max = 200; c.pin_int = 36; c.bus_shared = false; c.offset_rotation = 0;
-      c.spi_host = VSPI_HOST; c.freq = 1000000; c.pin_sclk = 25; c.pin_mosi = 32; c.pin_miso = 39; c.pin_cs = 33; _touch.config(c); }
+      c.spi_host = VSPI_HOST; c.freq = 1000000; c.pin_sclk = 25; c.pin_mosi = 32; c.pin_miso = 39; c.pin_cs = TCH_CS; _touch.config(c); }
   }
   // хто відповідає: SCR_ILI, SCR_ST або 0 (мовчить). Заразом скидає регістри екрана — після оновлення по Wi-Fi там лишаються старі.
   int detect() {
     pinMode(SCR_CS, OUTPUT); digitalWrite(SCR_CS, HIGH);
+#ifdef BOARD_24
+    pinMode(TCH_CS, OUTPUT); digitalWrite(TCH_CS, HIGH);   // сенсор на тій самій шині має мовчати, поки відповідає екран
+#endif
     lgfx::Bus_SPI b; auto c = b.config(); c.spi_host = HSPI_HOST; c.spi_mode = 0; c.freq_write = 8000000; c.freq_read = 8000000; c.spi_3wire = false; c.use_lock = true;
     c.dma_channel = 0; c.pin_sclk = 14; c.pin_mosi = 13; c.pin_miso = 12; c.pin_dc = 2; b.config(c); b.init();
     int t = 0;
     for (int i = 0; i < 3 && !t; i++) { if (i) delay(50); id = readReg(b, 0x04); stat = readReg(b, 0x09); t = (id & 0xFF) == 0x85 ? SCR_ST : (id & 0xFF) == 0 && (stat & 0xFFFFFF) ? SCR_ILI : 0; }
     b.beginTransaction(); digitalWrite(SCR_CS, LOW); b.writeCommand(0x01, 8); b.wait(); b.endTransaction(); digitalWrite(SCR_CS, HIGH); delay(150);
+#ifdef BOARD_24
+    tch = findTouch();
+#endif
     b.release(); return t;
   }
-  void select(int t) { type = t; auto c = _touch.config(); c.offset_rotation = t == SCR_ILI ? 0 : 2; _touch.config(c); if (t == SCR_ILI) use(_ili); else use(_st); }
+  void select(int t) {
+    type = t; auto c = _touch.config(); c.offset_rotation = t == SCR_ILI ? 0 : 2;
+#ifdef BOARD_24
+    c.pin_int = -1; if (tch != TCH_OWN) { c.spi_host = HSPI_HOST; c.bus_shared = true; c.pin_sclk = 14; c.pin_mosi = 13; c.pin_miso = 12; }
+    auto k = _cap.config(); k.x_min = 0; k.x_max = 239; k.y_min = 0; k.y_max = 319; k.bus_shared = false; k.offset_rotation = t == SCR_ILI ? 2 : 0;
+    k.i2c_port = 0; k.i2c_addr = 0x15; k.pin_sda = 33; k.pin_scl = 32; k.pin_rst = -1; k.pin_int = -1; k.freq = 400000; _cap.config(k);
+#endif
+    _touch.config(c); if (t == SCR_ILI) use(_ili); else use(_st);
+  }
   const char* name() const { return type == SCR_ILI ? "ILI9341" : "ST7789"; }
 };
 static LGFX lcd;
@@ -240,22 +294,34 @@ st.textContent=j.state;dot.style.background=j.color;dn.textContent=j.ok?j.down.t
 info.textContent=(j.hw?('Тарілка '+j.hw+' · прошивка '+j.sw):'')+(j.alerts?(' · Попередження: '+j.alerts):'')}catch(e){}}t();setInterval(t,2000)</script></body></html>)HTML";
 static const char UPD[] PROGMEM = R"HTML(<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Оновлення</title>
 <style>body{margin:0;background:#000;color:#f2f4f5;font:15px system-ui,sans-serif}main{max-width:520px;margin:auto;padding:18px}button{background:#f2f4f5;color:#000;border:0;border-radius:20px;padding:10px 18px;font-size:15px}</style></head>
-<body><main><h2>Оновити прошивку</h2><p>Оберіть файл <b>StarlinkDisplay.bin</b>. Не вимикайте живлення, доки екран не перезапуститься.</p>
+<body><main><h2>Оновити прошивку</h2><p>Оберіть файл <b>)HTML" BIN_NAME R"HTML(</b>. Не вимикайте живлення, доки екран не перезапуститься.</p>
 <form method="POST" action="/update" enctype="multipart/form-data"><input type="file" name="f" accept=".bin"><br><br><button>Оновити</button></form></main></body></html>)HTML";
+#ifdef BOARD_24
+#define ABOUT String(lcd.name()) + " · сенсор: " + lcd.touchName()
+#define API_BOARD ",\"board\":\"2.4\",\"touch\":\"" + lcd.touchName() + "\""
+// Файли для плат 2.4" і 2.8" схожі, але з чужим екран темний. Свій упізнаємо за назвою файла: вона є всередині самої прошивки.
+static bool ownFw = false;
+static void ownFwStart() { ownFw = false; }
+static void ownFwScan(const uint8_t* p, size_t n) { static const char w[] = BIN_NAME; static size_t k = 0; for (; n--; p++) { k = *p == w[k] ? k + 1 : *p == w[0]; if (!w[k]) { ownFw = true; k = 0; } } }
+#else
+#define ABOUT lcd.name()
+#define API_BOARD
+static const bool ownFw = true; static void ownFwStart() {} static void ownFwScan(const uint8_t*, size_t) {}
+#endif
 static void webSetup() {
-  server.on("/", [] { String p = FPSTR(PAGE); p.replace("__VER__", FW_VER); p.replace("__SCR__", lcd.name()); server.send(200, "text/html; charset=utf-8", p); });
+  server.on("/", [] { String p = FPSTR(PAGE); p.replace("__VER__", FW_VER); p.replace("__SCR__", ABOUT); server.send(200, "text/html; charset=utf-8", p); });
   server.on("/api", [] {
     xSemaphoreTake(mx, portMAX_DELAY); DishData d = D; int cn = rowN + L.over, cs = L.src; uint32_t ct = L.took; xSemaphoreGive(mx);
     char col[8]; uint16_t c = stateColor(d); snprintf(col, sizeof col, "%s", c == GREEN ? "#4fd1a5" : c == YEL ? "#f2c14e" : "#ff5c5c");
     String j = "{\"ok\":" + String(d.ok ? "true" : "false") + ",\"state\":\"" + stateText(d) + "\",\"color\":\"" + col + "\",\"down\":" + String(d.down, 2) + ",\"up\":" + String(d.up, 2) + ",\"ping\":" + String(d.ping, 1) +
-      ",\"obstr\":" + String(d.obstr, 4) + ",\"uptime\":" + String(d.uptime) + ",\"hw\":\"" + d.hw + "\",\"sw\":\"" + d.sw + "\",\"alerts\":\"" + d.alerts + "\",\"ver\":\"" FW_VER "\",\"screen\":\"" + lcd.name() + "\",\"clients\":" + String(cn) + ",\"unknown\":" + String(U.unk) + ",\"clientsFrom\":" + String(cs) + ",\"clientsMs\":" + String(ct) + ",\"heap\":" + String(heap_caps_get_free_size(MALLOC_CAP_8BIT)) + ",\"heapMin\":" + String(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT)) + "}";
+      ",\"obstr\":" + String(d.obstr, 4) + ",\"uptime\":" + String(d.uptime) + ",\"hw\":\"" + d.hw + "\",\"sw\":\"" + d.sw + "\",\"alerts\":\"" + d.alerts + "\",\"ver\":\"" FW_VER "\",\"screen\":\"" + lcd.name() + "\"" API_BOARD ",\"clients\":" + String(cn) + ",\"unknown\":" + String(U.unk) + ",\"clientsFrom\":" + String(cs) + ",\"clientsMs\":" + String(ct) + ",\"heap\":" + String(heap_caps_get_free_size(MALLOC_CAP_8BIT)) + ",\"heapMin\":" + String(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT)) + "}";
     server.send(200, "application/json; charset=utf-8", j); });
   server.on("/update", HTTP_GET, [] { server.send(200, "text/html; charset=utf-8", FPSTR(UPD)); });
-  server.on("/update", HTTP_POST, [] { bool ok = !Update.hasError(); server.send(200, "text/html; charset=utf-8", ok ? "<meta charset=utf-8><body style='background:#000;color:#fff;font:16px sans-serif;padding:20px'>Готово! Екран перезапускається…" : "<meta charset=utf-8>Помилка оновлення"); delay(800); if (ok) ESP.restart(); },
+  server.on("/update", HTTP_POST, [] { bool ok = !Update.hasError(); server.send(200, "text/html; charset=utf-8", ok ? "<meta charset=utf-8><body style='background:#000;color:#fff;font:16px sans-serif;padding:20px'>Готово! Екран перезапускається…" : ownFw ? "<meta charset=utf-8>Помилка оновлення" : "<meta charset=utf-8>Це файл для іншої плати. Потрібен " BIN_NAME); delay(800); if (ok) ESP.restart(); },
     [] { HTTPUpload& up = server.upload();
-      if (up.status == UPLOAD_FILE_START) { render([] { drawMsg("Оновлення…", "Не вимикайте живлення", ""); }); Update.begin(UPDATE_SIZE_UNKNOWN); }
-      else if (up.status == UPLOAD_FILE_WRITE) Update.write(up.buf, up.currentSize);
-      else if (up.status == UPLOAD_FILE_END) Update.end(true); });
+      if (up.status == UPLOAD_FILE_START) { render([] { drawMsg("Оновлення…", "Не вимикайте живлення", ""); }); Update.begin(UPDATE_SIZE_UNKNOWN); ownFwStart(); }
+      else if (up.status == UPLOAD_FILE_WRITE) { ownFwScan(up.buf, up.currentSize); Update.write(up.buf, up.currentSize); }
+      else if (up.status == UPLOAD_FILE_END) { if (ownFw) Update.end(true); else Update.abort(); } });
   server.begin();
 }
 
@@ -313,7 +379,10 @@ static void touchLoop() {
 }
 
 // ---------- кнопка BOOT на звороті ----------
-// Коротко — заново калібрувати дотик. Тримати 2 с і відпустити — інший тип екрана (якщо картинка розсипана на смуги).
+// Коротко — заново калібрувати дотик (на платі без сенсора — наступна вкладка). Тримати 2 с і відпустити — інший тип екрана (якщо картинка розсипана на смуги).
+#ifdef BOARD_24
+static volatile bool bootPage = false;
+#endif
 static void bootTask(void*) {
   uint32_t t0 = 0;
   for (;;) {
@@ -321,6 +390,9 @@ static void bootTask(void*) {
     if (digitalRead(0) == LOW) { if (!t0) t0 = millis() | 1; continue; }
     if (!t0) continue;
     uint32_t held = millis() - t0; t0 = 0; if (held < 100) continue;
+#ifdef BOARD_24
+    if (held < 2000 && lcd.tch == TCH_NONE) { bootPage = true; continue; }
+#endif
     if (held >= 2000) prefs.putUChar("scr", lcd.type == SCR_ILI ? SCR_ST : SCR_ILI); else prefs.putBool("recal", true);
     delay(100); ESP.restart();
   }
@@ -334,15 +406,26 @@ void setup() {
   prefs.begin("sd", false);
   U.bright = prefs.getInt("bright", 80); U.inv = prefs.getBool("inv", false); U.flip = prefs.getBool("flip", false); U.night = prefs.getBool("night", true); U.led = prefs.getBool("led", true); U.autoGps = prefs.getBool("agps", false);
   int found = lcd.detect(), forced = prefs.getUChar("scr", 0);   // forced — вибрали кнопкою BOOT
+#ifdef BOARD_24
+  // Сенсор, що вже колись відповідав, пам'ятаємо: якщо цього разу він проспав запитання, дотик однаково працюватиме
+  { int was = prefs.getUChar("tch", TCH_NONE); if (lcd.tch == TCH_NONE) lcd.tch = was; else if (lcd.tch != was) prefs.putUChar("tch", lcd.tch); }
+#endif
   lcd.select(forced ? forced : found ? found : SCR_ST);          // екран не назвався — беремо ST7789: з його командами картинка ціла на обох
   Serial.printf("Екран: %s (%s), відповідь %06X / %06X\n", lcd.name(), forced ? "вибрано кнопкою" : found ? "впізнано" : "не впізнано", (unsigned)(lcd.id & 0xFFFFFF), (unsigned)(lcd.stat & 0xFFFFFF));
   lcd.init(); applyDisplay(); fontsInit();
+#ifdef BOARD_24
+  Serial.printf("Сенсор: %s\n", lcd.touchName());
+  if (lcd.tch == TCH_OWN) ledcAttachPin(21, 7);   // з таким сенсором бувають і плати, де підсвітка на GPIO21, як у 2.8" — світимо обома
+  const bool hasTouch = lcd.tch != TCH_NONE, askCal = lcd.tch != TCH_CAP;   // ємнісний сенсор калібрувати не треба
+#else
+  const bool hasTouch = true, askCal = true;
+#endif
   xTaskCreatePinnedToCore(bootTask, "boot", 3072, nullptr, 1, nullptr, 0);
   strip.setColorDepth(16);
   if (!strip.createSprite(320, stripH)) { stripH = 30; strip.createSprite(320, stripH); }
   render([] { drawSplash("Запускаюсь…"); });
-  uint16_t cal[8]; bool have = prefs.getBytes(calKey(), cal, sizeof cal) == sizeof cal; if (have) lcd.setTouchCalibrate(cal);
-  if (!have || prefs.getBool("recal", false)) calibrate();
+  uint16_t cal[8]; bool have = hasTouch && prefs.getBytes(calKey(), cal, sizeof cal) == sizeof cal; if (have) lcd.setTouchCalibrate(cal);
+  if (hasTouch && ((askCal && !have) || prefs.getBool("recal", false))) calibrate();
 
   render([] { drawSplash("Підключаюсь до Wi-Fi…"); });
   WiFi.mode(WIFI_STA); WiFi.setHostname("starlink-display"); WiFi.setAutoReconnect(true);
@@ -364,6 +447,9 @@ void setup() {
 void loop() {
   server.handleClient();
   touchLoop();
+#ifdef BOARD_24
+  if (bootPage) { bootPage = false; go((U.page + 1) % PAGES); }
+#endif
   uint32_t now = millis();
   static uint32_t netAt = 0; static bool online = false; bool up = WiFi.status() == WL_CONNECTED; if (up && !online) MDNS.begin("starlink-display"); online = up;
   if (up) netAt = now;
