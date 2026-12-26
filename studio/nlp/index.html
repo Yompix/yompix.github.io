@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>No Living Passengers</title>
+<meta name="description" content="Ты проводник последнего поезда. Проверяй билеты, дыхание и зрачки: живых впусти, остальных оставь на перроне.">
+<meta property="og:title" content="No Living Passengers">
+<meta property="og:description" content="Последний поезд ещё ходит. Живых впусти, остальных оставь на перроне.">
+<meta property="og:image" content="https://yompix.github.io/studio/nlp/cover.jpg">
+<link rel="icon" href="icon.png">
+<style>
+html, body { margin: 0; height: 100%; background: #0b0e12; color: #e3d7b4; overflow: hidden; font: 17px/1.45 "PT Mono", ui-monospace, Consolas, Menlo, monospace; touch-action: none; -webkit-user-select: none; user-select: none; }
+canvas { position: fixed; inset: 0; display: block; outline: none; width: 100%; height: 100%; }
+#ld { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 20px; box-sizing: border-box; background: #0b0e12 url(bg.jpg) center / cover no-repeat; text-align: center; transition: opacity .5s; }
+#ld::before { content: ""; position: absolute; inset: 0; background: rgba(8, 10, 13, .72); }
+#ld > * { position: relative; max-width: 620px; }
+h1 { margin: 0; font-size: clamp(27px, 6vw, 54px); letter-spacing: .12em; line-height: 1.12; font-weight: 700; } h1 b { color: #ff5128; }
+#bar { width: min(420px, 80vw); height: 16px; border: 2px solid #b27b34; padding: 3px; box-sizing: border-box; } #bar i { display: block; height: 100%; width: 0; background: #e3d7b4; }
+button { font: inherit; font-size: 21px; color: #0b0e12; background: #e3d7b4; border: 0; padding: 14px 34px; min-height: 54px; cursor: pointer; } button:hover, button:focus-visible { background: #ff5128; }
+#tx { min-height: 1.5em; } #ph, #how { font-size: 15px; opacity: .85; margin: 0; } [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="-1"></canvas>
+<div id="ld">
+  <h1>NO <b>LIVING</b><br>PASSENGERS</h1>
+  <div id="bar" role="progressbar" aria-label="Загрузка"><i></i></div>
+  <div id="tx" aria-live="polite">Загрузка…</div>
+  <button id="go" hidden>Играть</button>
+  <p id="how">WASD — идти, мышь — смотреть, E — действие, F — фонарь.<br>Лучше в наушниках. В игре есть скримеры.</p>
+  <p id="ph" hidden>Браузерная версия сделана для компьютера. На телефоне она может тормозить.</p>
+</div>
+<script src="g72ea4b43.js"></script>
+<script>
+const CFG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"g72ea4b43","experimentalVK":false,"fileSizes":{"g72ea4b43.pck":40534712,"g72ea4b43.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, PACK = {"gz":1,"pck":[["g72ea4b43.p00.bin",3145728],["g72ea4b43.p01.bin",3145728],["g72ea4b43.p02.bin",3145728],["g72ea4b43.p03.bin",3145728],["g72ea4b43.p04.bin",3145728],["g72ea4b43.p05.bin",3145728],["g72ea4b43.p06.bin",3145728],["g72ea4b43.p07.bin",3145728],["g72ea4b43.p08.bin",3145728],["g72ea4b43.p09.bin",3145728],["g72ea4b43.p10.bin",3145728],["g72ea4b43.p11.bin",3145728],["g72ea4b43.p12.bin",2785976]],"wasm":[["g72ea4b43.w00.bin",3145728],["g72ea4b43.w01.bin",3145728],["g72ea4b43.w02.bin",3145728],["g72ea4b43.w03.bin",716626]]}, $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
+const mb = n => (n / 1048576).toFixed(0), total = [...PACK.pck, ...PACK.wasm].reduce((a, b) => a + b[1], 0), got = {}; let ended = false;
+const say = t => { $('tx').textContent = t; }, prog = () => { const n = Object.values(got).reduce((a, b) => a + b, 0); $('bar').firstElementChild.style.width = Math.min(100, n / total * 100) + '%'; if (!ended) say('Загружено ' + mb(Math.min(n, total)) + ' из ' + mb(total) + ' МБ'); };
+const phone = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+if (phone) { $('ph').hidden = false; $('how').innerHTML = 'Лучше в наушниках. В игре есть скримеры.'; }
+function fail(t, again) { ended = true; say(t); $('bar').hidden = true; $('go').textContent = 'Попробовать ещё раз'; $('go').hidden = false; $('go').onclick = again || (() => location.reload()); }
+/* Кусок качается сам, с повторами; скачанное лежит в кэше браузера: обрыв или обновление страницы не начинают всё заново. */
+let box = null;
+async function part(name, size) {
+  const hit = box && await box.match(name).catch(() => null); if (hit) { const b = await hit.arrayBuffer(); if (b.byteLength === size) { got[name] = size; prog(); return b; } }
+  for (let n = 0; ; n++) {
+    const ac = new AbortController(); let live = setTimeout(() => ac.abort(), 20000);
+    try {
+      const r = await fetch(name, { signal: ac.signal }); if (r.status === 404) throw Object.assign(Error('404'), { gone: 1 }); if (!r.ok) throw Error(r.status);
+      const out = new Uint8Array(size), rd = r.body.getReader(); let at = 0;
+      for (;;) { const { done, value } = await rd.read(); if (done) break; if (at + value.length > size) throw Error('size'); out.set(value, at); at += value.length; got[name] = at; prog(); clearTimeout(live); live = setTimeout(() => ac.abort(), 20000); }
+      clearTimeout(live); if (at !== size) throw Error('cut'); if (box) await box.put(name, new Response(out.slice())).catch(() => {}); return out.buffer;
+    } catch (e) {
+      clearTimeout(live); got[name] = 0; if (e.gone || n > 7) throw e;
+      if (!navigator.onLine) { say('Нет связи. Продолжу, когда она появится.'); await Promise.race([new Promise(r => addEventListener('online', r, { once: true })), sleep(15000)]); } else await sleep(Math.min(8000, 500 * 2 ** n));
+    }
+  }
+}
+async function load() {
+  try { box = await caches.open('nlp-' + CFG.executable); for (const k of await caches.keys()) if (k.startsWith('nlp-') && k !== 'nlp-' + CFG.executable) caches.delete(k); } catch (e) { box = null; }
+  const L = PACK.pck.concat(PACK.wasm), R = {}; let i = 0; const one = async () => { while (i < L.length) { const [n, s] = L[i++]; R[n] = await part(n, s); } };
+  await Promise.all([one(), one(), one(), one()]);
+  const join = q => { const o = new Uint8Array(q.reduce((a, b) => a + b[1], 0)); let at = 0; for (const [n] of q) { o.set(new Uint8Array(R[n]), at); at += R[n].byteLength; delete R[n]; } return o; };
+  let w = join(PACK.wasm); if (PACK.gz) w = await new Response(new Blob([w]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  return [join(PACK.pck).buffer, w];
+}
+async function boot() {
+  const miss = typeof Engine === 'undefined' ? null : Engine.getMissingFeatures({ threads: false });
+  if (miss === null) return fail('Не удалось загрузить игру. Проверь связь.');
+  if (miss.length || typeof DecompressionStream === 'undefined') { ended = true; $('bar').hidden = true; return say('Этот браузер не потянет игру: нужна поддержка WebGL 2. Обнови браузер или открой страницу в Chrome, Edge или Firefox.'); }
+  let D; try { D = await load(); } catch (e) { return fail(e.gone ? 'Вышла новая версия игры. Обнови страницу.' : 'Связь прервалась. Скачанное сохранилось.'); }
+  ended = true; $('bar').hidden = true; say(''); $('go').hidden = false; $('go').focus();
+  $('go').onclick = async () => {
+    $('go').hidden = true; say('Поезд подходит…'); await sleep(60);
+    const real = window.fetch; // движку отдаём уже скачанное, второй раз он в сеть не идёт
+    window.fetch = (u, o) => String(u.url || u).split('?')[0].endsWith(CFG.executable + '.wasm') ? Promise.resolve(new Response(D[1], { headers: { 'Content-Type': 'application/wasm' } })) : real(u, o);
+    try {
+      const pack = CFG.executable + '.pck', eng = new Engine({ ...CFG, canvas: $('canvas'), args: ['--main-pack', pack], onExit: () => location.reload() });
+      await eng.init(CFG.executable); await eng.preloadFile(D[0], pack); D = null; await eng.start(); window.fetch = real;
+      $('ld').style.opacity = 0; $('canvas').focus(); setTimeout(() => $('ld').remove(), 500);
+    } catch (e) { console.error(e); window.fetch = real; fail('Игра не запустилась. Закрой лишние вкладки и попробуй ещё раз.'); }
+  };
+}
+$('canvas').addEventListener('contextmenu', e => e.preventDefault());
+$('canvas').addEventListener('webglcontextlost', () => { const d = document.createElement('div'); d.id = 'ld'; d.innerHTML = '<div>Видеокарта сбросила игру. Сохранение на месте, в начале этой ночи.</div><button onclick="location.reload()">Запустить снова</button>'; document.body.append(d); });
+boot();
+</script>
+<noscript>Чтобы играть, включи JavaScript.</noscript>
+</body>
+</html>
