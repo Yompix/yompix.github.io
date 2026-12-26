@@ -3890,7 +3890,7 @@ void main(){
   }));
   const sign = (word, bg, fg) => get('s' + word, () => canvas(256, 64, (x) => { x.fillStyle = bg; x.fillRect(0, 0, 256, 64); T.text(x, word, 128, 34, 30, fg, 'center', 'bold', 240); }));
   const menuBoard = () => get('menu', () => canvas(256, 256, (x) => { x.fillStyle = '#1f2a22'; x.fillRect(0, 0, 256, 256); x.strokeStyle = '#8a6a3a'; x.lineWidth = 8; x.strokeRect(4, 4, 248, 248); T.text(x, 'МЕНЮ', 128, 34, 30, '#f0e8d0', 'center', 'bold');
-    const it = [['Чай', '1'], ['Кава', '2'], ['Пельмені', '8'], ['Котлета з пюре', '10'], ['Вареники', '7'], ['Компот', '1']]; it.forEach((p, i) => { T.text(x, p[0], 20, 78 + i * 28, 18, '#e8e0c8', 'left'); T.text(x, p[1] + ' грн', 236, 78 + i * 28, 18, '#ffd35a', 'right'); }); }));
+    const it = [['Чай', '1'], ['Кава', '2'], ['Пельмені', '4'], ['Котлета з пюре', '5'], ['Вареники', '3'], ['Компот', '1']]; it.forEach((p, i) => { T.text(x, p[0], 20, 78 + i * 28, 18, '#e8e0c8', 'left'); T.text(x, p[1] + ' грн', 236, 78 + i * 28, 18, '#ffd35a', 'right'); }); }));
   const toolBoard = () => get('tools', () => canvas(256, 128, (x) => { x.fillStyle = '#5a6a5a'; x.fillRect(0, 0, 256, 128); for (let i = 0; i < 18; i++) for (let j = 0; j < 6; j++) { x.fillStyle = '#3a443a'; x.fillRect(6 + i * 14, 6 + j * 20, 3, 3); } const r = M.rng(2); for (let i = 0; i < 14; i++) { x.fillStyle = ['#b02a20', '#c8c8c8', '#d0a030', '#2a2a2a'][(r() * 4) | 0]; x.fillRect(10 + i * 17, 14 + (i % 3) * 36, 5, 22 + r() * 16); } }));
   const poster = (word) => get('p' + word, () => canvas(128, 192, (x) => { x.fillStyle = '#e8dcc0'; x.fillRect(0, 0, 128, 192); x.fillStyle = '#b02a20'; x.fillRect(8, 8, 112, 120); x.fillStyle = '#f0e0c0'; x.beginPath(); x.arc(64, 64, 34, 0, 7); x.fill(); T.text(x, word, 64, 160, 18, '#2a2a2a', 'center', 'bold', 116); }));
 
@@ -3978,17 +3978,17 @@ void main(){
 
   // goods and prices (hryvnias). heal = health points, stam = stamina
   I.MENUS = {
-    shop: [{ id: 'bread', price: 2, heal: 12 }, { id: 'kefir', price: 3, heal: 10, stam: 40 }, { id: 'kolbasa', price: 12, heal: 40 }, { id: 'lemonade', price: 2, stam: 60 }],
-    cafe: [{ id: 'tea', price: 1, stam: 30 }, { id: 'pelmeni', price: 8, heal: 45 }, { id: 'kotleta', price: 10, heal: 60 }, { id: 'vareniki', price: 7, heal: 35, stam: 20 }],
+    shop: [{ id: 'bread', price: 1, heal: 12 }, { id: 'kefir', price: 1, heal: 10, stam: 40 }, { id: 'kolbasa', price: 6, heal: 40 }, { id: 'lemonade', price: 1, stam: 60 }],
+    cafe: [{ id: 'tea', price: 1, stam: 30 }, { id: 'pelmeni', price: 4, heal: 45 }, { id: 'kotleta', price: 5, heal: 60 }, { id: 'vareniki', price: 3, heal: 35, stam: 20 }],
   };
   // tuning for the car you drove in
   I.TUNING = {
-    color: { price: 200, options: ['#e8e4d8', '#151517', '#b5281c', '#2a4a7a', '#3e6a3a', '#d9b53a', '#7a2a5a', '#c8c8cc'] },
-    wheel: { price: 300, options: ['steel', 'chrome', 'sport'] },
-    tint: { price: 150 },
-    low: { price: 250 },
-    engine: { price: 500, levels: [1, 1.15, 1.3] },
-    repair: { price: 50 },
+    color: { price: 60, options: ['#e8e4d8', '#151517', '#b5281c', '#2a4a7a', '#3e6a3a', '#d9b53a', '#7a2a5a', '#c8c8cc'] },
+    wheel: { price: 80, options: ['steel', 'chrome', 'sport'] },
+    tint: { price: 30 },
+    low: { price: 50 },
+    engine: { price: 150, levels: [1, 1.15, 1.3] },
+    repair: { price: 15 },
   };
   Y.Interiors = I;
 })(globalThis.Y = globalThis.Y || {});
@@ -4162,7 +4162,7 @@ void main(){
       if (this.tired && this.stam > 30) this.tired = false;
       if (this.stage !== 'mission' && this.hp < 100 && this.t - (this.lastHurt || 0) > 5) this.hp = Math.min(100, this.hp + dt * 4);
       if (this.stage !== 'mission' && this.hp <= 0) { // free roam: patched up, pays the doctor
-        const fee = Math.min(this.money, 50); this.addMoney(-fee); this.hp = 100; this.stam = 100; this.failMsg = null;
+        const fee = Math.min(this.money, 15); this.addMoney(-fee); this.hp = 100; this.stam = 100; this.failMsg = null;
         this.ui.toast && this.ui.toast(I.t('hospital').replace('{n}', fee));
       }
     }
@@ -4683,7 +4683,7 @@ void main(){
   };
   G.surrender = function () {
     if ((this.wanted || 0) !== 1 || this.inside) return;
-    const fee = Math.min(this.money, 100); this.addMoney(-fee);
+    const fee = Math.min(this.money, 20); this.addMoney(-fee);
     this.wanted = 0; this.ui.stars && this.ui.stars(0); this.dismissPolice();
     this.ui.toast(I.t('surrendered').replace('{n}', fee));
   };
@@ -4780,7 +4780,7 @@ void main(){
     const need = W === 1 ? 12 : 14 + W * 3;
     if (W > 0 && this.t - P.seenT > need) { P.seenT = this.t; this.setWanted(W - 1); }
     if (this.hp <= 0 && W > 0) { // caught
-      const fee = Math.min(this.money, 200); this.addMoney(-fee); this.hp = 100; this.stam = 100; this.failMsg = null;
+      const fee = Math.min(this.money, 40); this.addMoney(-fee); this.hp = 100; this.stam = 100; this.failMsg = null;
       this.wanted = 0; this.ui.stars && this.ui.stars(0); this.dismissPolice(); this.ui.toast(I.t('busted').replace('{n}', fee));
     }
   };
@@ -5037,11 +5037,11 @@ void main(){
 
   // ---------------- the story ----------------
   const MISSIONS = [];
-  MISSIONS.push({ id: 'prologue', reward: 50, title: L('Дембель', 'Дембель', 'Back from the Army'), sub: L('Встретить маму и доехать домой', 'Зустріти маму й доїхати додому', 'Meet mum and drive home'), prologue: true });
+  MISSIONS.push({ id: 'prologue', reward: 10, title: L('Дембель', 'Дембель', 'Back from the Army'), sub: L('Встретить маму и доехать домой', 'Зустріти маму й доїхати додому', 'Meet mum and drive home'), prologue: true });
 
   // 2 — the grocery: where Сергей was last seen
   MISSIONS.push({
-    id: 'gastronom', reward: 150, title: L('Гастроном', 'Гастроном', 'The Grocery'), sub: L('Узнать, куда пропал Сергей', 'Дізнатися, куди зник Сергій', 'Find out where Sergei went'),
+    id: 'gastronom', reward: 30, title: L('Гастроном', 'Гастроном', 'The Grocery'), sub: L('Узнать, куда пропал Сергей', 'Дізнатися, куди зник Сергій', 'Find out where Sergei went'),
     async run(g) {
       const P = g.level.pois, sh = P.shop;
       g.startOnFoot(P.home[0] + 2, P.home[2] + 1, Math.PI); g.parkStory(P.home[0] + 5, P.home[2] - 4, Math.PI);
@@ -5089,7 +5089,7 @@ void main(){
 
   // 3 — the garages: Бугай and his boys
   MISSIONS.push({
-    id: 'garages', reward: 200, title: L('Гаражи', 'Гаражі', 'The Garages'), sub: L('Найти Бугая в гаражах «Мотор»', 'Знайти Бугая в гаражах «Мотор»', 'Find Bull at the Motor garages'),
+    id: 'garages', reward: 40, title: L('Гаражи', 'Гаражі', 'The Garages'), sub: L('Найти Бугая в гаражах «Мотор»', 'Знайти Бугая в гаражах «Мотор»', 'Find Bull at the Motor garages'),
     async run(g) {
       const P = g.level.pois, gp = P.garages;
       g.startInCar(P.shop[0], P.shop[2] - 6, Math.PI / 2);
@@ -5138,7 +5138,7 @@ void main(){
 
   // 4 — tailing the black «шестёрка» to the café
   MISSIONS.push({
-    id: 'tail', reward: 250, title: L('Хвост', 'Хвіст', 'The Tail'), sub: L('Проследить за чёрной шестёркой', 'Простежити за чорною шісткою', 'Follow the black Lada'),
+    id: 'tail', reward: 50, title: L('Хвост', 'Хвіст', 'The Tail'), sub: L('Проследить за чёрной шестёркой', 'Простежити за чорною шісткою', 'Follow the black Lada'),
     async run(g) {
       const P = g.level.pois, cafe = P.cafe;
       g.startInCar(130, -60, 0);
@@ -5173,7 +5173,7 @@ void main(){
 
   // 5 — the Pastor's offer: three timed deliveries
   MISSIONS.push({
-    id: 'debt', reward: 400, title: L('Долг', 'Борг', 'The Debt'), sub: L('Отработать долг брата', 'Відпрацювати борг брата', 'Work off your brother\'s debt'),
+    id: 'debt', reward: 80, title: L('Долг', 'Борг', 'The Debt'), sub: L('Отработать долг брата', 'Відпрацювати борг брата', 'Work off your brother\'s debt'),
     async run(g) {
       const P = g.level.pois, cafe = P.cafe;
       g.startInCar(P.home[0] - 6, P.home[2] - 16, Math.PI);
@@ -5208,7 +5208,7 @@ void main(){
 
   // 6 — racketeers at Люда's kiosks, then a car chase
   MISSIONS.push({
-    id: 'kiosk', reward: 300, title: L('Ларёк', 'Кіоск', 'The Kiosk'), sub: L('Защитить Люду от рэкетиров', 'Захистити Люду від рекетирів', 'Protect Lyuda from racketeers'),
+    id: 'kiosk', reward: 60, title: L('Ларёк', 'Кіоск', 'The Kiosk'), sub: L('Защитить Люду от рэкетиров', 'Захистити Люду від рекетирів', 'Protect Lyuda from racketeers'),
     async run(g) {
       const P = g.level.pois, sh = P.shop;
       g.startInCar(-60, 9.2 - 4.6, Math.PI / 2 + Math.PI);
@@ -5242,7 +5242,7 @@ void main(){
 
   // 7 — protecting mum
   MISSIONS.push({
-    id: 'mama', reward: 200, title: L('Мама', 'Мама', 'Mum'), sub: L('Увезти маму в безопасное место', 'Відвезти маму в безпечне місце', 'Take mum somewhere safe'),
+    id: 'mama', reward: 40, title: L('Мама', 'Мама', 'Mum'), sub: L('Увезти маму в безопасное место', 'Відвезти маму в безпечне місце', 'Take mum somewhere safe'),
     async run(g) {
       const P = g.level.pois;
       g.startInCar(-180, -9.2 + 4.6, Math.PI / 2);
@@ -5273,7 +5273,7 @@ void main(){
 
   // 8 — the warehouse: Сергей was moved
   MISSIONS.push({
-    id: 'sklad', reward: 500, title: L('Склад', 'Склад', 'The Warehouse'), sub: L('Найти брата на складе', 'Знайти брата на складі', 'Find your brother at the warehouse'),
+    id: 'sklad', reward: 100, title: L('Склад', 'Склад', 'The Warehouse'), sub: L('Найти брата на складе', 'Знайти брата на складі', 'Find your brother at the warehouse'),
     async run(g) {
       const P = g.level.pois, sk = P.sklad;
       g.startInCar(-240 + 4.6, -60, Math.PI);
@@ -5300,7 +5300,7 @@ void main(){
 
   // 9 — the chase: free Сергей
   MISSIONS.push({
-    id: 'chase', reward: 600, title: L('Погоня', 'Погоня', 'The Chase'), sub: L('Отбить брата у Пастора', 'Відбити брата в Пастора', 'Take your brother back from the Pastor'),
+    id: 'chase', reward: 120, title: L('Погоня', 'Погоня', 'The Chase'), sub: L('Отбить брата у Пастора', 'Відбити брата в Пастора', 'Take your brother back from the Pastor'),
     async run(g) {
       const P = g.level.pois, cafe = P.cafe;
       g.startInCar(cafe[0] - 30, cafe[2] + 4.6, Math.PI / 2);
@@ -5331,7 +5331,7 @@ void main(){
 
   // 10 — the end of «Джерело»
   MISSIONS.push({
-    id: 'final', reward: 1000, title: L('Конец «Джерела»', 'Кінець «Джерела»', 'The End of Dzherelo'), sub: L('Привезти брата домой и закончить с Пастором', 'Привезти брата додому й покінчити з Пастором', 'Bring your brother home and finish it with the Pastor'),
+    id: 'final', reward: 200, title: L('Конец «Джерела»', 'Кінець «Джерела»', 'The End of Dzherelo'), sub: L('Привезти брата домой и закончить с Пастором', 'Привезти брата додому й покінчити з Пастором', 'Bring your brother home and finish it with the Pastor'),
     async run(g) {
       const P = g.level.pois, st = P.busStop;
       g.startOnFoot(-60 + 3, -16, 0); g.parkStory(-56, -18, Math.PI / 2);
