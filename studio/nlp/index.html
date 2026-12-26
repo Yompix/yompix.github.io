@@ -32,14 +32,14 @@ button { font: inherit; font-size: 21px; color: #0b0e12; background: #e3d7b4; bo
   <p id="how">WASD — идти, мышь — смотреть, E — действие, F — фонарь.<br>Лучше в наушниках. В игре есть скримеры.</p>
   <p id="ph" hidden>Браузерная версия сделана для компьютера. На телефоне она может тормозить.</p>
 </div>
-<script src="g72ea4b43.js"></script>
+<script src="g62a8ec70.js"></script>
 <script>
-const CFG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"g72ea4b43","experimentalVK":false,"fileSizes":{"g72ea4b43.pck":40534712,"g72ea4b43.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, PACK = {"gz":1,"pck":[["g72ea4b43.p00.bin",3145728],["g72ea4b43.p01.bin",3145728],["g72ea4b43.p02.bin",3145728],["g72ea4b43.p03.bin",3145728],["g72ea4b43.p04.bin",3145728],["g72ea4b43.p05.bin",3145728],["g72ea4b43.p06.bin",3145728],["g72ea4b43.p07.bin",3145728],["g72ea4b43.p08.bin",3145728],["g72ea4b43.p09.bin",3145728],["g72ea4b43.p10.bin",3145728],["g72ea4b43.p11.bin",3145728],["g72ea4b43.p12.bin",2785976]],"wasm":[["g72ea4b43.w00.bin",3145728],["g72ea4b43.w01.bin",3145728],["g72ea4b43.w02.bin",3145728],["g72ea4b43.w03.bin",716626]]}, $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
+const CFG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"g62a8ec70","experimentalVK":false,"fileSizes":{"g62a8ec70.pck":40538104,"g62a8ec70.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, PACK = {"gz":1,"pck":[["g62a8ec70.p00.bin",3145728],["g62a8ec70.p01.bin",3145728],["g62a8ec70.p02.bin",3145728],["g62a8ec70.p03.bin",3145728],["g62a8ec70.p04.bin",3145728],["g62a8ec70.p05.bin",3145728],["g62a8ec70.p06.bin",3145728],["g62a8ec70.p07.bin",3145728],["g62a8ec70.p08.bin",3145728],["g62a8ec70.p09.bin",3145728],["g62a8ec70.p10.bin",3145728],["g62a8ec70.p11.bin",3145728],["g62a8ec70.p12.bin",2789368]],"wasm":[["g62a8ec70.w00.bin",3145728],["g62a8ec70.w01.bin",3145728],["g62a8ec70.w02.bin",3145728],["g62a8ec70.w03.bin",716626]]}, $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
 const mb = n => (n / 1048576).toFixed(0), total = [...PACK.pck, ...PACK.wasm].reduce((a, b) => a + b[1], 0), got = {}; let ended = false;
 const say = t => { $('tx').textContent = t; }, prog = () => { const n = Object.values(got).reduce((a, b) => a + b, 0); $('bar').firstElementChild.style.width = Math.min(100, n / total * 100) + '%'; if (!ended) say('Загружено ' + mb(Math.min(n, total)) + ' из ' + mb(total) + ' МБ'); };
 const phone = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 if (phone) { $('ph').hidden = false; $('how').innerHTML = 'Лучше в наушниках. В игре есть скримеры.'; }
-function fail(t, again) { ended = true; say(t); $('bar').hidden = true; $('go').textContent = 'Попробовать ещё раз'; $('go').hidden = false; $('go').onclick = again || (() => location.reload()); }
+function fail(t, again, label = 'Повторить') { ended = true; say(t); $('bar').hidden = true; $('go').textContent = label; $('go').hidden = false; $('go').onclick = again || (() => location.reload()); }
 /* Кусок качается сам, с повторами; скачанное лежит в кэше браузера: обрыв или обновление страницы не начинают всё заново. */
 let box = null;
 async function part(name, size) {
@@ -69,7 +69,7 @@ async function boot() {
   const miss = typeof Engine === 'undefined' ? null : Engine.getMissingFeatures({ threads: false });
   if (miss === null) return fail('Не удалось загрузить игру. Проверь связь.');
   if (miss.length || typeof DecompressionStream === 'undefined') { ended = true; $('bar').hidden = true; return say('Этот браузер не потянет игру: нужна поддержка WebGL 2. Обнови браузер или открой страницу в Chrome, Edge или Firefox.'); }
-  let D; try { D = await load(); } catch (e) { return fail(e.gone ? 'Вышла новая версия игры. Обнови страницу.' : 'Связь прервалась. Скачанное сохранилось.'); }
+  let D; try { D = await load(); } catch (e) { return e.gone ? fail('Вышла новая версия игры.', null, 'Обновить') : fail('Связь прервалась. Скачанное сохранилось.'); }
   ended = true; $('bar').hidden = true; say(''); $('go').hidden = false; $('go').focus();
   $('go').onclick = async () => {
     $('go').hidden = true; say('Поезд подходит…'); await sleep(60);
@@ -83,7 +83,7 @@ async function boot() {
   };
 }
 $('canvas').addEventListener('contextmenu', e => e.preventDefault());
-$('canvas').addEventListener('webglcontextlost', () => { const d = document.createElement('div'); d.id = 'ld'; d.innerHTML = '<div>Видеокарта сбросила игру. Сохранение на месте, в начале этой ночи.</div><button onclick="location.reload()">Запустить снова</button>'; document.body.append(d); });
+$('canvas').addEventListener('webglcontextlost', () => { const d = document.createElement('div'); d.id = 'ld'; d.innerHTML = '<div>Сбой видеокарты. Сохранение цело: эта ночь начнётся сначала.</div><button onclick="location.reload()">Запустить снова</button>'; document.body.append(d); });
 boot();
 </script>
 <noscript>Чтобы играть, включи JavaScript.</noscript>
