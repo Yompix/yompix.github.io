@@ -4886,7 +4886,7 @@ void main(){
       if (/[?&]diag/.test(location.search)) this.preload().then((g) => {
         this.hideAll(); $('#hud').classList.remove('hidden'); this.mode = 'play'; this.texts(); g.freeDrive(); g.money = 1250; g.hp = 72; g.stam = 45;
         if (/diag=night/.test(location.search)) { g.sky.tod = 22.5; g.sky.lastPaint = -1; }
-        setTimeout(() => { const r = this.renderer; document.title = 'DIAG ' + JSON.stringify({ kind: r.kind, feat: r.feat || null, progErr: r.progErr || null, gfx: this.gfx, w: this.canvas.width, h: this.canvas.height, scale: this.scale, draws: r.stats && r.stats.draws, shadowDraws: r.stats && r.stats.shadowDraws }); }, 4000);
+        setTimeout(() => { const r = this.renderer; document.title = 'DIAG ' + JSON.stringify({ kind: r.kind, feat: r.feat || null, progErr: r.progErr || null, gfx: this.gfx, w: this.canvas.width, h: this.canvas.height, scale: this.scale, draws: r.stats && r.stats.draws, shadowDraws: r.stats && r.stats.shadowDraws, frames: this.frames, err: this.lastErr || null, mode: this.mode, stage: g.stage }); }, 4000);
       });
     },
     useSoft() {
@@ -4913,14 +4913,14 @@ void main(){
       else this.renderer.render(root, cam, env);
     },
     frame(t) {
-      requestAnimationFrame((tt) => this.frame(tt));
+      requestAnimationFrame((tt) => this.frame(tt)); this.frames = (this.frames || 0) + 1;
       const dt = Math.min(0.05, (t - (this.last || t)) / 1000); this.last = t;
       const g = this.game;
       try {
         if (this.mode === 'play' && g && !this.paused) { this.applyKeys(); g.update(dt); this.draw(g.root, g.cam, g.env); this.drawMini(); this.vitalsHud(); }
         else if (this.mode === 'play' && g && this.paused) { if (!this.bigmapOpen) this.draw(g.root, g.cam, g.env); }
         else if (this.mode === 'menu' && g && g.stage === 'menu') { g.menuUpdate(dt); this.draw(g.root, g.cam, g.env); }
-      } catch (e) { console.error(e); if (this.renderer.kind !== 'soft' && /webgl|shader|mesh/i.test(String(e.message))) { this.useSoft(); this.resize(); } }
+      } catch (e) { console.error(e); this.lastErr = String(e && e.message || e).slice(0, 160); if (this.renderer.kind !== 'soft' && /webgl|shader|mesh/i.test(String(e.message))) { this.useSoft(); this.resize(); } }
       if (this.bigmapOpen && this.bigmap) this.bigmap.draw();
       if (this.renderer.kind !== 'soft' && g && (this.mode === 'play' || this.mode === 'menu')) {
         this.fpsAcc += dt; this.fpsN++;
