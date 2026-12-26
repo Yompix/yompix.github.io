@@ -1,0 +1,69 @@
+name: Patsany v udare — Windows build
+on:
+  push:
+    branches: [ patsany-windows ]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build exe (mingw)
+        run: |
+          set -e
+          sudo apt-get update -q && sudo apt-get install -y -q gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64
+          cd launcher
+          x86_64-w64-mingw32-windres game.rc -O coff -o game.res
+          x86_64-w64-mingw32-gcc -O2 -Wall -municode -mwindows -static -s -o ../PatsanyVUdare.exe launcher.c game.res -lshell32 -lole32 -luuid -ladvapi32
+          cd .. && ls -la PatsanyVUdare.exe && sha256sum PatsanyVUdare.exe | tee PatsanyVUdare.exe.sha256
+      - uses: actions/upload-artifact@v4
+        with: { name: exe, path: "PatsanyVUdare.exe*" }
+  test:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: exe }
+      - name: Self-test (unpack game, find Edge)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\PatsanyVUdare.exe -ArgumentList '--selftest' -Wait -PassThru
+          Get-Content "$env:TEMP\patsany-selftest.txt"
+          if ($p.ExitCode -ne 0) { throw "selftest exit $($p.ExitCode)" }
+      - name: Run the game headless in Edge (WebGL via SwiftShader) and take screenshots
+        shell: pwsh
+        run: |
+          $rep = Get-Content "$env:TEMP\patsany-selftest.txt"
+          $url = ($rep | Where-Object { $_ -like 'url=*' }).Substring(4)
+          $edge = ($rep | Where-Object { $_ -like 'browser=*' }).Substring(8)
+          New-Item -ItemType Directory -Force out | Out-Null
+          $common = @('--headless=new','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-first-run',"--user-data-dir=$env:RUNNER_TEMP\edgeprof",'--virtual-time-budget=45000','--enable-logging=stderr','--v=0')
+          function Run($a, $log) { $p = Start-Process -FilePath $edge -ArgumentList ($common + $a) -RedirectStandardOutput "out\$log.out.txt" -RedirectStandardError "out\$log.err.txt" -PassThru; if (-not $p.WaitForExit(150000)) { $p.Kill() }; }
+          Run @('--window-size=1280,720','--screenshot=' + (Resolve-Path out).Path + '\menu-1280.png', $url) 'menu'
+          Run @('--window-size=1280,720','--dump-dom', "$url`?diag") 'diag'
+          Run @('--window-size=1280,720','--screenshot=' + (Resolve-Path out).Path + '\play-pc-1280.png', "$url`?diag") 'play'
+          Run @('--window-size=780,360','--screenshot=' + (Resolve-Path out).Path + '\play-phone-780.png', "$url`?diag") 'phone'
+          Run @('--window-size=1280,720','--screenshot=' + (Resolve-Path out).Path + '\night-1280.png', "$url`?diag=night") 'night'
+          Get-ChildItem out
+          Select-String -Path out\diag.out.txt -Pattern 'DIAG [^<]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -First 1
+          Select-String -Path out\*.err.txt -Pattern 'CONSOLE|Uncaught|ERROR:' | Select-Object -First 40 | ForEach-Object { $_.Line }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: test-output, path: out }
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: exe }
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release delete patsany-windows --repo "$REPO" --yes --cleanup-tag || true
+          gh release create patsany-windows PatsanyVUdare.exe PatsanyVUdare.exe.sha256 --repo "$REPO" --target "$GITHUB_SHA" --title "Пацаны в ударе 0.2 бета (Windows)" --notes "Пацаны в ударе 0.2 бета для Windows 10/11. Скачай PatsanyVUdare.exe и запусти. Игра откроется в отдельном окне (через Microsoft Edge), установка и права администратора не нужны. Сохранения лежат в %LOCALAPPDATA%\\PatsanyVUdare. Сборка ${GITHUB_SHA::7}."

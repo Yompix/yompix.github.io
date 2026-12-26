@@ -1,0 +1,28 @@
+#include <winver.h>
+1 ICON "icon.ico"
+1 24 "app.manifest"
+GAME RCDATA "index.html"
+1 VERSIONINFO
+FILEVERSION 0,2,0,0
+PRODUCTVERSION 0,2,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "yompix"
+      VALUE "FileDescription", "Patsany v udare (game)"
+      VALUE "FileVersion", "0.2 beta"
+      VALUE "ProductName", "Patsany v udare"
+      VALUE "ProductVersion", "0.2 beta"
+      VALUE "OriginalFilename", "PatsanyVUdare.exe"
+      VALUE "LegalCopyright", "yompix"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
