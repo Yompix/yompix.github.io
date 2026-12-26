@@ -77,4 +77,4 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           gh release delete patsany-windows --repo "$REPO" --yes --cleanup-tag || true
-          gh release create patsany-windows PatsanyVUdare.exe PatsanyVUdare.exe.sha256 --repo "$REPO" --target "$GITHUB_SHA" --title "Пацаны в ударе 0.2 бета (Windows)" --notes "Пацаны в ударе 0.2 бета для Windows 10/11. Скачай PatsanyVUdare.exe и запусти. Игра откроется в отдельном окне (через Microsoft Edge), установка и права администратора не нужны. Сохранения лежат в %LOCALAPPDATA%\\PatsanyVUdare. Сборка ${GITHUB_SHA::7}."
+          gh release create patsany-windows PatsanyVUdare.exe PatsanyVUdare.exe.sha256 --repo "$REPO" --target "$GITHUB_SHA" --title "Пацаны в ударе 0.3 бета (Windows)" --notes "Пацаны в ударе 0.3 бета для Windows 10/11. Скачай PatsanyVUdare.exe и запусти. Игра откроется в отдельном окне (через Microsoft Edge), установка и права администратора не нужны. Сохранения лежат в %LOCALAPPDATA%\\PatsanyVUdare. Сборка ${GITHUB_SHA::7}."
