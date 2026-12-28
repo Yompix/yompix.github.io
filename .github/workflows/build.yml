@@ -49,9 +49,10 @@ jobs:
           Run @('--window-size=780,360', "--screenshot=$o\play-phone-780.png", "$url`?diag") 'phone'
           Run @('--window-size=1280,720', "--screenshot=$o\night-1280.png", "$url`?diag=night") 'night'
           Run @('--window-size=1280,720', "--screenshot=$o\kyiv-1280.png", "$url`?diag=kyiv") 'kyiv'
-          Run @('--window-size=1280,720', "--screenshot=$o\rain-1280.png", "$url`?diag=rain") 'rain'
-          Run @('--window-size=1280,720', "--screenshot=$o\azs-1280.png", "$url`?diag=azs") 'azs'
-          Run @('--window-size=1280,720', "--screenshot=$o\sto-1280.png", "$url`?diag=sto") 'sto'
+          Run @('--window-size=1280,720', "--screenshot=$o\home-1280.png", "$url`?diag=home") 'home'
+          Run @('--window-size=1280,720', "--screenshot=$o\gang-1280.png", "$url`?diag=gang") 'gang'
+          Run @('--window-size=1280,720', "--screenshot=$o\boom-1280.png", "$url`?diag=boom") 'boom'
+          Run @('--window-size=1280,720', "--screenshot=$o\guns-1280.png", "$url`?diag=guns") 'guns'
           Run @('--window-size=1280,720', '--dump-dom', "$url`?diag=sto") 'stodom'
           Select-String -Path "$o\stodom.out.txt" -Pattern 'DIAG [^<]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -First 1
           Get-ChildItem out

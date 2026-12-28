@@ -215,6 +215,19 @@ h2{margin:0 0 6px;font-size:28px}
 #shopM .ttab{flex:1 1 auto;padding:7px 9px;border-radius:9px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#eee;font-weight:700;font-size:13px}
 #shopM .ttab.on{background:#c23a1c;border-color:#c23a1c}
 #shopM .tmoney{float:right;font-size:14px;color:#ffd35a}
+/* 0.4: messages like GTA subtitles: small white text at the bottom, no box */
+#dialog,#dialog.sub{top:auto!important;bottom:calc(46px + env(safe-area-inset-bottom))!important;background:none!important;border:0!important;padding:0!important;width:min(640px,70%)!important;text-align:center;pointer-events:none}
+#dialog .who{display:inline;color:#ffd35a;font-size:13px;margin:0 6px 0 0;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.8)}
+#dialog .who:after{content:':'}
+#dialog .txt{display:inline;font-size:14px;line-height:1.35;font-weight:600;color:#fff;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.85)}
+#dialog .tap{display:block;margin-top:3px;font-size:10px;color:rgba(255,255,255,.7);text-align:center;text-shadow:0 1px 2px #000;pointer-events:auto}
+#dialog:not(.sub){pointer-events:auto}
+#obj,#obj.on{top:auto!important;bottom:calc(20px + env(safe-area-inset-bottom))!important;background:none!important;border:0!important;padding:0!important;font-size:13px!important;font-weight:600;color:#fff;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.85);max-width:60%!important;white-space:normal!important;text-align:center}
+#toast{top:auto!important;bottom:calc(84px + env(safe-area-inset-bottom))!important;background:none!important;padding:0!important;font-size:13px!important;font-weight:600;color:#fff;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.85);max-width:60%;text-align:center}
+#speed{top:calc(44px + env(safe-area-inset-top))!important;bottom:auto!important;left:auto!important;right:calc(12px + env(safe-area-inset-right))!important;transform:none!important;font-size:15px!important;background:none!important;padding:0!important;text-shadow:0 1px 2px #000}
+#fuel{top:calc(68px + env(safe-area-inset-top))!important;bottom:auto!important;left:auto!important;right:calc(12px + env(safe-area-inset-right))!important;transform:none!important;background:none!important;padding:0!important}
+#bRadio{top:calc(90px + env(safe-area-inset-top))!important}
+#radioCred{top:calc(132px + env(safe-area-inset-top))!important;background:none!important;text-shadow:0 1px 2px #000}
 </style></head>
 <body><div id="stage"><canvas id="view"></canvas><div id="touch"></div><div id="ui"></div></div>
 <script>/* ==== engine/math.js ==== */
@@ -1924,7 +1937,7 @@ void main(){
       ctx.strokeStyle = rgba(M.shade(P.skin, 0.25), 0.95); ctx.lineWidth = 2.5; path(ctx, sc); ctx.stroke();
     }
     // ---- mouth
-    paintMouth(ctx, P, opt.mouth === 'open');
+    paintMouth(ctx, P, opt.mouth === 'open' ? 'wide' : opt.mouth === 'half' ? 'half' : false);
     if (P.dimple) { ctx.strokeStyle = 'rgba(110,60,50,0.3)'; ctx.lineWidth = 2; path(ctx, [[0, -0.083], [0, -0.09]]); ctx.stroke(); }
     // freckles
     if (P.freckles) for (let i = 0; i < 160 * P.freckles; i++) {
@@ -2003,7 +2016,7 @@ void main(){
     const lc = (P.makeup && P.makeup.lips) ? P.makeup.lips : L.color;
     const lcol = M.hex(lc);
     const left = [-mw, y0 + sm], right = [mw, y0 + sm];
-    const gap = open ? 0.0055 : 0;
+    const gap = open === 'wide' ? 0.0105 : open ? 0.0055 : 0;
     // lower lip
     ctx.beginPath(); ctx.moveTo(U(left[0]), V(left[1])); ctx.quadraticCurveTo(U(0), V(y0 - lo * 2.1 - gap), U(right[0]), V(right[1]));
     ctx.quadraticCurveTo(U(0), V(y0 - gap * 0.8 - 0.0005), U(left[0]), V(left[1])); ctx.closePath();
@@ -2069,6 +2082,7 @@ void main(){
       const big = F.paint(P, {}), sm = T.canvas(256, 128); sm.getContext('2d').drawImage(big, 0, 0, 256, 128);
       tOpen = tTalk = tBlink = T.tex(sm);
     } else { tOpen = T.tex(F.paint(P, {})); tTalk = T.tex(F.paint(P, { mouth: 'open' })); tBlink = T.tex(F.paint(P, { eyes: 'closed' })); }
+    const tHalf = lite ? tTalk : T.tex(F.paint(P, { mouth: 'half' }));
     const faceMat = new S.Material({ tex: tOpen, rim: 0.12, vcol: false, sss: 1, name: 'face' });
     node.add(new S.Node('skull', new S.Mesh(F.headGeo(P)), faceMat));
     const skinMat = new S.Material({ rim: 0.12, sss: 1, name: 'skin' });
@@ -2076,7 +2090,7 @@ void main(){
     node.add(new S.Node('earL', new S.Mesh(F.earGeo(P, 1)), skinMat), new S.Node('earR', new S.Mesh(F.earGeo(P, -1)), skinMat));
     const hair = F.hairGeo(P);
     if (hair) node.add(new S.Node('hair', new S.Mesh(hair.geo), new S.Material({ spec: hair.shine, shine: 30, rim: 0.15, name: 'hair' })));
-    return { node, faceMat, tex: { open: tOpen, talk: tTalk, blink: tBlink } };
+    return { node, faceMat, tex: { open: tOpen, talk: tTalk, half: tHalf, blink: tBlink } };
   };
   F.TEX = [TW, TH]; F.U = U; F.V = V; F.RY = RY;
   Y.Faces = F;
@@ -2280,7 +2294,7 @@ void main(){
     // arms
     for (const [sd, shN, elN, wrN, mat] of [[1, shL, elL, wrL, sleeveL], [-1, shR, elR, wrR, sleeveR]]) {
       const tk = L * (top.type === 'leather' || top.type === 'coat' ? 1.12 : 1);
-      const delt = G.sphere(0.056 * tk, 0.068 * tk, 0.06 * tk, 12, 18, '#ffffff').at([-sd * 0.01, -0.045, 0]);
+      const delt = G.sphere(0.05 * tk, 0.058 * tk, 0.052 * tk, 12, 18, '#ffffff').at([-sd * 0.006, -0.05, 0]);
       add(shN, 'upperArm', G.merge(delt, G.loft(ringsY([[0.02, 0.05 * tk, 0.054 * tk], [-0.04 * s, 0.058 * tk, 0.06 * tk], [-0.14 * s, 0.054 * tk, 0.056 * tk, 0, 0.002], [-0.24 * s, 0.047 * tk, 0.049 * tk], [-0.3 * s, 0.043 * tk, 0.044 * tk]]), { seg: 18, caps: true })), mat);
       add(elN, 'foreArm', G.loft(ringsY([[0.03, 0.043 * tk, 0.044 * tk], [-0.05 * s, 0.047 * tk, 0.045 * tk, 0, 0.003], [-0.13 * s, 0.041 * tk, 0.038 * tk], [-0.215 * s, 0.033 * tk, 0.03 * tk], [-0.25 * s, 0.034 * tk, 0.031 * tk]]), { seg: 18, caps: true }), mat);
       const hand = G.loft(ringsY([[0.015, 0.021, 0.025], [-0.015, 0.019, 0.034, 0, 0, 2.5], [-0.055, 0.016, 0.043, 0, 0.002, 2.7], [-0.085, 0.014, 0.042, 0, 0.003, 2.7]]), { seg: 14, caps: true });
@@ -2306,9 +2320,10 @@ void main(){
     root.add(shadow);
 
     const anim = new Y.Anim.Animator({ joints: J });
+    const hairN = hb.node.find('hair'), flaps = []; root.traverse((n) => { if (n !== root && /scarf|tail|strap/i.test(n.name) && n.mesh) { n.data.base = n.rot.slice(); flaps.push(n); } });
     const ch = {
       def, root, joints: J, anim, face: hb, outfit: outfitKey || def.defaultOutfit, forceTalk: false,
-      blinkT: 2 + Math.random() * 2, blinkOn: 0, talkT: 0, talkOpen: false,
+      blinkT: 2 + Math.random() * 2, blinkOn: 0, talkT: 0, talkOpen: false, phase: Math.random() * 6,
       update(dt) {
         anim.update(dt);
         // coat skirt follows legs
@@ -2320,8 +2335,15 @@ void main(){
         if (this.blinkT <= 0) { this.blinkOn = 0.13; this.blinkT = 2.2 + Math.random() * 3.5; }
         if (this.blinkOn > 0) this.blinkOn -= dt;
         const talking = this.forceTalk || anim.talking;
-        if (talking) { this.talkT -= dt; if (this.talkT <= 0) { this.talkOpen = !this.talkOpen; this.talkT = 0.07 + Math.random() * 0.11; } } else this.talkOpen = false;
-        hb.faceMat.tex = this.blinkOn > 0 ? hb.tex.blink : this.talkOpen ? hb.tex.talk : hb.tex.open;
+        if (talking) { this.talkT -= dt; if (this.talkT <= 0) { const r = Math.random(); this.talkOpen = r < 0.3 ? false : r < 0.7 ? 'half' : 'wide'; this.talkT = 0.06 + Math.random() * 0.1; } } else this.talkOpen = false;
+        hb.faceMat.tex = this.blinkOn > 0 ? hb.tex.blink : this.talkOpen === 'wide' ? hb.tex.talk : this.talkOpen ? hb.tex.half || hb.tex.talk : hb.tex.open;
+        this.liveT = (this.liveT || 0) + dt;
+        if (talking) { const h = J.head.rot; J.head.rot = [h[0] + Math.sin(this.liveT * 7.3) * 0.025 + (this.talkOpen === 'wide' ? 0.02 : 0), h[1] + Math.sin(this.liveT * 2.1) * 0.03, h[2]]; }
+        // wind and motion: hair, scarf ends, coat
+        const W = Y.WIND || { x: 0.6, z: 0.3, k: 0.3 }, t = this.liveT, sp = Math.min(1, Math.abs(this.vel || 0) / 4), gust = W.k * (0.6 + 0.4 * Math.sin(t * 1.7 + this.phase) * Math.sin(t * 0.63));
+        if (hairN) hairN.rot = [-sp * 0.05 + Math.sin(t * 5.1 + this.phase) * 0.012 * (1 + gust * 2), 0, Math.sin(t * 3.7 + this.phase) * 0.018 * gust + W.x * 0.01 * gust];
+        for (const n of flaps) n.rot = [n.data.base[0] + Math.sin(t * 6 + this.phase) * 0.06 * gust - sp * 0.12, n.data.base[1], n.data.base[2] + Math.sin(t * 4.3 + this.phase) * 0.05 * gust];
+        if (sk) sk.rot[0] += sp * 0.05 + Math.sin(t * 5.5 + this.phase) * 0.025 * gust;
       },
     };
     return ch;
@@ -2416,7 +2438,7 @@ void main(){
   const L = (ru, uk, en) => ({ ru, uk, en });
   Y.CAST = [
     {
-      id: 'artem', defaultOutfit: 'army', anims: ['idle', 'walk', 'run', 'talk', 'hug', 'sit', 'fight', 'wave'],
+      id: 'artem', defaultOutfit: 'civil', anims: ['idle', 'walk', 'run', 'talk', 'hug', 'sit', 'fight', 'wave'],
       name: L('Артём Коваль', 'Артем Коваль', 'Artem Koval'), nick: L('главный герой', 'головний герой', 'main hero'), age: 21,
       role: L('Только что вернулся из армии. Ищет пропавшего младшего брата.', 'Щойно повернувся з армії. Шукає зниклого молодшого брата.', 'Just back from the army. Searching for his missing younger brother.'),
       about: L('Спокойный, упрямый, говорит мало. Два года службы научили терпеть и не бояться. За своих пойдёт до конца.', 'Спокійний, упертий, говорить мало. Два роки служби навчили терпіти й не боятися. За своїх піде до кінця.', 'Calm, stubborn, a man of few words. Two years of service taught him patience and no fear. He will go all the way for his family.'),
@@ -2440,6 +2462,14 @@ void main(){
         civil: {
           label: L('Кожанка и джинсы', 'Шкірянка й джинси', 'Leather jacket & jeans'),
           top: { type: 'leather', color: '#1d1b1a', inner: '#5f6668', collar: '#161515' }, legs: { type: 'jeans', color: '#3d5478' }, shoes: { type: 'sneakers', color: '#d8d4cc', sole: '#9a958c' },
+        },
+        sport: {
+          label: L('Спортивный костюм', 'Спортивний костюм', 'Tracksuit'),
+          top: { type: 'tracksuit', color: '#2a2a2e', color2: '#d8d8d8', collar: '#1e1e22', shiny: true }, legs: { type: 'trackpants', color: '#2a2a2e', color2: '#d8d8d8' }, shoes: { type: 'sneakers', color: '#f0eee8', sole: '#bdb8ae' },
+        },
+        sweater: {
+          label: L('Свитер и брюки', 'Светр і штани', 'Sweater and trousers'),
+          top: { type: 'sweater', color: '#6a4a3a', collar: '#5a3e30' }, legs: { type: 'pants', color: '#2f3238', belt: true }, shoes: { type: 'loafers', color: '#2a1e16' },
         },
       },
     },
@@ -3578,11 +3608,11 @@ void main(){
     },
   };
   S.ru.d_a2 = 'Мам, давай я поведу. Соскучился по рулю.';
-  Object.assign(S.ru, { act_carjack: 'Отобрать машину', act_pick: 'Вскрыть отмычкой', act_locked: 'Закрыто', need_pick: 'Машина закрыта. Нужна отмычка, она есть в гастрономе (5 грн)', picking: 'Вскрываю замок…', pick_ok: 'Замок открыт', pick_broke: 'Отмычка сломалась.', pick_none: 'Отмычек больше нет', alarm: 'Сработала сигнализация!', carjack_ok: 'Водитель убежал, ключи в замке', no_keys: 'Без ключей не завести. Поищи их в машине', no_keys_left: 'Ключей нет. Без них не завести: отбери машину у водителя или сделай ключ на СТО', no_fuel: 'Бензин кончился. Заправка отмечена на карте', engine_dead: 'Мотор заглох. Нужен ремонт на СТО', act_search: 'Искать ключи', searching: 'Ищу ключи…', keys_found: 'Ключи нашлись под козырьком!', keys_none: 'Ключей в машине нет', act_fuel: 'Заправить', fuel_done: 'Заправлено', litre: 'л', radio_name: 'Радио «Хвиля 99»', tune_body: 'Кузов', tune_spoiler: 'Спойлер', tune_brakes: 'Тормоза', tune_fix: 'Ремонт и ключи', tune_key: 'Сделать ключ', tune_fill: 'Полный бак', tune_allgood: 'С машиной всё в порядке', wheel_zaz: 'Колпаки', item_lockpick: 'Отмычка', place_azs: 'АЗС', settings: 'Настройки', gfx: 'Графика', gfx_low: 'Низкая', gfx_mid: 'Средняя', gfx_high: 'Высокая', gfx_ultra: 'Ультра', gfx_note: 'Тени, свет фонарей и свечение: высокая и ультра', w_fist: 'Кулаки', w_knuckles: 'Кастет', w_bat: 'Бита', w_pistol: 'Пистолет', w_ammo: 'Патроны', w_rounds: 'патронов', w_melee: 'ближний бой', owned: 'есть ✓ (взять в руки)', need_pistol: 'Сначала купи пистолет', no_ammo: 'Нет патронов', place_guns: 'Оружейная «Зброя»', cop_down: 'Ты убил милиционера. Розыск растёт!', shoot: 'Стрелять', weapon: 'Оружие', act_leave: 'Выйти', act_talk: 'Поговорить', act_buy: 'Купить', act_go_in: 'Войти', act_tune: 'Тюнинг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Милиция на хвосте, сейчас не зайти', sto_by_car: 'Мастер: «Заезжай на машине, сделаем красиво»', item_bread: 'Хлеб', item_kefir: 'Кефир', item_kolbasa: 'Колбаса', item_lemonade: 'Лимонад «Буратино»', item_tea: 'Чай', item_pelmeni: 'Пельмени', item_kotleta: 'Котлета с пюре', item_vareniki: 'Вареники', hp_short: 'здоровье', st_short: 'стамина', no_money: 'Не хватает денег', tune_color: 'Покраска', tune_wheel: 'Диски', wheel_steel: 'Штампы', wheel_chrome: 'Хром', wheel_sport: 'Литьё', tune_tint: 'Тонировка', off: 'Нет', on: 'Да', tune_low: 'Подвеска', stock: 'Стоковая', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Выехать', witness_called: 'Прохожие вызвали милицию', cops_shoot: 'Милиция открыла огонь!', cops_lost: 'Милиция отстала', surrendered: 'Ты сдался. Штраф {n} грн, свободен', busted: 'Артёма задержали. Штраф {n} грн', punch: 'Ударить', surrender: 'Сдаться', free: 'бесплатно', buy_title: 'Что взять?', close2: 'Закрыть', cur: 'грн', reward: 'Награда: +{n} грн', reward_old: 'Награду за эту миссию ты уже получил', hospital: 'Артёма подлатали в больнице. Врачу: {n} грн', map: 'Карта', map_hint: 'Нажми на карту, чтобы поставить метку', wp_clear: 'Убрать метку', me: 'Ко мне', close: 'Закрыть',
+  Object.assign(S.ru, { w_knuckles: 'Кастет', w_bat: 'Бита', w_crowbar: 'Монтировка', w_knife: 'Финка', w_butterfly: 'Нож-бабочка', w_axe: 'Топор', w_shovel: 'Сапёрная лопатка', w_pipe: 'Труба', w_chain: 'Цепь', w_rebar: 'Арматура', w_machete: 'Мачете', w_baton: 'Дубинка', w_pm: 'Пистолет Макарова', w_tt: 'ТТ', w_nagan: 'Наган', w_psm: 'ПСМ', w_aps: 'Стечкин АПС', w_gas: 'Газовый пистолет', w_obrez: 'Обрез', w_izh27: 'Двустволка ИЖ-27', w_toz34: 'ТОЗ-34', w_saiga: 'Сайга-12', w_ppsh: 'ППШ', w_aks74u: 'АКС-74У', w_ak74: 'АК-74', w_akm: 'АКМ', w_rpk: 'РПК', w_toz8: 'Мелкашка ТОЗ-8', w_sks: 'СКС', w_mosin: 'Мосинка', w_svd: 'СВД', w_flare: 'Ракетница', w_f1: 'Граната Ф-1', w_rgd5: 'Граната РГД-5', w_rgn: 'Граната РГН', w_smoke: 'Дымовая шашка', w_flashbang: 'Светошумовая', w_molotov: 'Коктейль Молотова', w_tear: 'Слезоточивый газ', w_cracker: 'Петарда', w_ammo_p: 'Патроны к пистолетам', w_ammo_s: 'Патроны 12 калибра', w_ammo_r: 'Патроны к автоматам и винтовкам', w_ammo_f: 'Ракеты к ракетнице', wc_pistol: 'Пистолеты', wc_shotgun: 'Ружья', wc_auto: 'Автоматы', wc_rifle: 'Винтовки', wc_melee: 'Холодное', wc_grenade: 'Гранаты', wc_ammo: 'Патроны', ws_dmg: 'урон', ws_range: 'дальность', headshot: 'В голову!', loot: 'Подобрал {n} грн', gang_warn_dzherelo: '«Джерело»: «Ты чё тут забыл? Это наш Подол»', gang_warn_levye: 'Левобережные: «Шёл бы ты отсюда, служивый»', ev_fight: 'Рядом драка', ev_mugging: 'Кто-то кричит: «Помогите, грабят!»', ev_thief: 'Милиция гонится за вором. Останови его!', ev_thanks: '«Спасибо, брат!» +{n} грн', ev_saved: '«Спаситель! Возьми, это тебе» +{n} грн', ev_caught: 'Вор пойман. Милиция благодарит: +{n} грн', act_rob: 'Ограбить', act_rob_kiosk: 'Ограбить ларёк', act_rob_till: 'Ограбить кассу', robbing: 'Касса…', rob_ped: 'Отдал кошелёк: +{n} грн', rob_kiosk: 'Продавщица отдала выручку: +{n} грн', rob_till: 'Касса пуста: +{n} грн. Милиция уже едет!', roadblock: 'Впереди милицейский заслон!', place_home: 'Подъезд', morning: 'Утро', morning2: 'Следующий день, 7:30', k_v1: 'Садись, сынок, я борщ погрею. Худой какой стал…', k_a1: 'Мам, рассказывай. Что с Серым?', k_v2: 'Неделю как пропал. Ушёл утром за хлебом и не вернулся.', k_v3: 'Говорят, крутился с этими… из «Джерела». Машины им гонял.', k_a2: 'Кто говорит?', k_v4: 'Люда из гастронома. Она всех знает, у неё весь район хлеб берёт.', k_a3: 'Завтра схожу к ней. Ложись, мам, поздно уже.', m_v1: 'Тёма, вставай. Восемь скоро.', m_a1: 'Встаю, мам.', m_v2: 'Сходи в гастроном, хлеба купи. И Люду про Серёжу спроси. Только переоденься, форму я в шкаф повесила.', d_a7: 'Пошёл я. Найду его, мам.', obj_park: 'Останови машину у дома и выйди', obj_home: 'Проводи маму до подъезда', act_podezd: 'Войти в подъезд', obj_up: 'Поднимись на второй этаж, квартира 12', obj_change: 'Переоденься: шкаф в прихожей', act_change: 'Переодеться', dressed: 'Одежда', d_v9: 'Ну вот и дома. Сними ты эту форму, сынок, в шкафу твои вещи, я всё постирала.', d_v10: 'Вот, совсем другое дело. Как будто и не уходил никуда.', act_carjack: 'Отобрать машину', act_pick: 'Вскрыть отмычкой', act_locked: 'Закрыто', need_pick: 'Машина закрыта. Нужна отмычка, она есть в гастрономе (5 грн)', picking: 'Вскрываю замок…', pick_ok: 'Замок открыт', pick_broke: 'Отмычка сломалась.', pick_none: 'Отмычек больше нет', alarm: 'Сработала сигнализация!', carjack_ok: 'Водитель убежал, ключи в замке', no_keys: 'Без ключей не завести. Поищи их в машине', no_keys_left: 'Ключей нет. Без них не завести: отбери машину у водителя или сделай ключ на СТО', no_fuel: 'Бензин кончился. Заправка отмечена на карте', engine_dead: 'Мотор заглох. Нужен ремонт на СТО', act_search: 'Искать ключи', searching: 'Ищу ключи…', keys_found: 'Ключи нашлись под козырьком!', keys_none: 'Ключей в машине нет', act_fuel: 'Заправить', fuel_done: 'Заправлено', litre: 'л', radio_name: 'Радио «Хвиля 99»', tune_body: 'Кузов', tune_spoiler: 'Спойлер', tune_brakes: 'Тормоза', tune_fix: 'Ремонт и ключи', tune_key: 'Сделать ключ', tune_fill: 'Полный бак', tune_allgood: 'С машиной всё в порядке', wheel_zaz: 'Колпаки', item_lockpick: 'Отмычка', place_azs: 'АЗС', settings: 'Настройки', gfx: 'Графика', gfx_low: 'Низкая', gfx_mid: 'Средняя', gfx_high: 'Высокая', gfx_ultra: 'Ультра', gfx_note: 'Тени, свет фонарей и свечение: высокая и ультра', w_fist: 'Кулаки', w_knuckles: 'Кастет', w_bat: 'Бита', w_pistol: 'Пистолет', w_ammo: 'Патроны', w_rounds: 'патронов', w_melee: 'ближний бой', owned: 'есть ✓ (взять в руки)', need_pistol: 'Сначала купи пистолет', no_ammo: 'Нет патронов', place_guns: 'Оружейная «Зброя»', cop_down: 'Ты убил милиционера. Розыск растёт!', shoot: 'Стрелять', weapon: 'Оружие', act_leave: 'Выйти', act_talk: 'Поговорить', act_buy: 'Купить', act_go_in: 'Войти', act_tune: 'Тюнинг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Милиция на хвосте, сейчас не зайти', sto_by_car: 'Мастер: «Заезжай на машине, сделаем красиво»', item_bread: 'Хлеб', item_kefir: 'Кефир', item_kolbasa: 'Колбаса', item_lemonade: 'Лимонад «Буратино»', item_tea: 'Чай', item_pelmeni: 'Пельмени', item_kotleta: 'Котлета с пюре', item_vareniki: 'Вареники', hp_short: 'здоровье', st_short: 'стамина', no_money: 'Не хватает денег', tune_color: 'Покраска', tune_wheel: 'Диски', wheel_steel: 'Штампы', wheel_chrome: 'Хром', wheel_sport: 'Литьё', tune_tint: 'Тонировка', off: 'Нет', on: 'Да', tune_low: 'Подвеска', stock: 'Стоковая', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Выехать', witness_called: 'Прохожие вызвали милицию', cops_shoot: 'Милиция открыла огонь!', cops_lost: 'Милиция отстала', surrendered: 'Ты сдался. Штраф {n} грн, свободен', busted: 'Артёма задержали. Штраф {n} грн', punch: 'Ударить', surrender: 'Сдаться', free: 'бесплатно', buy_title: 'Что взять?', close2: 'Закрыть', cur: 'грн', reward: 'Награда: +{n} грн', reward_old: 'Награду за эту миссию ты уже получил', hospital: 'Артёма подлатали в больнице. Врачу: {n} грн', map: 'Карта', map_hint: 'Нажми на карту, чтобы поставить метку', wp_clear: 'Убрать метку', me: 'Ко мне', close: 'Закрыть',
     lg_you: 'Ты', lg_goal: 'Задание', lg_wp: 'Метка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дом', poi_park: 'Парк', loading_world: 'Загрузка мира', credits: 'Титры', ml_maidan: 'Майдан', ml_lavra: 'Лавра', ml_statue: 'Монумент', ml_hill: 'Владимирская горка', ml_podil: 'Подол', ml_khreshchatyk: 'Крещатик', ml_dnipro: 'ДНЕПР', ml_leftbank: 'Левый берег', tap_start: 'НАЖМИ, ЧТОБЫ НАЧАТЬ', tap_skip: 'Нажми ещё раз, чтобы пропустить', presents: 'представляет', developer: 'Разработчик', dev_name: 'Андрей', music: 'Музыка', music_credit_load: 'Музыка: «Hip Hop 1» — Jason Shaw, сайт audionautix.com · лицензия CC BY 4.0', music_credit_short: 'Музыка: «Hip Hop 1» — Audionautix.com · CC BY 4.0', credits_text: ['Игра: yompix · t.me/yompixgames', 'Музыка: «Hip Hop 1» — Jason Shaw (Audionautix.com)', 'Лицензия: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Изменения: обрезана тишина в начале, добавлено плавное появление и затухание.'], press_play: 'Нажми, чтобы играть', tap_sound: 'Нажми, чтобы включить музыку', lcaps: ['Артём', 'Мама', 'Пастор', 'Погоня', 'Свои', 'Гаражи'], tips: ['Артём вернулся из армии в 1999-м. Город уже не тот, что прежде.', 'Зарплата в 99-м — около 180 гривен. Деньги в игре считай так же.', 'На СТО «Віраж» можно перекрасить машину, поставить диски и тонировку.', 'В гастрономе и кафе можно поесть, чтобы восстановить здоровье.', 'Ударил прохожего? Свидетели вызовут милицию. На одной звезде можно сдаться.', 'Бегом уйти от милиции нельзя бесконечно: следи за выносливостью.', 'Большая карта открывается кнопкой карты или клавишей M.', 'Ночью в окнах горит свет, а на проспектах включаются фонари.'], ver: 'версия 0.4 бета', tg: 'Новости игры' });
-  Object.assign(S.uk, { act_carjack: 'Відібрати машину', act_pick: 'Відкрити відмичкою', act_locked: 'Зачинено', need_pick: 'Машина зачинена. Потрібна відмичка, вона є в гастрономі (5 грн)', picking: 'Відкриваю замок…', pick_ok: 'Замок відкрито', pick_broke: 'Відмичка зламалася.', pick_none: 'Відмичок більше немає', alarm: 'Спрацювала сигналізація!', carjack_ok: 'Водій утік, ключі в замку', no_keys: 'Без ключів не завести. Пошукай їх у машині', no_keys_left: 'Ключів немає. Без них не завести: відбери машину у водія або зроби ключ на СТО', no_fuel: 'Бензин скінчився. Заправка позначена на мапі', engine_dead: 'Мотор заглух. Потрібен ремонт на СТО', act_search: 'Шукати ключі', searching: 'Шукаю ключі…', keys_found: 'Ключі знайшлися під козирком!', keys_none: 'Ключів у машині немає', act_fuel: 'Заправити', fuel_done: 'Заправлено', litre: 'л', radio_name: 'Радіо «Хвиля 99»', tune_body: 'Кузов', tune_spoiler: 'Спойлер', tune_brakes: 'Гальма', tune_fix: 'Ремонт і ключі', tune_key: 'Зробити ключ', tune_fill: 'Повний бак', tune_allgood: 'З машиною все гаразд', wheel_zaz: 'Ковпаки', item_lockpick: 'Відмичка', place_azs: 'АЗС', settings: 'Налаштування', gfx: 'Графіка', gfx_low: 'Низька', gfx_mid: 'Середня', gfx_high: 'Висока', gfx_ultra: 'Ультра', gfx_note: 'Тіні, світло ліхтарів і сяйво: висока та ультра', w_fist: 'Кулаки', w_knuckles: 'Кастет', w_bat: 'Біта', w_pistol: 'Пістолет', w_ammo: 'Набої', w_rounds: 'набоїв', w_melee: 'ближній бій', owned: 'є ✓ (взяти в руки)', need_pistol: 'Спочатку купи пістолет', no_ammo: 'Немає набоїв', place_guns: 'Зброярня «Зброя»', cop_down: 'Ти вбив міліціонера. Розшук росте!', shoot: 'Стріляти', weapon: 'Зброя', act_leave: 'Вийти', act_talk: 'Поговорити', act_buy: 'Купити', act_go_in: 'Зайти', act_tune: 'Тюнінг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Міліція на хвості, зараз не зайти', sto_by_car: 'Майстер: «Заїжджай машиною, зробимо красиво»', item_bread: 'Хліб', item_kefir: 'Кефір', item_kolbasa: 'Ковбаса', item_lemonade: 'Лимонад «Буратіно»', item_tea: 'Чай', item_pelmeni: 'Пельмені', item_kotleta: 'Котлета з пюре', item_vareniki: 'Вареники', hp_short: 'здоров’я', st_short: 'витривалість', no_money: 'Не вистачає грошей', tune_color: 'Фарбування', tune_wheel: 'Диски', wheel_steel: 'Штампи', wheel_chrome: 'Хром', wheel_sport: 'Литі', tune_tint: 'Тонування', off: 'Ні', on: 'Так', tune_low: 'Підвіска', stock: 'Стокова', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Виїхати', witness_called: 'Перехожі викликали міліцію', cops_shoot: 'Міліція відкрила вогонь!', cops_lost: 'Міліція відстала', surrendered: 'Ти здався. Штраф {n} грн, вільний', busted: 'Артема затримали. Штраф {n} грн', punch: 'Вдарити', surrender: 'Здатися', free: 'безкоштовно', buy_title: 'Що взяти?', close2: 'Закрити', cur: 'грн', reward: 'Нагорода: +{n} грн', reward_old: 'Нагороду за цю місію ти вже отримав', hospital: 'Артема підлатали в лікарні. Лікарю: {n} грн', map: 'Мапа', map_hint: 'Натисни на мапу, щоб поставити мітку', wp_clear: 'Прибрати мітку', me: 'До мене', close: 'Закрити',
+  Object.assign(S.uk, { w_knuckles: 'Кастет', w_bat: 'Біта', w_crowbar: 'Монтування', w_knife: 'Фінка', w_butterfly: 'Ніж-метелик', w_axe: 'Сокира', w_shovel: 'Саперна лопатка', w_pipe: 'Труба', w_chain: 'Ланцюг', w_rebar: 'Арматура', w_machete: 'Мачете', w_baton: 'Кийок', w_pm: 'Пістолет Макарова', w_tt: 'ТТ', w_nagan: 'Наган', w_psm: 'ПСМ', w_aps: 'Стєчкін АПС', w_gas: 'Газовий пістолет', w_obrez: 'Обріз', w_izh27: 'Двостволка ІЖ-27', w_toz34: 'ТОЗ-34', w_saiga: 'Сайга-12', w_ppsh: 'ППШ', w_aks74u: 'АКС-74У', w_ak74: 'АК-74', w_akm: 'АКМ', w_rpk: 'РПК', w_toz8: 'Дрібнокаліберка ТОЗ-8', w_sks: 'СКС', w_mosin: 'Мосінка', w_svd: 'СВД', w_flare: 'Ракетниця', w_f1: 'Граната Ф-1', w_rgd5: 'Граната РГД-5', w_rgn: 'Граната РГН', w_smoke: 'Димова шашка', w_flashbang: 'Світлошумова', w_molotov: 'Коктейль Молотова', w_tear: 'Сльозогінний газ', w_cracker: 'Петарда', w_ammo_p: 'Набої до пістолетів', w_ammo_s: 'Набої 12 калібру', w_ammo_r: 'Набої до автоматів і гвинтівок', w_ammo_f: 'Ракети до ракетниці', wc_pistol: 'Пістолети', wc_shotgun: 'Рушниці', wc_auto: 'Автомати', wc_rifle: 'Гвинтівки', wc_melee: 'Холодна', wc_grenade: 'Гранати', wc_ammo: 'Набої', ws_dmg: 'шкода', ws_range: 'дальність', headshot: 'У голову!', loot: 'Підібрав {n} грн', gang_warn_dzherelo: '«Джерело»: «Ти чого тут забув? Це наш Поділ»', gang_warn_levye: 'Лівобережні: «Ішов би ти звідси, служивий»', ev_fight: 'Поруч бійка', ev_mugging: 'Хтось кричить: «Допоможіть, грабують!»', ev_thief: 'Міліція женеться за злодієм. Зупини його!', ev_thanks: '«Дякую, брате!» +{n} грн', ev_saved: '«Рятівник! Візьми, це тобі» +{n} грн', ev_caught: 'Злодія спіймано. Міліція дякує: +{n} грн', act_rob: 'Пограбувати', act_rob_kiosk: 'Пограбувати кіоск', act_rob_till: 'Пограбувати касу', robbing: 'Каса…', rob_ped: 'Віддав гаманець: +{n} грн', rob_kiosk: 'Продавчиня віддала виторг: +{n} грн', rob_till: 'Каса порожня: +{n} грн. Міліція вже їде!', roadblock: 'Попереду міліцейський заслін!', place_home: 'Під’їзд', morning: 'Ранок', morning2: 'Наступного дня, 7:30', k_v1: 'Сідай, синку, я борщ підігрію. Худий який став…', k_a1: 'Мам, розповідай. Що з Сірим?', k_v2: 'Тиждень як зник. Пішов зранку по хліб і не повернувся.', k_v3: 'Кажуть, крутився з тими… з «Джерела». Машини їм ганяв.', k_a2: 'Хто каже?', k_v4: 'Люда з гастроному. Вона всіх знає, у неї весь район хліб бере.', k_a3: 'Завтра зайду до неї. Лягай, мам, пізно вже.', m_v1: 'Тьомо, вставай. Скоро восьма.', m_a1: 'Встаю, мам.', m_v2: 'Сходи в гастроном, хліба купи. І Люду про Сергійка спитай. Тільки перевдягнися, форму я в шафу повісила.', d_a7: 'Пішов я. Знайду його, мам.', obj_park: 'Зупини машину біля дому й вийди', obj_home: 'Проведи маму до під’їзду', act_podezd: 'Зайти в під’їзд', obj_up: 'Піднімися на другий поверх, квартира 12', obj_change: 'Перевдягнися: шафа в передпокої', act_change: 'Перевдягнутися', dressed: 'Одяг', d_v9: 'Ну от і вдома. Зніми ти цю форму, синку, у шафі твої речі, я все попрала.', d_v10: 'От, зовсім інша справа. Наче й не йшов нікуди.', act_carjack: 'Відібрати машину', act_pick: 'Відкрити відмичкою', act_locked: 'Зачинено', need_pick: 'Машина зачинена. Потрібна відмичка, вона є в гастрономі (5 грн)', picking: 'Відкриваю замок…', pick_ok: 'Замок відкрито', pick_broke: 'Відмичка зламалася.', pick_none: 'Відмичок більше немає', alarm: 'Спрацювала сигналізація!', carjack_ok: 'Водій утік, ключі в замку', no_keys: 'Без ключів не завести. Пошукай їх у машині', no_keys_left: 'Ключів немає. Без них не завести: відбери машину у водія або зроби ключ на СТО', no_fuel: 'Бензин скінчився. Заправка позначена на мапі', engine_dead: 'Мотор заглух. Потрібен ремонт на СТО', act_search: 'Шукати ключі', searching: 'Шукаю ключі…', keys_found: 'Ключі знайшлися під козирком!', keys_none: 'Ключів у машині немає', act_fuel: 'Заправити', fuel_done: 'Заправлено', litre: 'л', radio_name: 'Радіо «Хвиля 99»', tune_body: 'Кузов', tune_spoiler: 'Спойлер', tune_brakes: 'Гальма', tune_fix: 'Ремонт і ключі', tune_key: 'Зробити ключ', tune_fill: 'Повний бак', tune_allgood: 'З машиною все гаразд', wheel_zaz: 'Ковпаки', item_lockpick: 'Відмичка', place_azs: 'АЗС', settings: 'Налаштування', gfx: 'Графіка', gfx_low: 'Низька', gfx_mid: 'Середня', gfx_high: 'Висока', gfx_ultra: 'Ультра', gfx_note: 'Тіні, світло ліхтарів і сяйво: висока та ультра', w_fist: 'Кулаки', w_knuckles: 'Кастет', w_bat: 'Біта', w_pistol: 'Пістолет', w_ammo: 'Набої', w_rounds: 'набоїв', w_melee: 'ближній бій', owned: 'є ✓ (взяти в руки)', need_pistol: 'Спочатку купи пістолет', no_ammo: 'Немає набоїв', place_guns: 'Зброярня «Зброя»', cop_down: 'Ти вбив міліціонера. Розшук росте!', shoot: 'Стріляти', weapon: 'Зброя', act_leave: 'Вийти', act_talk: 'Поговорити', act_buy: 'Купити', act_go_in: 'Зайти', act_tune: 'Тюнінг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Міліція на хвості, зараз не зайти', sto_by_car: 'Майстер: «Заїжджай машиною, зробимо красиво»', item_bread: 'Хліб', item_kefir: 'Кефір', item_kolbasa: 'Ковбаса', item_lemonade: 'Лимонад «Буратіно»', item_tea: 'Чай', item_pelmeni: 'Пельмені', item_kotleta: 'Котлета з пюре', item_vareniki: 'Вареники', hp_short: 'здоров’я', st_short: 'витривалість', no_money: 'Не вистачає грошей', tune_color: 'Фарбування', tune_wheel: 'Диски', wheel_steel: 'Штампи', wheel_chrome: 'Хром', wheel_sport: 'Литі', tune_tint: 'Тонування', off: 'Ні', on: 'Так', tune_low: 'Підвіска', stock: 'Стокова', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Виїхати', witness_called: 'Перехожі викликали міліцію', cops_shoot: 'Міліція відкрила вогонь!', cops_lost: 'Міліція відстала', surrendered: 'Ти здався. Штраф {n} грн, вільний', busted: 'Артема затримали. Штраф {n} грн', punch: 'Вдарити', surrender: 'Здатися', free: 'безкоштовно', buy_title: 'Що взяти?', close2: 'Закрити', cur: 'грн', reward: 'Нагорода: +{n} грн', reward_old: 'Нагороду за цю місію ти вже отримав', hospital: 'Артема підлатали в лікарні. Лікарю: {n} грн', map: 'Мапа', map_hint: 'Натисни на мапу, щоб поставити мітку', wp_clear: 'Прибрати мітку', me: 'До мене', close: 'Закрити',
     lg_you: 'Ти', lg_goal: 'Завдання', lg_wp: 'Мітка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дім', poi_park: 'Парк', loading_world: 'Завантаження світу', credits: 'Титри', ml_maidan: 'Майдан', ml_lavra: 'Лавра', ml_statue: 'Монумент', ml_hill: 'Володимирська гірка', ml_podil: 'Поділ', ml_khreshchatyk: 'Хрещатик', ml_dnipro: 'ДНІПРО', ml_leftbank: 'Лівий берег', tap_start: 'НАТИСНИ, ЩОБ ПОЧАТИ', tap_skip: 'Натисни ще раз, щоб пропустити', presents: 'представляє', developer: 'Розробник', dev_name: 'Андрій', music: 'Музика', music_credit_load: 'Музика: «Hip Hop 1» — Jason Shaw, сайт audionautix.com · ліцензія CC BY 4.0', music_credit_short: 'Музика: «Hip Hop 1» — Audionautix.com · CC BY 4.0', credits_text: ['Гра: yompix · t.me/yompixgames', 'Музика: «Hip Hop 1» — Jason Shaw (Audionautix.com)', 'Ліцензія: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Зміни: обрізано тишу на початку, додано плавну появу й згасання.'], press_play: 'Натисни, щоб грати', tap_sound: 'Натисни, щоб увімкнути музику', lcaps: ['Артем', 'Мама', 'Пастор', 'Погоня', 'Свої', 'Гаражі'], tips: ['Артем повернувся з армії у 1999-му. Місто вже не те, що раніше.', 'Зарплата в 99-му — близько 180 гривень. Гроші в грі рахуй так само.', 'На СТО «Віраж» можна перефарбувати машину, поставити диски й тонування.', 'У гастрономі й кафе можна поїсти, щоб відновити здоров\'я.', 'Вдарив перехожого? Свідки викличуть міліцію. На одній зірці можна здатися.', 'Безкінечно тікати від міліції не вийде: стеж за витривалістю.', 'Велика мапа відкривається кнопкою мапи або клавішею M.', 'Вночі у вікнах світло, а на проспектах вмикаються ліхтарі.'], ver: 'версія 0.4 бета', tg: 'Новини гри' });
-  Object.assign(S.en, { act_carjack: 'Take the car', act_pick: 'Pick the lock', act_locked: 'Locked', need_pick: 'The car is locked. You need a lockpick, the grocery sells them (5 UAH)', picking: 'Picking the lock…', pick_ok: 'The lock is open', pick_broke: 'The lockpick broke.', pick_none: 'No lockpicks left', alarm: 'The alarm went off!', carjack_ok: 'The driver ran off, the keys are in it', no_keys: 'No keys, it won\u2019t start. Search the car', no_keys_left: 'No keys. Take a car from its driver or get a key made at the garage', no_fuel: 'Out of petrol. The filling station is on the map', engine_dead: 'The engine died. The garage can repair it', act_search: 'Search for keys', searching: 'Searching for keys…', keys_found: 'Found the keys behind the sun visor!', keys_none: 'No keys in this car', act_fuel: 'Fill up', fuel_done: 'Filled up', litre: 'L', radio_name: 'Radio Khvylia 99', tune_body: 'Body', tune_spoiler: 'Spoiler', tune_brakes: 'Brakes', tune_fix: 'Repair and keys', tune_key: 'Cut a key', tune_fill: 'Full tank', tune_allgood: 'The car is fine', wheel_zaz: 'Hubcaps', item_lockpick: 'Lockpick', place_azs: 'Petrol', settings: 'Settings', gfx: 'Graphics', gfx_low: 'Low', gfx_mid: 'Medium', gfx_high: 'High', gfx_ultra: 'Ultra', gfx_note: 'Shadows, lamp light and glow: high and ultra', w_fist: 'Fists', w_knuckles: 'Brass knuckles', w_bat: 'Bat', w_pistol: 'Pistol', w_ammo: 'Ammo', w_rounds: 'rounds', w_melee: 'melee', owned: 'owned ✓ (equip)', need_pistol: 'Buy a pistol first', no_ammo: 'Out of ammo', place_guns: 'Zbroya gun shop', cop_down: 'You killed an officer. Wanted level rises!', shoot: 'Shoot', weapon: 'Weapon', act_leave: 'Leave', act_talk: 'Talk', act_buy: 'Buy', act_go_in: 'Go in', act_tune: 'Tuning', place_shop: 'Grocery', place_cafe: 'Café Lastivka', place_sto: 'Virazh Garage', no_enter_wanted: 'The militia is on your tail, not now', sto_by_car: 'Mechanic: “Drive your car in, we’ll make it pretty”', item_bread: 'Bread', item_kefir: 'Kefir', item_kolbasa: 'Sausage', item_lemonade: 'Lemonade', item_tea: 'Tea', item_pelmeni: 'Pelmeni', item_kotleta: 'Cutlet with mash', item_vareniki: 'Vareniki', hp_short: 'health', st_short: 'stamina', no_money: 'Not enough money', tune_color: 'Paint', tune_wheel: 'Wheels', wheel_steel: 'Steel', wheel_chrome: 'Chrome', wheel_sport: 'Alloy', tune_tint: 'Window tint', off: 'No', on: 'Yes', tune_low: 'Suspension', stock: 'Stock', lowered: 'Lowered', tune_engine: 'Engine', tune_repair: 'Repair', leave_garage: 'Drive out', witness_called: 'Passers-by called the militia', cops_shoot: 'The militia opened fire!', cops_lost: 'You lost the militia', surrendered: 'You gave up. Fine {n} UAH, you’re free', busted: 'Artem got arrested. Fine {n} UAH', punch: 'Punch', surrender: 'Give up', free: 'free', buy_title: 'What will it be?', close2: 'Close', cur: 'UAH', reward: 'Reward: +{n} UAH', reward_old: 'You already got the reward for this mission', hospital: 'Artem got patched up at the hospital. Doctor: {n} UAH', map: 'Map', map_hint: 'Tap the map to set a waypoint', wp_clear: 'Clear waypoint', me: 'Center on me', close: 'Close',
+  Object.assign(S.en, { w_knuckles: 'Brass knuckles', w_bat: 'Bat', w_crowbar: 'Crowbar', w_knife: 'Knife', w_butterfly: 'Butterfly knife', w_axe: 'Axe', w_shovel: 'Entrenching shovel', w_pipe: 'Pipe', w_chain: 'Chain', w_rebar: 'Rebar', w_machete: 'Machete', w_baton: 'Baton', w_pm: 'Makarov pistol', w_tt: 'TT pistol', w_nagan: 'Nagant revolver', w_psm: 'PSM pistol', w_aps: 'Stechkin APS', w_gas: 'Gas pistol', w_obrez: 'Sawn-off', w_izh27: 'IZH-27 double barrel', w_toz34: 'TOZ-34 shotgun', w_saiga: 'Saiga-12', w_ppsh: 'PPSh', w_aks74u: 'AKS-74U', w_ak74: 'AK-74', w_akm: 'AKM', w_rpk: 'RPK', w_toz8: 'TOZ-8 small-bore', w_sks: 'SKS', w_mosin: 'Mosin rifle', w_svd: 'SVD', w_flare: 'Flare gun', w_f1: 'F-1 grenade', w_rgd5: 'RGD-5 grenade', w_rgn: 'RGN grenade', w_smoke: 'Smoke grenade', w_flashbang: 'Flashbang', w_molotov: 'Molotov cocktail', w_tear: 'Tear gas', w_cracker: 'Firecracker', w_ammo_p: 'Pistol rounds', w_ammo_s: '12-gauge shells', w_ammo_r: 'Rifle rounds', w_ammo_f: 'Flares', wc_pistol: 'Pistols', wc_shotgun: 'Shotguns', wc_auto: 'Automatics', wc_rifle: 'Rifles', wc_melee: 'Melee', wc_grenade: 'Grenades', wc_ammo: 'Ammo', ws_dmg: 'damage', ws_range: 'range', headshot: 'Headshot!', loot: 'Picked up {n} UAH', gang_warn_dzherelo: 'Dzherelo: “What are you doing here? This is our Podil”', gang_warn_levye: 'Left-bank crew: “Walk on, soldier boy”', ev_fight: 'A fight nearby', ev_mugging: 'Someone shouts: “Help, I’m being robbed!”', ev_thief: 'The militia is chasing a thief. Stop him!', ev_thanks: '“Thanks, brother!” +{n} UAH', ev_saved: '“My saviour! Take this” +{n} UAH', ev_caught: 'Thief caught. The militia thanks you: +{n} UAH', act_rob: 'Rob', act_rob_kiosk: 'Rob the kiosk', act_rob_till: 'Rob the till', robbing: 'The till…', rob_ped: 'Handed over his wallet: +{n} UAH', rob_kiosk: 'The seller gave you the takings: +{n} UAH', rob_till: 'The till is empty: +{n} UAH. The militia is on its way!', roadblock: 'Militia roadblock ahead!', place_home: 'Entrance', morning: 'Morning', morning2: 'The next day, 7:30', k_v1: 'Sit down, son, I will warm up the borscht. You got so thin…', k_a1: 'Mom, tell me. What happened to Sergei?', k_v2: 'He went missing a week ago. Went out for bread in the morning and never came back.', k_v3: 'They say he hung around with those… from Dzherelo. Drove cars for them.', k_a2: 'Who says?', k_v4: 'Lyuda from the grocery. She knows everyone, the whole district buys bread from her.', k_a3: 'I will go see her tomorrow. Go to bed, Mom, it is late.', m_v1: 'Tyoma, get up. It is almost eight.', m_a1: 'Getting up, Mom.', m_v2: 'Go to the grocery, buy some bread. And ask Lyuda about Seryozha. Change first, I hung your uniform in the wardrobe.', d_a7: 'I am off. I will find him, Mom.', obj_park: 'Stop the car by the house and get out', obj_home: 'Walk Mom to the entrance', act_podezd: 'Go into the building', obj_up: 'Go up to the second floor, flat 12', obj_change: 'Change clothes: the wardrobe in the hall', act_change: 'Change clothes', dressed: 'Outfit', d_v9: 'Well, we are home. Take that uniform off, son, your things are in the wardrobe, I washed everything.', d_v10: 'There, that is much better. As if you never left.', act_carjack: 'Take the car', act_pick: 'Pick the lock', act_locked: 'Locked', need_pick: 'The car is locked. You need a lockpick, the grocery sells them (5 UAH)', picking: 'Picking the lock…', pick_ok: 'The lock is open', pick_broke: 'The lockpick broke.', pick_none: 'No lockpicks left', alarm: 'The alarm went off!', carjack_ok: 'The driver ran off, the keys are in it', no_keys: 'No keys, it won\u2019t start. Search the car', no_keys_left: 'No keys. Take a car from its driver or get a key made at the garage', no_fuel: 'Out of petrol. The filling station is on the map', engine_dead: 'The engine died. The garage can repair it', act_search: 'Search for keys', searching: 'Searching for keys…', keys_found: 'Found the keys behind the sun visor!', keys_none: 'No keys in this car', act_fuel: 'Fill up', fuel_done: 'Filled up', litre: 'L', radio_name: 'Radio Khvylia 99', tune_body: 'Body', tune_spoiler: 'Spoiler', tune_brakes: 'Brakes', tune_fix: 'Repair and keys', tune_key: 'Cut a key', tune_fill: 'Full tank', tune_allgood: 'The car is fine', wheel_zaz: 'Hubcaps', item_lockpick: 'Lockpick', place_azs: 'Petrol', settings: 'Settings', gfx: 'Graphics', gfx_low: 'Low', gfx_mid: 'Medium', gfx_high: 'High', gfx_ultra: 'Ultra', gfx_note: 'Shadows, lamp light and glow: high and ultra', w_fist: 'Fists', w_knuckles: 'Brass knuckles', w_bat: 'Bat', w_pistol: 'Pistol', w_ammo: 'Ammo', w_rounds: 'rounds', w_melee: 'melee', owned: 'owned ✓ (equip)', need_pistol: 'Buy a pistol first', no_ammo: 'Out of ammo', place_guns: 'Zbroya gun shop', cop_down: 'You killed an officer. Wanted level rises!', shoot: 'Shoot', weapon: 'Weapon', act_leave: 'Leave', act_talk: 'Talk', act_buy: 'Buy', act_go_in: 'Go in', act_tune: 'Tuning', place_shop: 'Grocery', place_cafe: 'Café Lastivka', place_sto: 'Virazh Garage', no_enter_wanted: 'The militia is on your tail, not now', sto_by_car: 'Mechanic: “Drive your car in, we’ll make it pretty”', item_bread: 'Bread', item_kefir: 'Kefir', item_kolbasa: 'Sausage', item_lemonade: 'Lemonade', item_tea: 'Tea', item_pelmeni: 'Pelmeni', item_kotleta: 'Cutlet with mash', item_vareniki: 'Vareniki', hp_short: 'health', st_short: 'stamina', no_money: 'Not enough money', tune_color: 'Paint', tune_wheel: 'Wheels', wheel_steel: 'Steel', wheel_chrome: 'Chrome', wheel_sport: 'Alloy', tune_tint: 'Window tint', off: 'No', on: 'Yes', tune_low: 'Suspension', stock: 'Stock', lowered: 'Lowered', tune_engine: 'Engine', tune_repair: 'Repair', leave_garage: 'Drive out', witness_called: 'Passers-by called the militia', cops_shoot: 'The militia opened fire!', cops_lost: 'You lost the militia', surrendered: 'You gave up. Fine {n} UAH, you’re free', busted: 'Artem got arrested. Fine {n} UAH', punch: 'Punch', surrender: 'Give up', free: 'free', buy_title: 'What will it be?', close2: 'Close', cur: 'UAH', reward: 'Reward: +{n} UAH', reward_old: 'You already got the reward for this mission', hospital: 'Artem got patched up at the hospital. Doctor: {n} UAH', map: 'Map', map_hint: 'Tap the map to set a waypoint', wp_clear: 'Clear waypoint', me: 'Center on me', close: 'Close',
     lg_you: 'You', lg_goal: 'Objective', lg_wp: 'Waypoint', poi_station: 'Bus station', poi_shop: 'Grocery', poi_home: 'Home', poi_park: 'Park', loading_world: 'Loading the world', credits: 'Credits', ml_maidan: 'Maidan', ml_lavra: 'Lavra', ml_statue: 'Monument', ml_hill: 'Volodymyr Hill', ml_podil: 'Podil', ml_khreshchatyk: 'Khreshchatyk', ml_dnipro: 'DNIPRO', ml_leftbank: 'Left bank', tap_start: 'TAP TO START', tap_skip: 'Tap again to skip', presents: 'presents', developer: 'Developer', dev_name: 'Andrii', music: 'Music', music_credit_load: 'Music: "Hip Hop 1" by Jason Shaw, audionautix.com · licensed CC BY 4.0', music_credit_short: 'Music: "Hip Hop 1" by Audionautix.com · CC BY 4.0', credits_text: ['Game: yompix · t.me/yompixgames', 'Music: "Hip Hop 1" by Jason Shaw (Audionautix.com)', 'License: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Changes: leading silence trimmed, fade-in and fade-out added.'], press_play: 'Press to play', tap_sound: 'Tap to turn the music on', lcaps: ['Artem', 'Mum', 'The Pastor', 'The chase', 'Our crew', 'The garages'], tips: ['Artem is back from the army in 1999. The city is not what it used to be.', 'A monthly wage in \'99 is about 180 hryvnias. Count your money the same way.', 'At the Virazh garage you can repaint your car, fit new wheels and tint the windows.', 'Eat at the grocery or the café to get your health back.', 'Hit a passer-by? Witnesses will call the militia. At one star you can surrender.', 'You can\'t outrun the militia forever: watch your stamina.', 'Open the big map with the map button or the M key.', 'At night windows light up and street lamps come on along the avenues.'], ver: 'version 0.4 beta', tg: 'Game news' });
   S.ru.hint_move = 'Джойстик слева — идти. Справа — камера. Карта — слева вверху.'; S.uk.hint_move = 'Джойстик ліворуч — іти. Праворуч — камера. Мапа — ліворуч угорі.'; S.en.hint_move = 'Left stick to move, drag right side for camera. Map is top left.';
   S.ru.hint_move_pc = 'WASD — ходить, Shift — бег, мышь — камера, E — действие, M — карта.'; S.uk.hint_move_pc = 'WASD — ходити, Shift — біг, миша — камера, E — дія, M — мапа.'; S.en.hint_move_pc = 'WASD to walk, Shift to run, mouse for camera, E to interact, M for map.';
@@ -3971,6 +4001,7 @@ void main(){
     const flat = (bn, name, tex, x0, z0, x1, z1, y) => { const g = new G.Geo(); quadXZ(g, x0, z0, x1, z1, y || 0.012, 4); const nd = new S.Node(name, new S.Mesh(g), tex); nd.castShadow = false; bn.add(nd); };
     const fountain = (bn, x, z, R) => { const g = new G.Geo(); g.add(G.cyl(R, R + 0.3, 0.7, 20, '#b9b2a4').at([x, 0, z])); g.add(G.cyl(R - 0.4, R - 0.4, 0.05, 20, '#4c6f7a').at([x, 0.62, z])); g.add(G.cyl(0.5, 0.7, 2.2, 10, '#c9c2b2').at([x, 0, z])); g.add(G.cyl(1.4, 0.2, 0.3, 14, '#c9c2b2').at([x, 2.2, z])); g.add(G.cyl(0.05, 0.35, 3.2, 8, '#d9eef4').at([x, 2.4, z])); bn.add(new S.Node('fountain', new S.Mesh(g), new S.Material({ spec: 0.3 }))); col(x - R, z - R, x + R, z + R); };
     const dome = (g, x, y, z, R, gold) => { g.add(G.cyl(R * 0.62, R * 0.62, R * 1.1, 12, '#efece4').at([x, y, z])); g.add(G.sphere(R * 0.68, R * 0.95, R * 0.68, 8, 12, gold ? '#d8a830' : '#4f8a6a').at([x, y + R * 1.5, z])); g.add(G.cyl(0.05, 0.18, R * 1.0, 6, '#d8a830').at([x, y + R * 2.3, z])); g.add(G.box(R * 0.5, 0.06, 0.06, '#d8a830').at([x, y + R * 2.9, z])); };
+    const headMatEntrance = new S.Material({ color: '#ffffff' }); glowMats.push(headMatEntrance);
     let bid = 0;
     for (const b of blocks) {
       const bn = blockNode(); bn.name = 'b' + bid++;
@@ -4010,6 +4041,16 @@ void main(){
         col(cx - 2.2, cz - 0.3, cx + 2.2, cz + 0.3);
         for (let k = 0; k < 10; k++) tree(b.ix0 + 18 + r() * (W - 36), b.iz0 + 18 + r() * (D - 36));
         pois.home = [cx - 20, 0, b.iz0 + 18]; pois.homeDoor = [cx - 18, 0, b.iz1 - 13];
+        { // the Koval family's entrance: door, canopy, a bulb, a bench by the door
+          const dz = b.iz1 - 12, dx = cx - 18, g = new G.Geo();
+          g.add(G.box(1.5, 2.3, 0.1, '#3a3530').at([dx, 1.15, dz - 0.04])); g.add(G.box(0.08, 0.25, 0.06, '#c8c0a8').at([dx + 0.5, 1.05, dz - 0.1]));
+          g.add(G.box(2.6, 0.12, 1.5, '#8d8a82').at([dx, 2.55, dz - 0.75])); g.add(G.box(2.8, 0.25, 1.6, '#9a958c').at([dx, 0.12, dz - 0.8]));
+          for (const sx of [-1.2, 1.2]) g.add(G.box(0.08, 2.5, 0.08, '#5a5a5a').at([dx + sx, 1.25, dz - 1.45]));
+          g.add(G.box(1.8, 0.08, 0.45, '#6a4a2a').at([dx + 2.6, 0.45, dz - 1.0])); g.add(G.box(1.8, 0.45, 0.08, '#6a4a2a').at([dx + 2.6, 0.7, dz - 0.8]));
+          bn.add(new S.Node('entrance', new S.Mesh(g), new S.Material({}))); col(dx + 1.7, dz - 1.25, dx + 3.5, dz - 0.75);
+          const bulb = new S.Node('bulb', new S.Mesh(G.sphere(0.08, 0.1, 0.08, 6, 8, '#ffe9b0').at([dx, 2.4, dz - 0.3])), headMatEntrance); bn.add(bulb);
+          const num = G.plane(0.5, 0.3, '#ffffff').at([dx + 1.0, 2.0, dz - 0.03], [0, Math.PI, 0]); bn.add(new S.Node('num', new S.Mesh(num), new S.Material({ tex: texSign('1–12', '#2f5f8a', '#ffffff', 256, 128), vcol: false })));
+        }
         continue;
       }
       if (b.x0 > -240 && b.x0 < -230 && b.x1 <= -120 && b.z0 >= 0 && b.z1 <= 120) { // park
@@ -4027,7 +4068,7 @@ void main(){
         bn.add(new S.Node('gRoof', new S.Mesh(G.box(40.4, 0.4, 20.4, '#4a4744').at([gx, 7.2, gz])), new S.Material({})));
         col(gx - 20, gz - 10, gx + 20, gz + 10); mapShapes.buildings.push([gx - 20, gz - 10, gx + 20, gz + 10, 'shop']);
         pois.shop = [gx, 0, gz - 12];
-        let kx = gx + 26; for (const [wd, cc] of [['ХЛІБ', '#3b6b5a'], ['ПИВО-ВОДЫ', '#2f4f7a'], ['ГАЗЕТЫ', '#6a4a2a'], ['ЦВЕТЫ', '#7a3b4f']]) { const k = G.box(4, 2.6, 2.6, '#ffffff').at([kx, 1.3, b.iz0 + 3]); bn.add(new S.Node('kiosk', new S.Mesh(k), (glowMats[glowMats.length] = new S.Material({ tex: texKiosk(wd, cc) })))); bn.add(new S.Node('kroof', new S.Mesh(G.box(4.4, 0.18, 3, '#5a5a5a').at([kx, 2.7, b.iz0 + 3])), new S.Material({}))); col(kx - 2, b.iz0 + 1.7, kx + 2, b.iz0 + 4.3); mapShapes.buildings.push([kx - 2, b.iz0 + 1.7, kx + 2, b.iz0 + 4.3, 'kiosk']); kx += 5.5; }
+        let kx = gx + 26; for (const [wd, cc] of [['ХЛІБ', '#3b6b5a'], ['ПИВО-ВОДЫ', '#2f4f7a'], ['ГАЗЕТЫ', '#6a4a2a'], ['ЦВЕТЫ', '#7a3b4f']]) { const k = G.box(4, 2.6, 2.6, '#ffffff').at([kx, 1.3, b.iz0 + 3]); bn.add(new S.Node('kiosk', new S.Mesh(k), (glowMats[glowMats.length] = new S.Material({ tex: texKiosk(wd, cc) })))); bn.add(new S.Node('kroof', new S.Mesh(G.box(4.4, 0.18, 3, '#5a5a5a').at([kx, 2.7, b.iz0 + 3])), new S.Material({}))); col(kx - 2, b.iz0 + 1.7, kx + 2, b.iz0 + 4.3); mapShapes.buildings.push([kx - 2, b.iz0 + 1.7, kx + 2, b.iz0 + 4.3, 'kiosk']); (pois.kiosks = pois.kiosks || []).push([kx, 0, b.iz0 - 0.6]); kx += 5.5; }
         addB(bn, 'tile', b.ix1 - 12, cz + 18, 40, 14, 9, true); addB(bn, 'white', b.ix0 + 24, b.iz1 - 8, 40, 14, 9);
         for (let k = 0; k < 6; k++) tree(b.ix0 + 10 + r() * (W - 40), b.iz0 + 30 + r() * 30);
         continue;
@@ -4400,6 +4441,68 @@ void main(){
       root.add(new S.Node('poster', new S.Mesh(G.plane(0.8, 1.2).at([-W / 2 + 0.12, 1.8, 3], [0, Math.PI / 2, 0])), mat({ tex: poster('ПОЛЮВАННЯ'), vcol: false })));
       box(root, cols, 0.6, 1.8, 0.6, W / 2 - 0.6, 0, 1.2, '#2a3a2a', { spec: 0.3 }); // safe
       info = { counter: [0, 0, 4.4], seller: [0, 0, 6.3], sellerYaw: Math.PI, title: 'guns' };
+    } else if (kind === 'home') { // podъезд of a khrushchyovka + the Koval family flat on the 2nd floor
+      const Hh = 2.9, stairPaint = wallPaint('#4f7270', '#e8e3d6'), flatWall = wallpaper(), wood = '#5a3a24';
+      const quad = (geo, tex, rep) => root.add(new S.Node('f', new S.Mesh(geo), mat({ tex, vcol: !tex })));
+      const slab = (x0, z0, x1, z1, y, tex, rep, th) => { const g = G.box(x1 - x0, th || 0.2, z1 - z0, '#ffffff').at([(x0 + x1) / 2, y - (th || 0.2) / 2, (z0 + z1) / 2]); if (tex) for (let i = 0; i < g.uv.length; i += 2) { g.uv[i] *= (x1 - x0) / (rep || 2); g.uv[i + 1] *= (z1 - z0) / (rep || 2); } quad(g, tex); };
+      const wallX = (x, z0, z1, y0, y1, tex, col) => { const g = G.box(0.2, y1 - y0, z1 - z0, '#ffffff').at([x, (y0 + y1) / 2, (z0 + z1) / 2]); for (let i = 0; i < g.uv.length; i += 2) g.uv[i] *= (z1 - z0) / 3; quad(g, tex); if (col !== false) cols.push([x - 0.1, z0, x + 0.1, z1]); };
+      const wallZ = (z, x0, x1, y0, y1, tex, col) => { const g = G.box(x1 - x0, y1 - y0, 0.2, '#ffffff').at([(x0 + x1) / 2, (y0 + y1) / 2, z]); for (let i = 0; i < g.uv.length; i += 2) g.uv[i] *= (x1 - x0) / 3; quad(g, tex); if (col !== false) cols.push([x0, z - 0.1, x1, z + 0.1]); };
+      const steps = (n, along, x0, z0, w, d, y0, rise) => { // concrete steps with a dark worn edge, real boxes
+        const g = new G.Geo();
+        for (let i = 0; i < n; i++) { const top = y0 + (i + 1) * rise;
+          if (along === 'z') { g.add(G.box(w, top - y0 + 0.1, d, '#9a968e').at([x0 + w / 2, (top + y0 - 0.1) / 2, z0 + d * (i + 0.5)])); g.add(G.box(w, 0.025, 0.05, '#5a5650').at([x0 + w / 2, top + 0.005, z0 + d * i + 0.025])); }
+          else { g.add(G.box(d, top - y0 + 0.1, w, '#9a968e').at([x0 - d * (i + 0.5), (top + y0 - 0.1) / 2, z0 + w / 2])); g.add(G.box(0.05, 0.025, w, '#5a5650').at([x0 - d * i - 0.025, top + 0.005, z0 + w / 2])); } }
+        root.add(new S.Node('steps', new S.Mesh(g), mat({ rough: 0.8 })));
+      };
+      const rail = (pts) => { const g = new G.Geo(); for (let i = 0; i < pts.length; i++) { const [x, y, z] = pts[i]; g.add(G.box(0.025, 0.9, 0.025, '#2a2a2a').at([x, y + 0.45, z])); if (i) { const [a, b, c] = pts[i - 1]; g.add(G.tube([[a, b + 0.92, c], [x, y + 0.92, z]], 0.03, 6, wood)); } } root.add(new S.Node('rail', new S.Mesh(g), mat({ spec: 0.3, shine: 30 }))); };
+      // floors and landings
+      slab(-1, 0, 2, 3, 0, floorTiles('#8a5a3a', '#c8b89a'), 1.2); slab(-1, 6, 2, 7.6, 1.5, concrete(), 2); slab(-6, 5, -4, 8.6, 3, concrete(), 2); slab(-14, 2, -6, 10, 3, parquet(), 2.4);
+      steps(10, 'z', 0, 3, 2, 0.3, 0, 0.15); steps(10, 'x', -1, 6, 1.6, 0.3, 1.5, 0.15);
+      rail([[0.05, 0, 3], [0.05, 1.5, 6]]); rail([[-1, 1.5, 6.05], [-4, 3, 6.05]]);
+      // stairwell walls: painted below, whitewashed above
+      wallZ(-0.1, -1, -0.6, -0.1, 3, stairPaint); wallZ(-0.1, 0.6, 2, -0.1, 3, stairPaint); box(root, null, 1.2, 0.6, 0.2, 0, 2.3, -0.1, '#d8d2c4', { noCol: true });
+      root.add(new S.Node('door', new S.Mesh(G.box(1.2, 2.3, 0.08, '#3a3530').at([0, 1.15, -0.25])), mat({})));
+      wallX(-1.1, 0, 3, -0.1, 3, stairPaint); wallX(2.1, 0, 7.6, -0.1, 4.6, stairPaint);
+      box(root, cols, 1, 1.6, 3, -0.5, -0.1, 4.5, '#e8e3d6'); // stair core
+      root.add(new S.Node('core', new S.Mesh(G.box(1.02, 3.2, 3.02, '#ffffff').at([-0.5, 1.5, 4.5])), mat({ tex: stairPaint })));
+      wallZ(7.7, -4, 2, -0.1, 5.9, stairPaint); wallZ(5.9, -4, -1, 1.2, 5.9, stairPaint); wallX(-4.1, 7.6, 8.6, 1.5, 5.9, stairPaint); wallX(-4.1, 5, 6, 1.5, 5.9, stairPaint);
+      wallZ(4.9, -6, -4, 2.5, 5.9, stairPaint); wallZ(8.7, -6, -4, 2.5, 5.9, stairPaint);
+      wallX(-6.1, 5, 6.2, 2.5, 5.9, stairPaint); wallX(-6.1, 7.2, 8.6, 2.5, 5.9, stairPaint); box(root, null, 0.2, 0.6, 1.0, -6.1, 5.3, 6.7, '#e8e3d6', { noCol: true });
+      // ceilings
+      slab(-1, 0, 2, 3, 3.05, null); slab(-1, 3, 2, 7.6, 4.55, null); slab(-6, 5, -1, 8.6, 6.0, null); slab(-14, 2, -6, 10, 5.85, null);
+      // window on the half landing, radiator, mailboxes, graffiti, neighbour's door, bulbs
+      root.add(new S.Node('window', new S.Mesh(G.plane(1.2, 1.1).at([0.8, 2.9, 7.59], [0, Math.PI, 0])), mat({ color: '#d8e6ee', emissive: 0.6, unlit: true })));
+      box(root, null, 1.3, 0.08, 0.25, 0.8, 2.3, 7.5, '#d8d2c4', { noCol: true }); box(root, null, 1.0, 0.55, 0.12, 0.8, 1.7, 7.52, '#c8c2b6', { noCol: true });
+      root.add(new S.Node('mailboxes', new S.Mesh(G.plane(1.6, 0.8).at([-0.99, 1.4, 1.6], [0, Math.PI / 2, 0])), mat({ tex: get('mail', () => canvas(256, 128, (x) => { x.fillStyle = '#3a5a7a'; x.fillRect(0, 0, 256, 128); for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) { x.fillStyle = '#2e4a66'; x.fillRect(6 + i * 41, 8 + j * 60, 36, 52); x.fillStyle = '#c8c8c0'; x.fillRect(16 + i * 41, 20 + j * 60, 16, 4); T.text(x, String(1 + i + j * 6), 24 + i * 41, 48 + j * 60, 14, '#e8e8e0', 'center'); } })), vcol: false })));
+      root.add(new S.Node('graffiti', new S.Mesh(G.plane(1.6, 0.5).at([2.0, 2.2, 4.5], [0, -Math.PI / 2, 0])), mat({ tex: get('graf', () => canvas(256, 80, (x) => { x.clearRect(0, 0, 256, 80); T.text(x, 'ТУТ БУВ СІРИЙ', 128, 42, 30, 'rgba(40,40,60,0.8)', 'center', 'bold'); })), vcol: false, blend: true, alphaTest: 0.1 })));
+      const dermantin = get('derm', () => canvas(128, 256, (x) => { x.fillStyle = '#5a2e1e'; x.fillRect(0, 0, 128, 256); for (let i = 0; i < 4; i++) for (let j = 0; j < 8; j++) { x.fillStyle = 'rgba(0,0,0,0.25)'; x.beginPath(); x.arc(16 + i * 32, 16 + j * 32, 3, 0, 7); x.fill(); x.strokeStyle = 'rgba(255,255,255,0.08)'; x.beginPath(); x.moveTo(16 + i * 32, 16 + j * 32); x.lineTo(32 + i * 32, 32 + j * 32); x.stroke(); } x.strokeStyle = '#d8b040'; x.lineWidth = 4; x.strokeRect(6, 6, 116, 244); x.fillStyle = '#d8c070'; x.fillRect(96, 128, 10, 18); }));
+      root.add(new S.Node('door11', new S.Mesh(G.plane(0.9, 2.05).at([-5, 4.03, 5.01])), mat({ tex: dermantin, vcol: false })));
+      const door12 = new S.Node('door12', new S.Mesh(G.box(0.06, 2.05, 0.95, '#ffffff').at([0, 1.03, 0.475])), mat({ tex: dermantin })); door12.pos = [-6.0, 3, 6.25]; door12.rot = [0, -1.3, 0]; root.add(door12);
+      root.add(new S.Node('plate12', new S.Mesh(G.plane(0.18, 0.12).at([-5.98, 5.3, 6.7], [0, Math.PI / 2, 0])), mat({ tex: sign('12', '#d8c070', '#2a2a2a'), vcol: false })));
+      // the flat: carpet on the wall, sofa, wall unit with dishes, TV, table, kitchen, wardrobe
+      wallZ(1.9, -14, -6, 2.9, 5.9, flatWall); wallZ(10.1, -14, -6, 2.9, 5.9, flatWall); wallX(-14.1, 2, 10, 2.9, 5.9, flatWall); wallX(-5.9, 2, 5, 2.9, 5.9, flatWall); wallX(-5.9, 8.6, 10, 2.9, 5.9, flatWall);
+      wallX(-10, 2, 4.4, 2.9, 5.9, flatWall); // kitchen partition
+      const carpet = get('carpet', () => canvas(256, 192, (x) => { x.fillStyle = '#7a1a1a'; x.fillRect(0, 0, 256, 192); x.strokeStyle = '#d8b070'; x.lineWidth = 6; x.strokeRect(10, 10, 236, 172); x.strokeStyle = '#1a2a4a'; x.lineWidth = 4; x.strokeRect(24, 24, 208, 144); for (let i = 0; i < 5; i++) { x.fillStyle = ['#d8b070', '#1a2a4a', '#e8e0c8'][i % 3]; x.beginPath(); x.moveTo(128, 50 + i * 10); x.lineTo(180 - i * 8, 96); x.lineTo(128, 142 - i * 10); x.lineTo(76 + i * 8, 96); x.closePath(); x.fill(); } T.grain(x, 256, 192, 0.25, 5, 0.1); }));
+      root.add(new S.Node('carpet', new S.Mesh(G.plane(3.2, 2.2).at([-9.6, 4.6, 9.98], [0, Math.PI, 0])), mat({ tex: carpet, vcol: false })));
+      box(root, cols, 2.4, 0.45, 0.9, -9.6, 3, 9.4, '#6a3a2a'); box(root, null, 2.4, 0.55, 0.22, -9.6, 3.45, 9.8, '#6a3a2a', { noCol: true }); box(root, null, 0.2, 0.25, 0.9, -10.9, 3.45, 9.4, '#5a3020', { noCol: true }); box(root, null, 0.2, 0.25, 0.9, -8.3, 3.45, 9.4, '#5a3020', { noCol: true });
+      box(root, cols, 0.55, 2.3, 3.6, -13.7, 3, 7.4, wood, { spec: 0.35, shine: 40 }); // wall unit
+      root.add(new S.Node('dishes', new S.Mesh(G.plane(3.2, 0.8).at([-13.41, 4.6, 7.4], [0, Math.PI / 2, 0])), mat({ tex: goods('jars'), vcol: false, spec: 0.6 })));
+      box(root, cols, 0.9, 0.55, 0.5, -11.2, 3, 5.4, wood); box(root, null, 0.7, 0.55, 0.5, -11.2, 3.55, 5.4, '#2a2a2a', { noCol: true, spec: 0.4 });
+      root.add(new S.Node('tv', new S.Mesh(G.plane(0.52, 0.4).at([-11.2, 3.83, 5.66])), mat({ color: '#3a4a5a', emissive: 0.4, spec: 0.8 })));
+      box(root, cols, 1.2, 0.06, 0.8, -9.6, 3.72, 7.2, '#e8e0d0'); box(root, null, 0.08, 0.72, 0.08, -9.6, 3, 7.2, wood, { noCol: true });
+      root.add(new S.Node('rug', new S.Mesh(G.plane(2.6, 1.8).at([-9.6, 3.012, 7.0], [-Math.PI / 2, 0, 0])), mat({ tex: carpet, vcol: false })));
+      box(root, cols, 0.6, 0.9, 0.6, -13.6, 3, 2.5, '#e8e6e0', { spec: 0.4 }); box(root, cols, 0.6, 1.5, 0.6, -12.8, 3, 2.5, '#efede6', { spec: 0.4 }); // stove + fridge
+      box(root, cols, 0.9, 0.04, 0.7, -11.8, 3.74, 3.6, '#c84a3a'); for (const z of [2.85, 4.35]) { box(root, null, 0.36, 0.45, 0.36, -11.8, 3, z, wood, { noCol: true }); } box(root, null, 0.06, 0.74, 0.06, -11.8, 3, 3.6, '#5a5a5a', { noCol: true });
+      root.add(new S.Node('kwindow', new S.Mesh(G.plane(1.2, 1.2).at([-12, 4.6, 2.01])), mat({ color: '#d8e6ee', emissive: 0.6, unlit: true })));
+      box(root, cols, 1.2, 2.2, 0.6, -6.8, 3, 9.6, '#6a4a30', { spec: 0.3 }); box(root, null, 0.02, 2.0, 0.02, -6.8, 3.1, 9.29, '#2a1e14', { noCol: true }); // wardrobe
+      box(root, null, 0.5, 0.05, 0.5, -9.6, 5.5, 6.5, '#e8d8a0', { noCol: true });
+      lamps = [[0.5, 2.6, 1.5], [0.6, 4.1, 6.8], [-5, 5.6, 6.8], [-9.6, 5.3, 6.5], [-12, 5.3, 3.5]];
+      const lg = new G.Geo(); for (const l of lamps) { lg.add(G.sphere(0.08, 0.1, 0.08, 6, 8, '#fff4d0').at([l[0], l[1] + 0.25, l[2]])); lg.add(G.box(0.01, 0.2, 0.01, '#222').at([l[0], l[1] + 0.4, l[2]])); } root.add(new S.Node('lamps', new S.Mesh(lg), lampMat()));
+      cols.push([-1.2, -1, 2.2, -0.15]);
+      // floor heights: hall 0, first flight up to the half landing 1.5, second flight up to the 2nd floor 3.0
+      const surf = [[-1, 0, 2, 3, () => 0], [0, 3, 2, 6, (x, z) => ((z - 3) / 3) * 1.5], [-1, 6, 2, 7.6, () => 1.5], [-4, 6, -1, 7.6, (x) => 1.5 + ((-1 - x) / 3) * 1.5], [-6.2, 5, -4, 8.6, () => 3], [-14.2, 2, -5.9, 10, () => 3]];
+      info = { title: 'home', camBox: [-13.8, 1.8, 0.3, 9.7], start: [0.5, 0, 1.1], startYaw: 0, flatDoor: [-6.4, 3, 6.7], wardrobe: [-6.8, 3, 8.9], momSpot: [-11.6, 3, 4.2], kitchenMom: [-11.8, 3, 2.85], kitchenSon: [-11.8, 3, 4.35], sofa: [-9.6, 3.45, 9.4], camKitchen: [[-10.35, 4.75, 5.2], [-11.8, 3.85, 3.5]], camSofa: [[-8.0, 4.7, 7.4], [-9.6, 3.6, 9.3]], seller: null };
+      return { root, cols, lamps, info, kind, groundAt: (x, z, cur) => { let best = null; for (const q of surf) if (x >= q[0] - 0.15 && x <= q[2] + 0.15 && z >= q[1] - 0.15 && z <= q[3] + 0.15) { const h = q[4](x, z); if (best == null || (Math.abs(h - cur) < Math.abs(best - cur))) best = h; } return best == null ? cur : best; } };
     } else { // car service
       const W = 16, D = 18, H = 5;
       lamps = shell(root, cols, { W, D, H, floorTex: concrete(), floorRep: 6, wallTex: brickWall(), doorW: 6, lampsX: [-4, 4], lampsZ: [4, 9, 14], ceil: '#6a6a6a' });
@@ -4569,14 +4672,16 @@ void main(){
       if (this.updatePolice) this.updatePolice(dt);
       if (this.updateMedics) this.updateMedics(dt);
       if (this.updateCarsSys) this.updateCarsSys(dt);
+      if (this.updateStreet) this.updateStreet(dt);
       const cp = this.cam.pos;
       for (const c of this.cars) { if (c !== this.inCar && !c.traffic && !c.ai && Math.abs(c.v) > 0.01) this.updateCar(c, 0, 0, true, dt); c.root.pos = c.pos.slice(); c.root.rot = [0, c.yaw, 0]; const far = Math.hypot(c.pos[0] - cp[0], c.pos[2] - cp[2]) > 170; c.root.visible = !far || c === this.inCar; if (far) continue; c.speed = c.v; c.steer = (c.steerIn || 0) * 0.5; c.update(dt); }
       this.bus.update(dt);
       for (const k in this.chars) { const ch = this.chars[k]; ch.root.visible = !ch.off; if (ch.off) continue; if (ch.seq) this.stepSeq(ch, dt); else if (!ch.attached) { ch.root.pos = [ch.pos[0], ch.ground || 0, ch.pos[2]]; ch.root.rot = [0, ch.yaw, 0]; } if (ch.walkTo) this.npcWalk(ch, dt); ch.update(dt); }
-      if (this.weapon === 'pistol' && this.t < (this.aimUntil || 0) && !this.inCar) { const J = this.player.joints; J.shoulderR.rot = [-1.5, 0.05, -0.1]; J.elbowR.rot = [-0.05, 0, 0]; }
+      const wdA = this.weaponDef && this.weaponDef();
+      if (wdA && wdA.cat !== 'melee' && wdA.cat !== 'grenade' && wdA.cat !== 'ammo' && this.t < (this.aimUntil || 0) && !this.inCar) { const J = this.player.joints; J.shoulderR.rot = [-1.5, 0.05, -0.1]; J.elbowR.rot = [-0.05, 0, 0]; }
       if (!this.inside) this.updatePeds(dt);
       const pulse = 1 + 0.15 * Math.sin(this.t * 4);
-      if (this.marker.visible && this.markerTarget) { const p = this.markerTarget(); this.marker.pos = [p[0], 0.02, p[2]]; this.marker.children[1].scl = [pulse, 1, pulse]; }
+      if (this.marker.visible && this.markerTarget) { const p = this.markerTarget(); this.marker.pos = [p[0], (p[1] || 0) + 0.02, p[2]]; this.marker.children[1].scl = [pulse, 1, pulse]; }
       const pp = this.focusPos();
       if (this.waypoint && Math.hypot(pp[0] - this.waypoint[0], pp[2] - this.waypoint[2]) < 9) this.setWaypoint(null);
       this.wpMarker.visible = !!this.waypoint; if (this.waypoint) { this.wpMarker.pos = [this.waypoint[0], 0.02, this.waypoint[2]]; this.wpMarker.children[1].scl = [pulse, 1, pulse]; }
@@ -4603,6 +4708,7 @@ void main(){
         if (e.sunK != null) e.sunK *= 1 - 0.75 * g; if (e.haze != null) e.haze = Math.max(e.haze, 0.5 * g);
       }
       if (this.level.setWet) this.level.setWet(this.inside ? 0 : W.wet);
+      Y.WIND = { x: 0.8, z: 0.35, k: this.inside ? 0 : 0.3 + W.k * 0.55 + W.fog * 0.1 };
       if (!this.rainNode) { // rain streaks in a 50 x 20 x 50 m box that follows the camera, two layers so the wrap never shows
         const G = Y.G, geo = new G.Geo(), r = M.rng(7);
         for (let i = 0; i < 1600; i++) { const x = (r() - 0.5) * 50, z = (r() - 0.5) * 50, y = r() * 20, a = r() * Math.PI, dx = Math.cos(a) * 0.012, dz = Math.sin(a) * 0.012, L = 0.7 + r() * 0.5;
@@ -4673,7 +4779,7 @@ void main(){
       this.pushOut(ch.pos, 0.32); this.pushFromCars(ch.pos, 0.32);
       const others = Object.values(this.chars).concat(this.peds.map((p) => p.ch), (this.enemies || []).map((e) => e.ch));
       for (const o of others) { if (o === ch || o.attached || o.seq || o.off || o.downed) continue; const dx = ch.pos[0] - o.pos[0], dz = ch.pos[2] - o.pos[2], d = Math.hypot(dx, dz); if (d < 0.6 && d > 1e-4) { ch.pos[0] += (dx / d) * (0.6 - d); ch.pos[2] += (dz / d) * (0.6 - d); } }
-      ch.ground = M.lerp(ch.ground || 0, this.inside ? 0 : this.level.groundAt(ch.pos[0], ch.pos[2]), Math.min(1, dt * 14));
+      ch.ground = M.lerp(ch.ground || 0, this.groundHere(ch.pos, ch.ground || 0), Math.min(1, dt * 14));
       if (this.t < (this.pAnimUntil || 0)) { /* punch / hit plays */ }
       else if (ch.vel > 3) { ch.anim.play('run', {}, 0.2); ch.anim.speed = ch.vel / 4.2; }
       else if (ch.vel > 0.25) { ch.anim.play('walk', {}, 0.25); ch.anim.speed = Math.max(0.6, ch.vel / 1.35); }
@@ -4681,6 +4787,8 @@ void main(){
       if (inp.punch) { inp.punch = false; if (this.inFight && this.punch) this.punch(); else if (this.freePunch) this.freePunch(); }
       const ma = this.mAction && this.mAction();
       if (ma) { this.ui.setAction(ma.label); if (inp.action) ma.fn(); return; }
+      const ra = this.robAction && this.robAction();
+      if (ra) { this.ui.setAction(ra.label); if (inp.action) ra.fn(); return; }
       const pa = this.placeAction && this.placeAction();
       if (pa) { this.ui.setAction(pa.label); if (inp.action) pa.fn(); return; }
       if (this.inside) { this.ui.setAction(null); return; }
@@ -4692,6 +4800,22 @@ void main(){
     doorPoint(c, side) { // world point outside a front door; side 1 = driver (left, +X local)
       const sp = c.spec, lx = side * (sp.W / 2 + 0.42), lz = (sp.seatZ || 0) + 0.25;
       return [c.pos[0] + Math.cos(c.yaw) * lx + Math.sin(c.yaw) * lz, c.pos[2] - Math.sin(c.yaw) * lx + Math.cos(c.yaw) * lz];
+    }
+    // floor height under a point: streets and sidewalks outside, floors, stairs and landings inside
+    groundHere(p, cur) {
+      if (this.inside && Math.abs(p[0]) > 2000) { const it = this.inside.it; return it.groundAt ? it.groundAt(p[0] - it.O[0], p[2] - it.O[2], cur) : 0; }
+      return this.level.groundAt(p[0], p[2]);
+    }
+    // change clothes: the character is rebuilt in another outfit and put back where he stood
+    setOutfit(id, key) {
+      const old = this.chars[id]; if (!old || old.outfit === key) return old;
+      const ch = Y.Char.build(Y.CAST.find((c) => c.id === id), key);
+      for (const k of ['pos', 'yaw', 'vel', 'ground', 'off', 'walkTo', 'walkSpeed']) ch[k] = Array.isArray(old[k]) ? old[k].slice() : old[k];
+      const par = old.root.parent || this.root; par.remove(old.root); par.add(ch.root); ch.anim.play('idle', {}, 0);
+      ch.root.pos = [ch.pos[0], ch.ground || 0, ch.pos[2]]; ch.root.rot = [0, ch.yaw, 0];
+      this.chars[id] = ch; if (this.player === old) this.player = ch; if (id === 'artem' && this.onOutfit) this.onOutfit(key);
+      if (id === 'artem' && this.weapon && this.equip) { this.weaponHand = null; this.equip(this.weapon); }
+      return ch;
     }
     nearCar() {
       const p = this.player.pos; let best = null, bd = 2.4;
@@ -4796,7 +4920,7 @@ void main(){
       if (c === this.inCar) {
         this.ui.setSpeed(Math.abs(c.v) * 3.6);
         const busy = this.carHud ? this.carHud(c, dt) : false;
-        const canExit = (this.stage === 'free' || this.stage === 'end' || this.stage === 'mission') && !this.cut && !this.lockExit && !this.garageCam;
+        const canExit = (this.stage === 'free' || this.stage === 'end' || this.stage === 'mission' || this.stage === 'park') && !this.cut && !this.lockExit && !this.garageCam;
         const sto = this.level.pois.sto, atSto = sto && !this.inside && (this.stage === 'free' || this.stage === 'end') && !this.cut && Math.hypot(c.pos[0] - sto[0], c.pos[2] - sto[2]) < 7 && Math.abs(c.v) < 3;
         if (busy) { /* the car HUD owns the action button (keys, filling station) */ }
         else if (atSto) { this.ui.setAction(I.t('act_tune')); if (this.input.action) { this.input.action = false; this.enterPlace(this.placeDoors().find((d) => d.kind === 'sto'), c); } }
@@ -4895,13 +5019,13 @@ void main(){
       ch.yaw += wrapA(Math.atan2(dx, dz) - ch.yaw) * Math.min(1, dt * 8);
       const sp = Math.min(ch.walkSpeed || 1.4, d * 3);
       ch.pos[0] += (dx / d) * sp * dt; ch.pos[2] += (dz / d) * sp * dt;
-      ch.ground = this.level.groundAt(ch.pos[0], ch.pos[2]);
+      ch.ground = M.lerp(ch.ground || 0, this.groundHere(ch.pos, ch.ground || 0), Math.min(1, dt * 14));
       if (sp > 3) { ch.anim.play('run', {}, 0.2); ch.anim.speed = sp / 4.2; } else { ch.anim.play('walk', ch === this.chars.valentina ? { weary: true } : {}); ch.anim.speed = sp / 1.35; }
     }
     updateCamera(dt) {
       let target, dist = this.camDist, h = 1.45;
       if (this.inCar) { const c = this.inCar; target = [c.pos[0], 1.0, c.pos[2]]; dist = 7.2 + Math.abs(c.v) * 0.08; h = 1.2; if (!(this.camManual > 0)) { const d = wrapA(c.yaw - this.camYaw); this.camYaw += d * Math.min(1, dt * (Math.abs(c.v) > 0.5 ? 2.5 : 0.6)); } }
-      else { const p = this.player.pos; target = [p[0], h + (this.player.ground || 0), p[2]]; if (this.inside) dist = Math.min(dist, 3.4); }
+      else { const p = this.player.pos; target = [p[0], h + (this.player.ground || 0), p[2]]; if (this.inside) dist = Math.min(dist, this.inside.it.info.camBox ? 2.6 : 3.4); }
       if (this.camManual > 0) this.camManual -= dt;
       if (this.cut && this.cut.cam) { const cc = this.cut.cam; this.camPos = M.v3.add(this.camPos, M.v3.scale(M.v3.sub(cc.pos, this.camPos), Math.min(1, dt * 2.2))); this.camLook = M.v3.add(this.camLook, M.v3.scale(M.v3.sub(cc.look, this.camLook), Math.min(1, dt * 2.5))); }
       else {
@@ -4912,7 +5036,9 @@ void main(){
         this.camLook = M.v3.add(this.camLook, M.v3.scale(M.v3.sub(target, this.camLook), Math.min(1, dt * 10)));
       }
       if (this.inside) { // keep the camera inside the room
-        const it = this.inside.it, O = it.O, b = it.info.title === 'sto' ? [7.6, 4.6, 17.6] : it.info.title === 'cafe' ? [6.2, 2.9, 9.6] : [7.6, 3.3, 11.6];
+        const it = this.inside.it, O = it.O;
+        if (it.info.camBox) { const B = it.info.camBox, gy = this.player.ground || 0; this.camPos = [M.clamp(this.camPos[0], O[0] + B[0], O[0] + B[1]), M.clamp(this.camPos[1], gy + 0.9, gy + 2.45), M.clamp(this.camPos[2], O[2] + B[2], O[2] + B[3])]; this.cam.pos = this.camPos.slice(); this.cam.target = this.camLook.slice(); return; }
+        const b = it.info.title === 'sto' ? [7.6, 4.6, 17.6] : it.info.title === 'cafe' ? [6.2, 2.9, 9.6] : [7.6, 3.3, 11.6];
         if (this.garageCam) { const gc = this.garageCam, c = this.inCar || this.inside.car; gc.yaw += dt * 0.25; this.camPos = [c.pos[0] + Math.sin(gc.yaw) * 6, 2.4, c.pos[2] + Math.cos(gc.yaw) * 6]; this.camLook = [c.pos[0], 0.8, c.pos[2]]; }
         this.camPos = [M.clamp(this.camPos[0], O[0] - b[0], O[0] + b[0]), M.clamp(this.camPos[1], 0.4, b[1]), M.clamp(this.camPos[2], O[2] + 0.4, O[2] + b[2])];
       }
@@ -4941,6 +5067,7 @@ void main(){
     }
     async startPrologue() {
       this.stage = 'intro'; this.ui.objective(null); if (this.sky) this.sky.tod = 16.6;
+      this.setOutfit('artem', 'army');
       const A = this.chars.artem, V = this.chars.valentina, SX = this.SX, SZ = this.SZ;
       this.cut = { cam: { pos: [SX + 14, 2.7, SZ - 6], look: [SX + 4, 1.8, SZ + 1] } }; this.camPos = [SX + 18, 4, SZ - 10]; this.camLook = [SX + 4, 1.8, SZ + 1];
       await this.ui.titleCard(I.t('intro1'), I.t('title'), I.t('intro2'));
@@ -4978,16 +5105,74 @@ void main(){
       await this.wait(3);
       for (const [w, k] of lines) { if (this.stage !== 'drive') break; await this.say(w, k, { auto: 2.2 + I.t(k).length * 0.045, sub: true }); await this.wait(0.35); }
     }
+    async arriveHome() {
+      this.stage = 'park'; this.setMarker(null); this.ui.objective(I.t('obj_park'));
+    }
+    async walkHome() {
+      this.stage = 'walkHome'; const V = this.chars.valentina, c = this.car;
+      if (V.attached) await this.getOut(V, c, -1);
+      V.follow = true; const d = this.level.pois.homeDoor;
+      this.ui.objective(I.t('obj_home')); this.setMarker(() => d);
+      this.mAction = () => (this.stage === 'walkHome' && !this.inCar && Math.hypot(this.player.pos[0] - d[0], this.player.pos[2] - d[2]) < 2.4 ? { label: I.t('act_podezd'), fn: () => this.enterHome() } : null);
+    }
+    async enterHome() {
+      if (this.cut) return; this.mAction = null; this.stage = 'stairs';
+      const door = this.placeDoors().find((q) => q.kind === 'home'); await this.enterPlace(door);
+      const it = this.inside.it, V = this.chars.valentina; V.pos = this.local(it, [1.3, 0, 0.6]); V.ground = 0; V.yaw = 0; V.walkTo = null;
+      this.ui.objective(I.t('obj_up')); const fd = this.local(it, it.info.flatDoor); fd[1] = 3; this.setMarker(() => fd);
+    }
+    async inFlat() { // kitchen talk -> night on the sofa -> Mom wakes him up -> change clothes -> the grocery (mission 1)
+      this.stage = 'kitchen'; const it = this.inside.it, inf = it.info, V = this.chars.valentina, A = this.player; V.follow = false; V.walkTo = null; this.setMarker(null); this.ui.objective(null);
+      const L3 = (p) => { const q = this.local(it, p); q[1] = p[1]; return q; }, put = (ch, p, yaw, anim) => { const q = this.local(it, p); ch.pos = [q[0], 0, q[2]]; ch.ground = p[1]; ch.yaw = yaw; ch.vel = 0; ch.anim.play(anim || 'idle', {}, 0.2); };
+      this.cut = { cam: { pos: L3(inf.camKitchen[0]), look: L3(inf.camKitchen[1]) } }; this.camPos = this.cut.cam.pos.slice(); this.camLook = this.cut.cam.look.slice();
+      await (this.ui.fade ? this.ui.fade(true) : null);
+      put(V, inf.kitchenMom, 0, 'sit'); put(A, inf.kitchenSon, Math.PI, 'sit');
+      await (this.ui.fade ? this.ui.fade(false) : null);
+      for (const [w, k] of [['valentina', 'k_v1'], ['artem', 'k_a1'], ['valentina', 'k_v2'], ['valentina', 'k_v3'], ['artem', 'k_a2'], ['valentina', 'k_v4'], ['artem', 'k_a3']]) await this.say(w, k, { auto: 1.6 + I.t(k).length * 0.05 });
+      // night: Artem falls asleep on the sofa
+      await (this.ui.fade ? this.ui.fade(true) : null);
+      if (this.sky) { this.sky.tod = 23.4; this.sky.lastPaint = -1; }
+      put(A, inf.sofa, Math.PI / 2, 'down'); put(V, [-13, 3, 3.4], 0, 'idle'); V.off = true;
+      this.cut = { cam: { pos: L3(inf.camSofa[0]), look: L3(inf.camSofa[1]) } }; this.camPos = this.cut.cam.pos.slice(); this.camLook = this.cut.cam.look.slice();
+      await (this.ui.fade ? this.ui.fade(false) : null); await this.wait(1.6);
+      await this.ui.titleCard('', I.t('morning'), I.t('morning2'));
+      if (this.sky) { this.sky.tod = 7.6; this.sky.lastPaint = -1; }
+      V.off = false; put(V, [-9.6, 3, 7.6], 0, 'idle'); await this.wait(0.6);
+      V.anim.play('talk'); await this.say('valentina', 'm_v1', { auto: 3.2 });
+      put(A, [-9.6, 3, 8.6], Math.PI, 'idle'); await this.say('artem', 'm_a1', { auto: 1.8 });
+      V.anim.play('talk'); await this.say('valentina', 'm_v2', { auto: 4.2 }); V.anim.play('idle', { weary: true });
+      this.cut = null; this.camYaw = Math.PI * 0.5; this.stage = 'flat';
+      const wd = this.local(it, inf.wardrobe); wd[1] = 3; this.setMarker(() => wd); this.ui.objective(I.t('obj_change'));
+    }
+    wardrobeAction() {
+      if (this.cut) return null;
+      if (this.stage === 'flat') return { label: I.t('act_change'), fn: () => this.changeClothes(true) };
+      if (this.stage === 'free' || this.stage === 'end') return { label: I.t('act_change'), fn: () => this.changeClothes(false) };
+      return null;
+    }
+    async changeClothes(story) {
+      if (this.cut) return; this.cut = { kind: 'dress' };
+      await (this.ui.fade ? this.ui.fade(true) : null);
+      const order = ['civil', 'sport', 'sweater', 'army'], cur = this.player.outfit, next = story ? 'civil' : order[(order.indexOf(cur) + 1) % order.length];
+      this.setOutfit('artem', next); this.player.yaw = Math.PI;
+      this.cut = null; await (this.ui.fade ? this.ui.fade(false) : null);
+      this.ui.toast(I.t('dressed') + ': ' + (Y.CAST.find((c) => c.id === 'artem').outfits[next].label[I.lang] || next));
+      if (story) { this.setMarker(null); await this.say('artem', 'd_a7', { auto: 2.6 }); this.endScene(); }
+    }
     async endScene() {
-      this.stage = 'end'; this.setMarker(null); this.ui.objective(I.t('obj_done'));
-      await this.wait(1.2); if (this.onPrologueDone) this.onPrologueDone(); this.ui.endCard();
+      this.stage = 'end'; this.setMarker(null); this.ui.objective(null);
+      await this.wait(0.8); if (this.onPrologueDone) this.onPrologueDone();
+      if (this.ui.nextMission) this.ui.nextMission(1); else this.ui.endCard();
     }
     script() {
       const A = this.player, V = this.chars.valentina;
       if (this.stage === 'mom' && !this.cut && !this.inCar && Math.hypot(A.pos[0] - V.pos[0], A.pos[2] - V.pos[2]) < 1.9) this.hugScene();
-      if (this.stage === 'drive' && this.inCar && Math.hypot(this.inCar.pos[0] - this.level.home[0], this.inCar.pos[2] - this.level.home[2]) < 8) this.endScene();
+      if (this.stage === 'drive' && this.inCar && Math.hypot(this.inCar.pos[0] - this.level.home[0], this.inCar.pos[2] - this.level.home[2]) < 8) this.arriveHome();
+      if (this.stage === 'park' && !this.inCar && !this.cut) this.walkHome();
+      if (this.stage === 'stairs' && this.inside && !this.cut) { const it = this.inside.it, fd = this.local(it, it.info.flatDoor); if ((A.ground || 0) > 2.5 && Math.hypot(A.pos[0] - fd[0], A.pos[2] - fd[2]) < 1.4) this.inFlat(); }
+      if (V && V.follow && !V.attached && !V.seq) { const d = Math.hypot(A.pos[0] - V.pos[0], A.pos[2] - V.pos[2]); if (d > 12) { V.pos = [A.pos[0] - Math.sin(A.yaw) * 1.5, 0, A.pos[2] - Math.cos(A.yaw) * 1.5]; V.ground = A.ground || 0; } V.walkTo = d > 1.9 ? [A.pos[0] - Math.sin(A.yaw) * 1.2, A.pos[2] - Math.cos(A.yaw) * 1.2] : null; V.walkSpeed = d > 4 ? 2.6 : 1.4; }
     }
-    freeDrive() { this.freeMode = true; this.stage = 'free'; this.ui.objective(null); this.setMarker(null); }
+    freeDrive() { if (this.player && this.player.outfit === 'army' && this.stage !== 'end') this.setOutfit('artem', 'civil'); this.freeMode = true; this.stage = 'free'; this.ui.objective(null); this.setMarker(null); }
   }
   function requestAnimationFrame2(f) { (globalThis.requestAnimationFrame || ((cb) => setTimeout(cb, 16)))(f); }
   Y.Game = Game;
@@ -5004,7 +5189,7 @@ void main(){
   const freeRoam = (g) => g.stage === 'free' || g.stage === 'end';
 
   // ================= buildings you can enter =================
-  const PLACES = { shop: 0, cafe: 1, sto: 2, guns: 3 };
+  const PLACES = { shop: 0, cafe: 1, sto: 2, guns: 3, home: 4 };
   G.placeDoors = function () {
     const p = this.level.pois;
     return [
@@ -5012,6 +5197,7 @@ void main(){
       { kind: 'cafe', at: p.cafe, r: 3.5, yaw: 0 },
       { kind: 'sto', at: p.stoDoor, r: 3.5, yaw: 0, out: p.sto },
       Y.FEATURES.guns ? { kind: 'guns', at: p.guns, r: 3, yaw: 0 } : {},
+      { kind: 'home', at: p.homeDoor, r: 2.2, yaw: Math.PI },
     ].filter((d) => d.at);
   };
   G.getInterior = function (kind) {
@@ -5021,9 +5207,9 @@ void main(){
     it.root.pos = O.slice(); this.root.add(it.root); it.root.visible = false;
     it.O = O; it.wcols = it.cols.map((c) => ({ x0: c[0] + O[0], z0: c[1] + O[2], x1: c[2] + O[0], z1: c[3] + O[2] }));
     it.wlamps = it.lamps.map((l) => [l[0] + O[0], l[1], l[2] + O[2]]);
-    const seller = Y.Peds.build(kind === 'sto' ? 7777 : kind === 'cafe' ? 4242 : kind === 'guns' ? 5151 : 3131);
-    seller.pos = [O[0] + it.info.seller[0], 0, O[2] + it.info.seller[2]]; seller.yaw = it.info.sellerYaw; seller.anim.play('idle');
-    seller.root.pos = seller.pos.slice(); seller.root.rot = [0, seller.yaw, 0]; it.root.parent.add(seller.root); seller.root.visible = false; it.seller = seller;
+    const seller = it.info.seller ? Y.Peds.build(kind === 'sto' ? 7777 : kind === 'cafe' ? 4242 : kind === 'guns' ? 5151 : 3131) : null;
+    if (seller) { seller.pos = [O[0] + it.info.seller[0], 0, O[2] + it.info.seller[2]]; seller.yaw = it.info.sellerYaw; seller.anim.play('idle');
+    seller.root.pos = seller.pos.slice(); seller.root.rot = [0, seller.yaw, 0]; it.root.parent.add(seller.root); seller.root.visible = false; } it.seller = seller;
     this.interiors[kind] = it; return it;
   };
   G.local = function (it, p) { return [it.O[0] + p[0], 0, it.O[2] + p[2]]; };
@@ -5033,7 +5219,8 @@ void main(){
     const p = this.player.pos;
     if (this.inside) {
       const it = this.inside.it;
-      if (d2(p, this.local(it, [0, 0, 0.9])) < 1.4) return { label: I.t('act_leave'), fn: () => this.leavePlace() };
+      if (d2(p, this.local(it, [0, 0, 0.9])) < 1.4 && (this.player.ground || 0) < 0.5) return { label: I.t('act_leave'), fn: () => this.leavePlace() };
+      if (it.info.wardrobe && d2(p, this.local(it, it.info.wardrobe)) < 1.6 && this.wardrobeAction) return this.wardrobeAction();
       if (it.info.counter && d2(p, this.local(it, it.info.counter)) < 1.9) return { label: it.kind === 'sto' ? I.t('act_talk') : I.t('act_buy'), fn: () => this.openCounter() };
       return null;
     }
@@ -5046,14 +5233,14 @@ void main(){
     const it = this.getInterior(d.kind); this.cut = { kind: 'door' };
     await (this.ui.fade ? this.ui.fade(true) : null);
     try {
-    it.root.visible = true; it.seller.root.visible = true;
+    it.root.visible = true; if (it.seller) it.seller.root.visible = true;
     this.inside = { it, ret: { pos: (d.out || d.at).slice(), yaw: d.yaw }, car: withCar || null };
     if (withCar) {
       const c = withCar, at = this.local(it, it.info.carAt); c.pos = at; c.yaw = it.info.carYaw; c.v = 0; c.root.pos = at.slice(); c.root.rot = [0, c.yaw, 0];
       this.garageCam = { yaw: 0.6 };
       this.ui.tuneMenu && this.ui.tuneMenu(this.tuneModel(c));
     } else {
-      this.player.pos = this.local(it, [0, 0, 1.6]); this.player.yaw = 0; this.player.ground = 0; this.camYaw = 0; this.camPos = this.local(it, [0, 2.2, -0.2]); this.camPos[1] = 2.2;
+      const st0 = it.info.start || [0, 0, 1.6]; this.player.pos = this.local(it, st0); this.player.yaw = it.info.startYaw || 0; this.player.ground = 0; this.camYaw = 0; this.camPos = this.local(it, [0, 2.2, -0.2]); this.camPos[1] = 2.2;
     }
     } catch (e) { console.error(e); } finally { this.cut = null; await (this.ui.fade ? this.ui.fade(false) : null); }
     if (!withCar) this.ui.toast(I.t('place_' + d.kind));
@@ -5064,7 +5251,7 @@ void main(){
     await (this.ui.fade ? this.ui.fade(true) : null);
     try {
     this.ui.shopMenu && this.ui.shopMenu(null); this.ui.tuneMenu && this.ui.tuneMenu(null);
-    ins.it.root.visible = false; ins.it.seller.root.visible = false;
+    ins.it.root.visible = false; if (ins.it.seller) ins.it.seller.root.visible = false;
     if (ins.car) { const c = this.inCar || ins.car; c.pos = ins.ret.pos.slice(); c.yaw = ins.ret.yaw; c.v = 0; c.root.pos = c.pos.slice(); c.root.rot = [0, c.yaw, 0]; this.camYaw = c.yaw; }
     else { this.player.pos = ins.ret.pos.slice(); this.player.yaw = ins.ret.yaw; this.camYaw = ins.ret.yaw; }
     this.camPos = [ins.ret.pos[0] - Math.sin(ins.ret.yaw) * 5, 3, ins.ret.pos[2] - Math.cos(ins.ret.yaw) * 5];
@@ -5280,7 +5467,7 @@ void main(){
     // running away from the militia at one star makes them open fire
     if (W === 1) { if (nearest > 22 && nearest < 140) { P.fleeT = (P.fleeT || 0) + dt; if (P.fleeT > 5) { P.fleeT = 0; this.setWanted(2); } } else P.fleeT = 0; }
     // losing them: stay out of sight long enough
-    if (nearest < 60) P.seenT = this.t;
+    if (nearest < 60 && (!this.policeSees || this.policeSees())) P.seenT = this.t;
     const need = W === 1 ? 12 : 14 + W * 3;
     if (W > 0 && this.t - P.seenT > need) { P.seenT = this.t; this.setWanted(W - 1); }
     if (this.hp <= 0 && W > 0) { // caught
@@ -5580,6 +5767,392 @@ void main(){
   G.radioOff = function () { if (this.radio) { try { this.radio.pause(); } catch (e) { /* ignore */ } this.radio = null; } this.ui.radio && this.ui.radio(false); };
 })(globalThis.Y = globalThis.Y || {});
 
+/* ==== game/street.js ==== */
+/* Пацаны в ударе — 0.4 stage 3: the gun shop (20 guns, 12 melee, 8 grenades), smart aiming, grenades,
+   smarter militia (line of sight, flanking, roadblocks), gangs on their turf, street fights you can join,
+   random events, robberies of passers-by, kiosks and the till. Free roam only; missions keep their own rules. */
+(function (Y) {
+  'use strict';
+  const M = Y.M, I = Y.I18N, G = Y.Game.prototype, S = Y.S, GE = Y.G, T = Y.T;
+  const wrapA = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+  const d2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+  const free = (g) => g.freeMode && (g.stage === 'free' || g.stage === 'end');
+  Y.FEATURES.guns = true;
+
+  // ---------- the arsenal (1999 prices in грн). cat: melee, pistol, shotgun, auto, rifle, grenade; pool: ammo kind ----------
+  const W = [
+    // melee (12)
+    ['knuckles', 'melee', 10, { dmg: 35, range: 1.9 }], ['bat', 'melee', 15, { dmg: 50, range: 2.2 }], ['crowbar', 'melee', 12, { dmg: 45, range: 2.1 }],
+    ['knife', 'melee', 18, { dmg: 55, range: 1.7 }], ['butterfly', 'melee', 25, { dmg: 48, range: 1.6 }], ['axe', 'melee', 30, { dmg: 70, range: 2.1 }],
+    ['shovel', 'melee', 20, { dmg: 55, range: 2.3 }], ['pipe', 'melee', 8, { dmg: 42, range: 2.1 }], ['chain', 'melee', 14, { dmg: 40, range: 2.4 }],
+    ['rebar', 'melee', 6, { dmg: 44, range: 2.2 }], ['machete', 'melee', 40, { dmg: 65, range: 2.0 }], ['baton', 'melee', 22, { dmg: 38, range: 2.0 }],
+    // pistols (6)
+    ['pm', 'pistol', 300, { dmg: 34, range: 30, rate: 0.32, pool: 'p', ammo: 16 }], ['tt', 'pistol', 260, { dmg: 38, range: 32, rate: 0.36, pool: 'p', ammo: 16 }],
+    ['nagan', 'pistol', 180, { dmg: 36, range: 28, rate: 0.55, pool: 'p', ammo: 14 }], ['psm', 'pistol', 320, { dmg: 27, range: 24, rate: 0.28, pool: 'p', ammo: 16 }],
+    ['aps', 'pistol', 650, { dmg: 30, range: 30, rate: 0.12, pool: 'p', ammo: 40, burst: 3 }], ['gas', 'pistol', 90, { dmg: 8, range: 8, rate: 0.6, pool: 'p', ammo: 16, stun: 3 }],
+    // shotguns (4)
+    ['obrez', 'shotgun', 200, { dmg: 16, pellets: 6, spread: 0.18, range: 12, rate: 0.9, pool: 's', ammo: 10 }], ['izh27', 'shotgun', 340, { dmg: 15, pellets: 8, spread: 0.12, range: 22, rate: 0.75, pool: 's', ammo: 10 }],
+    ['toz34', 'shotgun', 380, { dmg: 16, pellets: 8, spread: 0.1, range: 24, rate: 0.7, pool: 's', ammo: 10 }], ['saiga', 'shotgun', 950, { dmg: 14, pellets: 7, spread: 0.13, range: 22, rate: 0.38, pool: 's', ammo: 16 }],
+    // automatics (5)
+    ['ppsh', 'auto', 750, { dmg: 20, range: 30, rate: 0.08, pool: 'r', ammo: 70, burst: 5 }], ['aks74u', 'auto', 1400, { dmg: 26, range: 40, rate: 0.09, pool: 'r', ammo: 60, burst: 4 }],
+    ['ak74', 'auto', 1700, { dmg: 30, range: 55, rate: 0.1, pool: 'r', ammo: 60, burst: 4 }], ['akm', 'auto', 1600, { dmg: 34, range: 50, rate: 0.11, pool: 'r', ammo: 60, burst: 4 }],
+    ['rpk', 'auto', 2600, { dmg: 30, range: 60, rate: 0.09, pool: 'r', ammo: 90, burst: 6 }],
+    // rifles (5)
+    ['toz8', 'rifle', 220, { dmg: 22, range: 45, rate: 0.6, pool: 'r', ammo: 20 }], ['sks', 'rifle', 850, { dmg: 48, range: 65, rate: 0.35, pool: 'r', ammo: 20 }],
+    ['mosin', 'rifle', 700, { dmg: 85, range: 85, rate: 1.2, pool: 'r', ammo: 15 }], ['svd', 'rifle', 3200, { dmg: 95, range: 110, rate: 0.7, pool: 'r', ammo: 20 }],
+    ['flare', 'rifle', 70, { dmg: 15, range: 25, rate: 1.4, pool: 'f', ammo: 4, fire: true }],
+    // grenades (8): count is the number you buy
+    ['f1', 'grenade', 120, { blast: 8, dmg: 120, count: 2 }], ['rgd5', 'grenade', 90, { blast: 6, dmg: 100, count: 2 }], ['rgn', 'grenade', 110, { blast: 6, dmg: 105, count: 2, impact: true }],
+    ['smoke', 'grenade', 40, { smoke: 14, count: 3 }], ['flashbang', 'grenade', 60, { flash: 9, count: 3 }], ['molotov', 'grenade', 15, { fire: 9, count: 3, impact: true }],
+    ['tear', 'grenade', 50, { gas: 10, count: 3 }], ['cracker', 'grenade', 3, { scare: true, count: 10 }],
+  ];
+  const AMMO = [['ammo_p', 'p', 12, 16], ['ammo_s', 's', 15, 10], ['ammo_r', 'r', 25, 30], ['ammo_f', 'f', 10, 4]];
+  Y.Interiors.WEAPONS = W.map(([id, cat, price, o]) => Object.assign({ id, cat, price }, o)).concat(AMMO.map(([id, pool, price, n]) => ({ id, cat: 'ammo', price, pool, ammoAdd: n })));
+  const DEF = (id) => Y.Interiors.WEAPONS.find((w) => w.id === id) || null;
+  G.weaponDef = function () { return DEF(this.weapon); };
+  const pools = (g) => (g.ammoP = g.ammoP || { p: g.ammo || 0, s: 0, r: 0, f: 0 });
+  const ammoOf = (g, wd) => (!wd ? null : wd.cat === 'melee' ? null : wd.cat === 'grenade' ? ((g.nades || {})[wd.id] || 0) : pools(g)[wd.pool]);
+
+  // ---------- gun shop ----------
+  G.gunMenu = function () {
+    const own = this.weapons = this.weapons || {}, tabs = ['pistol', 'shotgun', 'auto', 'rifle', 'melee', 'grenade', 'ammo'].map((id) => ({ id, title: I.t('wc_' + id) }));
+    const items = Y.Interiors.WEAPONS.map((w) => {
+      const st = w.cat === 'melee' ? I.t('ws_dmg') + ' ' + w.dmg : w.cat === 'grenade' ? '×' + w.count : w.cat === 'ammo' ? '+' + w.ammoAdd : I.t('ws_dmg') + ' ' + (w.pellets ? w.dmg + '×' + w.pellets : w.dmg) + ' · ' + I.t('ws_range') + ' ' + w.range + ' ' + I.t('m');
+      const note = (own[w.id] && w.cat !== 'grenade' && w.cat !== 'ammo' ? I.t('owned') + ' · ' : '') + st;
+      return { id: w.id, tab: w.cat, label: I.t('w_' + w.id), price: w.price, note, buy: () => { this.buyWeapon(w); this.gunMenu(); } };
+    });
+    this.ui.shopMenu && this.ui.shopMenu({ title: I.t('place_guns'), money: this.money, tabs, items, close: () => this.ui.shopMenu(null) });
+  };
+  G.buyWeapon = function (w) {
+    const own = this.weapons = this.weapons || {}, P = pools(this);
+    if (w.cat !== 'grenade' && w.cat !== 'ammo' && own[w.id]) { this.equip(w.id); return; }
+    if (this.money < w.price) { this.ui.toast(I.t('no_money')); return; }
+    this.addMoney(-w.price);
+    if (w.cat === 'ammo') P[w.pool] += w.ammoAdd;
+    else if (w.cat === 'grenade') { this.nades = this.nades || {}; this.nades[w.id] = (this.nades[w.id] || 0) + w.count; own[w.id] = true; this.equip(w.id); }
+    else { own[w.id] = true; if (w.pool) P[w.pool] += w.ammo; this.equip(w.id); }
+    this.ui.toast(I.t('w_' + w.id) + ' ✓'); if (this.onWeapons) this.onWeapons();
+  };
+  // ---------- weapons in the hand ----------
+  const MODELS = {};
+  function weaponGeo(w) {
+    if (MODELS[w.id]) return MODELS[w.id];
+    const g = new GE.Geo(), wood = '#6a4428', steel = '#1a1a1c';
+    if (w.cat === 'pistol') { g.add(GE.box(0.035, 0.12, 0.03, steel).at([0, -0.09, 0.03])); g.add(GE.box(0.03, 0.05, w.id === 'aps' ? 0.16 : 0.13, steel).at([0, -0.035, 0.085])); if (w.id === 'nagan') g.add(GE.cyl(0.022, 0.022, 0.05, 8, steel).at([0, -0.035, 0.06], [Math.PI / 2, 0, 0])); }
+    else if (w.cat === 'shotgun' || w.cat === 'auto' || w.cat === 'rifle') {
+      const L = w.cat === 'shotgun' ? (w.id === 'obrez' ? 0.45 : 0.85) : w.id === 'aks74u' ? 0.55 : w.cat === 'rifle' ? (w.id === 'flare' ? 0.3 : 1.0) : 0.8;
+      g.add(GE.box(0.04, 0.06, L * 0.55, w.cat === 'auto' ? steel : wood).at([0, -0.04, L * 0.22])); g.add(GE.cyl(0.012, 0.012, L * 0.6, 6, steel).at([0, -0.02, L * 0.62], [Math.PI / 2, 0, 0]));
+      if (w.cat === 'auto') g.add(GE.box(0.025, 0.12, 0.05, '#3a2a1a').at([0, -0.12, L * 0.3], [0.3, 0, 0]));
+      if (w.id !== 'obrez' && w.id !== 'flare') g.add(GE.box(0.035, 0.09, 0.28, wood).at([0, -0.07, -0.12]));
+      if (w.id === 'svd') g.add(GE.cyl(0.018, 0.018, 0.2, 6, steel).at([0, 0.03, 0.25], [Math.PI / 2, 0, 0]));
+    } else if (w.cat === 'grenade') {
+      if (w.id === 'molotov') { g.add(GE.cyl(0.035, 0.03, 0.18, 8, '#3a6a3a').at([0, -0.11, 0.02])); g.add(GE.box(0.02, 0.06, 0.02, '#e8e0c8').at([0, -0.0, 0.02])); }
+      else if (w.id === 'cracker') g.add(GE.cyl(0.012, 0.012, 0.08, 6, '#c83a2a').at([0, -0.09, 0.02]));
+      else g.add(GE.sphere(0.035, w.id === 'f1' ? 0.05 : 0.045, 0.035, 6, 8, w.id === 'smoke' || w.id === 'tear' || w.id === 'flashbang' ? '#6a6a5a' : '#4a5a3a').at([0, -0.1, 0.02]));
+    } else { // melee
+      const C = { knuckles: ['#c8c8c8', 0.1, 0.03], bat: ['#b8883a', 0.8, 0.03], crowbar: ['#3a3a40', 0.7, 0.014], knife: ['#c8c8cc', 0.22, 0.012], butterfly: ['#c8c8cc', 0.2, 0.012], axe: ['#6a4428', 0.6, 0.018], shovel: ['#4a5a3a', 0.6, 0.016], pipe: ['#7a7a76', 0.75, 0.02], chain: ['#8a8a86', 0.6, 0.01], rebar: ['#6a4a3a', 0.85, 0.01], machete: ['#c8c8cc', 0.55, 0.012], baton: ['#1a1a1a', 0.6, 0.02] }[w.id];
+      if (w.id === 'knuckles') g.add(GE.box(0.09, 0.03, 0.03, C[0]).at([0, -0.09, 0.02]));
+      else { g.add(GE.cyl(C[2] * 1.6, C[2], C[1], 6, C[0]).at([0, -0.08 - C[1] / 2, 0], [0, 0, 0])); if (w.id === 'axe') g.add(GE.box(0.01, 0.1, 0.12, '#9a9a9e').at([0, -0.08 - C[1] + 0.05, 0.05])); if (w.id === 'shovel') g.add(GE.box(0.12, 0.16, 0.01, '#4a5a3a').at([0, -0.08 - C[1], 0])); }
+    }
+    return (MODELS[w.id] = g);
+  }
+  G.equip = function (id) {
+    const own = this.weapons || {}; if (id !== 'fist' && !own[id]) return;
+    const J = this.player.joints;
+    if (this.weaponHand && this.weaponHand.parent !== J.wristR) { if (this.weaponHand.parent) this.weaponHand.parent.remove(this.weaponHand); this.weaponHand = null; } // after a change of clothes
+    if (!this.weaponHand) { this.weaponHand = new S.Node('weaponHand'); J.wristR.add(this.weaponHand); const fl = new S.Node('pflash', new S.Mesh(GE.sphere(0.06, 0.06, 0.1, 5, 6, '#ffd27a')), new S.Material({ color: '#ffd27a', emissive: 1, unlit: true })); fl.visible = false; J.wristR.add(fl); this.pFlash = fl; }
+    this.weapon = id; const wh = this.weaponHand; for (const ch of wh.children.slice()) wh.remove(ch);
+    const wd = DEF(id); if (wd) { const long = wd.cat === 'shotgun' || wd.cat === 'auto' || wd.cat === 'rifle'; wh.add(new S.Node('weapon', new S.Mesh(weaponGeo(wd)), new S.Material({ spec: 0.4, shine: 40 }))); wh.rot = long ? [Math.PI / 2, 0, 0] : [0, 0, 0]; wh.pos = long ? [0, -0.08, 0.02] : [0, 0, 0]; this.pFlash.pos = long ? [0, -0.1, 0.75] : [0, -0.05, 0.22]; }
+    if (this.ui.weapon) this.ui.weapon(id, ammoOf(this, wd));
+  };
+  G.cycleWeapon = function () {
+    const own = this.weapons || {}, order = Y.Interiors.WEAPONS.filter((w) => w.cat !== 'ammo').map((w) => w.id), list = ['fist'].concat(order.filter((k) => own[k] && (DEF(k).cat !== 'grenade' || (this.nades || {})[k] > 0)));
+    const i = list.indexOf(this.weapon || 'fist'); this.equip(list[(i + 1) % list.length]);
+  };
+
+  // ---------- who can be hit: passers-by, militia, street brawlers, gangs, mission enemies ----------
+  G.targets = function () {
+    const out = [];
+    for (const p of this.peds) out.push({ ch: p.ch, kind: 'ped', ref: p });
+    for (const c of (this.police && this.police.cops) || []) if (c.active) out.push({ ch: c.ch, kind: 'cop', ref: c });
+    for (const b of this.brawlers || []) out.push({ ch: b.ch, kind: 'brawler', ref: b });
+    for (const e of this.enemies || []) if (e.hp > 0) out.push({ ch: e.ch, kind: 'enemy', ref: e });
+    return out.filter((t) => t.ch && !t.ch.dead && t.ch.root.visible !== false);
+  };
+  // a straight line between two points is free of buildings (sampled every 1.5 m)
+  G.los = function (a, b) {
+    if (this.inside) return true;
+    const d = d2(a, b), n = Math.ceil(d / 1.5);
+    for (let i = 1; i < n; i++) { const x = a[0] + (b[0] - a[0]) * i / n, z = a[2] + (b[2] - a[2]) * i / n; for (const c of this.level.near(x, z)) if (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && c.x1 - c.x0 > 1.2 && c.z1 - c.z0 > 1.2) return false; }
+    return true;
+  };
+  // smart aiming: the target closest to where the camera looks, in range, not behind a wall; people who fight you come first
+  G.aimTarget = function (range) {
+    const A = this.player, fy = this.camYaw; let best = null, bs = 1e9;
+    for (const t of this.targets()) {
+      if (t.ch.downed) continue; const d = d2(t.ch.pos, A.pos); if (d > range || d < 0.3) continue;
+      const ang = Math.abs(wrapA(Math.atan2(t.ch.pos[0] - A.pos[0], t.ch.pos[2] - A.pos[2]) - fy)); if (ang > 0.75 && d > 3) continue;
+      const hostile = t.kind === 'enemy' || t.kind === 'cop' && (this.wanted || 0) >= 2 || t.kind === 'brawler' && t.ref.foe === 'player';
+      const sc = ang * 12 + d * 0.15 - (hostile ? 6 : 0); if (sc < bs && this.los(A.pos, t.ch.pos)) { bs = sc; best = t; }
+    }
+    return best;
+  };
+  G.freePunchTarget = function (r) {
+    const A = this.player; let best = null, bd = r || 1.9;
+    for (const t of this.targets()) { if (t.ch.downed) continue; const d = d2(t.ch.pos, A.pos); if (d < bd) { const ang = Math.abs(wrapA(Math.atan2(t.ch.pos[0] - A.pos[0], t.ch.pos[2] - A.pos[2]) - A.yaw)); if (ang < 1.3 || d < 0.9) { bd = d; best = t; } } }
+    return best;
+  };
+  // the attack button: guns shoot, grenades fly, everything else hits
+  G.freePunch = function () {
+    if (this.inCar || this.cut) return;
+    const wd = this.weaponDef();
+    if (wd && wd.cat === 'grenade') { this.throwNade(wd); return; }
+    if (wd && wd.cat !== 'melee') { this.fire(); return; }
+    if (this.t < (this.punchCd || 0)) return;
+    this.punchCd = this.t + 0.42;
+    const reach = wd ? wd.range : 1.9, A = this.player, tg = this.freePunchTarget(reach); this.pRight = !this.pRight;
+    if (tg) A.yaw = Math.atan2(tg.ch.pos[0] - A.pos[0], tg.ch.pos[2] - A.pos[2]);
+    A.anim.play('punch', { right: wd ? true : this.pRight }, 0.08); A.anim.t = 0; this.pAnimUntil = this.t + 0.42;
+    this.later(0.16, () => { const t = this.freePunchTarget(reach); if (t) this.damage(t, wd ? wd.dmg : 25, false); });
+  };
+  G.fire = function () {
+    const wd = this.weaponDef(); if (!wd || this.t < (this.fireCd || 0)) return;
+    const P = pools(this);
+    if (!(P[wd.pool] > 0)) { this.ui.toast(I.t('no_ammo')); this.fireCd = this.t + 0.5; return; }
+    const shots = Math.min(wd.burst || 1, P[wd.pool]); this.fireCd = this.t + (wd.rate || 0.4) * shots + 0.05;
+    const tg = this.aimTarget(wd.range), A = this.player;
+    if (tg) A.yaw = Math.atan2(tg.ch.pos[0] - A.pos[0], tg.ch.pos[2] - A.pos[2]); else A.yaw = this.camYaw;
+    for (let i = 0; i < shots; i++) this.later(i * (wd.rate || 0.1), () => {
+      if (!(P[wd.pool] > 0)) return; P[wd.pool]--; if (this.ui.weapon) this.ui.weapon(wd.id, P[wd.pool]); if (this.onWeapons) this.onWeapons();
+      this.aimUntil = this.t + 0.7; if (this.pFlash) { this.pFlash.visible = true; this.later(0.05, () => { this.pFlash.visible = false; }); }
+      if (this.ui.sfx) this.ui.sfx(wd.cat === 'shotgun' ? 'shotgun' : wd.cat === 'auto' ? 'auto' : 'shot'); else if (this.ui.shot) this.ui.shot();
+      this.crime('shots', A.pos);
+      if (wd.fire) { const p = tg ? tg.ch.pos.slice() : [A.pos[0] + Math.sin(A.yaw) * 14, 0, A.pos[2] + Math.cos(A.yaw) * 14]; this.addFire(p, 5, 2.5); }
+      if (!tg) return;
+      const d = d2(tg.ch.pos, A.pos), moving = (A.vel || 0) > 2 ? 0.15 : 0;
+      for (let k = 0; k < (wd.pellets || 1); k++) {
+        const pHit = wd.pellets ? M.clamp(1 - d / wd.range, 0.05, 0.95) : M.clamp(0.97 - d / (wd.range * 1.6) - moving, 0.3, 0.97);
+        if (Math.random() < pHit) { const head = !wd.pellets && Math.random() < 0.14; this.damage(tg, wd.dmg * (head ? 2 : 1), true); if (head && i === 0 && k === 0) this.ui.toast(I.t('headshot')); if (wd.stun) { tg.ref.stun = wd.stun; if (tg.ch.downed) break; } }
+        if (tg.ch.downed) break;
+      }
+    });
+  };
+  // damage to street brawlers and gangs; everybody else goes through the 0.3 rules
+  const baseDamage = G.damage;
+  G.damage = function (t, dmg, gun) {
+    if (t.kind !== 'brawler') return baseDamage.call(this, t, dmg, gun);
+    const b = t.ref, ch = b.ch, A = this.player, toT = Math.atan2(ch.pos[0] - A.pos[0], ch.pos[2] - A.pos[2]);
+    if (!gun) { ch.pos[0] += Math.sin(toT) * 0.35; ch.pos[2] += Math.cos(toT) * 0.35; }
+    ch.anim.play('hit', {}, 0.05); ch.anim.t = 0; b.hp -= dmg; b.stun = 0.35; this.provoke(b);
+    if (b.hp <= 0 && !ch.downed) { ch.downed = true; ch.dead = gun || b.hp < -30; ch.anim.play('down', {}, 0.25); b.downAt = this.t; this.onBrawlerDown(b); }
+    this.crime(gun ? 'shots' : 'assault', ch.pos);
+  };
+
+  // ---------- grenades, fire, smoke, explosions ----------
+  const puffTex = () => T.tex(T.blob(64, 0.0, 'rgba(255,255,255,0.95)'), { clamp: true });
+  let PUFF = null;
+  G.fx = function (pos, color, size, life, rise, emissive) { // one soft sprite (two crossed planes) that grows and fades
+    PUFF = PUFF || puffTex();
+    const m = new S.Material({ tex: PUFF, blend: true, depthWrite: false, vcol: false, color, alpha: 0.85, cull: false, unlit: !!emissive, emissive: emissive ? 1 : 0 });
+    const n = new S.Node('fx', new S.Mesh(GE.merge(GE.plane(1, 1), GE.plane(1, 1).at([0, 0, 0], [0, Math.PI / 2, 0]))), m); n.castShadow = false; n.noCull = true;
+    n.pos = pos.slice(); this.root.add(n); (this.fxList = this.fxList || []).push({ n, m, t: 0, life, size, rise: rise || 0, a0: 0.85 });
+  };
+  G.updateFx = function (dt) {
+    const L = this.fxList || []; this.fxList = [];
+    for (const f of L) { f.t += dt; const k = f.t / f.life; if (k >= 1) { this.root.remove(f.n); continue; } const s = f.size * (0.4 + k * 0.9); f.n.scl = [s, s, s]; f.n.pos[1] += f.rise * dt; f.m.alpha = f.a0 * (1 - k); this.fxList.push(f); }
+  };
+  G.throwNade = function (wd) {
+    if (this.t < (this.fireCd || 0)) return; const N = this.nades = this.nades || {};
+    if (!(N[wd.id] > 0)) { this.ui.toast(I.t('no_ammo')); return; }
+    N[wd.id]--; this.fireCd = this.t + 0.9; if (this.ui.weapon) this.ui.weapon(wd.id, N[wd.id]);
+    const A = this.player, tg = this.aimTarget(22), yaw = tg ? Math.atan2(tg.ch.pos[0] - A.pos[0], tg.ch.pos[2] - A.pos[2]) : this.camYaw, dist = tg ? Math.min(22, d2(tg.ch.pos, A.pos)) : 14;
+    A.yaw = yaw; A.anim.play('punch', { right: true }, 0.08); A.anim.t = 0; this.pAnimUntil = this.t + 0.5;
+    const n = new S.Node('nade', new S.Mesh(weaponGeo(wd)), new S.Material({ spec: 0.3 })); n.noCull = true; this.root.add(n);
+    const p0 = [A.pos[0], 1.6 + (A.ground || 0), A.pos[2]], T0 = 0.9;
+    (this.nadeList = this.nadeList || []).push({ wd, n, p0, v: [Math.sin(yaw) * dist / T0, 4.4, Math.cos(yaw) * dist / T0], t: 0, fuse: wd.impact ? T0 : 2.2, landed: false });
+    if (N[wd.id] <= 0) this.later(0.6, () => this.equip('fist'));
+  };
+  G.updateNades = function (dt) {
+    const L = this.nadeList || []; this.nadeList = [];
+    for (const q of L) {
+      q.t += dt;
+      if (!q.landed) { const t = q.t, y = q.p0[1] + q.v[1] * t - 4.9 * t * t, p = [q.p0[0] + q.v[0] * t, Math.max(0.05, y), q.p0[2] + q.v[2] * t]; const pp = p.slice(); if (this.pushOut(pp, 0.1)) { q.p0 = [pp[0] - q.v[0] * t * 0.2, 0, pp[2] - q.v[2] * t * 0.2]; q.v = [-q.v[0] * 0.2, 0, -q.v[2] * 0.2]; }
+        q.n.pos = p; q.n.rot = [t * 9, t * 5, 0]; if (y <= 0.05) { q.landed = true; q.n.pos[1] = 0.05; } }
+      if (q.t >= q.fuse) { this.root.remove(q.n); this.explode(q.wd, q.n.pos.slice()); continue; }
+      this.nadeList.push(q);
+    }
+  };
+  G.areaHit = function (p, r, fn) { for (const t of this.targets()) { const d = d2(t.ch.pos, p); if (d < r) fn(t, d); } const A = this.player; if (!this.inCar && d2(A.pos, p) < r) fn({ kind: 'player' }, d2(A.pos, p)); };
+  G.explode = function (wd, p) {
+    const near = d2(p, this.focusPos()) < 60;
+    if (wd.blast) {
+      if (near) { this.ui.sfx && this.ui.sfx('boom'); this.ui.shake && this.ui.shake(); }
+      this.fx([p[0], 1, p[2]], '#ffcc66', wd.blast * 0.9, 0.45, 2, true); for (let i = 0; i < 6; i++) this.fx([p[0] + (Math.random() - 0.5) * 3, 0.8 + Math.random(), p[2] + (Math.random() - 0.5) * 3], '#3a3634', 4 + Math.random() * 3, 3 + Math.random() * 2, 1.2);
+      this.areaHit(p, wd.blast, (t, d) => { const dm = wd.dmg * (1 - d / wd.blast); if (t.kind === 'player') this.hurt(dm * 0.7); else this.damage(t, dm, true); });
+      for (const c of this.cars) { const d = d2(c.pos, p); if (d < wd.blast) { this.carDamage && this.carDamage(c, (1 - d / wd.blast) * 28); if (c.hp != null) c.hp -= (1 - d / wd.blast) * 80; } }
+      this.crime('shots', p);
+    }
+    if (wd.smoke) { for (let i = 0; i < 14; i++) this.later(i * 0.35, () => this.fx([p[0] + (Math.random() - 0.5) * 4, 1 + Math.random() * 1.5, p[2] + (Math.random() - 0.5) * 4], '#c8c8c4', 7 + Math.random() * 3, 9 + Math.random() * 4, 0.25)); (this.smokes = this.smokes || []).push({ p, r: 7, until: this.t + wd.smoke }); }
+    if (wd.flash) { this.fx([p[0], 1, p[2]], '#ffffff', 10, 0.35, 0, true); this.ui.sfx && this.ui.sfx('boom'); this.areaHit(p, wd.flash, (t) => { if (t.kind === 'player') return; t.ref.stun = 4; if (t.kind === 'ped') t.ref.flee = 6; }); }
+    if (wd.gas) { for (let i = 0; i < 10; i++) this.later(i * 0.4, () => this.fx([p[0] + (Math.random() - 0.5) * 4, 0.9, p[2] + (Math.random() - 0.5) * 4], '#d8d8a8', 6, 6, 0.2)); (this.gases = this.gases || []).push({ p, r: 6, until: this.t + wd.gas }); }
+    if (wd.fire) this.addFire(p, 3.2, wd.fire);
+    if (wd.scare) { this.ui.sfx && this.ui.sfx('shot'); this.fx([p[0], 0.5, p[2]], '#ffe0a0', 1.5, 0.2, 0, true); for (const q of this.peds) if (d2(q.ch.pos, p) < 25) q.flee = 6; }
+  };
+  G.addFire = function (p, r, sec) { (this.fires = this.fires || []).push({ p, r, until: this.t + sec, next: 0 }); this.crime('shots', p); };
+  G.updateAreas = function (dt) {
+    for (const f of this.fires || []) { if (this.t > f.until) continue; if ((f.next -= dt) <= 0) { f.next = 0.12; this.fx([f.p[0] + (Math.random() - 0.5) * f.r, 0.3, f.p[2] + (Math.random() - 0.5) * f.r], Math.random() < 0.5 ? '#ff7a20' : '#ffc040', 1.2 + Math.random(), 0.7, 2.2, true); }
+      this.areaHit(f.p, f.r, (t) => { if (t.kind === 'player') this.hurt(9 * dt); else if (Math.random() < dt * 3) this.damage(t, 10, true); }); }
+    this.fires = (this.fires || []).filter((f) => this.t <= f.until);
+    for (const g of this.gases || []) if (this.t <= g.until) this.areaHit(g.p, g.r, (t) => { if (t.kind === 'player') this.hurt(2.5 * dt); else { t.ref.stun = Math.max(t.ref.stun || 0, 0.5); if (t.kind === 'ped') t.ref.flee = 4; } });
+    this.gases = (this.gases || []).filter((g) => this.t <= g.until); this.smokes = (this.smokes || []).filter((s) => this.t <= s.until);
+  };
+  G.inSmoke = function (p) { return (this.smokes || []).some((s) => d2(s.p, p) < s.r); };
+  // the militia sees you only with a clear line of sight and not through smoke
+  G.policeSees = function () {
+    const pl = this.focusPos(); if (this.inSmoke(pl)) return false; const P = this.police; if (!P) return false;
+    for (const k of P.cops) if (k.active && !k.ch.downed && d2(k.ch.pos, pl) < 60 && this.los(k.ch.pos, pl)) return true;
+    for (const c of P.cars) if (!c.wreck && d2(c.pos, pl) < 60 && this.los(c.pos, pl)) return true;
+    return false;
+  };
+
+  // ---------- street brawlers: gangs on their turf, fights, muggings ----------
+  const GANGS = { dzherelo: { color: '#1b1b1d', zone: (p) => p[0] < -985 && p[2] > 700 }, levye: { color: '#3a2a5a', zone: (p) => p[0] > 480 } }; // Podil and the far left bank
+  G.makeBrawler = function (seed, x, z, team, o) {
+    const ch = Y.Peds.build(seed, true); ch.pos = [x, 0, z]; ch.yaw = Math.random() * 6; ch.vel = 0; ch.ground = this.level.groundAt(x, z); this.root.add(ch.root); ch.root.pos = [x, ch.ground, z];
+    const b = Object.assign({ ch, hp: 60, team, cd: 1, stun: 0, foe: null, gun: false, born: this.t }, o || {}); (this.brawlers = this.brawlers || []).push(b); return b;
+  };
+  G.provoke = function (b) { // hit one and his mates are on you
+    for (const o of this.brawlers || []) if (o.group && o.group === b.group && !o.ch.downed) o.foe = 'player';
+    if (!b.ch.downed) b.foe = 'player';
+    const ev = this.event; if (ev && ev.side && ev.side.includes(b)) { ev.helped = true; }
+  };
+  G.onBrawlerDown = function (b) {
+    if (b.team in GANGS || b.thief) { const cash = 10 + ((Math.random() * 40) | 0); this.addMoney(cash); this.ui.toast(I.t('loot').replace('{n}', cash)); }
+  };
+  G.updateBrawlers = function (dt) {
+    const A = this.player, L = this.brawlers || [];
+    for (const b of L) {
+      const ch = b.ch;
+      if (ch.downed) { ch.root.pos = [ch.pos[0], ch.ground || 0, ch.pos[2]]; ch.update(dt); continue; }
+      if (b.stun > 0) { b.stun -= dt; ch.root.pos = [ch.pos[0], ch.ground || 0, ch.pos[2]]; ch.update(dt); continue; }
+      let tgt = b.foe === 'player' ? (this.inCar ? null : { pos: A.pos, isPlayer: true }) : b.foe && !b.foe.ch.downed ? b.foe.ch : null;
+      if (b.flee) { const a = Math.atan2(ch.pos[0] - A.pos[0], ch.pos[2] - A.pos[2]); ch.yaw = a; ch.pos[0] += Math.sin(a) * 4.2 * dt; ch.pos[2] += Math.cos(a) * 4.2 * dt; ch.anim.play('run', {}, 0.2); }
+      else if (tgt) {
+        const d = d2(ch.pos, tgt.pos), a = Math.atan2(tgt.pos[0] - ch.pos[0], tgt.pos[2] - ch.pos[2]); ch.yaw += wrapA(a - ch.yaw) * Math.min(1, dt * 8);
+        const keep = b.gun && tgt.isPlayer ? 8 : 1.15;
+        if (d > keep) { const sp = d > 4 ? 3.6 : 1.6; ch.pos[0] += Math.sin(ch.yaw) * sp * dt; ch.pos[2] += Math.cos(ch.yaw) * sp * dt; ch.anim.play(sp > 3 ? 'run' : 'walk', {}, 0.2); ch.anim.speed = sp / (sp > 3 ? 4.2 : 1.35); }
+        else if (ch.anim.cur !== 'punch' || ch.anim.t > 0.45) ch.anim.play('fight', {}, 0.2);
+        b.cd -= dt;
+        if (b.cd <= 0) {
+          if (b.gun && tgt.isPlayer && d < 26 && this.los(ch.pos, A.pos)) { b.cd = 1.1 + Math.random(); this.ui.sfx && d < 50 && this.ui.sfx('shot'); if (Math.random() < M.clamp(0.6 - d * 0.015, 0.15, 0.6)) { this.hurt(6); this.ui.hitFlash && this.ui.hitFlash(); } }
+          else if (d < 1.45) { b.cd = 0.8 + Math.random() * 0.6; ch.anim.play('punch', { right: Math.random() < 0.5 }, 0.08); ch.anim.t = 0;
+            this.later(0.18, () => { if (ch.downed || b.stun > 0) return; if (tgt.isPlayer) { if (!this.inCar && d2(ch.pos, A.pos) < 1.6) this.hurt(b.dmg || 7); } else if (b.foe && d2(ch.pos, b.foe.ch.pos) < 1.6) { const f = b.foe; f.hp -= 12; f.stun = 0.25; f.ch.anim.play('hit', {}, 0.05); f.ch.anim.t = 0; if (f.hp <= 0) { f.ch.downed = true; f.ch.anim.play('down', {}, 0.25); } } }); }
+        }
+      } else { // hanging out
+        if (b.talk) ch.anim.play('talk', {}, 0.3); else ch.anim.play('idle', {}, 0.3);
+        if (b.group && GANGS[b.team] && !this.inCar && d2(ch.pos, A.pos) < 9 && this.t > (b.warnT || 0)) { b.warnT = this.t + 25; ch.yaw = Math.atan2(A.pos[0] - ch.pos[0], A.pos[2] - ch.pos[2]); this.ui.toast(I.t('gang_warn_' + b.team)); }
+        // drawing a gun on a gang = a fight
+        const wd = this.weaponDef(); if (b.group && wd && wd.cat !== 'melee' && this.t < (this.aimUntil || 0) && d2(ch.pos, A.pos) < 20) this.provoke(b);
+      }
+      for (const o of L) { if (o === b || o.ch.downed) continue; const dx = ch.pos[0] - o.ch.pos[0], dz = ch.pos[2] - o.ch.pos[2], dd = Math.hypot(dx, dz); if (dd < 0.7 && dd > 1e-4) { ch.pos[0] += (dx / dd) * (0.7 - dd) * 0.5; ch.pos[2] += (dz / dd) * (0.7 - dd) * 0.5; } }
+      this.pushOut(ch.pos, 0.3); ch.ground = this.level.groundAt(ch.pos[0], ch.pos[2]);
+      ch.root.pos = [ch.pos[0], ch.ground, ch.pos[2]]; ch.root.rot = [0, ch.yaw, 0]; ch.update(dt);
+      if (b.gun && b.foe === 'player') { const J = ch.joints; J.shoulderR.rot = [-1.45, 0.05, -0.12]; J.elbowR.rot = [-0.05, 0, 0]; }
+    }
+    // tidy up: far away or long knocked out
+    const p = this.focusPos();
+    this.brawlers = L.filter((b) => { const gone = d2(b.ch.pos, p) > 200 || (b.ch.downed && this.t - (b.downAt || 0) > 40); if (gone && b.ch.root.parent) b.ch.root.parent.remove(b.ch.root); return !gone; });
+  };
+  // gangs stand around on their turf
+  G.spawnGangs = function () {
+    const p = this.focusPos();
+    for (const id in GANGS) {
+      if (!GANGS[id].zone(p)) continue;
+      const groups = new Set((this.brawlers || []).filter((b) => b.team === id).map((b) => b.group)); if (groups.size >= 2) continue;
+      const cand = []; for (const w of this.level.walks) for (const q of w) { const d = Math.hypot(q[0] - p[0], q[1] - p[2]); if (d > 35 && d < 110 && GANGS[id].zone([q[0], 0, q[1]])) cand.push(q); }
+      if (!cand.length) continue; const q = cand[(Math.random() * cand.length) | 0];
+      const grp = id + this.t.toFixed(1), n = 3 + ((Math.random() * 2) | 0);
+      for (let i = 0; i < n; i++) { const a = (i / n) * 6.28; this.makeBrawler(900 + ((Math.random() * 500) | 0), q[0] + Math.cos(a) * 1.3, q[1] + Math.sin(a) * 1.3, id, { group: grp, talk: i % 2 === 0, gun: i === 0 && Math.random() < 0.6, hp: 70 }); }
+    }
+  };
+
+  // ---------- random events ----------
+  G.startEvent = function () {
+    const p = this.focusPos(), w = this.level.walks.filter((q) => { const d = Math.hypot(q[0][0] - p[0], q[0][1] - p[2]); return d > 35 && d < 90; });
+    if (!w.length) return; const q = w[(Math.random() * w.length) | 0][(Math.random() * 4) | 0], kind = ['fight', 'mugging', 'thief'][(Math.random() * 3) | 0];
+    if (kind === 'fight') { // two guys going at it; whoever you help pays you
+      const a = this.makeBrawler(1201 + ((Math.random() * 99) | 0), q[0], q[1], 'civ', { hp: 55 }), b = this.makeBrawler(1301 + ((Math.random() * 99) | 0), q[0] + 1.1, q[1], 'civ', { hp: 55 });
+      a.foe = b; b.foe = a; this.event = { kind, a, b, side: [a, b], until: this.t + 60, at: [q[0], 0, q[1]] };
+    } else if (kind === 'mugging') { // a thug robs a man; beat the thug and the man thanks you
+      const v = this.makeBrawler(1401 + ((Math.random() * 99) | 0), q[0], q[1], 'civ', { hp: 40 }), th = this.makeBrawler(1501 + ((Math.random() * 99) | 0), q[0] + 1, q[1], 'thug', { hp: 60, thief: true });
+      th.foe = v; v.stun = 99; v.ch.anim.play('idle'); this.event = { kind, v, th, side: [th], until: this.t + 50, at: [q[0], 0, q[1]] };
+    } else { // a thief runs from the militia; trip him up
+      const th = this.makeBrawler(1601 + ((Math.random() * 99) | 0), q[0], q[1], 'thug', { hp: 30, thief: true, flee: true });
+      this.event = { kind, th, side: [th], until: this.t + 30, at: [q[0], 0, q[1]] };
+    }
+    this.ui.toast(I.t('ev_' + kind));
+  };
+  G.updateEvent = function () {
+    const e = this.event; if (!e) return;
+    const done = (msg, cash) => { if (cash) this.addMoney(cash); if (msg) this.ui.toast(I.t(msg).replace('{n}', cash || 0)); this.event = null; this.nextEventT = this.t + 70 + Math.random() * 80; };
+    if (this.t > e.until) { for (const b of [e.a, e.b, e.v, e.th]) if (b) { b.flee = true; b.foe = null; b.stun = 0; } return done(null); }
+    if (e.kind === 'fight') { const down = [e.a, e.b].find((b) => b.ch.downed); if (down) { const win = down === e.a ? e.b : e.a; if (e.helped && win.foe !== 'player') { win.foe = null; return done('ev_thanks', 20 + ((Math.random() * 20) | 0)); } return done(null); } }
+    if (e.kind === 'mugging') { if (e.th.ch.downed) { e.v.stun = 0; e.v.flee = true; return done('ev_saved', 30 + ((Math.random() * 30) | 0)); } }
+    if (e.kind === 'thief') { if (e.th.ch.downed) { if ((this.wanted || 0) > 0) this.setWanted(this.wanted - 1); return done('ev_caught', 50); } }
+  };
+
+  // ---------- robberies ----------
+  const armed = (g) => { const wd = g.weaponDef(); return wd && wd.cat !== 'melee' && wd.cat !== 'grenade'; };
+  G.robAction = function () {
+    if (!free(this) || this.inCar || this.cut || !armed(this)) return null;
+    const A = this.player;
+    if (this.inside && (this.inside.it.kind === 'shop' || this.inside.it.kind === 'cafe')) { const it = this.inside.it; if (d2(A.pos, this.local(it, it.info.counter)) < 2.2 && this.t > (it.robbedUntil || 0)) return { label: I.t('act_rob_till'), fn: () => this.robTill(it) }; return null; }
+    const k = (this.level.pois.kiosks || []).find((q) => d2(q, A.pos) < 3.2); if (k && this.t > (k.robbed || 0)) return { label: I.t('act_rob_kiosk'), fn: () => { k.robbed = this.t + 300; this.robbery(30 + ((Math.random() * 60) | 0), 1, 'rob_kiosk'); } };
+    const p = this.peds.find((q) => !q.ch.downed && !q.robbed && d2(q.ch.pos, A.pos) < 2.6); if (p) return { label: I.t('act_rob'), fn: () => { p.robbed = true; p.sp = 0; p.ch.anim.play('idle'); this.later(1.2, () => { p.flee = 8; }); this.robbery(5 + ((Math.random() * 35) | 0), 1, 'rob_ped'); } };
+    return null;
+  };
+  G.robbery = function (cash, stars, msg) { this.player.anim.play('idle'); this.aimUntil = this.t + 1.2; this.addMoney(cash); this.ui.toast(I.t(msg).replace('{n}', cash)); this.later(1.5, () => { if ((this.wanted || 0) < stars) this.setWanted(stars); }); };
+  G.robTill = async function (it) {
+    if (this.cut) return; this.cut = { kind: 'rob' }; it.robbedUntil = this.t + 600;
+    if (it.seller) { it.seller.anim.play('idle'); it.seller.root.rot = [0, it.info.sellerYaw, 0]; }
+    for (let i = 0; i <= 10; i++) { this.ui.bar(I.t('robbing'), i / 10); this.aimUntil = this.t + 0.5; await this.wait(0.25); }
+    this.ui.bar(null); this.cut = null; const cash = 150 + ((Math.random() * 150) | 0); this.addMoney(cash); this.ui.toast(I.t('rob_till').replace('{n}', cash)); this.setWanted(2);
+  };
+
+  // ---------- smarter militia: flanking on foot, roadblocks ahead of a car ----------
+  G.policeTactics = function (dt) {
+    const P = this.police, Wn = this.wanted || 0; if (!P || !Wn) return;
+    const pl = this.focusPos(); let i = 0;
+    for (const k of P.cops) { // spread out around the player instead of running in a line
+      if (!k.active || k.ch.downed || this.inCar || k.stun > 0) continue; i++;
+      if (Wn >= 2) { const a = Math.atan2(k.ch.pos[0] - pl[0], k.ch.pos[2] - pl[2]) + (i % 2 ? 1 : -1) * 0.5 * dt; const d = d2(k.ch.pos, pl); if (d < 14 && d > 4) { k.ch.pos[0] = pl[0] + Math.sin(a) * d; k.ch.pos[2] = pl[2] + Math.cos(a) * d; this.pushOut(k.ch.pos, 0.3); } }
+    }
+    if (Wn >= 3 && this.inCar && Math.abs(this.inCar.v) > 8 && this.t > (P.blockT || 0)) { // roadblock on the road ahead
+      P.blockT = this.t + 40; const c = this.inCar, ahead = [c.pos[0] + Math.sin(c.yaw) * 110, 0, c.pos[2] + Math.cos(c.yaw) * 110], n = this.level.nearestNode(ahead[0], ahead[2]);
+      if (n && d2([n.x, 0, n.z], c.pos) > 60 && P.cars.length < 8) {
+        const along = Math.abs(Math.sin(c.yaw)) > Math.abs(Math.cos(c.yaw)), yaw = along ? 0 : Math.PI / 2;
+        for (const sd of [-1, 1]) { const at = along ? [n.x, 0, n.z + sd * 2.6] : [n.x + sd * 2.6, 0, n.z]; const pc = this.makePoliceCar(at, yaw); pc.ai = { mode: 'block', wps: [], wi: 0, cap: 0, stuck: 0, rev: 0, repath: 0 }; pc.v = 0;
+          const cops = [this.makeCop(P.cops.length + 31), this.makeCop(P.cops.length + 32)]; cops.forEach((k, j) => { k.car = pc; k.active = true; k.inCar = false; k.ch.root.visible = true; k.ch.pos = [at[0] + (along ? (j ? -3 : 3) : 0), 0, at[2] + (along ? 0 : (j ? -3 : 3))]; }); P.cops.push(...cops); pc.crew = cops; P.cars.push(pc); }
+        this.ui.toast(I.t('roadblock'));
+      }
+    }
+  };
+
+  // ---------- once per frame ----------
+  G.updateStreet = function (dt) {
+    this.updateNades(dt); this.updateAreas(dt); this.updateFx(dt);
+    if (!free(this) || this.inside) { if (this.brawlers && this.brawlers.length && (this.stage === 'mission' || this.inside)) this.updateBrawlers(dt); return; }
+    this.updateBrawlers(dt); this.updateEvent(); this.policeTactics(dt);
+    if ((this.gangT = (this.gangT || 0) - dt) <= 0) { this.gangT = 6; this.spawnGangs(); }
+    if (!this.event && this.t > (this.nextEventT == null ? (this.nextEventT = this.t + 45) : this.nextEventT) && !this.inCar && !(this.wanted > 0)) { this.nextEventT = this.t + 90; this.startEvent(); }
+    // aim marker over the target when a gun is out
+    if (!this.aimMark) { this.aimMark = new S.Node('aim', new S.Mesh(GE.merge(GE.plane(0.22, 0.04), GE.plane(0.04, 0.22))), new S.Material({ color: '#ff3a2a', unlit: true, emissive: 1, cull: false, depthWrite: false, blend: true, alpha: 0.9 })); this.aimMark.noCull = true; this.root.add(this.aimMark); }
+    const wd = this.weaponDef(), tg = wd && wd.cat !== 'melee' && !this.inCar && !this.cut ? this.aimTarget(wd.cat === 'grenade' ? 22 : wd.range) : null;
+    this.aimMark.visible = !!tg; if (tg) { this.aimMark.pos = [tg.ch.pos[0], (tg.ch.ground || 0) + 2.05, tg.ch.pos[2]]; this.aimMark.rot = [0, this.camYaw, 0]; }
+  };
+  G.clearStreet = function () { for (const b of this.brawlers || []) if (b.ch.root.parent) b.ch.root.parent.remove(b.ch.root); this.brawlers = []; this.event = null; };
+})(globalThis.Y = globalThis.Y || {});
+
 /* ==== game/missions.js ==== */
 /* Пацаны в ударе — mission engine (fights, chases, tailing, timed runs) and the story missions 2–10.
    All people and places in the story are fictional. */
@@ -5602,6 +6175,9 @@ void main(){
   G.obj = function (o) { this.ui.objective(o ? I.pick(o) : null); };
   G.talk = async function (lines) { for (const [who, txt, o] of lines) { await this.say(who, txt, Object.assign({ auto: 2.4 + I.pick(txt).length * 0.05 }, o || {})); if (this.mRun == null) throw new Abort(); } };
   G.cleanupMission = function () {
+    if (this.inside) { const ins = this.inside; ins.it.root.visible = false; if (ins.it.seller) ins.it.seller.root.visible = false; this.inside = null; this.garageCam = null; this.ui.shopMenu && this.ui.shopMenu(null); this.ui.tuneMenu && this.ui.tuneMenu(null); }
+    if (this.chars.valentina) this.chars.valentina.follow = false;
+    if (this.clearStreet) this.clearStreet();
     for (const e of this.mEnts || []) { if (e.root && e.root.parent) e.root.parent.remove(e.root); }
     this.cars = this.cars.filter((c) => !c.mission); this.enemies = []; this.mEnts = []; this.mCars = [];
     this.mAction = null; this.mUpdate = null; this.noCars = false; this.lockExit = false; this.inFight = false; this.timer = null; this.failMsg = null; this.onRam = null;
@@ -5795,6 +6371,7 @@ void main(){
   };
   G.runMission = async function (n) {
     const m = MISSIONS[n]; const run = {}; this.mRun = run;
+    if (this.player && this.player.outfit === 'army' && this.setOutfit) this.setOutfit('artem', 'civil');
     this.cleanupMission(); this.freeMode = false; this.stage = 'mission'; this.hp = 100; this.stam = 100; this.tired = false; this.mIndex = n; this.mUpdate = (dt) => this.missionUpkeep(dt);
     this.cut = null; this.ui.objective(null);
     try {
@@ -6213,6 +6790,9 @@ void main(){
         if (/diag=night/.test(location.search)) { g.sky.tod = 22.5; g.sky.lastPaint = -1; }
         const tp = { kyiv: [-1493, -260, 0], rain: [-1493, -260, 0], podil: [-1620, 1020, Math.PI / 2], bridge: [-560, -3, -Math.PI / 2], lavra: [-1140, -1150, Math.PI] }, dm = (location.search.match(/diag=(\w+)/) || [])[1];
         if (tp[dm]) { const t = g.inCar || g.player, [x, z, yaw] = tp[dm]; t.pos = [x, 0, z]; t.yaw = yaw; if (t.v != null) t.v = 0; g.camYaw = yaw; g.camPos = [x - Math.sin(yaw) * 5, 3, z - Math.cos(yaw) * 5]; g.camLook = [x, 1.4, z]; }
+        if (dm === 'gang') { const A = g.player; A.pos = [-1620, 0, 1000]; for (let i = 0; i < 4; i++) g.makeBrawler(900 + i * 7, -1612 + (i % 2) * 1.4, 1004 + (i >> 1) * 1.2, 'dzherelo', { group: 'dg', talk: true, gun: i === 0 }); A.yaw = Math.PI / 2; g.camYaw = Math.PI / 2; g.camPos = [-1625, 3, 1000]; g.camLook = [-1620, 1.4, 1000]; g.weapons = { ak74: true }; g.ammoP = { p: 0, s: 0, r: 60, f: 0 }; g.equip('ak74'); g.aimUntil = 1e9; }
+        if (dm === 'boom') { const A = g.player; g.weapons = { f1: true }; g.nades = { f1: 2 }; g.equip('f1'); setInterval(() => { g.explode(Y.Interiors.WEAPONS.find((w) => w.id === 'f1'), [A.pos[0] + Math.sin(g.camYaw) * 9, 0, A.pos[2] + Math.cos(g.camYaw) * 9]); g.wanted = 0; }, 400); }
+        if (dm === 'home') { const d = g.placeDoors().find((q) => q.kind === 'home'); g.enterPlace(d).then(() => { const it = g.inside.it; g.player.pos = g.local(it, [1, 0, 4.2]); g.player.ground = 0.6; g.camYaw = 0; }); }
         if (dm === 'azs') { const q = g.level.pois.azs[0], A = g.player; A.pos = [q[0] - 9, 0, q[2] - 12]; A.yaw = 0.6; g.camYaw = 0.6; g.camPos = [A.pos[0] - 4, 3, A.pos[2] - 4]; g.camLook = [A.pos[0], 1.4, A.pos[2]];
           [['raf2203', -4, 0, 0.2], ['volga3110', 5, 1, -0.3], ['uaz469', -1, 9, 1.4], ['izh2715', 9, 9, 2.6]].forEach(([id, dx, dz, yaw], i) => { const c = g.cars.find((o) => o.model === id && !o.traffic && o !== g.car) || null; if (!c) return; c.pos = [q[0] + dx, 0, q[2] + dz - 4]; c.yaw = yaw; c.v = 0; c.used = true; if (i === 3) { c.dmg = 0.9; c.setDamage(0.9); } }); }
         if (dm === 'rain') { g.forceWeather = 'rain'; if (g.weather) { g.weather.k = 1; g.weather.wet = 1; g.weather.fog = 0.45; } else g.updateWeather(0), Object.assign(g.weather, { k: 1, wet: 1, fog: 0.45 }); }
@@ -6567,6 +7147,7 @@ void main(){
           });
         },
         endCard() { $('#end').classList.remove('hidden'); },
+        nextMission(n) { setTimeout(() => app.playMission(n), 600); },
         toast(t) { app.toast(t); },
         fade(on) { return new Promise((res) => { $('#fade').classList.toggle('on', on); setTimeout(res, 380); }); },
         stars(n) { const e = $('#stars'); e.classList.toggle('hidden', !n); e.innerHTML = '★'.repeat(n) + '<i>' + '★'.repeat(Math.max(0, 4 - n)) + '</i>'; e.classList.remove('pulse'); void e.offsetWidth; e.classList.add('pulse'); $('#bGive').classList.toggle('hidden', n !== 1); },
@@ -6575,7 +7156,7 @@ void main(){
         sfx(k) { app.sfx(k); },
         fuel(k) { const f = $('#fuel'); if (f) { f.querySelector('i').style.width = Math.round(M.clamp(k, 0, 1) * 100) + '%'; f.classList.toggle('low', k < 0.15); } },
         radio(on) { $('#bRadio').classList.toggle('on', !!on); $('#radioCred').classList.toggle('hidden', !on); },
-        weapon(id, ammo) { const e = $('#weap'); e.classList.toggle('hidden', !id || id === 'fist'); e.textContent = I.t('w_' + (id || 'fist')) + (id === 'pistol' ? ' · ' + ammo : ''); app.texts(); },
+        weapon(id, ammo) { const e = $('#weap'); e.classList.toggle('hidden', !id || id === 'fist'); e.textContent = I.t('w_' + (id || 'fist')) + (ammo != null && ammo !== false ? ' · ' + ammo : ''); app.texts(); },
         shopMenu(m) { app.sideMenu(m); },
         tuneMenu(m) { app.tuneMenu(m); },
         hp() { /* health is drawn every frame by vitalsHud */ },
@@ -6639,8 +7220,10 @@ void main(){
     // left-side menu: buying food in the shop / café
     sideMenu(m) {
       const el2 = $('#shopM'); if (!m) { el2.classList.add('hidden'); el2.innerHTML = ''; return; }
-      const t = I.t; el2.innerHTML = `<h3>${m.title}</h3><div class="sub">${t('buy_title')}</div>`;
-      for (const it of m.items) { const b = el('button', 'sitem', `<b>${it.label}</b><span>${it.note || ''}</span><em>${it.price} ${t('cur')}</em>`); b.onclick = (e) => { e.stopPropagation(); it.buy(); }; el2.appendChild(b); }
+      const t = I.t; el2.innerHTML = `<h3>${m.title}${m.money != null ? `<span class="tmoney">${m.money} ${t('cur')}</span>` : ''}</h3><div class="sub">${t('buy_title')}</div>`;
+      let items = m.items;
+      if (m.tabs) { if (!m.tabs.some((q) => q.id === this.shopTab)) this.shopTab = m.tabs[0].id; const tabs = el('div', 'ttabs'); el2.appendChild(tabs); for (const tb of m.tabs) { const b = el('button', 'ttab' + (tb.id === this.shopTab ? ' on' : ''), tb.title); b.onclick = (e) => { e.stopPropagation(); this.shopTab = tb.id; this.sideMenu(m); }; tabs.appendChild(b); } items = items.filter((q) => q.tab === this.shopTab); }
+      for (const it of items) { const b = el('button', 'sitem', `<b>${it.label}</b><span>${it.note || ''}</span><em>${it.price} ${t('cur')}</em>`); b.onclick = (e) => { e.stopPropagation(); it.buy(); }; el2.appendChild(b); }
       const c = el('button', 'sclose', t('close2')); c.onclick = (e) => { e.stopPropagation(); m.close(); }; el2.appendChild(c);
       el2.classList.remove('hidden');
     },
@@ -6672,6 +7255,9 @@ void main(){
       try {
         const A = this.actx || (this.actx = new (window.AudioContext || window.webkitAudioContext)()); if (A.state === 'suspended') A.resume();
         const noise = (dur, vol, f0, f1, decay) => { const n = Math.floor(A.sampleRate * dur), b = A.createBuffer(1, n, A.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay || 3); const s = A.createBufferSource(); s.buffer = b; const fl = A.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.setValueAtTime(f0, A.currentTime); fl.frequency.exponentialRampToValueAtTime(f1, A.currentTime + dur); const g = A.createGain(); g.gain.value = vol; s.connect(fl); fl.connect(g); g.connect(A.destination); s.start(); };
+        if (kind === 'boom') { noise(1.4, 1.2, 400, 40, 2.2); noise(0.5, 0.8, 1800, 300, 3); return; }
+        if (kind === 'auto') { noise(0.09, 0.7, 2400, 700, 4); return; }
+        if (kind === 'shotgun') { noise(0.35, 1.0, 1400, 200, 3); return; }
         if (kind === 'crash') { noise(0.35, 0.9, 900, 120, 2.5); return; }
         if (kind === 'glass') { noise(0.35, 0.8, 700, 140, 2.5); noise(0.6, 0.5, 5200, 2600, 1.6); return; }
         if (kind === 'alarm') { const o = A.createOscillator(), g = A.createGain(); o.type = 'square'; g.gain.value = 0.06; for (let i = 0; i < 12; i++) o.frequency.setValueAtTime(i % 2 ? 620 : 880, A.currentTime + i * 0.25); o.connect(g); g.connect(A.destination); o.start(); o.stop(A.currentTime + 3); return; }
