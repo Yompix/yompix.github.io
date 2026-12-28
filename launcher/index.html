@@ -5894,7 +5894,7 @@ void main(){
         this.hideAll(); $('#hud').classList.remove('hidden'); this.mode = 'play'; this.texts(); g.freeDrive(); g.money = 1250; g.hp = 72; g.stam = 45;
         if (/diag=night/.test(location.search)) { g.sky.tod = 22.5; g.sky.lastPaint = -1; }
         const tp = { kyiv: [-1493, -260, 0], rain: [-1493, -260, 0], podil: [-1620, 1020, Math.PI / 2], bridge: [-560, -3, -Math.PI / 2], lavra: [-1140, -1150, Math.PI] }, dm = (location.search.match(/diag=(\w+)/) || [])[1];
-        if (tp[dm]) { const t = g.inCar || g.player, [x, z, yaw] = tp[dm]; t.pos = [x, 0, z]; t.yaw = yaw; if (t.v != null) t.v = 0; if (g.camYaw != null) g.camYaw = yaw; }
+        if (tp[dm]) { const t = g.inCar || g.player, [x, z, yaw] = tp[dm]; t.pos = [x, 0, z]; t.yaw = yaw; if (t.v != null) t.v = 0; g.camYaw = yaw; g.camPos = [x - Math.sin(yaw) * 5, 3, z - Math.cos(yaw) * 5]; g.camLook = [x, 1.4, z]; }
         if (dm === 'rain') { g.forceWeather = 'rain'; if (g.weather) { g.weather.k = 1; g.weather.wet = 1; g.weather.fog = 0.45; } else g.updateWeather(0), Object.assign(g.weather, { k: 1, wet: 1, fog: 0.45 }); }
         if (/diag=load/.test(location.search)) { this.loadScreen(true, true); this.loadReady(); }
         if (/diag=cred/.test(location.search)) { this.showMenu(); this.pause(true); $('#mSet').classList.remove('hidden'); }
