@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#16171a"><title>Пацаны в ударе 0.2.6</title>
+<meta name="theme-color" content="#16171a"><title>Пацаны в ударе 0.3 бета</title>
 <meta name="claude:search" content="A small playable 3D crime game prologue set in Kyiv in 1999, by the indie studio yompix. You walk as a young man back from the army, hug his mother at a bus station and drive her old Lada home while she tells him his brother is missing. A small open district with passers-by, traffic, a minimap and a big map with waypoints. Low-poly open-world action game in the style of late-90s crime games.">
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#16171a;color:#f2eee6;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -192,6 +192,16 @@ h2{margin:0 0 6px;font-size:28px}
 #intro .icard .lic{letter-spacing:.08em;text-transform:none}
 #intro .iskip{position:absolute;bottom:4vh;right:4vw;font-size:12px;color:rgba(255,255,255,.4)}
 #loading .lcred{position:absolute;right:4vw;bottom:2vh;font-size:11px;color:rgba(255,255,255,.7);text-shadow:0 1px 2px #000;text-align:right;max-width:46vw}
+/* 0.3: small map bottom-left, small health bar top-left (no stamina) */
+#mini{top:auto!important;bottom:calc(12px + env(safe-area-inset-bottom));width:clamp(84px,22vh,118px)!important;height:clamp(84px,22vh,118px)!important}
+#miniN{top:auto!important;bottom:calc(12px + env(safe-area-inset-bottom) + clamp(84px,22vh,118px)/2 - 7px);left:calc(12px + env(safe-area-inset-left) + clamp(84px,22vh,118px)/2 - 7px)!important;width:14px;height:14px;font-size:9px}
+#vit{left:calc(12px + env(safe-area-inset-left))!important;top:calc(12px + env(safe-area-inset-top))!important}
+#vit .vb b{font-size:12px;width:12px}
+#vit .vb div{width:clamp(70px,13vw,120px)!important;height:7px!important}
+#obj{max-width:calc(100% - 300px)!important}
+#pause .pbox{max-height:92vh;overflow-y:auto}
+#pSlot{display:flex;flex-direction:column;gap:10px}
+#pause .pver{font-size:11px;color:rgba(255,255,255,.5);text-align:center;margin-top:4px}
 </style></head>
 <body><div id="stage"><canvas id="view"></canvas><div id="touch"></div><div id="ui"></div></div>
 <script>/* ==== engine/math.js ==== */
@@ -3441,11 +3451,11 @@ void main(){
   };
   S.ru.d_a2 = 'Мам, давай я поведу. Соскучился по рулю.';
   Object.assign(S.ru, { settings: 'Настройки', gfx: 'Графика', gfx_low: 'Низкая', gfx_mid: 'Средняя', gfx_high: 'Высокая', gfx_ultra: 'Ультра', gfx_note: 'Тени, свет фонарей и свечение: высокая и ультра', w_fist: 'Кулаки', w_knuckles: 'Кастет', w_bat: 'Бита', w_pistol: 'Пистолет', w_ammo: 'Патроны', w_rounds: 'патронов', w_melee: 'ближний бой', owned: 'есть ✓ (взять в руки)', need_pistol: 'Сначала купи пистолет', no_ammo: 'Нет патронов', place_guns: 'Оружейная «Зброя»', cop_down: 'Ты убил милиционера. Розыск растёт!', shoot: 'Стрелять', weapon: 'Оружие', act_leave: 'Выйти', act_talk: 'Поговорить', act_buy: 'Купить', act_go_in: 'Войти', act_tune: 'Тюнинг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Милиция на хвосте, сейчас не зайти', sto_by_car: 'Мастер: «Заезжай на машине, сделаем красиво»', item_bread: 'Хлеб', item_kefir: 'Кефир', item_kolbasa: 'Колбаса', item_lemonade: 'Лимонад «Буратино»', item_tea: 'Чай', item_pelmeni: 'Пельмени', item_kotleta: 'Котлета с пюре', item_vareniki: 'Вареники', hp_short: 'здоровье', st_short: 'стамина', no_money: 'Не хватает денег', tune_color: 'Покраска', tune_wheel: 'Диски', wheel_steel: 'Штампы', wheel_chrome: 'Хром', wheel_sport: 'Литьё', tune_tint: 'Тонировка', off: 'Нет', on: 'Да', tune_low: 'Подвеска', stock: 'Стоковая', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Выехать', witness_called: 'Прохожие вызвали милицию', cops_shoot: 'Милиция открыла огонь!', cops_lost: 'Милиция отстала', surrendered: 'Ты сдался. Штраф {n} грн, свободен', busted: 'Артёма задержали. Штраф {n} грн', punch: 'Ударить', surrender: 'Сдаться', free: 'бесплатно', buy_title: 'Что взять?', close2: 'Закрыть', cur: 'грн', reward: 'Награда: +{n} грн', reward_old: 'Награду за эту миссию ты уже получил', hospital: 'Артёма подлатали в больнице. Врачу: {n} грн', map: 'Карта', map_hint: 'Нажми на карту, чтобы поставить метку', wp_clear: 'Убрать метку', me: 'Ко мне', close: 'Закрыть',
-    lg_you: 'Ты', lg_goal: 'Задание', lg_wp: 'Метка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дом', poi_park: 'Парк', loading_world: 'Загрузка мира', credits: 'Титры', tap_start: 'НАЖМИ, ЧТОБЫ НАЧАТЬ', tap_skip: 'Нажми ещё раз, чтобы пропустить', presents: 'представляет', developer: 'Разработчик', dev_name: 'Андрей', music: 'Музыка', music_credit_load: 'Музыка: «Hip Hop 1» — Jason Shaw, сайт audionautix.com · лицензия CC BY 4.0', music_credit_short: 'Музыка: «Hip Hop 1» — Audionautix.com · CC BY 4.0', credits_text: ['Игра: yompix · t.me/yompixgames', 'Музыка: «Hip Hop 1» — Jason Shaw (Audionautix.com)', 'Лицензия: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Изменения: обрезана тишина в начале, добавлено плавное появление и затухание.'], press_play: 'Нажми, чтобы играть', tap_sound: 'Нажми, чтобы включить музыку', lcaps: ['Артём', 'Мама', 'Пастор', 'Погоня', 'Свои', 'Гаражи'], tips: ['Артём вернулся из армии в 1999-м. Город уже не тот, что прежде.', 'Зарплата в 99-м — около 180 гривен. Деньги в игре считай так же.', 'На СТО «Віраж» можно перекрасить машину, поставить диски и тонировку.', 'В гастрономе и кафе можно поесть, чтобы восстановить здоровье.', 'Ударил прохожего? Свидетели вызовут милицию. На одной звезде можно сдаться.', 'Бегом уйти от милиции нельзя бесконечно: следи за выносливостью.', 'Большая карта открывается кнопкой карты или клавишей M.', 'Ночью в окнах горит свет, а на проспектах включаются фонари.'], ver: 'версия 0.2.6', tg: 'Новости игры' });
+    lg_you: 'Ты', lg_goal: 'Задание', lg_wp: 'Метка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дом', poi_park: 'Парк', loading_world: 'Загрузка мира', credits: 'Титры', tap_start: 'НАЖМИ, ЧТОБЫ НАЧАТЬ', tap_skip: 'Нажми ещё раз, чтобы пропустить', presents: 'представляет', developer: 'Разработчик', dev_name: 'Андрей', music: 'Музыка', music_credit_load: 'Музыка: «Hip Hop 1» — Jason Shaw, сайт audionautix.com · лицензия CC BY 4.0', music_credit_short: 'Музыка: «Hip Hop 1» — Audionautix.com · CC BY 4.0', credits_text: ['Игра: yompix · t.me/yompixgames', 'Музыка: «Hip Hop 1» — Jason Shaw (Audionautix.com)', 'Лицензия: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Изменения: обрезана тишина в начале, добавлено плавное появление и затухание.'], press_play: 'Нажми, чтобы играть', tap_sound: 'Нажми, чтобы включить музыку', lcaps: ['Артём', 'Мама', 'Пастор', 'Погоня', 'Свои', 'Гаражи'], tips: ['Артём вернулся из армии в 1999-м. Город уже не тот, что прежде.', 'Зарплата в 99-м — около 180 гривен. Деньги в игре считай так же.', 'На СТО «Віраж» можно перекрасить машину, поставить диски и тонировку.', 'В гастрономе и кафе можно поесть, чтобы восстановить здоровье.', 'Ударил прохожего? Свидетели вызовут милицию. На одной звезде можно сдаться.', 'Бегом уйти от милиции нельзя бесконечно: следи за выносливостью.', 'Большая карта открывается кнопкой карты или клавишей M.', 'Ночью в окнах горит свет, а на проспектах включаются фонари.'], ver: 'версия 0.3 бета', tg: 'Новости игры' });
   Object.assign(S.uk, { settings: 'Налаштування', gfx: 'Графіка', gfx_low: 'Низька', gfx_mid: 'Середня', gfx_high: 'Висока', gfx_ultra: 'Ультра', gfx_note: 'Тіні, світло ліхтарів і сяйво: висока та ультра', w_fist: 'Кулаки', w_knuckles: 'Кастет', w_bat: 'Біта', w_pistol: 'Пістолет', w_ammo: 'Набої', w_rounds: 'набоїв', w_melee: 'ближній бій', owned: 'є ✓ (взяти в руки)', need_pistol: 'Спочатку купи пістолет', no_ammo: 'Немає набоїв', place_guns: 'Зброярня «Зброя»', cop_down: 'Ти вбив міліціонера. Розшук росте!', shoot: 'Стріляти', weapon: 'Зброя', act_leave: 'Вийти', act_talk: 'Поговорити', act_buy: 'Купити', act_go_in: 'Зайти', act_tune: 'Тюнінг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Міліція на хвості, зараз не зайти', sto_by_car: 'Майстер: «Заїжджай машиною, зробимо красиво»', item_bread: 'Хліб', item_kefir: 'Кефір', item_kolbasa: 'Ковбаса', item_lemonade: 'Лимонад «Буратіно»', item_tea: 'Чай', item_pelmeni: 'Пельмені', item_kotleta: 'Котлета з пюре', item_vareniki: 'Вареники', hp_short: 'здоров’я', st_short: 'витривалість', no_money: 'Не вистачає грошей', tune_color: 'Фарбування', tune_wheel: 'Диски', wheel_steel: 'Штампи', wheel_chrome: 'Хром', wheel_sport: 'Литі', tune_tint: 'Тонування', off: 'Ні', on: 'Так', tune_low: 'Підвіска', stock: 'Стокова', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Виїхати', witness_called: 'Перехожі викликали міліцію', cops_shoot: 'Міліція відкрила вогонь!', cops_lost: 'Міліція відстала', surrendered: 'Ти здався. Штраф {n} грн, вільний', busted: 'Артема затримали. Штраф {n} грн', punch: 'Вдарити', surrender: 'Здатися', free: 'безкоштовно', buy_title: 'Що взяти?', close2: 'Закрити', cur: 'грн', reward: 'Нагорода: +{n} грн', reward_old: 'Нагороду за цю місію ти вже отримав', hospital: 'Артема підлатали в лікарні. Лікарю: {n} грн', map: 'Мапа', map_hint: 'Натисни на мапу, щоб поставити мітку', wp_clear: 'Прибрати мітку', me: 'До мене', close: 'Закрити',
-    lg_you: 'Ти', lg_goal: 'Завдання', lg_wp: 'Мітка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дім', poi_park: 'Парк', loading_world: 'Завантаження світу', credits: 'Титри', tap_start: 'НАТИСНИ, ЩОБ ПОЧАТИ', tap_skip: 'Натисни ще раз, щоб пропустити', presents: 'представляє', developer: 'Розробник', dev_name: 'Андрій', music: 'Музика', music_credit_load: 'Музика: «Hip Hop 1» — Jason Shaw, сайт audionautix.com · ліцензія CC BY 4.0', music_credit_short: 'Музика: «Hip Hop 1» — Audionautix.com · CC BY 4.0', credits_text: ['Гра: yompix · t.me/yompixgames', 'Музика: «Hip Hop 1» — Jason Shaw (Audionautix.com)', 'Ліцензія: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Зміни: обрізано тишу на початку, додано плавну появу й згасання.'], press_play: 'Натисни, щоб грати', tap_sound: 'Натисни, щоб увімкнути музику', lcaps: ['Артем', 'Мама', 'Пастор', 'Погоня', 'Свої', 'Гаражі'], tips: ['Артем повернувся з армії у 1999-му. Місто вже не те, що раніше.', 'Зарплата в 99-му — близько 180 гривень. Гроші в грі рахуй так само.', 'На СТО «Віраж» можна перефарбувати машину, поставити диски й тонування.', 'У гастрономі й кафе можна поїсти, щоб відновити здоров\'я.', 'Вдарив перехожого? Свідки викличуть міліцію. На одній зірці можна здатися.', 'Безкінечно тікати від міліції не вийде: стеж за витривалістю.', 'Велика мапа відкривається кнопкою мапи або клавішею M.', 'Вночі у вікнах світло, а на проспектах вмикаються ліхтарі.'], ver: 'версія 0.2.6', tg: 'Новини гри' });
+    lg_you: 'Ти', lg_goal: 'Завдання', lg_wp: 'Мітка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дім', poi_park: 'Парк', loading_world: 'Завантаження світу', credits: 'Титри', tap_start: 'НАТИСНИ, ЩОБ ПОЧАТИ', tap_skip: 'Натисни ще раз, щоб пропустити', presents: 'представляє', developer: 'Розробник', dev_name: 'Андрій', music: 'Музика', music_credit_load: 'Музика: «Hip Hop 1» — Jason Shaw, сайт audionautix.com · ліцензія CC BY 4.0', music_credit_short: 'Музика: «Hip Hop 1» — Audionautix.com · CC BY 4.0', credits_text: ['Гра: yompix · t.me/yompixgames', 'Музика: «Hip Hop 1» — Jason Shaw (Audionautix.com)', 'Ліцензія: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Зміни: обрізано тишу на початку, додано плавну появу й згасання.'], press_play: 'Натисни, щоб грати', tap_sound: 'Натисни, щоб увімкнути музику', lcaps: ['Артем', 'Мама', 'Пастор', 'Погоня', 'Свої', 'Гаражі'], tips: ['Артем повернувся з армії у 1999-му. Місто вже не те, що раніше.', 'Зарплата в 99-му — близько 180 гривень. Гроші в грі рахуй так само.', 'На СТО «Віраж» можна перефарбувати машину, поставити диски й тонування.', 'У гастрономі й кафе можна поїсти, щоб відновити здоров\'я.', 'Вдарив перехожого? Свідки викличуть міліцію. На одній зірці можна здатися.', 'Безкінечно тікати від міліції не вийде: стеж за витривалістю.', 'Велика мапа відкривається кнопкою мапи або клавішею M.', 'Вночі у вікнах світло, а на проспектах вмикаються ліхтарі.'], ver: 'версія 0.3 бета', tg: 'Новини гри' });
   Object.assign(S.en, { settings: 'Settings', gfx: 'Graphics', gfx_low: 'Low', gfx_mid: 'Medium', gfx_high: 'High', gfx_ultra: 'Ultra', gfx_note: 'Shadows, lamp light and glow: high and ultra', w_fist: 'Fists', w_knuckles: 'Brass knuckles', w_bat: 'Bat', w_pistol: 'Pistol', w_ammo: 'Ammo', w_rounds: 'rounds', w_melee: 'melee', owned: 'owned ✓ (equip)', need_pistol: 'Buy a pistol first', no_ammo: 'Out of ammo', place_guns: 'Zbroya gun shop', cop_down: 'You killed an officer. Wanted level rises!', shoot: 'Shoot', weapon: 'Weapon', act_leave: 'Leave', act_talk: 'Talk', act_buy: 'Buy', act_go_in: 'Go in', act_tune: 'Tuning', place_shop: 'Grocery', place_cafe: 'Café Lastivka', place_sto: 'Virazh Garage', no_enter_wanted: 'The militia is on your tail, not now', sto_by_car: 'Mechanic: “Drive your car in, we’ll make it pretty”', item_bread: 'Bread', item_kefir: 'Kefir', item_kolbasa: 'Sausage', item_lemonade: 'Lemonade', item_tea: 'Tea', item_pelmeni: 'Pelmeni', item_kotleta: 'Cutlet with mash', item_vareniki: 'Vareniki', hp_short: 'health', st_short: 'stamina', no_money: 'Not enough money', tune_color: 'Paint', tune_wheel: 'Wheels', wheel_steel: 'Steel', wheel_chrome: 'Chrome', wheel_sport: 'Alloy', tune_tint: 'Window tint', off: 'No', on: 'Yes', tune_low: 'Suspension', stock: 'Stock', lowered: 'Lowered', tune_engine: 'Engine', tune_repair: 'Repair', leave_garage: 'Drive out', witness_called: 'Passers-by called the militia', cops_shoot: 'The militia opened fire!', cops_lost: 'You lost the militia', surrendered: 'You gave up. Fine {n} UAH, you’re free', busted: 'Artem got arrested. Fine {n} UAH', punch: 'Punch', surrender: 'Give up', free: 'free', buy_title: 'What will it be?', close2: 'Close', cur: 'UAH', reward: 'Reward: +{n} UAH', reward_old: 'You already got the reward for this mission', hospital: 'Artem got patched up at the hospital. Doctor: {n} UAH', map: 'Map', map_hint: 'Tap the map to set a waypoint', wp_clear: 'Clear waypoint', me: 'Center on me', close: 'Close',
-    lg_you: 'You', lg_goal: 'Objective', lg_wp: 'Waypoint', poi_station: 'Bus station', poi_shop: 'Grocery', poi_home: 'Home', poi_park: 'Park', loading_world: 'Loading the world', credits: 'Credits', tap_start: 'TAP TO START', tap_skip: 'Tap again to skip', presents: 'presents', developer: 'Developer', dev_name: 'Andrii', music: 'Music', music_credit_load: 'Music: "Hip Hop 1" by Jason Shaw, audionautix.com · licensed CC BY 4.0', music_credit_short: 'Music: "Hip Hop 1" by Audionautix.com · CC BY 4.0', credits_text: ['Game: yompix · t.me/yompixgames', 'Music: "Hip Hop 1" by Jason Shaw (Audionautix.com)', 'License: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Changes: leading silence trimmed, fade-in and fade-out added.'], press_play: 'Press to play', tap_sound: 'Tap to turn the music on', lcaps: ['Artem', 'Mum', 'The Pastor', 'The chase', 'Our crew', 'The garages'], tips: ['Artem is back from the army in 1999. The city is not what it used to be.', 'A monthly wage in \'99 is about 180 hryvnias. Count your money the same way.', 'At the Virazh garage you can repaint your car, fit new wheels and tint the windows.', 'Eat at the grocery or the café to get your health back.', 'Hit a passer-by? Witnesses will call the militia. At one star you can surrender.', 'You can\'t outrun the militia forever: watch your stamina.', 'Open the big map with the map button or the M key.', 'At night windows light up and street lamps come on along the avenues.'], ver: 'version 0.2.6', tg: 'Game news' });
+    lg_you: 'You', lg_goal: 'Objective', lg_wp: 'Waypoint', poi_station: 'Bus station', poi_shop: 'Grocery', poi_home: 'Home', poi_park: 'Park', loading_world: 'Loading the world', credits: 'Credits', tap_start: 'TAP TO START', tap_skip: 'Tap again to skip', presents: 'presents', developer: 'Developer', dev_name: 'Andrii', music: 'Music', music_credit_load: 'Music: "Hip Hop 1" by Jason Shaw, audionautix.com · licensed CC BY 4.0', music_credit_short: 'Music: "Hip Hop 1" by Audionautix.com · CC BY 4.0', credits_text: ['Game: yompix · t.me/yompixgames', 'Music: "Hip Hop 1" by Jason Shaw (Audionautix.com)', 'License: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Changes: leading silence trimmed, fade-in and fade-out added.'], press_play: 'Press to play', tap_sound: 'Tap to turn the music on', lcaps: ['Artem', 'Mum', 'The Pastor', 'The chase', 'Our crew', 'The garages'], tips: ['Artem is back from the army in 1999. The city is not what it used to be.', 'A monthly wage in \'99 is about 180 hryvnias. Count your money the same way.', 'At the Virazh garage you can repaint your car, fit new wheels and tint the windows.', 'Eat at the grocery or the café to get your health back.', 'Hit a passer-by? Witnesses will call the militia. At one star you can surrender.', 'You can\'t outrun the militia forever: watch your stamina.', 'Open the big map with the map button or the M key.', 'At night windows light up and street lamps come on along the avenues.'], ver: 'version 0.3 beta', tg: 'Game news' });
   S.ru.hint_move = 'Джойстик слева — идти. Справа — камера. Карта — слева вверху.'; S.uk.hint_move = 'Джойстик ліворуч — іти. Праворуч — камера. Мапа — ліворуч угорі.'; S.en.hint_move = 'Left stick to move, drag right side for camera. Map is top left.';
   S.ru.hint_move_pc = 'WASD — ходить, Shift — бег, мышь — камера, E — действие, M — карта.'; S.uk.hint_move_pc = 'WASD — ходити, Shift — біг, миша — камера, E — дія, M — мапа.'; S.en.hint_move_pc = 'WASD to walk, Shift to run, mouse for camera, E to interact, M for map.';
 
@@ -4249,10 +4259,8 @@ void main(){
       const c = this.inCar, sp = c ? Math.abs(c.v) : 0;
       if (c && this.prevSp != null && !this.cut) { const dv = this.prevSp - sp; if (dv > 4.5 && this.hurt) this.hurt(Math.min(this.stage === 'mission' ? 25 : 40, (dv - 3.5) * (this.stage === 'mission' ? 2.2 : 3.2))); }
       this.prevSp = c ? sp : null;
-      const running = !c && this.player && this.player.vel > 3;
-      if (running) { this.stam = Math.max(0, this.stam - dt * 11); this.stamT = this.t; if (this.stam <= 0) this.tired = true; }
-      else if (this.t - (this.stamT || 0) > 0.7) this.stam = Math.min(100, this.stam + dt * (c ? 22 : 16));
-      if (this.tired && this.stam > 30) this.tired = false;
+      // no stamina any more (Andrey, 0.3): running never tires you out
+      this.stam = 100; this.tired = false;
       if (this.stage !== 'mission' && this.hp < 100 && this.t - (this.lastHurt || 0) > 5) this.hp = Math.min(100, this.hp + dt * 4);
       if (this.stage !== 'mission' && this.hp <= 0) { // free roam: patched up, pays the doctor
         const fee = Math.min(this.money, 15); this.addMoney(-fee); this.hp = 100; this.stam = 100; this.failMsg = null;
@@ -5648,7 +5656,7 @@ void main(){
         this.hideAll(); $('#hud').classList.remove('hidden'); this.mode = 'play'; this.texts(); g.freeDrive(); g.money = 1250; g.hp = 72; g.stam = 45;
         if (/diag=night/.test(location.search)) { g.sky.tod = 22.5; g.sky.lastPaint = -1; }
         if (/diag=load/.test(location.search)) { this.loadScreen(true, true); this.loadReady(); }
-        if (/diag=cred/.test(location.search)) { this.showMenu(); $('#mSet').classList.remove('hidden'); }
+        if (/diag=cred/.test(location.search)) { this.showMenu(); this.pause(true); $('#mSet').classList.remove('hidden'); }
         if (/diag=intro/.test(location.search)) { this.mode = 'menu'; this.hideAll(); this.intro(); setTimeout(() => $('#intro').dispatchEvent(new Event('pointerup')), 50); }
         if (/diag=sto/.test(location.search)) { const P = g.level.pois, c = g.car; c.pos = [P.sto[0], 0, P.sto[2]]; c.yaw = Math.PI; g.enterPlace(g.placeDoors().find((d) => d.kind === 'sto'), c); }
         if (/diag=guns/.test(location.search)) { const P = g.level.pois; g.player.pos = [P.guns[0], 0, P.guns[2]]; g.enterPlace(g.placeDoors().find((d) => d.kind === 'guns')).then(() => g.gunMenu()); }
@@ -5779,13 +5787,13 @@ void main(){
         <div class="lbot"><div class="llogo"><span class="studio-tag">yompix</span><b>ПАЦАНЫ</b><b class="red">В УДАРЕ</b></div><div class="ltip" id="lTip"></div><div class="lrow"><span id="lTitle"></span><div class="bar"><i id="lBar"></i></div></div><div class="lgo hidden" id="lGo"></div><div class="lsnd hidden" id="lSnd"></div></div><div class="lcred" id="lCredL"></div></div></div>
       <div id="hud" class="hidden">
         <canvas id="mini" width="300" height="300"></canvas><div id="miniN">N</div>
-        <div id="obj"></div><div id="vit"><div class="vb hp"><b>+</b><div><i></i></div></div><div class="vb st"><b>»</b><div><i></i></div></div></div><div id="money"><span id="moneyV">0</span> <small id="moneyC"></small><em id="moneyD"></em></div><div id="timer" class="hidden"></div><div id="tbar" class="hidden"><span></span><div><i></i></div></div><div id="speed" class="hidden"></div><button id="bPause" class="round">II</button>
+        <div id="obj"></div><div id="vit"><div class="vb hp"><b>+</b><div><i></i></div></div></div><div id="money"><span id="moneyV">0</span> <small id="moneyC"></small><em id="moneyD"></em></div><div id="timer" class="hidden"></div><div id="tbar" class="hidden"><span></span><div><i></i></div></div><div id="speed" class="hidden"></div><button id="bPause" class="round">II</button>
         <div id="stick"><div id="knob"></div></div>
         <button id="bAct" class="act hidden"></button><button id="bRun" class="act2"></button><button id="bPunch" class="act3"></button><button id="bWeap" class="act4"></button><div id="weap" class="hidden"></div><button id="bGive" class="give hidden"></button><div id="stars" class="hidden"></div><div id="shopM" class="side hidden"></div><div id="fade"></div><div id="hitF"></div>
         <div id="hint" class="hidden"></div></div>
       <div id="dialog" class="hidden"><div class="who" id="dWho"></div><div class="txt" id="dTxt"></div><div class="tap" id="dTap"></div></div>
       <div id="card" class="screen hidden"><div class="c1" id="c1"></div><div class="c2" id="c2"></div><div class="c3" id="c3"></div></div>
-      <div id="pause" class="screen hidden"><div class="mbox"><h2 id="pTitle"></h2><button class="mbtn big" id="bResume"></button><button class="mbtn" id="bMapP"></button><button class="mbtn" id="bRestart"></button><button class="mbtn" id="bMenu"></button></div></div>
+      <div id="pause" class="screen hidden"><div class="mbox pbox"><h2 id="pTitle"></h2><button class="mbtn big" id="bResume"></button><button class="mbtn" id="bMapP"></button><div id="pSlot"></div><button class="mbtn" id="bRestart"></button><button class="mbtn hidden" id="bMenu"></button><div class="pver" id="pVer"></div></div></div>
       <div id="end" class="screen hidden"><div class="mbox"><h2 id="eTitle"></h2><div class="msub2" id="eSub"></div><button class="mbtn big" id="bNext1"></button><button class="mbtn" id="bFree"></button><button class="mbtn" id="bMenu2"></button></div></div>
       <div id="mend" class="screen hidden"><div class="mbox"><div class="c1" id="meNum"></div><h2 id="meTitle"></h2><div class="msub2" id="meSub"></div><button class="mbtn big" id="meA"></button><button class="mbtn" id="meB"></button><button class="mbtn" id="meC"></button></div></div>
       <div id="bigmap" class="screen hidden"><canvas id="bmc"></canvas>
@@ -5793,6 +5801,8 @@ void main(){
         <div class="legend" id="legend"></div></div>
       <div id="toast" class="hidden"></div>`;
       $('#bPlay').onclick = () => this.startGame();
+      // move the missions list and the settings from the old main menu into the pause menu
+      { const slot = $('#pSlot'); ['#bMis', '#mList', '#bSet', '#mSet'].forEach((q) => slot.appendChild($(q))); }
       $('#bSet').onclick = () => $('#mSet').classList.toggle('hidden');
       $('#bFull').onclick = () => { try { const d = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(() => this.toast(I.t('full_no'))); else this.toast(I.t('full_no')); } catch (e) { this.toast(I.t('full_no')); } };
       $('#bMis').onclick = () => { $('#mList').classList.toggle('hidden'); this.fillMissions(); };
@@ -5811,14 +5821,14 @@ void main(){
       $('#bPunch').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (this.game) this.game.input.punch = true; });
       $('#bWeap').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (this.game && this.game.cycleWeapon) this.game.cycleWeapon(); });
       $('#bGive').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (this.game && this.game.surrender) this.game.surrender(); });
-      const run = $('#bRun'); run.addEventListener('pointerdown', (e) => { e.preventDefault(); this.btnRun = true; }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => run.addEventListener(ev, () => { this.btnRun = false; }));
+      const run = $('#bRun'); run.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.btnRun = true; try { run.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } }); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => run.addEventListener(ev, () => { this.btnRun = false; }));
       $('#dialog').addEventListener('pointerdown', () => this.dialogNext());
       $('#card').addEventListener('pointerdown', () => this.cardSkip && this.cardSkip());
       this.texts();
     },
     texts() {
       const t = I.t, title = t('title').split(' ');
-      $('#mT1').textContent = title[0]; $('#mT2').textContent = title.slice(1).join(' '); $('#mSub').textContent = t('subtitle'); $('#mVer').textContent = t('ver');
+      $('#mT1').textContent = title[0]; $('#mT2').textContent = title.slice(1).join(' '); $('#mSub').textContent = t('subtitle'); $('#mVer').textContent = t('ver'); $('#pVer').textContent = 'yompix · ' + t('ver');
       $('#bMisT').textContent = t('missions'); $('#bNext1').textContent = t('next');
       $('#bPlayT').textContent = this.game && this.game.stage !== 'menu' ? t('cont') : t('play'); $('#bSetT').textContent = t('settings');
       $('#bFull').textContent = t('full'); $('#keysHelp').textContent = t('keys');
@@ -5920,14 +5930,17 @@ void main(){
         if (e && e.target && e.target.id === 'lMute') return;
         if (e && e.type === 'keydown' && e.repeat) return;
         $('#loading').removeEventListener('pointerup', go); window.removeEventListener('keydown', go);
-        this.playMusic(); this.loadScreen(false); this.showMenu();
+        this.playMusic(); this.loadScreen(false); this.startGame();
       };
       if (this.introDone) { this.introDone(); this.introDone = null; }
       $('#loading').addEventListener('pointerup', go); window.addEventListener('keydown', go);
     },
-    showMenu() {
-      this.mode = 'menu'; this.hideAll(); this.texts(); $('#menu').classList.remove('hidden'); if (this.mus) this.playMusic();
-      if (this.game && this.game.stage !== 'menu') { /* keep the running game; menu shows "Continue" */ }
+    showMenu() { // no main menu since 0.3: go back to the city
+      if (!this.game) { this.startGame(); return; }
+      this.hideAll(); this.paused = false; $('#hud').classList.remove('hidden'); this.mode = 'play'; this.texts();
+      if (this.game.mRun && this.game.abortMission) this.game.abortMission();
+      if (!this.game.freeMode) this.game.freeDrive();
+      if (this.mus) this.mus.volume = Math.min(this.mus.volume, 0.75);
     },
     async preload() {
       if (this.loading) return this.loading;
@@ -5961,7 +5974,8 @@ void main(){
         this.loadScreen(false);
       }
       $('#hud').classList.remove('hidden'); this.mode = 'play'; this.texts();
-      this.game.startPrologue();
+      // first time: the prologue; after that straight into the city (missions are in the pause menu)
+      if (!restart && this.progress() >= 1) this.game.freeDrive(); else this.game.startPrologue();
     },
     pause(on) { if (this.mode !== 'play') return; this.paused = on; $('#pause').classList.toggle('hidden', !on); },
     gameUI() {
@@ -6014,7 +6028,7 @@ void main(){
           A.onclick = () => { $('#mend').classList.add('hidden'); if (!ok) app.playMission(n); else if (last) app.game.freeDrive(); else app.playMission(n + 1); };
           B.textContent = I.t('free_roam'); B.classList.toggle('hidden', !ok || last);
           B.onclick = () => { $('#mend').classList.add('hidden'); app.game.freeDrive(); };
-          C.textContent = I.t('menu'); C.onclick = () => { $('#mend').classList.add('hidden'); app.showMenu(); };
+          C.classList.add('hidden'); C.onclick = () => { $('#mend').classList.add('hidden'); app.showMenu(); };
           $('#mend').classList.remove('hidden');
         },
       };
@@ -6047,9 +6061,8 @@ void main(){
     // health + stamina (top left, next to the map) and money in hryvnias (top right)
     vitalsHud() {
       const g = this.game; if (!g) return;
-      const hp = M.clamp(g.hp / 100, 0, 1), st = M.clamp(g.stam / 100, 0, 1);
+      const hp = M.clamp(g.hp / 100, 0, 1);
       if (this._hp !== hp) { this._hp = hp; const e = $('#vit .hp'); e.querySelector('i').style.width = (hp * 100).toFixed(1) + '%'; e.classList.toggle('low', hp < 0.3); }
-      if (this._st !== st || this._ti !== !!g.tired) { this._st = st; this._ti = !!g.tired; const e = $('#vit .st'); e.querySelector('i').style.width = (st * 100).toFixed(1) + '%'; e.classList.toggle('low', !!g.tired); }
       if (this._mo !== g.money) { this._mo = g.money; $('#moneyV').textContent = String(g.money).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0'); $('#moneyC').textContent = I.t('cur'); }
     },
     // left-side menu: buying food in the shop / café
