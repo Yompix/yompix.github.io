@@ -5680,9 +5680,6 @@ void main(){
     // ---------------- input ----------------
     keys: {},
     bindInput() {
-      // sound needs a tap: the first tap on the loading screen starts the music; ♪ switches it off and on
-      $('#loading').addEventListener('pointerdown', () => { if (this.mus && this.mus.paused || !this.mus) this.playMusic(); });
-      $('#lMute').addEventListener('pointerup', (e) => { e.stopPropagation(); const off = store.get('pvu_mute', '0') !== '1'; store.set('pvu_mute', off ? '1' : '0'); $('#lMute').textContent = off ? '♪̸' : '♪'; if (off) { if (this.mus) this.mus.pause(); $('#lSnd').classList.add('hidden'); } else this.playMusic(); });
       window.addEventListener('keydown', (e) => {
         this.keys[e.code] = true;
         if (this.mode === 'play' && this.game) {
@@ -5849,6 +5846,12 @@ void main(){
     },
     loadScreen(on, boot) {
       const L = $('#loading'), box = $('#lSlides'); clearInterval(this.lTimer); this.lOn = !!on;
+      if (!this.lBound) {
+        this.lBound = true;
+        // sound needs a tap: the first tap on the loading screen starts the music; ♪ switches it off and on
+        $('#loading').addEventListener('pointerdown', () => { if (this.mus && this.mus.paused || !this.mus) this.playMusic(); });
+        $('#lMute').addEventListener('pointerup', (e) => { e.stopPropagation(); const off = store.get('pvu_mute', '0') !== '1'; store.set('pvu_mute', off ? '1' : '0'); $('#lMute').textContent = off ? '♪̸' : '♪'; if (off) { if (this.mus) this.mus.pause(); $('#lSnd').classList.add('hidden'); } else this.playMusic(); });
+      }
       if (!on) { L.classList.add('hidden'); box.innerHTML = ''; return; }
       const t = I.t, art = Y.LOAD_ART || [], caps = t('lcaps'), tt = t('tips'), tips = Array.isArray(tt) ? tt : [];
       this.lBoot = !!boot; let i = boot ? 0 : Math.floor(Math.random() * Math.max(1, art.length)), ti = Math.floor(Math.random() * Math.max(1, tips.length)), first = true;
