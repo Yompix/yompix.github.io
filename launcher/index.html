@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#16171a"><title>Пацаны в ударе 0.3 бета</title>
+<meta name="theme-color" content="#16171a"><title>Пацаны в ударе 0.4 бета</title>
 <meta name="claude:search" content="A small playable 3D crime game prologue set in Kyiv in 1999, by the indie studio yompix. You walk as a young man back from the army, hug his mother at a bus station and drive her old Lada home while she tells him his brother is missing. A small open district with passers-by, traffic, a minimap and a big map with waypoints. Low-poly open-world action game in the style of late-90s crime games.">
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#16171a;color:#f2eee6;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -3451,11 +3451,11 @@ void main(){
   };
   S.ru.d_a2 = 'Мам, давай я поведу. Соскучился по рулю.';
   Object.assign(S.ru, { settings: 'Настройки', gfx: 'Графика', gfx_low: 'Низкая', gfx_mid: 'Средняя', gfx_high: 'Высокая', gfx_ultra: 'Ультра', gfx_note: 'Тени, свет фонарей и свечение: высокая и ультра', w_fist: 'Кулаки', w_knuckles: 'Кастет', w_bat: 'Бита', w_pistol: 'Пистолет', w_ammo: 'Патроны', w_rounds: 'патронов', w_melee: 'ближний бой', owned: 'есть ✓ (взять в руки)', need_pistol: 'Сначала купи пистолет', no_ammo: 'Нет патронов', place_guns: 'Оружейная «Зброя»', cop_down: 'Ты убил милиционера. Розыск растёт!', shoot: 'Стрелять', weapon: 'Оружие', act_leave: 'Выйти', act_talk: 'Поговорить', act_buy: 'Купить', act_go_in: 'Войти', act_tune: 'Тюнинг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Милиция на хвосте, сейчас не зайти', sto_by_car: 'Мастер: «Заезжай на машине, сделаем красиво»', item_bread: 'Хлеб', item_kefir: 'Кефир', item_kolbasa: 'Колбаса', item_lemonade: 'Лимонад «Буратино»', item_tea: 'Чай', item_pelmeni: 'Пельмени', item_kotleta: 'Котлета с пюре', item_vareniki: 'Вареники', hp_short: 'здоровье', st_short: 'стамина', no_money: 'Не хватает денег', tune_color: 'Покраска', tune_wheel: 'Диски', wheel_steel: 'Штампы', wheel_chrome: 'Хром', wheel_sport: 'Литьё', tune_tint: 'Тонировка', off: 'Нет', on: 'Да', tune_low: 'Подвеска', stock: 'Стоковая', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Выехать', witness_called: 'Прохожие вызвали милицию', cops_shoot: 'Милиция открыла огонь!', cops_lost: 'Милиция отстала', surrendered: 'Ты сдался. Штраф {n} грн, свободен', busted: 'Артёма задержали. Штраф {n} грн', punch: 'Ударить', surrender: 'Сдаться', free: 'бесплатно', buy_title: 'Что взять?', close2: 'Закрыть', cur: 'грн', reward: 'Награда: +{n} грн', reward_old: 'Награду за эту миссию ты уже получил', hospital: 'Артёма подлатали в больнице. Врачу: {n} грн', map: 'Карта', map_hint: 'Нажми на карту, чтобы поставить метку', wp_clear: 'Убрать метку', me: 'Ко мне', close: 'Закрыть',
-    lg_you: 'Ты', lg_goal: 'Задание', lg_wp: 'Метка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дом', poi_park: 'Парк', loading_world: 'Загрузка мира', credits: 'Титры', tap_start: 'НАЖМИ, ЧТОБЫ НАЧАТЬ', tap_skip: 'Нажми ещё раз, чтобы пропустить', presents: 'представляет', developer: 'Разработчик', dev_name: 'Андрей', music: 'Музыка', music_credit_load: 'Музыка: «Hip Hop 1» — Jason Shaw, сайт audionautix.com · лицензия CC BY 4.0', music_credit_short: 'Музыка: «Hip Hop 1» — Audionautix.com · CC BY 4.0', credits_text: ['Игра: yompix · t.me/yompixgames', 'Музыка: «Hip Hop 1» — Jason Shaw (Audionautix.com)', 'Лицензия: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Изменения: обрезана тишина в начале, добавлено плавное появление и затухание.'], press_play: 'Нажми, чтобы играть', tap_sound: 'Нажми, чтобы включить музыку', lcaps: ['Артём', 'Мама', 'Пастор', 'Погоня', 'Свои', 'Гаражи'], tips: ['Артём вернулся из армии в 1999-м. Город уже не тот, что прежде.', 'Зарплата в 99-м — около 180 гривен. Деньги в игре считай так же.', 'На СТО «Віраж» можно перекрасить машину, поставить диски и тонировку.', 'В гастрономе и кафе можно поесть, чтобы восстановить здоровье.', 'Ударил прохожего? Свидетели вызовут милицию. На одной звезде можно сдаться.', 'Бегом уйти от милиции нельзя бесконечно: следи за выносливостью.', 'Большая карта открывается кнопкой карты или клавишей M.', 'Ночью в окнах горит свет, а на проспектах включаются фонари.'], ver: 'версия 0.3 бета', tg: 'Новости игры' });
+    lg_you: 'Ты', lg_goal: 'Задание', lg_wp: 'Метка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дом', poi_park: 'Парк', loading_world: 'Загрузка мира', credits: 'Титры', ml_maidan: 'Майдан', ml_lavra: 'Лавра', ml_statue: 'Монумент', ml_hill: 'Владимирская горка', ml_podil: 'Подол', ml_khreshchatyk: 'Крещатик', ml_dnipro: 'ДНЕПР', ml_leftbank: 'Левый берег', tap_start: 'НАЖМИ, ЧТОБЫ НАЧАТЬ', tap_skip: 'Нажми ещё раз, чтобы пропустить', presents: 'представляет', developer: 'Разработчик', dev_name: 'Андрей', music: 'Музыка', music_credit_load: 'Музыка: «Hip Hop 1» — Jason Shaw, сайт audionautix.com · лицензия CC BY 4.0', music_credit_short: 'Музыка: «Hip Hop 1» — Audionautix.com · CC BY 4.0', credits_text: ['Игра: yompix · t.me/yompixgames', 'Музыка: «Hip Hop 1» — Jason Shaw (Audionautix.com)', 'Лицензия: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Изменения: обрезана тишина в начале, добавлено плавное появление и затухание.'], press_play: 'Нажми, чтобы играть', tap_sound: 'Нажми, чтобы включить музыку', lcaps: ['Артём', 'Мама', 'Пастор', 'Погоня', 'Свои', 'Гаражи'], tips: ['Артём вернулся из армии в 1999-м. Город уже не тот, что прежде.', 'Зарплата в 99-м — около 180 гривен. Деньги в игре считай так же.', 'На СТО «Віраж» можно перекрасить машину, поставить диски и тонировку.', 'В гастрономе и кафе можно поесть, чтобы восстановить здоровье.', 'Ударил прохожего? Свидетели вызовут милицию. На одной звезде можно сдаться.', 'Бегом уйти от милиции нельзя бесконечно: следи за выносливостью.', 'Большая карта открывается кнопкой карты или клавишей M.', 'Ночью в окнах горит свет, а на проспектах включаются фонари.'], ver: 'версия 0.4 бета', tg: 'Новости игры' });
   Object.assign(S.uk, { settings: 'Налаштування', gfx: 'Графіка', gfx_low: 'Низька', gfx_mid: 'Середня', gfx_high: 'Висока', gfx_ultra: 'Ультра', gfx_note: 'Тіні, світло ліхтарів і сяйво: висока та ультра', w_fist: 'Кулаки', w_knuckles: 'Кастет', w_bat: 'Біта', w_pistol: 'Пістолет', w_ammo: 'Набої', w_rounds: 'набоїв', w_melee: 'ближній бій', owned: 'є ✓ (взяти в руки)', need_pistol: 'Спочатку купи пістолет', no_ammo: 'Немає набоїв', place_guns: 'Зброярня «Зброя»', cop_down: 'Ти вбив міліціонера. Розшук росте!', shoot: 'Стріляти', weapon: 'Зброя', act_leave: 'Вийти', act_talk: 'Поговорити', act_buy: 'Купити', act_go_in: 'Зайти', act_tune: 'Тюнінг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Міліція на хвості, зараз не зайти', sto_by_car: 'Майстер: «Заїжджай машиною, зробимо красиво»', item_bread: 'Хліб', item_kefir: 'Кефір', item_kolbasa: 'Ковбаса', item_lemonade: 'Лимонад «Буратіно»', item_tea: 'Чай', item_pelmeni: 'Пельмені', item_kotleta: 'Котлета з пюре', item_vareniki: 'Вареники', hp_short: 'здоров’я', st_short: 'витривалість', no_money: 'Не вистачає грошей', tune_color: 'Фарбування', tune_wheel: 'Диски', wheel_steel: 'Штампи', wheel_chrome: 'Хром', wheel_sport: 'Литі', tune_tint: 'Тонування', off: 'Ні', on: 'Так', tune_low: 'Підвіска', stock: 'Стокова', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Виїхати', witness_called: 'Перехожі викликали міліцію', cops_shoot: 'Міліція відкрила вогонь!', cops_lost: 'Міліція відстала', surrendered: 'Ти здався. Штраф {n} грн, вільний', busted: 'Артема затримали. Штраф {n} грн', punch: 'Вдарити', surrender: 'Здатися', free: 'безкоштовно', buy_title: 'Що взяти?', close2: 'Закрити', cur: 'грн', reward: 'Нагорода: +{n} грн', reward_old: 'Нагороду за цю місію ти вже отримав', hospital: 'Артема підлатали в лікарні. Лікарю: {n} грн', map: 'Мапа', map_hint: 'Натисни на мапу, щоб поставити мітку', wp_clear: 'Прибрати мітку', me: 'До мене', close: 'Закрити',
-    lg_you: 'Ти', lg_goal: 'Завдання', lg_wp: 'Мітка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дім', poi_park: 'Парк', loading_world: 'Завантаження світу', credits: 'Титри', tap_start: 'НАТИСНИ, ЩОБ ПОЧАТИ', tap_skip: 'Натисни ще раз, щоб пропустити', presents: 'представляє', developer: 'Розробник', dev_name: 'Андрій', music: 'Музика', music_credit_load: 'Музика: «Hip Hop 1» — Jason Shaw, сайт audionautix.com · ліцензія CC BY 4.0', music_credit_short: 'Музика: «Hip Hop 1» — Audionautix.com · CC BY 4.0', credits_text: ['Гра: yompix · t.me/yompixgames', 'Музика: «Hip Hop 1» — Jason Shaw (Audionautix.com)', 'Ліцензія: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Зміни: обрізано тишу на початку, додано плавну появу й згасання.'], press_play: 'Натисни, щоб грати', tap_sound: 'Натисни, щоб увімкнути музику', lcaps: ['Артем', 'Мама', 'Пастор', 'Погоня', 'Свої', 'Гаражі'], tips: ['Артем повернувся з армії у 1999-му. Місто вже не те, що раніше.', 'Зарплата в 99-му — близько 180 гривень. Гроші в грі рахуй так само.', 'На СТО «Віраж» можна перефарбувати машину, поставити диски й тонування.', 'У гастрономі й кафе можна поїсти, щоб відновити здоров\'я.', 'Вдарив перехожого? Свідки викличуть міліцію. На одній зірці можна здатися.', 'Безкінечно тікати від міліції не вийде: стеж за витривалістю.', 'Велика мапа відкривається кнопкою мапи або клавішею M.', 'Вночі у вікнах світло, а на проспектах вмикаються ліхтарі.'], ver: 'версія 0.3 бета', tg: 'Новини гри' });
+    lg_you: 'Ти', lg_goal: 'Завдання', lg_wp: 'Мітка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дім', poi_park: 'Парк', loading_world: 'Завантаження світу', credits: 'Титри', ml_maidan: 'Майдан', ml_lavra: 'Лавра', ml_statue: 'Монумент', ml_hill: 'Володимирська гірка', ml_podil: 'Поділ', ml_khreshchatyk: 'Хрещатик', ml_dnipro: 'ДНІПРО', ml_leftbank: 'Лівий берег', tap_start: 'НАТИСНИ, ЩОБ ПОЧАТИ', tap_skip: 'Натисни ще раз, щоб пропустити', presents: 'представляє', developer: 'Розробник', dev_name: 'Андрій', music: 'Музика', music_credit_load: 'Музика: «Hip Hop 1» — Jason Shaw, сайт audionautix.com · ліцензія CC BY 4.0', music_credit_short: 'Музика: «Hip Hop 1» — Audionautix.com · CC BY 4.0', credits_text: ['Гра: yompix · t.me/yompixgames', 'Музика: «Hip Hop 1» — Jason Shaw (Audionautix.com)', 'Ліцензія: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Зміни: обрізано тишу на початку, додано плавну появу й згасання.'], press_play: 'Натисни, щоб грати', tap_sound: 'Натисни, щоб увімкнути музику', lcaps: ['Артем', 'Мама', 'Пастор', 'Погоня', 'Свої', 'Гаражі'], tips: ['Артем повернувся з армії у 1999-му. Місто вже не те, що раніше.', 'Зарплата в 99-му — близько 180 гривень. Гроші в грі рахуй так само.', 'На СТО «Віраж» можна перефарбувати машину, поставити диски й тонування.', 'У гастрономі й кафе можна поїсти, щоб відновити здоров\'я.', 'Вдарив перехожого? Свідки викличуть міліцію. На одній зірці можна здатися.', 'Безкінечно тікати від міліції не вийде: стеж за витривалістю.', 'Велика мапа відкривається кнопкою мапи або клавішею M.', 'Вночі у вікнах світло, а на проспектах вмикаються ліхтарі.'], ver: 'версія 0.4 бета', tg: 'Новини гри' });
   Object.assign(S.en, { settings: 'Settings', gfx: 'Graphics', gfx_low: 'Low', gfx_mid: 'Medium', gfx_high: 'High', gfx_ultra: 'Ultra', gfx_note: 'Shadows, lamp light and glow: high and ultra', w_fist: 'Fists', w_knuckles: 'Brass knuckles', w_bat: 'Bat', w_pistol: 'Pistol', w_ammo: 'Ammo', w_rounds: 'rounds', w_melee: 'melee', owned: 'owned ✓ (equip)', need_pistol: 'Buy a pistol first', no_ammo: 'Out of ammo', place_guns: 'Zbroya gun shop', cop_down: 'You killed an officer. Wanted level rises!', shoot: 'Shoot', weapon: 'Weapon', act_leave: 'Leave', act_talk: 'Talk', act_buy: 'Buy', act_go_in: 'Go in', act_tune: 'Tuning', place_shop: 'Grocery', place_cafe: 'Café Lastivka', place_sto: 'Virazh Garage', no_enter_wanted: 'The militia is on your tail, not now', sto_by_car: 'Mechanic: “Drive your car in, we’ll make it pretty”', item_bread: 'Bread', item_kefir: 'Kefir', item_kolbasa: 'Sausage', item_lemonade: 'Lemonade', item_tea: 'Tea', item_pelmeni: 'Pelmeni', item_kotleta: 'Cutlet with mash', item_vareniki: 'Vareniki', hp_short: 'health', st_short: 'stamina', no_money: 'Not enough money', tune_color: 'Paint', tune_wheel: 'Wheels', wheel_steel: 'Steel', wheel_chrome: 'Chrome', wheel_sport: 'Alloy', tune_tint: 'Window tint', off: 'No', on: 'Yes', tune_low: 'Suspension', stock: 'Stock', lowered: 'Lowered', tune_engine: 'Engine', tune_repair: 'Repair', leave_garage: 'Drive out', witness_called: 'Passers-by called the militia', cops_shoot: 'The militia opened fire!', cops_lost: 'You lost the militia', surrendered: 'You gave up. Fine {n} UAH, you’re free', busted: 'Artem got arrested. Fine {n} UAH', punch: 'Punch', surrender: 'Give up', free: 'free', buy_title: 'What will it be?', close2: 'Close', cur: 'UAH', reward: 'Reward: +{n} UAH', reward_old: 'You already got the reward for this mission', hospital: 'Artem got patched up at the hospital. Doctor: {n} UAH', map: 'Map', map_hint: 'Tap the map to set a waypoint', wp_clear: 'Clear waypoint', me: 'Center on me', close: 'Close',
-    lg_you: 'You', lg_goal: 'Objective', lg_wp: 'Waypoint', poi_station: 'Bus station', poi_shop: 'Grocery', poi_home: 'Home', poi_park: 'Park', loading_world: 'Loading the world', credits: 'Credits', tap_start: 'TAP TO START', tap_skip: 'Tap again to skip', presents: 'presents', developer: 'Developer', dev_name: 'Andrii', music: 'Music', music_credit_load: 'Music: "Hip Hop 1" by Jason Shaw, audionautix.com · licensed CC BY 4.0', music_credit_short: 'Music: "Hip Hop 1" by Audionautix.com · CC BY 4.0', credits_text: ['Game: yompix · t.me/yompixgames', 'Music: "Hip Hop 1" by Jason Shaw (Audionautix.com)', 'License: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Changes: leading silence trimmed, fade-in and fade-out added.'], press_play: 'Press to play', tap_sound: 'Tap to turn the music on', lcaps: ['Artem', 'Mum', 'The Pastor', 'The chase', 'Our crew', 'The garages'], tips: ['Artem is back from the army in 1999. The city is not what it used to be.', 'A monthly wage in \'99 is about 180 hryvnias. Count your money the same way.', 'At the Virazh garage you can repaint your car, fit new wheels and tint the windows.', 'Eat at the grocery or the café to get your health back.', 'Hit a passer-by? Witnesses will call the militia. At one star you can surrender.', 'You can\'t outrun the militia forever: watch your stamina.', 'Open the big map with the map button or the M key.', 'At night windows light up and street lamps come on along the avenues.'], ver: 'version 0.3 beta', tg: 'Game news' });
+    lg_you: 'You', lg_goal: 'Objective', lg_wp: 'Waypoint', poi_station: 'Bus station', poi_shop: 'Grocery', poi_home: 'Home', poi_park: 'Park', loading_world: 'Loading the world', credits: 'Credits', ml_maidan: 'Maidan', ml_lavra: 'Lavra', ml_statue: 'Monument', ml_hill: 'Volodymyr Hill', ml_podil: 'Podil', ml_khreshchatyk: 'Khreshchatyk', ml_dnipro: 'DNIPRO', ml_leftbank: 'Left bank', tap_start: 'TAP TO START', tap_skip: 'Tap again to skip', presents: 'presents', developer: 'Developer', dev_name: 'Andrii', music: 'Music', music_credit_load: 'Music: "Hip Hop 1" by Jason Shaw, audionautix.com · licensed CC BY 4.0', music_credit_short: 'Music: "Hip Hop 1" by Audionautix.com · CC BY 4.0', credits_text: ['Game: yompix · t.me/yompixgames', 'Music: "Hip Hop 1" by Jason Shaw (Audionautix.com)', 'License: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Changes: leading silence trimmed, fade-in and fade-out added.'], press_play: 'Press to play', tap_sound: 'Tap to turn the music on', lcaps: ['Artem', 'Mum', 'The Pastor', 'The chase', 'Our crew', 'The garages'], tips: ['Artem is back from the army in 1999. The city is not what it used to be.', 'A monthly wage in \'99 is about 180 hryvnias. Count your money the same way.', 'At the Virazh garage you can repaint your car, fit new wheels and tint the windows.', 'Eat at the grocery or the café to get your health back.', 'Hit a passer-by? Witnesses will call the militia. At one star you can surrender.', 'You can\'t outrun the militia forever: watch your stamina.', 'Open the big map with the map button or the M key.', 'At night windows light up and street lamps come on along the avenues.'], ver: 'version 0.4 beta', tg: 'Game news' });
   S.ru.hint_move = 'Джойстик слева — идти. Справа — камера. Карта — слева вверху.'; S.uk.hint_move = 'Джойстик ліворуч — іти. Праворуч — камера. Мапа — ліворуч угорі.'; S.en.hint_move = 'Left stick to move, drag right side for camera. Map is top left.';
   S.ru.hint_move_pc = 'WASD — ходить, Shift — бег, мышь — камера, E — действие, M — карта.'; S.uk.hint_move_pc = 'WASD — ходити, Shift — біг, миша — камера, E — дія, M — мапа.'; S.en.hint_move_pc = 'WASD to walk, Shift to run, mouse for camera, E to interact, M for map.';
 
@@ -3568,8 +3568,21 @@ void main(){
   const L = {};
   // features that are built but switched off for now (gun shop: Andrey asked to keep it in the code, not in the game)
   Y.FEATURES = Y.FEATURES || { guns: false };
-  const GRID = [-480, -360, -240, -120, 0, 120, 240, 360, 480], EDGE = 520, RW = 7, AVE = 10, SW = 4.5; // road half widths, sidewalk width
-  const halfW = (axis, c) => (axis === 'z' && c === 0 ? AVE : RW);
+  // ---- Kyiv 3 x 3 km (0.4) ----
+  // left bank (x > -600): the old district (missions) at its centre, panel microdistricts around it
+  // the Dnipro (x -985..-600) with three bridges; right bank (x < -985): Podil (north), Khreshchatyk + Maidan, Pechersk + Lavra (south)
+  const GRID = [-480, -360, -240, -120, 0, 120, 240, 360, 480], EDGE = 520, RW = 7, AVE = 10, SW = 4.5; // old district lines (missions use them)
+  const BOUNDS = { x0: -2100, x1: 900, z0: -1500, z1: 1500 }, RIVER = { x0: -985, x1: -600 }, BRIDGES = [-1080, 0, 960], BRIDGE_HW = 9;
+  const ZS = []; for (let z = -1440; z <= 1440; z += 120) ZS.push(z);
+  const LBX = [-480, -360, -240, -120, 0, 120, 240, 360, 480, 600, 720, 840], RBX = [-2040, -1890, -1740, -1620, -1500, -1380, -1260, -1140, -1000];
+  const KHRESHCHATYK = -1500, EMBANK = -1000;
+  // half width of a road: axis 'z' = road running along X at z = c, axis 'x' = road running along Z at x = c
+  const halfW = (axis, c, side) => {
+    const rb = side === 'R' || (side == null && axis === 'x' && c <= -985);
+    if (axis === 'x') return c === KHRESHCHATYK ? 13 : c === EMBANK ? 8 : rb ? 6 : RW;
+    if (rb) return c >= 720 ? 5 : 6;
+    return c === 0 ? AVE : RW;
+  };
 
   // ---------- textures (procedural, 0.1.9) ----------
   function texAsphalt() {
@@ -3602,7 +3615,7 @@ void main(){
   }
   function texDirt() { const c = T.canvas(256, 256), x = c.getContext('2d'), r = M.rng(13); x.fillStyle = '#76684f'; x.fillRect(0, 0, 256, 256); T.grain(x, 256, 256, 0.55, 11, 0.12); for (let i = 0; i < 500; i++) { const v = 90 + r() * 80; x.fillStyle = `rgba(${v},${v - 10},${v - 25},0.6)`; x.fillRect(r() * 256, r() * 256, 2, 2); } for (let i = 0; i < 6; i++) { x.fillStyle = 'rgba(60,70,40,0.25)'; x.beginPath(); x.ellipse(r() * 256, r() * 256, 20 + r() * 30, 10 + r() * 20, r() * 3, 0, 7); x.fill(); } return T.tex(c); }
   // facades: one texture = 2 bays x 2 floors, so windows differ. Night version has the same layout with lit windows.
-  const FAC = {}, WALL = { panel: '#b9b4aa', brick: '#9a5a42', white: '#d9d4c6', tile: '#a9b6bd', yellow: '#cdb27a', garage: '#8b8a86' };
+  const FAC = {}, WALL = { panel: '#b9b4aa', brick: '#9a5a42', white: '#d9d4c6', tile: '#a9b6bd', yellow: '#cdb27a', garage: '#8b8a86', stalin: '#d6c6a2', p_yellow: '#d6b56a', p_green: '#9db28a', p_pink: '#cf9d94', p_blue: '#9cb2c6', p_white: '#e2dccd', church: '#efece4' };
   function texFacade(kind, night) {
     const key = kind + (night ? '_n' : '');
     if (FAC[key]) return FAC[key];
@@ -3610,6 +3623,10 @@ void main(){
     x.fillStyle = wall; x.fillRect(0, 0, N, N);
     if (kind === 'brick' || kind === 'white' || kind === 'yellow') { x.lineWidth = 1; for (let yy = 0; yy < N; yy += 8) { for (let xx = (yy / 8) % 2 ? 0 : 8; xx < N; xx += 16) { const v = (r() - 0.5) * 0.12; x.fillStyle = M.shade(wall, v); x.fillRect(xx + 1, yy + 1, 14, 6); } } x.fillStyle = kind === 'brick' ? 'rgba(230,220,200,0.25)' : 'rgba(0,0,0,0.08)'; for (let yy = 0; yy < N; yy += 8) x.fillRect(0, yy, N, 1); }
     else if (kind === 'tile') { for (let yy = 0; yy < N; yy += 6) for (let xx = 0; xx < N; xx += 6) { x.fillStyle = `rgba(255,255,255,${r() * 0.18})`; x.fillRect(xx, yy, 5, 5); } }
+    else if (kind === 'stalin' || kind.startsWith('p_') || kind === 'church') { // plaster with pilasters and a cornice line per floor
+      x.fillStyle = 'rgba(0,0,0,0.07)'; for (let i = 0; i < 2; i++) { x.fillRect(i * 128 + 2, 0, 10, N); x.fillRect(i * 128 + 116, 0, 10, N); }
+      x.fillStyle = 'rgba(255,255,255,0.16)'; for (let j = 0; j < 2; j++) x.fillRect(0, j * 128 + 2, N, 5); x.fillStyle = 'rgba(0,0,0,0.14)'; for (let j = 0; j < 2; j++) x.fillRect(0, j * 128 + 7, N, 2);
+    }
     else { x.strokeStyle = 'rgba(0,0,0,0.2)'; x.lineWidth = 2; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) x.strokeRect(i * 128 + 1, j * 128 + 1, 126, 126); }
     T.grain(x, N, N, 0.18, kind.length, 0.08);
     if (kind === 'garage') {
@@ -3618,9 +3635,11 @@ void main(){
       if (night) { x.fillStyle = 'rgba(0,0,0,0.75)'; x.fillRect(0, 0, N, N); }
       FAC[key] = T.tex(c); return FAC[key];
     }
-    const frame = kind === 'brick' ? '#e8e2d2' : '#f0ece2', balc = kind === 'panel' || kind === 'brick';
+    const frame = kind === 'brick' ? '#e8e2d2' : '#f0ece2', balc = false; // balconies are real geometry since 0.4
     for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
       const ox = i * 128, oy = j * 128, rr = M.rng(i * 7 + j * 13 + kind.length);
+      const arch = kind === 'stalin' || kind.startsWith('p_') || kind === 'church';
+      if (arch) { x.fillStyle = M.shade(wall, -0.12); x.beginPath(); x.arc(ox + 64, oy + 30, 38, Math.PI, 0); x.fill(); x.fillStyle = M.shade(wall, 0.12); x.fillRect(ox + 22, oy + 92, 84, 6); }
       x.fillStyle = frame; x.fillRect(ox + 28, oy + 26, 72, 66);
       const lit = night && rr() < 0.55, curtain = rr();
       const g = x.createLinearGradient(0, oy + 30, 0, oy + 90);
@@ -3661,78 +3680,175 @@ void main(){
     g.quadN(a, b, c, e, [0, 1, 0]);
   }
 
+  function texCobble() { // Podil cobblestones
+    const N = 256, c = T.canvas(N, N), x = c.getContext('2d'), r = M.rng(41);
+    x.fillStyle = '#3a3734'; x.fillRect(0, 0, N, N);
+    for (let yy = 0; yy < N; yy += 16) for (let xx = (yy / 16) % 2 ? -8 : 0; xx < N; xx += 16) { const v = 90 + r() * 45; x.fillStyle = `rgb(${v},${v - 4},${v - 10})`; x.beginPath(); x.ellipse(xx + 8, yy + 8, 7, 6.4, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,0.12)'; x.beginPath(); x.ellipse(xx + 6, yy + 6, 3.5, 2.5, 0, 0, 7); x.fill(); }
+    T.grain(x, N, N, 0.3, 4, 0.1); return T.tex(c);
+  }
+  function texGranite() { // Maidan / Khreshchatyk paving
+    const N = 256, c = T.canvas(N, N), x = c.getContext('2d'), r = M.rng(43);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const v = 150 + r() * 30, red = (i + j) % 3 === 0; x.fillStyle = red ? `rgb(${v - 10},${v - 50},${v - 55})` : `rgb(${v},${v - 4},${v - 8})`; x.fillRect(i * 64, j * 64, 63, 63); }
+    T.grain(x, N, N, 0.25, 6, 0.2); for (let i = 0; i < 1400; i++) { const v = 60 + r() * 150; x.fillStyle = `rgba(${v},${v},${v},0.35)`; x.fillRect(r() * N, r() * N, 1, 1); }
+    x.fillStyle = 'rgba(0,0,0,0.35)'; for (let k = 0; k <= 4; k++) { x.fillRect(k * 64 - 1, 0, 1, N); x.fillRect(0, k * 64 - 1, N, 1); } return T.tex(c);
+  }
+  function texWater() {
+    const N = 256, c = T.canvas(N, N), x = c.getContext('2d'), r = M.rng(47);
+    const g = x.createLinearGradient(0, 0, N, N); g.addColorStop(0, '#2e4a55'); g.addColorStop(1, '#3d5c63'); x.fillStyle = g; x.fillRect(0, 0, N, N);
+    for (let i = 0; i < 380; i++) { x.strokeStyle = `rgba(${r() < 0.5 ? '200,220,225' : '20,35,40'},${0.12 + r() * 0.2})`; x.lineWidth = 1 + r(); const px = r() * N, py = r() * N, w = 6 + r() * 18; x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + w / 2, py - 2, px + w, py); x.stroke(); }
+    return T.tex(c);
+  }
+  function texSand() { const c = T.canvas(128, 128), x = c.getContext('2d'); x.fillStyle = '#b9a47a'; x.fillRect(0, 0, 128, 128); T.grain(x, 128, 128, 0.35, 19, 0.15); return T.tex(c); }
+  function texFrontRow(words, base) { // ground floor shops along Khreshchatyk: 4 shop windows with signs
+    const c = T.canvas(1024, 128), x = c.getContext('2d'), r = M.rng(words.length * 3 + 1); x.fillStyle = base; x.fillRect(0, 0, 1024, 128); T.grain(x, 1024, 128, 0.1, 5, 0.05);
+    words.forEach((w, i) => { const x0 = i * 256 + 10; x.fillStyle = ['#2f5f8a', '#8a2f2a', '#2f6a4a', '#6a4a8a'][(r() * 4) | 0]; x.fillRect(x0, 6, 236, 30); T.text(x, w, x0 + 118, 22, 20, '#f6f0e0', 'center', 'bold', 226); const g = x.createLinearGradient(0, 44, 0, 124); g.addColorStop(0, '#9ab0bf'); g.addColorStop(1, '#27313a'); x.fillStyle = '#3a3a3a'; x.fillRect(x0, 40, 236, 88); x.fillStyle = g; x.fillRect(x0 + 4, 44, 228, 84); x.fillStyle = '#3a3a3a'; x.fillRect(x0 + 114, 44, 6, 84); });
+    return T.tex(c);
+  }
+
+
   L.build = function () {
     const nightMats = [], glowMats = [];
     const facMat = (kind) => { const m = new S.Material({ tex: texFacade(kind) }); nightMats.push({ mat: m, day: texFacade(kind), night: texFacade(kind, true) }); return m; };
-    const root = new S.Node('level'), colliders = [], blocks = [], pois = {}, mapShapes = { buildings: [], parks: [], yards: [] };
+    const root = new S.Node('level'), colliders = [], blocks = [], pois = {}, mapShapes = { buildings: [], parks: [], yards: [], water: [], plazas: [], roads: [], labels: [] };
     const col = (x0, z0, x1, z1) => colliders.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) });
-    const tA = texAsphalt(), tT = texTiles(), tG = texGrass(), tD = texDirt();
-    // base ground
-    const ground = new G.Geo(); quadXZ(ground, -EDGE - 60, -EDGE - 60, EDGE + 60, EDGE + 60, -0.02, 6);
-    root.add(new S.Node('grass', new S.Mesh(ground), new S.Material({ tex: tG })));
-    // roads
-    const roads = new G.Geo(), side = new G.Geo(), marks = new G.Geo();
-    for (const c of GRID) {
-      const hz = halfW('z', c), hx = halfW('x', c);
-      quadXZ(roads, -EDGE, c - hz, EDGE, c + hz, 0, 5); // along X
-      quadXZ(roads, c - hx, -EDGE, c + hx, EDGE, 0.003, 5); // along Z
-    }
-    const roadMat = new S.Material({ tex: tA }); root.add(new S.Node('roads', new S.Mesh(roads), roadMat));
-    // sidewalks per block edge + curbs
-    const edges = [-EDGE, ...GRID, EDGE];
-    for (let i = 0; i < edges.length - 1; i++) for (let j = 0; j < edges.length - 1; j++) {
-      const xA = edges[i], xB = edges[i + 1], zA = edges[j], zB = edges[j + 1];
-      const x0 = xA + (GRID.includes(xA) ? halfW('x', xA) : 0), x1 = xB - (GRID.includes(xB) ? halfW('x', xB) : 0);
-      const z0 = zA + (GRID.includes(zA) ? halfW('z', zA) : 0), z1 = zB - (GRID.includes(zB) ? halfW('z', zB) : 0);
-      // sidewalk ring (only along sides touching roads)
-      const sw = SW, y = 0.12;
-      if (GRID.includes(zA)) quadXZ(side, x0, z0, x1, z0 + sw, y, 2);
-      if (GRID.includes(zB)) quadXZ(side, x0, z1 - sw, x1, z1, y, 2);
-      if (GRID.includes(xA)) quadXZ(side, x0, z0, x0 + sw, z1, y, 2);
-      if (GRID.includes(xB)) quadXZ(side, x1 - sw, z0, x1, z1, y, 2);
-      blocks.push({ i, j, x0, x1, z0, z1, ix0: x0 + sw, ix1: x1 - sw, iz0: z0 + sw, iz1: z1 - sw, edge: !GRID.includes(xA) || !GRID.includes(xB) || !GRID.includes(zA) || !GRID.includes(zB) });
-    }
-    root.add(new S.Node('sidewalks', new S.Mesh(side), new S.Material({ tex: tT })));
-    // curbs (thin boxes along block edges)
-    const curbs = new G.Geo();
-    for (const b of blocks) { if (b.edge) continue; const y = 0.06; curbs.add(G.box(b.x1 - b.x0, 0.12, 0.15, '#a19c94').at([(b.x0 + b.x1) / 2, y, b.z0])); curbs.add(G.box(b.x1 - b.x0, 0.12, 0.15, '#a19c94').at([(b.x0 + b.x1) / 2, y, b.z1])); curbs.add(G.box(0.15, 0.12, b.z1 - b.z0, '#a19c94').at([b.x0, y, (b.z0 + b.z1) / 2])); curbs.add(G.box(0.15, 0.12, b.z1 - b.z0, '#a19c94').at([b.x1, y, (b.z0 + b.z1) / 2])); }
-    root.add(new S.Node('curbs', new S.Mesh(curbs), new S.Material({})));
-    // lane markings, crosswalks
-    for (const c of GRID) {
-      const hz = halfW('z', c);
-      for (let x = -EDGE; x < EDGE; x += 8) { if (GRID.some((g) => Math.abs(x + 1.5 - g) < RW + 2)) continue; if (hz === AVE) { marks.add(G.box(8, 0.01, 0.12, '#e9e6dc').at([x + 4, 0.02, c - 0.15])); marks.add(G.box(8, 0.01, 0.12, '#e9e6dc').at([x + 4, 0.02, c + 0.15])); } else marks.add(G.box(3, 0.01, 0.12, '#e9e6dc').at([x + 1.5, 0.02, c])); }
-      for (let z = -EDGE; z < EDGE; z += 8) { if (GRID.some((g) => Math.abs(z + 1.5 - g) < AVE + 2)) continue; marks.add(G.box(0.12, 0.01, 3, '#e9e6dc').at([c, 0.023, z + 1.5])); }
-      for (const g2 of GRID) { // zebra crossings on each approach
-        const hx = halfW('x', c), hz2 = halfW('z', g2);
-        for (let k = -hx + 0.6; k < hx; k += 1.2) { marks.add(G.box(0.6, 0.01, 2.6, '#e9e6dc').at([c + k, 0.025, g2 + hz2 + 2.2])); marks.add(G.box(0.6, 0.01, 2.6, '#e9e6dc').at([c + k, 0.025, g2 - hz2 - 2.2])); }
-        for (let k = -hz2 + 0.6; k < hz2; k += 1.2) { marks.add(G.box(2.6, 0.01, 0.6, '#e9e6dc').at([c + hx + 2.2, 0.025, g2 + k])); marks.add(G.box(2.6, 0.01, 0.6, '#e9e6dc').at([c - hx - 2.2, 0.025, g2 + k])); }
+    const tA = texAsphalt(), tT = texTiles(), tG = texGrass(), tD = texDirt(), tC = texCobble(), tGr = texGranite(), tW = texWater(), tS = texSand();
+    // geometry is collected in 240 m chunks so that the renderer can skip what is out of view
+    const CH = new Map(), CS = 240;
+    const chunk = (kind, x, z) => { const k = kind + ':' + Math.floor(x / CS) + ',' + Math.floor(z / CS); let e = CH.get(k); if (!e) { e = { kind, g: new G.Geo() }; CH.set(k, e); } return e.g; };
+    const roadMat = new S.Material({ tex: tA }), cobMat = new S.Material({ tex: tC }), sideMat = new S.Material({ tex: tT }), granMat = new S.Material({ tex: tGr, spec: 0.08 });
+    const KIND_MAT = { grass: new S.Material({ tex: tG }), road: roadMat, cobble: cobMat, sidewalk: sideMat, curbs: new S.Material({}), marks: new S.Material({}), granite: granMat, sand: new S.Material({ tex: tS }), lamps: new S.Material({ spec: 0.2 }) };
+    // ---------- ground: both banks, the river between them ----------
+    const groundPiece = (x0, z0, x1, z1) => { for (let x = x0; x < x1; x += CS) for (let z = z0; z < z1; z += CS) quadXZ(chunk('grass', x + 1, z + 1), x, z, Math.min(x1, x + CS), Math.min(z1, z + CS), -0.02, 6); };
+    groundPiece(BOUNDS.x0 - 60, BOUNDS.z0 - 60, RIVER.x0, BOUNDS.z1 + 60); groundPiece(RIVER.x1, BOUNDS.z0 - 60, BOUNDS.x1 + 60, BOUNDS.z1 + 60);
+    const water = new G.Geo(); quadXZ(water, RIVER.x0, BOUNDS.z0 - 400, RIVER.x1, BOUNDS.z1 + 400, -1.6, 14);
+    const waterMat = new S.Material({ tex: tW, spec: 0.85, shine: 80, rough: 0.15 }); root.add(new S.Node('river', new S.Mesh(water), waterMat));
+    const banks = new G.Geo(); for (const bx of [RIVER.x0, RIVER.x1]) banks.add(G.box(1.2, 1.8, BOUNDS.z1 - BOUNDS.z0 + 800, '#8d8a82').at([bx + (bx === RIVER.x0 ? -0.6 : 0.6), -0.8, 0]));
+    root.add(new S.Node('banks', new S.Mesh(banks), new S.Material({})));
+    mapShapes.water.push([RIVER.x0, BOUNDS.z0 - 60, RIVER.x1, BOUNDS.z1 + 60]);
+    // left-bank beach strip between the river and the first street
+    for (let z = BOUNDS.z0; z < BOUNDS.z1; z += CS) quadXZ(chunk('sand', RIVER.x1 + 1, z + 1), RIVER.x1, z, RIVER.x1 + 28, Math.min(BOUNDS.z1, z + CS), 0.0, 5);
+    // ---------- districts: road lines + blocks ----------
+    const DIST = [
+      { side: 'L', xs: LBX, zs: ZS, xE: [...LBX, BOUNDS.x1], zE: [BOUNDS.z0, ...ZS, BOUNDS.z1] },
+      { side: 'R', xs: RBX, zs: ZS, xE: [BOUNDS.x0, ...RBX], zE: [BOUNDS.z0, ...ZS, BOUNDS.z1] },
+    ];
+    const marksAdd = (x, z, w, d) => quadXZ(chunk('marks', x, z), x - w / 2, z - d / 2, x + w / 2, z + d / 2, 0.022, 1, '#e9e6dc');
+    const nodeMap = new Map(), nodes = [], nodeAt = (x, z, ew, ns) => { const k = x + ',' + z; let n = nodeMap.get(k); if (!n) { n = { id: nodes.length, x, z, nb: [], ew: ew || 0, ns: ns || 0 }; nodes.push(n); nodeMap.set(k, n); } else { n.ew = Math.max(n.ew, ew || 0); n.ns = Math.max(n.ns, ns || 0); } return n; };
+    const link = (a, b) => { if (!a.nb.includes(b.id)) a.nb.push(b.id); if (!b.nb.includes(a.id)) b.nb.push(a.id); };
+    for (const D of DIST) {
+      const X0 = D.xE[0], X1 = D.xE[D.xE.length - 1];
+      const isX = (v) => D.xs.includes(v), isZ = (v) => D.zs.includes(v);
+      for (const c of D.zs) { // roads along X
+        const hz = halfW('z', c, D.side), cob = D.side === 'R' && c >= 720;
+        for (let x = X0; x < X1; x += CS) quadXZ(chunk(cob ? 'cobble' : 'road', x + 1, c), x, c - hz, Math.min(X1, x + CS), c + hz, 0, 5);
+        mapShapes.roads.push([X0, c - hz, X1, c + hz, hz]);
+        for (let x = X0; x < X1; x += 8) { if (D.xs.some((g) => Math.abs(x + 1.5 - g) < halfW('x', g, D.side) + 2)) continue; if (hz >= AVE) { marksAdd(x + 4, c - 0.15, 8, 0.12); marksAdd(x + 4, c + 0.15, 8, 0.12); } else if (!cob) marksAdd(x + 1.5, c, 3, 0.12); }
+      }
+      for (const c of D.xs) { // roads along Z
+        const hx = halfW('x', c, D.side);
+        for (let z = BOUNDS.z0; z < BOUNDS.z1; z += CS) quadXZ(chunk(D.side === 'R' && z >= 720 && c !== EMBANK ? 'cobble' : 'road', c, z + 1), c - hx, z, c + hx, Math.min(BOUNDS.z1, z + CS), 0.003, 5);
+        mapShapes.roads.push([c - hx, BOUNDS.z0, c + hx, BOUNDS.z1, hx]);
+        for (let z = BOUNDS.z0; z < BOUNDS.z1; z += 8) { if (D.zs.some((g) => Math.abs(z + 1.5 - g) < halfW('z', g, D.side) + 2)) continue; if (hx >= 12) { marksAdd(c - 0.15, z + 4, 0.12, 8); marksAdd(c + 0.15, z + 4, 0.12, 8); } else marksAdd(c, z + 1.5, 0.12, 3); }
+        for (const g2 of D.zs) { // zebra crossings
+          const hz2 = halfW('z', g2, D.side);
+          for (let k = -hx + 0.6; k < hx; k += 1.2) { marksAdd(c + k, g2 + hz2 + 2.2, 0.6, 2.6); marksAdd(c + k, g2 - hz2 - 2.2, 0.6, 2.6); }
+          for (let k = -hz2 + 0.6; k < hz2; k += 1.2) { marksAdd(c + hx + 2.2, g2 + k, 2.6, 0.6); marksAdd(c - hx - 2.2, g2 + k, 2.6, 0.6); }
+        }
+      }
+      // road graph: intersections, linked along each line
+      for (const x of D.xs) for (const z of D.zs) nodeAt(x, z, halfW('z', z, D.side), halfW('x', x, D.side));
+      for (const z of D.zs) for (let i = 0; i < D.xs.length - 1; i++) link(nodeMap.get(D.xs[i] + ',' + z), nodeMap.get(D.xs[i + 1] + ',' + z));
+      for (const x of D.xs) for (let j = 0; j < D.zs.length - 1; j++) link(nodeMap.get(x + ',' + D.zs[j]), nodeMap.get(x + ',' + D.zs[j + 1]));
+      // blocks with sidewalks on the sides that face a road
+      for (let i = 0; i < D.xE.length - 1; i++) for (let j = 0; j < D.zE.length - 1; j++) {
+        const xA = D.xE[i], xB = D.xE[i + 1], zA = D.zE[j], zB = D.zE[j + 1];
+        const sA = isX(xA), sB = isX(xB), tA2 = isZ(zA), tB = isZ(zB);
+        const x0 = xA + (sA ? halfW('x', xA, D.side) : 0), x1 = xB - (sB ? halfW('x', xB, D.side) : 0);
+        const z0 = zA + (tA2 ? halfW('z', zA, D.side) : 0), z1 = zB - (tB ? halfW('z', zB, D.side) : 0);
+        const sw = SW, y = 0.12, sg = (cx2, cz2) => chunk('sidewalk', cx2, cz2);
+        if (tA2) quadXZ(sg(x0, z0), x0, z0, x1, z0 + sw, y, 2);
+        if (tB) quadXZ(sg(x0, z1), x0, z1 - sw, x1, z1, y, 2);
+        if (sA) quadXZ(sg(x0, z0), x0, z0, x0 + sw, z1, y, 2);
+        if (sB) quadXZ(sg(x1, z0), x1 - sw, z0, x1, z1, y, 2);
+        const cb = chunk('curbs', (x0 + x1) / 2, (z0 + z1) / 2), cy = 0.06;
+        if (tA2) cb.add(G.box(x1 - x0, 0.12, 0.15, '#a19c94').at([(x0 + x1) / 2, cy, z0])); if (tB) cb.add(G.box(x1 - x0, 0.12, 0.15, '#a19c94').at([(x0 + x1) / 2, cy, z1]));
+        if (sA) cb.add(G.box(0.15, 0.12, z1 - z0, '#a19c94').at([x0, cy, (z0 + z1) / 2])); if (sB) cb.add(G.box(0.15, 0.12, z1 - z0, '#a19c94').at([x1, cy, (z0 + z1) / 2]));
+        blocks.push({ side: D.side, i, j, x0, x1, z0, z1, xA, xB, zA, zB, sw: { xA: sA, xB: sB, zA: tA2, zB: tB }, ix0: x0 + (sA ? sw : 0), ix1: x1 - (sB ? sw : 0), iz0: z0 + (tA2 ? sw : 0), iz1: z1 - (tB ? sw : 0), edge: !(sA && sB && tA2 && tB) });
       }
     }
-    root.add(new S.Node('marks', new S.Mesh(marks), new S.Material({})));
-
+    // ---------- bridges over the Dnipro ----------
+    const bridgeG = new G.Geo();
+    for (const z of BRIDGES) {
+      const x0 = EMBANK + 8, x1 = LBX[0] - RW, h = BRIDGE_HW;
+      for (let x = x0; x < x1; x += CS) quadXZ(chunk('road', x + 1, z), x, z - h, Math.min(x1, x + CS), z + h, 0.004, 5);
+      for (let x = x0; x < x1; x += 8) marksAdd(x + 4, z, 4, 0.14);
+      for (const s of [-1, 1]) { // walkways, railings, lamps
+        quadXZ(chunk('sidewalk', x0 + 1, z + s * (h + 1.5)), x0, z + s * h, x1, z + s * (h + 3), 0.12, 2);
+        bridgeG.add(G.box(x1 - x0, 1.1, 0.25, '#4f5a63').at([(x0 + x1) / 2, 0.55, z + s * (h + 3.1)]));
+        bridgeG.add(G.box(x1 - x0, 1.4, 0.7, '#7b7f80').at([(x0 + x1) / 2, -0.7, z + s * (h + 3.1)]));
+        col(x0, z + s * (h + 3) - 0.2, x1, z + s * (h + 3) + 0.2);
+      }
+      bridgeG.add(G.box(x1 - x0, 1.2, h * 2 + 6, '#8a8c86').at([(x0 + x1) / 2, -0.62, z])); // deck
+      for (let x = RIVER.x0 + 30; x < RIVER.x1; x += 60) bridgeG.add(G.box(5, 12, h * 2 + 2, '#7d7f79').at([x, -7.2, z])); // piers
+      mapShapes.roads.push([x0, z - h, x1, z + h, h]);
+      link(nodeAt(EMBANK, z, h, 8), nodeAt(LBX[0], z, h, RW));
+    }
+    root.add(new S.Node('bridges', new S.Mesh(bridgeG), new S.Material({})));
+    // the river blocks walking and driving except on the bridges
+    { let zs0 = BOUNDS.z0 - 60; for (const z of [...BRIDGES, BOUNDS.z1 + 60]) { const zb = z === BOUNDS.z1 + 60 ? z : z - BRIDGE_HW - 3.2; col(RIVER.x0, zs0, RIVER.x1, zb); zs0 = z + BRIDGE_HW + 3.2; } }
     // ---------- blocks ----------
     const r = M.rng(1999);
-    const lamps = new G.Geo(); let trunks = null, crowns = null;
-    const tree = (x, z, s) => { const h = 3 + r() * 2.5; s = s || 1; trunks.add(G.cyl(0.14 * s, 0.22 * s, h, 5, '#4a3a2c', false).at([x, 0, z])); const rr = (1.8 + r() * 1.2) * s; crowns.add(G.sphere(rr, rr * 0.85, rr, 4, 6, ['#a8832e', '#8a7a34', '#b8642a', '#6d7a38', '#9a8a30'][(r() * 5) | 0]).at([x, h + 0.9, z])); col(x - 0.3, z - 0.3, x + 0.3, z + 0.3); };
-    const blockNode = (b) => { const n = new S.Node('block'); root.add(n); return n; };
-    const geos = new Map(); // per block, per texture
+    let trunks = null, crowns = null, balc = null, curC = [0, 0];
+    const tree = (x, z, s, chestnut) => { const h = (chestnut ? 5 : 3) + r() * 2.5; s = s || 1; trunks.add(G.cyl(0.14 * s, 0.22 * s, h, 5, '#4a3a2c', false).at([x, 0, z])); const rr = (1.8 + r() * 1.2) * s; crowns.add(G.sphere(rr, rr * 0.85, rr, 4, 6, (chestnut ? ['#6f7a32', '#8a7a2a', '#a8832e'] : ['#a8832e', '#8a7a34', '#b8642a', '#6d7a38', '#9a8a30'])[(r() * (chestnut ? 3 : 5)) | 0]).at([x, h + 0.9, z])); col(x - 0.3, z - 0.3, x + 0.3, z + 0.3); };
+    const blockNode = () => { const n = new S.Node('block'); root.add(n); return n; };
+    const geos = new Map();
+    const BALC = { panel: 0.2, brick: 0.16, white: 0.18, tile: 0.14, yellow: 0.16, stalin: 0.3, p_yellow: 0.3, p_green: 0.3, p_pink: 0.3, p_blue: 0.3, p_white: 0.3 };
+    const PANELS = ['#c9c4b8', '#8f9aa3', '#b0705a', '#d8d2c4', '#a7b07c'];
+    // balconies (some glazed, as everywhere in Kyiv), entrances with a canopy on the yard side, antennas on the roof
+    const details = (kind, x, z, ww, dd, h, floorH, rot) => {
+      const p = BALC[kind]; if (p == null) return;
+      const long = rot ? dd : ww, faces = rot ? [[1, 0], [-1, 0]] : [[0, 1], [0, -1]], half = rot ? ww / 2 : dd / 2;
+      const nb = Math.floor(long / 6), floors = Math.round(h / floorH);
+      const yardN = rot ? Math.sign(curC[0] - x) || 1 : Math.sign(curC[1] - z) || 1;
+      for (const [nx, nz] of faces) {
+        const out = nx || nz, yard = out === yardN;
+        for (let k = 0; k < nb; k++) {
+          const u = -long / 2 + (k + 0.5) * (long / nb), px = rot ? x + nx * half : x + u, pz = rot ? z + u : z + nz * half;
+          const at = (du, dy, dn, w, hh, d, c) => balc.add(G.box(rot ? d : w, hh, rot ? w : d, c).at([px + (rot ? out * dn : du), dy, pz + (rot ? du : out * dn)]));
+          if (yard && k % 3 === 1 && kind !== 'stalin') { at(0, 1.05, 0.06, 1.4, 2.1, 0.12, '#4a3a2c'); at(0, 2.55, 0.7, 2.2, 0.12, 1.4, '#8d8a82'); continue; }
+          if (kind === 'stalin' && !yard && floors > 2) { at(0, 1.6, 0.05, 2.6, 3.2, 0.1, '#6b5a44'); }
+          for (let f = 1; f < floors; f++) {
+            if (r() > p * Math.min(1, 7 / floors)) continue; // tall towers: fewer per column, keeps the triangle count sane
+            const y = f * floorH + 0.08, w = kind.startsWith('p_') ? 2.0 : 2.8, glazed = (kind === 'panel' || kind === 'tile' || kind === 'white') && r() < 0.45;
+            if (glazed) at(0, y + 0.7, 0.55, w, 1.4, 1.1, r() < 0.5 ? '#e6e1d6' : '#c9c4b8');
+            else at(0, y + 0.5, 0.55, w, 1.0, 1.1, kind === 'stalin' ? '#d8ccb4' : kind.startsWith('p_') ? '#5a5650' : PANELS[(r() * PANELS.length) | 0]);
+          }
+        }
+      }
+      // roof: TV antennas and vents
+      for (let k = 0; k < Math.max(1, Math.round(long / 25)); k++) { const u = (r() - 0.5) * long * 0.8, ax = rot ? x : x + u, az = rot ? z + u : z; balc.add(G.box(0.06, 2.2, 0.06, '#3a3a3a').at([ax, h + 1.4, az])); balc.add(G.box(1.4, 0.05, 0.05, '#3a3a3a').at([ax, h + 2.2, az])); if (r() < 0.35) balc.add(G.box(1.2, 1.0, 1.2, '#6a6762').at([ax + 3, h + 0.85, az + 2])); }
+    };
     const addB = (bn, kind, x, z, w, d, floors, rot) => {
-      const h = floors * (kind === 'garage' ? 3 : 2.8), key = bn.name + kind;
+      const floorH = kind === 'garage' ? 3 : kind === 'stalin' ? 3.4 : kind.startsWith('p_') ? 3.2 : 2.8, h = floors * floorH, key = bn.name + kind;
       if (!geos.has(key)) { const g = new G.Geo(); geos.set(key, { g, kind, bn }); }
-      const box = tbox(rot ? d : w, h, rot ? w : d, kind === 'garage' ? 6.8 : 6.4, kind === 'garage' ? 6 : 5.6).at([x, h / 2, z]);
-      geos.get(key).g.add(box);
+      geos.get(key).g.add(tbox(rot ? d : w, h, rot ? w : d, kind === 'garage' ? 6.8 : 6.4, kind === 'garage' ? 6 : floorH * 2).at([x, h / 2, z]));
       const rg = (bn.name + 'roof'); if (!geos.has(rg)) geos.set(rg, { g: new G.Geo(), kind: 'roof', bn });
-      geos.get(rg).g.add(G.box((rot ? d : w) + 0.3, 0.35, (rot ? w : d) + 0.3, kind === 'garage' ? '#3b3a38' : '#4a4744').at([x, h + 0.17, z]));
+      geos.get(rg).g.add(G.box((rot ? d : w) + 0.3, 0.35, (rot ? w : d) + 0.3, kind === 'garage' ? '#3b3a38' : kind.startsWith('p_') ? '#6a4a3a' : '#4a4744').at([x, h + 0.17, z]));
       const ww = rot ? d : w, dd = rot ? w : d;
       col(x - ww / 2, z - dd / 2, x + ww / 2, z + dd / 2);
       mapShapes.buildings.push([x - ww / 2, z - dd / 2, x + ww / 2, z + dd / 2, kind]);
+      details(kind, x, z, ww, dd, h, floorH, rot);
     };
+    const flat = (bn, name, tex, x0, z0, x1, z1, y) => { const g = new G.Geo(); quadXZ(g, x0, z0, x1, z1, y || 0.012, 4); const nd = new S.Node(name, new S.Mesh(g), tex); nd.castShadow = false; bn.add(nd); };
+    const fountain = (bn, x, z, R) => { const g = new G.Geo(); g.add(G.cyl(R, R + 0.3, 0.7, 20, '#b9b2a4').at([x, 0, z])); g.add(G.cyl(R - 0.4, R - 0.4, 0.05, 20, '#4c6f7a').at([x, 0.62, z])); g.add(G.cyl(0.5, 0.7, 2.2, 10, '#c9c2b2').at([x, 0, z])); g.add(G.cyl(1.4, 0.2, 0.3, 14, '#c9c2b2').at([x, 2.2, z])); g.add(G.cyl(0.05, 0.35, 3.2, 8, '#d9eef4').at([x, 2.4, z])); bn.add(new S.Node('fountain', new S.Mesh(g), new S.Material({ spec: 0.3 }))); col(x - R, z - R, x + R, z + R); };
+    const dome = (g, x, y, z, R, gold) => { g.add(G.cyl(R * 0.62, R * 0.62, R * 1.1, 12, '#efece4').at([x, y, z])); g.add(G.sphere(R * 0.68, R * 0.95, R * 0.68, 8, 12, gold ? '#d8a830' : '#4f8a6a').at([x, y + R * 1.5, z])); g.add(G.cyl(0.05, 0.18, R * 1.0, 6, '#d8a830').at([x, y + R * 2.3, z])); g.add(G.box(R * 0.5, 0.06, 0.06, '#d8a830').at([x, y + R * 2.9, z])); };
     let bid = 0;
     for (const b of blocks) {
-      const bn = blockNode(b); bn.name = 'b' + bid++;
-      trunks = new G.Geo(); crowns = new G.Geo(); geos.set(bn.name + 'trunk', { g: trunks, kind: 'trunk', bn }); geos.set(bn.name + 'crown', { g: crowns, kind: 'crown', bn });
-      const cx = (b.ix0 + b.ix1) / 2, cz = (b.iz0 + b.iz1) / 2, W = b.ix1 - b.ix0, D = b.iz1 - b.iz0;
-      const key = b.x0 + ',' + b.z0;
+      const bn = blockNode(); bn.name = 'b' + bid++;
+      trunks = new G.Geo(); crowns = new G.Geo(); balc = new G.Geo();
+      geos.set(bn.name + 'trunk', { g: trunks, kind: 'trunk', bn }); geos.set(bn.name + 'crown', { g: crowns, kind: 'crown', bn }); geos.set(bn.name + 'balc', { g: balc, kind: 'balc', bn });
+      const cx = (b.ix0 + b.ix1) / 2, cz = (b.iz0 + b.iz1) / 2, W = b.ix1 - b.ix0, D = b.iz1 - b.iz0; curC = [cx, cz];
+      if (b.side === 'L' && b.x0 > -540 && b.x1 < 540 && b.z0 > -540 && b.z1 < 540) {
       // block types
       if (b.x0 > -120 && b.x0 < -100 && b.x1 <= 0 && b.z1 <= 0 && b.z0 > -120) { // bus station
         b.type = 'station';
@@ -3846,71 +3962,158 @@ void main(){
         }
         continue;
       }
-      if (b.edge) { // outskirts: trees and garages
-        b.type = 'edge';
-        if (r() < 0.35 && W > 30 && D > 30) { for (let k = 0; k < 4; k++) addB(bn, 'garage', cx - W / 4 + (k % 2) * W / 2, cz - D / 4 + Math.floor(k / 2) * D / 2, Math.min(40, W / 2 - 6), 6, 1); }
-        else for (let k = 0; k < Math.min(30, (W * D) / 260); k++) tree(b.ix0 + 2 + r() * (W - 4), b.iz0 + 2 + r() * (D - 4), 0.9 + r() * 0.4);
+      }
+      if (W < 12 || D < 12) continue;
+      if (b.side === 'R') {
+        // ---- right bank ----
+        if (b.xA === -1620 && b.xB === -1500 && b.zA >= -120 && b.zB <= 120) { // Maidan: granite square with fountains
+          b.type = 'maidan'; flat(bn, 'plaza', granMat, b.ix0, b.iz0, b.ix1, b.iz1); mapShapes.plazas.push([b.ix0, b.iz0, b.ix1, b.iz1]);
+          fountain(bn, cx, cz, 5.5); for (let k = 0; k < 6; k++) tree(b.ix0 + 6 + r() * (W - 12), b.iz0 + 6 + r() * (D - 12), 1, true);
+          const pv = new G.Geo(); pv.add(G.box(6, 2.6, 4, '#c9c2b2').at([cx + (b.xA < KHRESHCHATYK ? -W / 3 : W / 3), 1.3, cz + (b.zA < 0 ? -D / 3 : D / 3)])); bn.add(new S.Node('subway', new S.Mesh(pv), new S.Material({})));
+          if (b.xA === -1620 && b.zA === 0) { pois.maidan = [b.ix1 - 6, 0, b.iz0 + 6]; mapShapes.labels.push([cx, cz, 'maidan']); }
+          continue;
+        }
+        if (b.xA === -1260 && b.zA === -1320) { // Lavra: the main cathedral with golden domes
+          b.type = 'lavra'; flat(bn, 'yard', granMat, b.ix0, b.iz0, b.ix1, b.iz1);
+          const g = new G.Geo(); g.add(G.box(34, 16, 24, '#efece4').at([cx, 8, cz])); dome(g, cx, 16, cz, 6, true); for (const [dx, dz] of [[-11, -7], [11, -7], [-11, 7], [11, 7]]) dome(g, cx + dx, 16, cz + dz, 3, true); dome(g, cx, 16, cz + 9, 2.4, true);
+          bn.add(new S.Node('cathedral', new S.Mesh(g), new S.Material({ spec: 0.35 }))); col(cx - 17, cz - 12, cx + 17, cz + 12); mapShapes.buildings.push([cx - 17, cz - 12, cx + 17, cz + 12, 'church']);
+          pois.lavra = [cx, 0, b.iz1 + 2]; mapShapes.labels.push([cx, cz, 'lavra']); continue;
+        }
+        if (b.xA === -1140 && b.zA === -1320) { // the great bell tower
+          b.type = 'lavra'; flat(bn, 'yard', granMat, b.ix0, b.iz0, b.ix1, b.iz1);
+          const g = new G.Geo(); let y = 0; for (const [s, hh, c] of [[18, 22, '#efece4'], [14, 18, '#f0ead8'], [11, 16, '#efece4'], [8, 12, '#e9e3cf']]) { g.add(G.box(s, hh, s, c).at([cx, y + hh / 2, cz])); g.add(G.box(s + 1, 0.8, s + 1, '#cfc7b0').at([cx, y + hh, cz])); y += hh; }
+          dome(g, cx, y, cz, 4, true); bn.add(new S.Node('bellTower', new S.Mesh(g), new S.Material({ spec: 0.3 }))); col(cx - 9, cz - 9, cx + 9, cz + 9); mapShapes.buildings.push([cx - 9, cz - 9, cx + 9, cz + 9, 'church']);
+          continue;
+        }
+        if (b.xA >= -1260 && b.xB <= -1000 && b.zB <= -1080) { // the rest of the Lavra: white monastery buildings, small churches, gardens
+          b.type = 'lavra'; flat(bn, 'yard', granMat, b.ix0, b.iz0, b.ix1, b.iz1);
+          const g = new G.Geo(); dome(g, cx + 10, 8, cz - 8, 2.6, r() < 0.5); g.add(G.box(10, 8, 10, '#efece4').at([cx + 10, 4, cz - 8])); col(cx + 5, cz - 13, cx + 15, cz - 3);
+          bn.add(new S.Node('church', new S.Mesh(g), new S.Material({ spec: 0.3 }))); addB(bn, 'church', cx - 12, cz + 12, 30, 10, 3); for (let k = 0; k < 8; k++) tree(b.ix0 + 4 + r() * (W - 8), b.iz0 + 4 + r() * (D - 8));
+          continue;
+        }
+        if (b.xA === -1140 && b.zA === -1080) { // the big steel statue with sword and shield above the river
+          b.type = 'statue'; mapShapes.parks.push([b.ix0, b.iz0, b.ix1, b.iz1]);
+          const g = new G.Geo(), sx = cx + 10, sz = cz; g.add(G.cyl(14, 18, 6, 16, '#8a8c86').at([sx, 0, sz])); g.add(G.cyl(9, 11, 34, 12, '#9a9c96').at([sx, 6, sz]));
+          g.add(G.cyl(3.2, 5.5, 30, 12, '#b8bcc0').at([sx, 40, sz])); g.add(G.sphere(2.2, 2.6, 2.2, 6, 8, '#b8bcc0').at([sx, 72.5, sz]));
+          g.add(G.box(1.2, 16, 1.2, '#b8bcc0').at([sx - 4, 76, sz])); g.add(G.box(0.5, 18, 0.9, '#c8ccd0').at([sx - 4.4, 92, sz])); // raised arm + sword
+          g.add(G.box(1.2, 10, 1.2, '#b8bcc0').at([sx + 4.5, 62, sz + 1])); g.add(G.box(1.0, 10, 8, '#aab0b4').at([sx + 6, 60, sz + 1])); // shield
+          bn.add(new S.Node('statue', new S.Mesh(g), new S.Material({ spec: 0.5, shine: 40 }))); col(sx - 18, sz - 18, sx + 18, sz + 18); mapShapes.buildings.push([sx - 18, sz - 18, sx + 18, sz + 18, 'church']);
+          for (let k = 0; k < 20; k++) { const x = b.ix0 + 3 + r() * (W - 6), z = b.iz0 + 3 + r() * (D - 6); if (Math.hypot(x - sx, z - sz) > 22) tree(x, z); }
+          mapShapes.labels.push([sx, sz, 'statue']); continue;
+        }
+        if (b.xA === -1140 && b.zA >= -960 && b.zB <= 720) { // green slopes above the Dnipro
+          b.type = 'park'; mapShapes.parks.push([b.ix0, b.iz0, b.ix1, b.iz1]);
+          flat(bn, 'paths', new S.Material({ tex: tD }), cx - 2, b.iz0, cx + 2, b.iz1, 0.012);
+          for (let k = 0; k < 45; k++) { const x = b.ix0 + 3 + r() * (W - 6), z = b.iz0 + 3 + r() * (D - 6); if (Math.abs(x - cx) < 4) continue; tree(x, z, 0.9 + r() * 0.5); }
+          if (b.zA === 0) mapShapes.labels.push([cx, cz, 'hill']); continue;
+        }
+        if (b.xA === -1740 && b.zA === 960) { // Kontraktova square in Podil: paving, a fountain pavilion, the old trading rows
+          b.type = 'plaza'; flat(bn, 'plaza', cobMat, b.ix0, b.iz0, b.ix1, b.iz1); mapShapes.plazas.push([b.ix0, b.iz0, b.ix1, b.iz1]);
+          const g = new G.Geo(); g.add(G.cyl(4, 4, 6, 12, '#e6dfcf').at([cx, 0, cz])); g.add(G.sphere(4.3, 3, 4.3, 6, 12, '#5f8f6f').at([cx, 6, cz])); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; g.add(G.cyl(0.25, 0.25, 6, 6, '#e6dfcf').at([cx + Math.cos(a) * 4.4, 0, cz + Math.sin(a) * 4.4])); }
+          bn.add(new S.Node('pavilion', new S.Mesh(g), new S.Material({}))); col(cx - 4.6, cz - 4.6, cx + 4.6, cz + 4.6);
+          addB(bn, 'p_yellow', cx, b.iz0 + 8, W - 30, 14, 2); pois.podil = [cx, 0, b.iz1 - 4]; mapShapes.labels.push([cx, cz, 'podil']); continue;
+        }
+        const khr = (b.xA === KHRESHCHATYK || b.xB === KHRESHCHATYK) && b.zA >= -480 && b.zB <= 480;
+        if (khr) { // Khreshchatyk: big post-war buildings with shops on the ground floor, chestnuts along the street
+          b.type = 'khreshchatyk'; const onW = b.xB === KHRESHCHATYK, fx = onW ? b.ix1 - 9 : b.ix0 + 9;
+          addB(bn, 'stalin', fx, cz, D - 8, 18, 8 + ((r() * 3) | 0), true);
+          const shop = G.plane(D - 12, 3.4, '#ffffff').at([fx + (onW ? 9.03 : -9.03), 1.7, cz], [0, onW ? Math.PI / 2 : -Math.PI / 2, 0]);
+          bn.add(new S.Node('shops', new S.Mesh(shop), (glowMats[glowMats.length] = new S.Material({ tex: texFrontRow([['ГАСТРОНОМ', 'КНИГИ', 'КАФЕ', 'ОБМІН ВАЛЮТ'], ['АПТЕКА', 'ВЗУТТЯ', 'КІНОТЕАТР', 'ГОДИННИКИ'], ['УНІВЕРМАГ', 'ПОДАРУНКИ', 'РЕСТОРАН', 'ФОТО']][(b.zA / 120 + 4) % 3 | 0], '#d6c6a2'), vcol: false }))));
+          addB(bn, r() < 0.5 ? 'stalin' : 'yellow', onW ? b.ix0 + 8 : b.ix1 - 8, cz, D - 30, 14, 6, true);
+          for (let z = b.iz0 + 4; z < b.iz1; z += 11) tree(onW ? b.x1 - 2.2 : b.x0 + 2.2, z, 1.1, true);
+          if (b.zA === 240 && onW) mapShapes.labels.push([KHRESHCHATYK, cz, 'khreshchatyk']);
+          continue;
+        }
+        if (b.edge) { for (let k = 0; k < Math.min(26, (W * D) / 300); k++) tree(b.ix0 + 2 + r() * (W - 4), b.iz0 + 2 + r() * (D - 4), 0.9 + r() * 0.4); continue; }
+        if (b.zA >= 720) { // Podil: old 3-4 storey houses around a courtyard, pastel colours
+          b.type = 'podil'; const P = ['p_yellow', 'p_green', 'p_pink', 'p_blue', 'p_white'], pk = () => P[(r() * P.length) | 0];
+          addB(bn, pk(), cx, b.iz0 + 7, W - 6, 13, 3 + ((r() * 2) | 0)); addB(bn, pk(), cx, b.iz1 - 7, W - 6, 13, 3 + ((r() * 2) | 0));
+          addB(bn, pk(), b.ix0 + 6.5, cz, D - 30, 12, 3, true); addB(bn, pk(), b.ix1 - 6.5, cz, D - 30, 12, 4, true);
+          flat(bn, 'yard', new S.Material({ tex: tD }), b.ix0 + 14, b.iz0 + 15, b.ix1 - 14, b.iz1 - 15); mapShapes.yards.push([b.ix0 + 14, b.iz0 + 15, b.ix1 - 14, b.iz1 - 15]);
+          for (let k = 0; k < 4; k++) tree(cx + (r() - 0.5) * (W - 34), cz + (r() - 0.5) * (D - 36));
+          continue;
+        }
+        // centre and Pechersk: perimeter blocks of 5-7 floors, taller towers on the far west
+        b.type = 'centre'; const far = b.xA < -1900, K2 = far ? ['panel', 'tile', 'white'] : ['stalin', 'yellow', 'brick', 'white', 'p_white', 'p_yellow'];
+        const k1 = K2[(r() * K2.length) | 0], fl = far ? 9 + ((r() * 8) | 0) : 5 + ((r() * 3) | 0);
+        addB(bn, k1, cx, b.iz0 + 7, W - 6, 13, fl); addB(bn, K2[(r() * K2.length) | 0], cx, b.iz1 - 7, W - 6, 13, far ? fl : 5 + ((r() * 3) | 0));
+        if (W > 60) { addB(bn, K2[(r() * K2.length) | 0], b.ix0 + 6.5, cz, D - 30, 12, 5, true); addB(bn, K2[(r() * K2.length) | 0], b.ix1 - 6.5, cz, D - 30, 12, 5, true); }
+        for (let k = 0; k < 6; k++) tree(cx + (r() - 0.5) * (W - 34), cz + (r() - 0.5) * (D - 36));
         continue;
       }
-      // generic residential: houses along the block perimeter, trees in the middle
+      // ---- left bank outside the old district: panel microdistricts ----
+      if (b.edge) { for (let k = 0; k < Math.min(26, (W * D) / 300); k++) tree(b.ix0 + 2 + r() * (W - 4), b.iz0 + 2 + r() * (D - 4), 0.9 + r() * 0.4); continue; }
       b.type = 'res';
-      const kinds = ['panel', 'panel', 'brick', 'white', 'tile'];
-      const k1 = kinds[(r() * kinds.length) | 0], k2 = kinds[(r() * kinds.length) | 0], tall = r() < 0.4;
-      addB(bn, k1, cx, b.iz0 + 7, W - 16, 12, tall ? 9 : 5);
-      addB(bn, k2, cx, b.iz1 - 7, W - 16, 12, r() < 0.5 ? 9 : 5);
-      if (r() < 0.6) addB(bn, kinds[(r() * kinds.length) | 0], b.ix0 + 7, cz, D - 44, 12, 5, true);
-      if (r() < 0.6) addB(bn, kinds[(r() * kinds.length) | 0], b.ix1 - 7, cz, D - 44, 12, 5, true);
+      const kinds = ['panel', 'panel', 'brick', 'white', 'tile'], outer = Math.abs(cz) > 540 || cx > 540;
+      if (outer && r() < 0.35) { // point towers of 16 floors
+        addB(bn, 'tile', cx - W / 4, cz - D / 4, 20, 20, 16); addB(bn, 'panel', cx + W / 4, cz + D / 4, 20, 20, 16); addB(bn, 'panel', cx - W / 4, cz + D / 4, 40, 13, 9);
+      } else {
+        const k1 = kinds[(r() * kinds.length) | 0], k2 = kinds[(r() * kinds.length) | 0], tall = r() < (outer ? 0.6 : 0.4);
+        addB(bn, k1, cx, b.iz0 + 7, W - 16, 12, tall ? (outer && r() < 0.3 ? 12 : 9) : 5);
+        addB(bn, k2, cx, b.iz1 - 7, W - 16, 12, r() < 0.5 ? 9 : 5);
+        if (r() < 0.6) addB(bn, kinds[(r() * kinds.length) | 0], b.ix0 + 7, cz, D - 44, 12, 5, true);
+        if (r() < 0.6) addB(bn, kinds[(r() * kinds.length) | 0], b.ix1 - 7, cz, D - 44, 12, 5, true);
+      }
       for (let k = 0; k < 8; k++) tree(cx + (r() - 0.5) * (W - 40), cz + (r() - 0.5) * (D - 44));
     }
-    for (const { g, kind, bn } of geos.values()) { if (!g.pos || !g.pos.length) continue; bn.add(new S.Node(kind, new S.Mesh(kind === 'crown' ? g.flat() : g), kind === 'roof' || kind === 'trunk' ? new S.Material({}) : kind === 'crown' ? new S.Material({ rim: 0.05 }) : facMat(kind))); }
-    // street lamps along every street (both sides of the avenue), heads glow at night with a light pool below
-    const heads = new G.Geo(), pools = new G.Geo(), lampPts = [], lampAt = (x, z, ox, oz) => {
+    for (const { g, kind, bn } of geos.values()) { if (!g.pos || !g.pos.length) continue; bn.add(new S.Node(kind, new S.Mesh(kind === 'crown' ? g.flat() : g), kind === 'roof' || kind === 'trunk' || kind === 'balc' ? new S.Material({}) : kind === 'crown' ? new S.Material({ rim: 0.05 }) : facMat(kind))); }
+    // left-bank beach: trees and benches between the river and the first street
+    { const g = new G.Geo(); trunks = new G.Geo(); crowns = new G.Geo(); for (let z = BOUNDS.z0 + 20; z < BOUNDS.z1; z += 26) { if (BRIDGES.some((q) => Math.abs(q - z) < 16)) continue; tree(RIVER.x1 + 45 + r() * 25, z + r() * 10); } root.add(new S.Node('beachT', new S.Mesh(trunks), new S.Material({}))); root.add(new S.Node('beachC', new S.Mesh(crowns.flat()), new S.Material({ rim: 0.05 }))); }
+    mapShapes.labels.push([(RIVER.x0 + RIVER.x1) / 2, 520, 'dnipro'], [180, 760, 'leftbank']);
+    // ---------- street lamps (chunked), heads glow at night with a light pool below ----------
+    const lampPts = [], lampAt = (x, z, ox, oz) => {
       lampPts.push([x + ox * 1.5, 6.7, z + oz * 1.5]);
-      lamps.add(G.cyl(0.08, 0.1, 7, 6, '#5b5f63').at([x, 0, z])); lamps.add(G.box(Math.abs(ox) * 1.6 + 0.2, 0.12, Math.abs(oz) * 1.6 + 0.2, '#5b5f63').at([x + ox * 0.7, 7, z + oz * 0.7]));
-      heads.add(G.box(Math.abs(ox) ? 0.6 : 0.35, 0.1, Math.abs(oz) ? 0.6 : 0.35, '#ffe9b0').at([x + ox * 1.4, 6.9, z + oz * 1.4]));
-      const px = x + ox * 1.6, pz = z + oz * 1.6, R = 4.2, a = pools.v([px - R, 0.05, pz - R], [0, 0], '#ffffff', [0, 1, 0]), b = pools.v([px + R, 0.05, pz - R], [1, 0], '#ffffff', [0, 1, 0]), c2 = pools.v([px + R, 0.05, pz + R], [1, 1], '#ffffff', [0, 1, 0]), d = pools.v([px - R, 0.05, pz + R], [0, 1], '#ffffff', [0, 1, 0]); pools.quadN(a, b, c2, d, [0, 1, 0]);
+      const lg = chunk('lamps', x, z); lg.add(G.cyl(0.08, 0.1, 7, 6, '#5b5f63').at([x, 0, z])); lg.add(G.box(Math.abs(ox) * 1.6 + 0.2, 0.12, Math.abs(oz) * 1.6 + 0.2, '#5b5f63').at([x + ox * 0.7, 7, z + oz * 0.7]));
+      chunk('heads', x, z).add(G.box(Math.abs(ox) ? 0.6 : 0.35, 0.1, Math.abs(oz) ? 0.6 : 0.35, '#ffe9b0').at([x + ox * 1.4, 6.9, z + oz * 1.4]));
+      const pg = chunk('pools', x, z), px = x + ox * 1.6, pz = z + oz * 1.6, R = 4.2, a = pg.v([px - R, 0.05, pz - R], [0, 0], '#ffffff', [0, 1, 0]), bq = pg.v([px + R, 0.05, pz - R], [1, 0], '#ffffff', [0, 1, 0]), c2 = pg.v([px + R, 0.05, pz + R], [1, 1], '#ffffff', [0, 1, 0]), d = pg.v([px - R, 0.05, pz + R], [0, 1], '#ffffff', [0, 1, 0]); pg.quadN(a, bq, c2, d, [0, 1, 0]);
       col(x - 0.15, z - 0.15, x + 0.15, z + 0.15);
     };
-    for (const c of GRID) {
-      const hz = halfW('z', c), hx = halfW('x', c);
-      for (let k = -EDGE + 12; k < EDGE; k += 30) {
-        if (GRID.some((g) => Math.abs(k - g) < 14)) continue;
-        lampAt(k, c + hz + 1.2, 0, -1); if (hz === AVE) lampAt(k + 15, c - hz - 1.2, 0, 1);
-        lampAt(c - hx - 1.2, k + 9, 1, 0);
-      }
+    for (const D of DIST) {
+      const X0 = D.xE[0], X1 = D.xE[D.xE.length - 1];
+      for (const c of D.zs) { const hz = halfW('z', c, D.side); for (let k = X0 + 12; k < X1; k += 34) { if (D.xs.some((g) => Math.abs(k - g) < 14)) continue; lampAt(k, c + hz + 1.2, 0, -1); if (hz >= AVE) lampAt(k + 17, c - hz - 1.2, 0, 1); } }
+      for (const c of D.xs) { const hx = halfW('x', c, D.side); for (let k = BOUNDS.z0 + 12; k < BOUNDS.z1; k += 34) { if (D.zs.some((g) => Math.abs(k - g) < 14)) continue; lampAt(c - hx - 1.2, k + 9, 1, 0); if (hx >= 12) lampAt(c + hx + 1.2, k + 26, -1, 0); } }
     }
-    root.add(new S.Node('lamps', new S.Mesh(lamps), new S.Material({ spec: 0.2 })));
-    const headMat = new S.Material({ color: '#ffffff' }); root.add(new S.Node('lampHeads', new S.Mesh(heads), headMat));
+    for (const z of BRIDGES) for (let x = EMBANK + 30; x < LBX[0] - 20; x += 40) lampAt(x, z + BRIDGE_HW + 2.5, 0, -1);
+    // build the chunked meshes
+    const headMat = new S.Material({ color: '#ffffff' });
     const poolMat = new S.Material({ tex: T.tex(T.blob(64, 0.0, 'rgba(255,200,120,0.9)'), { clamp: true }), blend: true, unlit: true, depthWrite: false, vcol: false, alpha: 0.6 });
-    const poolNode = new S.Node('lampPools', new S.Mesh(pools), poolMat); poolNode.visible = false; root.add(poolNode);
-    // flat ground never needs to cast a sun shadow
-    const noCast = new Set(['grass', 'roads', 'plaza', 'drive', 'cafeLot', 'stoLot', 'sidewalks', 'curbs', 'marks', 'parkMarks', 'paths', 'yard', 'gyard', 'syard', 'lampPools', 'lampHeads']);
+    const poolNodes = [];
+    for (const e of CH.values()) {
+      if (!e.g.pos || !e.g.pos.length) continue;
+      const mat = e.kind === 'heads' ? headMat : e.kind === 'pools' ? poolMat : KIND_MAT[e.kind];
+      const n = new S.Node(e.kind, new S.Mesh(e.g), mat);
+      if (e.kind !== 'lamps') n.castShadow = false;
+      if (e.kind === 'pools') { n.visible = false; poolNodes.push(n); }
+      root.add(n);
+    }
+    // flat things never need to cast a sun shadow
+    const noCast = new Set(['plaza', 'drive', 'cafeLot', 'stoLot', 'parkMarks', 'paths', 'yard', 'gyard', 'syard', 'river', 'banks']);
     root.traverse((n) => { if (noCast.has(n.name)) n.castShadow = false; });
     // world bounds
-    col(-EDGE - 70, -EDGE - 70, EDGE + 70, -EDGE - 5); col(-EDGE - 70, EDGE + 5, EDGE + 70, EDGE + 70); col(-EDGE - 70, -EDGE - 70, -EDGE - 5, EDGE + 70); col(EDGE + 5, -EDGE - 70, EDGE + 70, EDGE + 70);
+    const BX0 = BOUNDS.x0, BX1 = BOUNDS.x1, BZ0 = BOUNDS.z0, BZ1 = BOUNDS.z1;
+    col(BX0 - 70, BZ0 - 70, BX1 + 70, BZ0 - 5); col(BX0 - 70, BZ1 + 5, BX1 + 70, BZ1 + 70); col(BX0 - 70, BZ0 - 70, BX0 - 5, BZ1 + 70); col(BX1 + 5, BZ0 - 70, BX1 + 70, BZ1 + 70);
     // spatial grid for collider queries
     const cell = 24, grid = new Map();
     colliders.forEach((c, idx) => { for (let gx = Math.floor(c.x0 / cell); gx <= Math.floor(c.x1 / cell); gx++) for (let gz = Math.floor(c.z0 / cell); gz <= Math.floor(c.z1 / cell); gz++) { const k = gx + ',' + gz; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(idx); } });
     const near = (x, z) => { const out = new Set(); const gx = Math.floor(x / cell), gz = Math.floor(z / cell); for (let a = gx - 1; a <= gx + 1; a++) for (let b = gz - 1; b <= gz + 1; b++) { const l = grid.get(a + ',' + b); if (l) l.forEach((i) => out.add(i)); } return [...out].map((i) => colliders[i]); };
-    // road graph for traffic and the GPS route
-    const nodes = []; GRID.forEach((x, i) => GRID.forEach((z, j) => nodes.push({ id: i * GRID.length + j, x, z, i, j, nb: [] })));
-    for (const n of nodes) for (const m of nodes) if ((Math.abs(n.i - m.i) + Math.abs(n.j - m.j)) === 1) n.nb.push(m.id);
-    // sidewalk loops for pedestrians (center of sidewalk around each non-edge block)
     pois.aunt = [-180, 0, -129.5];
-    const walks = blocks.filter((b) => !b.edge).map((b) => { const o = SW / 2; return [[b.x0 + o, b.z0 + o], [b.x1 - o, b.z0 + o], [b.x1 - o, b.z1 - o], [b.x0 + o, b.z1 - o]]; });
-    // ground height: sidewalks are 12 cm up
+    // sidewalk loops for pedestrians (centre of the sidewalk around each block that has roads on all sides)
+    const walks = blocks.filter((b) => !b.edge && b.type !== 'maidan').map((b) => { const o = SW / 2; return [[b.x0 + o, b.z0 + o], [b.x1 - o, b.z0 + o], [b.x1 - o, b.z1 - o], [b.x0 + o, b.z1 - o]]; });
+    // ground height: sidewalks are 12 cm up (block lookup through a coarse grid)
+    const BG = new Map(), bcell = 60;
+    blocks.forEach((b) => { for (let gx = Math.floor(b.x0 / bcell); gx <= Math.floor(b.x1 / bcell); gx++) for (let gz = Math.floor(b.z0 / bcell); gz <= Math.floor(b.z1 / bcell); gz++) { const k = gx + ',' + gz; if (!BG.has(k)) BG.set(k, []); BG.get(k).push(b); } });
     const groundAt = (x, z) => {
-      for (const b of blocks) {
+      const l = BG.get(Math.floor(x / bcell) + ',' + Math.floor(z / bcell)); if (!l) return 0;
+      for (const b of l) {
         if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue;
         if (x > b.ix0 && x < b.ix1 && z > b.iz0 && z < b.iz1) return 0;
-        const onGridX = (x <= b.ix0 && GRID.includes(edges[b.i])) || (x >= b.ix1 && GRID.includes(edges[b.i + 1]));
-        const onGridZ = (z <= b.iz0 && GRID.includes(edges[b.j])) || (z >= b.iz1 && GRID.includes(edges[b.j + 1]));
-        return onGridX || onGridZ ? 0.12 : 0;
+        if ((x <= b.ix0 && b.sw.xA) || (x >= b.ix1 && b.sw.xB) || (z <= b.iz0 && b.sw.zA) || (z >= b.iz1 && b.sw.zB)) return 0.12;
+        return 0;
       }
       return 0;
     };
     const nearestNode = (x, z) => { let best = null, bd = 1e9; for (const n of nodes) { const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; best = n; } } return best; };
-    const route = (from, to) => { // Dijkstra over the road grid; returns list of [x,z]
+    const route = (from, to) => { // Dijkstra over the road graph; returns list of [x,z]
       const a = nearestNode(from[0], from[2] != null ? from[2] : from[1]), b = nearestNode(to[0], to[2] != null ? to[2] : to[1]);
       if (!a || !b) return [];
       const dist = new Map([[a.id, 0]]), prev = new Map(), done = new Set();
@@ -3922,11 +4125,14 @@ void main(){
       const path = []; let c = b.id; while (c != null) { path.unshift([nodes[c].x, nodes[c].z]); c = prev.get(c); }
       return path;
     };
-    // night look: lit windows, glowing lamps and shop signs
-    const setNight = (k, sw) => { if (sw) for (const n of nightMats) { n.mat.tex = k > 0.55 ? n.night : n.day; n.mat.emissive = k > 0.55 ? 0.62 : 0; } headMat.emissive = k > 0.4 ? 1 : 0; poolNode.visible = k > 0.4; poolMat.alpha = Math.min(0.75, k); for (const m of glowMats) m.emissive = k * 0.45; roadMat.spec = 0.08 + k * 0.42; roadMat.shine = 18; };
-    // nearest street lamps that really light the scene at night (shader takes up to 8)
-    const lampsNear = (p, n) => lampPts.map((q) => [q, (q[0] - p[0]) ** 2 + (q[2] - p[2]) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, n).map((e) => e[0]);
-    return { setNight, lampsNear, lampPts, groundAt, nearestNode, route, root, colliders, near, blocks, pois, nodes, walks, mapShapes, GRID, EDGE, RW, AVE, SW, halfW, spawn: pois.busStop, home: pois.home };
+    // night look: lit windows, glowing lamps and shop signs; rain makes the roads shine
+    let wet = 0;
+    const setNight = (k, sw) => { if (sw) for (const n of nightMats) { n.mat.tex = k > 0.55 ? n.night : n.day; n.mat.emissive = k > 0.55 ? 0.62 : 0; } headMat.emissive = k > 0.4 ? 1 : 0; for (const p of poolNodes) p.visible = k > 0.4; poolMat.alpha = Math.min(0.75, k); for (const m of glowMats) m.emissive = k * 0.45; roadMat.spec = 0.08 + k * 0.42 + wet * 0.5; cobMat.spec = 0.06 + k * 0.3 + wet * 0.5; granMat.spec = 0.08 + wet * 0.45; sideMat.spec = wet * 0.3; };
+    const setWet = (w) => { wet = w; };
+    // nearest street lamps that really light the scene at night (shader takes up to 8): look only in nearby cells
+    const LG = new Map(); lampPts.forEach((q) => { const k = Math.floor(q[0] / 60) + ',' + Math.floor(q[2] / 60); if (!LG.has(k)) LG.set(k, []); LG.get(k).push(q); });
+    const lampsNear = (p, n) => { const out = [], gx = Math.floor(p[0] / 60), gz = Math.floor(p[2] / 60); for (let a = gx - 1; a <= gx + 1; a++) for (let b = gz - 1; b <= gz + 1; b++) { const l = LG.get(a + ',' + b); if (l) out.push(...l); } return out.map((q) => [q, (q[0] - p[0]) ** 2 + (q[2] - p[2]) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, n).map((e) => e[0]); };
+    return { setNight, setWet, lampsNear, lampPts, groundAt, nearestNode, route, root, colliders, near, blocks, pois, nodes, walks, mapShapes, GRID, EDGE, RW, AVE, SW, halfW, BOUNDS, RIVER, BRIDGES, spawn: pois.busStop, home: pois.home };
   };
   Y.Level = L;
 })(globalThis.Y = globalThis.Y || {});
@@ -4238,9 +4444,34 @@ void main(){
       if (this._fw && this._fw.length) { const w = this._fw; this._fw = []; w.forEach((f) => f()); }
     }
     frame() { return new Promise((res) => { (this._fw = this._fw || []).push(res); }); }
+    // weather (0.4): clear, rain or fog, changes every few minutes; rain leaves the roads wet and shiny for a while
+    updateWeather(dt) {
+      const W = this.weather || (this.weather = { kind: 'clear', k: 0, fog: 0, wet: 0, t: 150 + Math.random() * 150, time: 0 });
+      W.t -= dt; W.time += dt;
+      if (W.t <= 0) { const r = Math.random(); W.kind = r < 0.55 ? 'clear' : r < 0.82 ? 'rain' : 'fog'; W.t = 150 + Math.random() * 210; }
+      if (this.forceWeather) W.kind = this.forceWeather;
+      const tr = W.kind === 'rain' ? 1 : 0, tf = W.kind === 'fog' ? 1 : W.kind === 'rain' ? 0.45 : 0, f = Math.min(1, dt * 0.12);
+      W.k += (tr - W.k) * f; W.fog += (tf - W.fog) * f; W.wet += ((W.k > 0.3 ? 1 : 0) - W.wet) * Math.min(1, dt * (W.k > 0.3 ? 0.06 : 0.012));
+      const e = this.env, g = Math.max(W.fog, W.k * 0.8), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), grey = [0.56, 0.58, 0.61];
+      if (g > 0.01 && !this.inside) {
+        e.fogNear *= 1 - 0.75 * W.fog; e.fogFar *= 1 - 0.6 * W.fog; e.clear = mix(e.clear, grey, g * 0.75); if (e.fog) e.fog = mix(e.fog, grey, g * 0.75);
+        if (e.sunK != null) e.sunK *= 1 - 0.75 * g; if (e.haze != null) e.haze = Math.max(e.haze, 0.5 * g);
+      }
+      if (this.level.setWet) this.level.setWet(this.inside ? 0 : W.wet);
+      if (!this.rainNode) { // rain streaks in a 50 x 20 x 50 m box that follows the camera, two layers so the wrap never shows
+        const G = Y.G, geo = new G.Geo(), r = M.rng(7);
+        for (let i = 0; i < 1600; i++) { const x = (r() - 0.5) * 50, z = (r() - 0.5) * 50, y = r() * 20, a = r() * Math.PI, dx = Math.cos(a) * 0.012, dz = Math.sin(a) * 0.012, L = 0.7 + r() * 0.5;
+          for (const yy of [y, y + 20]) { const c = '#c8d4dc', n = [Math.sin(a), 0, -Math.cos(a)]; const v0 = geo.v([x - dx, yy, z - dz], [0, 0], c, n), v1 = geo.v([x + dx, yy, z + dz], [1, 0], c, n), v2 = geo.v([x + dx + 0.06, yy + L, z + dz], [1, 1], c, n), v3 = geo.v([x - dx + 0.06, yy + L, z - dz], [0, 1], c, n); geo.quadN(v0, v1, v2, v3, n); } }
+        this.rainMat = new S.Material({ blend: true, unlit: true, depthWrite: false, alpha: 0, cull: false, noFog: true });
+        this.rainNode = new S.Node('rain', new S.Mesh(geo), this.rainMat); this.rainNode.noCull = true; this.rainNode.castShadow = false; this.rainNode.visible = false; this.root.add(this.rainNode);
+      }
+      const show = W.k > 0.04 && !this.inside; this.rainNode.visible = show;
+      if (show) { const c = this.cam.pos; this.rainNode.pos = [c[0], c[1] - 10 - ((W.time * 22) % 20), c[2]]; this.rainMat.alpha = 0.32 * W.k; }
+    }
     updateSky(dt) {
       if (!this.sky) return;
       this.nightK = this.sky.update(this.env, this.cam, dt, { lights: (k, sw) => { this.level.setNight(k, sw); if (sw) { for (const c of this.cars) c.setLights(k > 0.55); this.bus.setLights(k > 0.55); } } });
+      this.updateWeather(dt);
       // real light from street lamps (and the player's headlights) at night, only where the graphics level allows
       const q = this.env.quality || {}, nk = this.nightK || 0;
       if (q.lights && nk > 0.35) {
@@ -4431,7 +4662,7 @@ void main(){
     lanePts(a, b) {
       const L = this.level, dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz), d = [dx / len, dz / len], rt = [-d[1], d[0]];
       // right-hand side: car's right is -left; left (+X local) of a car heading d is (d.z, -d.x)… so right = (-d.z, d.x)
-      const ha = (a.x === b.x ? L.halfW('z', a.z) : L.halfW('x', a.x)) + 3, hb = (a.x === b.x ? L.halfW('z', b.z) : L.halfW('x', b.x)) + 3, lane = 2.4;
+      const ha = (a.x === b.x ? (a.ew || L.halfW('z', a.z)) : (a.ns || L.halfW('x', a.x))) + 3, hb = (a.x === b.x ? (b.ew || L.halfW('z', b.z)) : (b.ns || L.halfW('x', b.x))) + 3, lane = 2.4;
       return [[a.x + d[0] * ha + rt[0] * lane, a.z + d[1] * ha + rt[1] * lane], [b.x - d[0] * hb + rt[0] * lane, b.z - d[1] * hb + rt[1] * lane]];
     }
     nextWaypoints(c, first) {
@@ -4441,6 +4672,13 @@ void main(){
       if (first) { c.pos = [t.wp[0][0], 0, t.wp[0][1]]; c.yaw = Math.atan2(t.wp[1][0] - t.wp[0][0], t.wp[1][1] - t.wp[0][1]); }
     }
     updateTraffic(c, dt) {
+      if ((this.trafT = (this.trafT || 0) + dt) > 0 && c !== this.car && c !== this.inCar) {
+        const p = this.focusPos && this.focusPos();
+        if (p && Math.hypot(c.pos[0] - p[0], c.pos[2] - p[2]) > 260 && !this.inside) { // respawn out of sight, 90-200 m from the player
+          const L = this.level, cand = L.nodes.filter((q) => { const d = Math.hypot(q.x - p[0], q.z - p[2]); return d > 90 && d < 200 && q.nb.length; });
+          if (cand.length) { const na = cand[(Math.random() * cand.length) | 0], nb = L.nodes[na.nb[(Math.random() * na.nb.length) | 0]]; c.traffic.from = na; c.traffic.to = nb; c.v = 0; this.nextWaypoints(c, true); return; }
+        }
+      }
       const t = c.traffic, w = t.wp[t.wi], dx = w[0] - c.pos[0], dz = w[1] - c.pos[2], d = Math.hypot(dx, dz);
       if (d < 2.2) { if (t.wi === 0) t.wi = 1; else this.nextWaypoints(c); return; }
       let want = t.wi === 1 && d < 14 ? 6 : 11;
@@ -5655,6 +5893,9 @@ void main(){
       if (/[?&]diag/.test(location.search)) this.preload().then((g) => {
         this.hideAll(); $('#hud').classList.remove('hidden'); this.mode = 'play'; this.texts(); g.freeDrive(); g.money = 1250; g.hp = 72; g.stam = 45;
         if (/diag=night/.test(location.search)) { g.sky.tod = 22.5; g.sky.lastPaint = -1; }
+        const tp = { kyiv: [-1493, -260, 0], rain: [-1493, -260, 0], podil: [-1620, 1020, Math.PI / 2], bridge: [-560, -3, -Math.PI / 2], lavra: [-1140, -1150, Math.PI] }, dm = (location.search.match(/diag=(\w+)/) || [])[1];
+        if (tp[dm]) { const t = g.inCar || g.player, [x, z, yaw] = tp[dm]; t.pos = [x, 0, z]; t.yaw = yaw; if (t.v != null) t.v = 0; if (g.camYaw != null) g.camYaw = yaw; }
+        if (dm === 'rain') { g.forceWeather = 'rain'; if (g.weather) { g.weather.k = 1; g.weather.wet = 1; g.weather.fog = 0.45; } else g.updateWeather(0), Object.assign(g.weather, { k: 1, wet: 1, fog: 0.45 }); }
         if (/diag=load/.test(location.search)) { this.loadScreen(true, true); this.loadReady(); }
         if (/diag=cred/.test(location.search)) { this.showMenu(); this.pause(true); $('#mSet').classList.remove('hidden'); }
         if (/diag=intro/.test(location.search)) { this.mode = 'menu'; this.hideAll(); this.intro(); setTimeout(() => $('#intro').dispatchEvent(new Event('pointerup')), 50); }
@@ -6038,24 +6279,29 @@ void main(){
     // ---------------- maps ----------------
     // the map picture is drawn once from the level data: 1.5 px per meter, +X is to the left so it matches the 3D view
     buildMapImg() {
-      const L = this.game.level, E = L.EDGE + 30, K = 1.5, N = Math.round(E * 2 * K);
+      const L = this.game.level, B = L.BOUNDS || { x0: -L.EDGE, x1: L.EDGE, z0: -L.EDGE, z1: L.EDGE };
+      const OX = (B.x0 + B.x1) / 2, OZ = (B.z0 + B.z1) / 2, E = Math.max(B.x1 - B.x0, B.z1 - B.z0) / 2 + 30, K = 0.75, N = Math.round(E * 2 * K);
       const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d');
-      const U = (wx) => (E - wx) * K, V = (wz) => (E - wz) * K;
+      const U = (wx) => (E + OX - wx) * K, V = (wz) => (E + OZ - wz) * K;
       const rect = (x0, z0, x1, z1, col) => { x.fillStyle = col; const a = U(Math.max(x0, x1)), b = V(Math.max(z0, z1)); x.fillRect(a, b, Math.abs(x1 - x0) * K, Math.abs(z1 - z0) * K); };
       x.fillStyle = '#1d2226'; x.fillRect(0, 0, N, N);
-      rect(-L.EDGE, -L.EDGE, L.EDGE, L.EDGE, '#33392f');
+      rect(B.x0, B.z0, B.x1, B.z1, '#33392f');
+      for (const w of L.mapShapes.water || []) rect(w[0], w[1], w[2], w[3], '#2c4f63');
       for (const b of L.blocks) rect(b.x0, b.z0, b.x1, b.z1, b.edge ? '#353c31' : '#3a4036');
       for (const p of L.mapShapes.parks) rect(p[0], p[1], p[2], p[3], '#3f5a37');
       for (const p of L.mapShapes.yards) rect(p[0], p[1], p[2], p[3], '#4c4838');
-      for (const g of L.GRID) { const hz = L.halfW('z', g), hx = L.halfW('x', g); rect(-L.EDGE, g - hz - L.SW, L.EDGE, g + hz + L.SW, '#5a5e60'); rect(g - hx - L.SW, -L.EDGE, g + hx + L.SW, L.EDGE, '#5a5e60'); }
-      for (const g of L.GRID) { const hz = L.halfW('z', g), hx = L.halfW('x', g); rect(-L.EDGE, g - hz, L.EDGE, g + hz, '#9da2a6'); rect(g - hx, -L.EDGE, g + hx, L.EDGE, '#9da2a6'); }
-      for (const s of L.mapShapes.buildings) { const col = s[4] === 'station' ? '#b0553a' : s[4] === 'shop' ? '#c79a3e' : s[4] === 'kiosk' ? '#b08850' : s[4] === 'garage' ? '#5d5b57' : '#6d7178'; rect(s[0], s[1], s[2], s[3], col); x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(U(Math.max(s[0], s[2])), V(Math.max(s[1], s[3])), Math.abs(s[2] - s[0]) * K, 2); }
+      for (const p of L.mapShapes.plazas || []) rect(p[0], p[1], p[2], p[3], '#8a7f72');
+      const roads = L.mapShapes.roads || [];
+      for (const q of roads) { const v = q[2] - q[0] > q[3] - q[1]; rect(q[0] - (v ? 0 : L.SW), q[1] - (v ? L.SW : 0), q[2] + (v ? 0 : L.SW), q[3] + (v ? L.SW : 0), '#5a5e60'); }
+      for (const q of roads) rect(q[0], q[1], q[2], q[3], '#9da2a6');
+      for (const s of L.mapShapes.buildings) { const col = s[4] === 'station' ? '#b0553a' : s[4] === 'shop' ? '#c79a3e' : s[4] === 'kiosk' ? '#b08850' : s[4] === 'garage' ? '#5d5b57' : s[4] === 'church' ? '#e6dcb4' : '#6d7178'; rect(s[0], s[1], s[2], s[3], col); }
       const label = (p, txt, col) => { if (!p) return; x.font = 'bold 15px Arial, sans-serif'; x.textAlign = 'center'; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,0.7)'; x.strokeText(txt, U(p[0]), V(p[2]) - 12); x.fillStyle = col; x.fillText(txt, U(p[0]), V(p[2]) - 12); };
       label(L.pois.station, I.t('poi_station'), '#ffb08a');
       // places you can walk into: round badge + name (shown on the minimap and the big map)
       const badge = (p, ch, bg, txt) => { if (!p) return; const u = U(p[0]), v = V(p[2]); x.beginPath(); x.arc(u, v, 13, 0, 7); x.fillStyle = bg; x.fill(); x.lineWidth = 3; x.strokeStyle = '#fff'; x.stroke(); x.font = 'bold 15px Arial, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#fff'; x.fillText(ch, u, v + 5); x.font = 'bold 14px Arial, sans-serif'; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,0.75)'; x.strokeText(txt, u, v - 19); x.fillStyle = '#fff'; x.fillText(txt, u, v - 19); };
       badge(L.pois.shop, 'Г', '#2f7a3a', I.t('place_shop')); badge(L.pois.cafe, 'К', '#a0522d', I.t('place_cafe')); badge(L.pois.sto, 'С', '#c23a1c', I.t('place_sto')); if (Y.FEATURES && Y.FEATURES.guns) badge(L.pois.guns, 'О', '#3a4a6a', I.t('place_guns')); label(L.pois.home, I.t('poi_home'), '#ffffff'); label(L.pois.park, I.t('poi_park'), '#bfe3a6');
-      this.mapImg = { c, E, K, U, V };
+      for (const lb of L.mapShapes.labels || []) { const txt = I.t('ml_' + lb[2]); if (!txt) continue; x.font = 'bold 22px Arial, sans-serif'; x.textAlign = 'center'; x.lineWidth = 5; x.strokeStyle = 'rgba(0,0,0,0.75)'; x.strokeText(txt, U(lb[0]), V(lb[1])); x.fillStyle = lb[2] === 'dnipro' ? '#9fd0ea' : '#f2e6c8'; x.fillText(txt, U(lb[0]), V(lb[1])); }
+      this.mapImg = { c, E, K, U, V, OX, OZ };
       return this.mapImg;
     },
     // health + stamina (top left, next to the map) and money in hryvnias (top right)
@@ -6161,14 +6407,14 @@ void main(){
     tap(sx, sy) {
       const g = this.app.game, w = this.toWorld(sx, sy), wp = g.waypoint;
       if (wp) { const s = this.toScreen(wp[0], wp[2]); if (Math.hypot(s[0] - sx, s[1] - sy) < 26) { g.setWaypoint(null); return; } }
-      const E = g.level.EDGE; if (Math.abs(w[0]) > E || Math.abs(w[1]) > E) return;
+      const B = g.level.BOUNDS || { x0: -g.level.EDGE, x1: g.level.EDGE, z0: -g.level.EDGE, z1: g.level.EDGE }; if (w[0] < B.x0 || w[0] > B.x1 || w[1] < B.z0 || w[1] > B.z1) return;
       g.setWaypoint([w[0], w[1]]);
     }
     draw() {
       const app = this.app, g = app.game, mi = app.mapImg || app.buildMapImg(), x = this.cv.getContext('2d'), d = this.dpr, k = this.scale();
-      const E = mi.E; this.cx = M.clamp(this.cx, -E, E); this.cz = M.clamp(this.cz, -E, E);
+      const E = mi.E, OX = mi.OX || 0, OZ = mi.OZ || 0; this.cx = M.clamp(this.cx, OX - E, OX + E); this.cz = M.clamp(this.cz, OZ - E, OZ + E);
       x.setTransform(d, 0, 0, d, 0, 0); x.fillStyle = '#15181b'; x.fillRect(0, 0, app.SW, app.SH);
-      const [ox, oy] = this.toScreen(E, E); x.imageSmoothingEnabled = true; x.drawImage(mi.c, ox, oy, mi.c.width / mi.K * k, mi.c.height / mi.K * k);
+      const [ox, oy] = this.toScreen(OX + E, OZ + E); x.imageSmoothingEnabled = true; x.drawImage(mi.c, ox, oy, mi.c.width / mi.K * k, mi.c.height / mi.K * k);
       const info = g.mapInfo();
       if (info.route && info.route.length > 1) { x.strokeStyle = info.target ? '#ffd35a' : '#5ab8ff'; x.lineWidth = 5; x.lineJoin = 'round'; x.beginPath(); info.route.forEach((p, i) => { const s = this.toScreen(p[0], p[1]); i ? x.lineTo(s[0], s[1]) : x.moveTo(s[0], s[1]); }); x.stroke(); }
       const pin = (wx, wz, col) => { const [sx, sy] = this.toScreen(wx, wz); x.fillStyle = col; x.strokeStyle = '#111'; x.lineWidth = 3; x.beginPath(); x.arc(sx, sy - 16, 11, 0, Math.PI * 2); x.moveTo(sx - 7, sy - 9); x.lineTo(sx, sy); x.lineTo(sx + 7, sy - 9); x.fill(); x.stroke(); };

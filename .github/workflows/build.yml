@@ -48,11 +48,11 @@ jobs:
           Run @('--window-size=1280,720', "--screenshot=$o\play-pc-1280.png", "$url`?diag") 'play'
           Run @('--window-size=780,360', "--screenshot=$o\play-phone-780.png", "$url`?diag") 'phone'
           Run @('--window-size=1280,720', "--screenshot=$o\night-1280.png", "$url`?diag=night") 'night'
-          Run @('--window-size=1280,720', "--screenshot=$o\sto-1280.png", "$url`?diag=sto") 'sto'
-          Run @('--window-size=1280,720', "--screenshot=$o\load-1280.png", "$url`?diag=load") 'load'
-          Run @('--window-size=780,360', "--screenshot=$o\load-780.png", "$url`?diag=load") 'loadphone'
-          Run @('--window-size=1280,720', "--screenshot=$o\cred-1280.png", "$url`?diag=cred") 'cred'
-          Run @('--window-size=1280,720', "--screenshot=$o\intro-1280.png", "$url`?diag=intro") 'intro'
+          Run @('--window-size=1280,720', "--screenshot=$o\kyiv-1280.png", "$url`?diag=kyiv") 'kyiv'
+          Run @('--window-size=1280,720', "--screenshot=$o\rain-1280.png", "$url`?diag=rain") 'rain'
+          Run @('--window-size=1280,720', "--screenshot=$o\podil-1280.png", "$url`?diag=podil") 'podil'
+          Run @('--window-size=1280,720', "--screenshot=$o\bridge-1280.png", "$url`?diag=bridge") 'bridge'
+          Run @('--window-size=1280,720', "--screenshot=$o\lavra-1280.png", "$url`?diag=lavra") 'lavra'
           Run @('--window-size=1280,720', '--dump-dom', "$url`?diag=sto") 'stodom'
           Select-String -Path "$o\stodom.out.txt" -Pattern 'DIAG [^<]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -First 1
           Get-ChildItem out
@@ -85,4 +85,4 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           gh release delete patsany-windows --repo "$REPO" --yes --cleanup-tag || true
-          gh release create patsany-windows PatsanyVUdare.exe PatsanyVUdare.exe.sha256 --repo "$REPO" --target "$GITHUB_SHA" --title "Пацаны в ударе 0.3 бета (Windows)" --notes "Пацаны в ударе 0.3 бета для Windows 10/11. Скачай PatsanyVUdare.exe и запусти. Игра откроется в отдельном окне (через Microsoft Edge), установка и права администратора не нужны. Сохранения лежат в %LOCALAPPDATA%\\PatsanyVUdare. Сборка ${GITHUB_SHA::7}."
+          gh release create patsany-windows PatsanyVUdare.exe PatsanyVUdare.exe.sha256 --repo "$REPO" --target "$GITHUB_SHA" --title "Пацаны в ударе 0.4 бета (Windows)" --notes "Пацаны в ударе 0.4 бета для Windows 10/11. Скачай PatsanyVUdare.exe и запусти. Игра откроется в отдельном окне (через Microsoft Edge), установка и права администратора не нужны. Сохранения лежат в %LOCALAPPDATA%\\PatsanyVUdare. Сборка ${GITHUB_SHA::7}."
