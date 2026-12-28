@@ -202,6 +202,19 @@ h2{margin:0 0 6px;font-size:28px}
 #pause .pbox{max-height:92vh;overflow-y:auto}
 #pSlot{display:flex;flex-direction:column;gap:10px}
 #pause .pver{font-size:11px;color:rgba(255,255,255,.5);text-align:center;margin-top:4px}
+
+/* 0.4 cars: fuel gauge, radio, tuning tabs */
+#fuel{position:absolute;bottom:calc(66px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:rgba(20,18,16,.6);padding:4px 10px;border-radius:9px;font-size:13px}
+#fuel div{width:84px;height:7px;background:rgba(255,255,255,.18);border-radius:4px;overflow:hidden}#fuel i{display:block;height:100%;width:100%;background:#e0b040}
+#fuel.low i{background:#e0402a}#fuel.low{animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.45}}
+#bRadio{position:absolute;top:calc(56px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));font-size:12px;font-weight:800}
+#bRadio.on{background:#c23a1c;color:#fff}
+#radioCred{position:absolute;top:calc(100px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));max-width:46vw;font-size:11px;text-align:right;background:rgba(20,18,16,.55);padding:4px 8px;border-radius:7px}
+#shopM .ttabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+#shopM .ttab{flex:1 1 auto;padding:7px 9px;border-radius:9px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#eee;font-weight:700;font-size:13px}
+#shopM .ttab.on{background:#c23a1c;border-color:#c23a1c}
+#shopM .tmoney{float:right;font-size:14px;color:#ffd35a}
 </style></head>
 <body><div id="stage"><canvas id="view"></canvas><div id="touch"></div><div id="ui"></div></div>
 <script>/* ==== engine/math.js ==== */
@@ -2700,6 +2713,14 @@ void main(){
       }
     });
   }
+  function crackTex(base, seed) { // spider-web cracks drawn over a glass texture
+    const c = T.canvas(base.width, base.height), x = c.getContext('2d'), r = M.rng(seed || 5); x.drawImage(base, 0, 0);
+    x.strokeStyle = 'rgba(235,240,245,0.75)'; x.lineWidth = 1.4;
+    for (let k = 0; k < 7; k++) { const cx = r() * c.width, cy = c.height * (0.25 + r() * 0.5);
+      for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + r() * 0.4, L = 18 + r() * 60; x.beginPath(); x.moveTo(cx, cy); let px = cx, py = cy; for (let j = 0; j < 3; j++) { px += Math.cos(a + (r() - 0.5) * 0.5) * L / 3; py += Math.sin(a + (r() - 0.5) * 0.5) * L / 3; x.lineTo(px, py); } x.stroke(); }
+      for (const rr of [10, 22, 38]) { x.beginPath(); for (let i = 0; i <= 9; i++) { const a = (i / 9) * Math.PI * 2; const q = rr * (0.8 + r() * 0.4); i ? x.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q) : x.moveTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); } x.stroke(); } }
+    return c;
+  }
   function roofTex(sp, color) { // walls of the greenhouse: windshield/roof/rear glass bands by z
     const W = 1024, H = 64, c = T.canvas(W, H), ctx = c.getContext('2d'), X = (z) => ((z - sp.uv[0]) / (sp.uv[1] - sp.uv[0])) * W;
     ctx.fillStyle = color; ctx.fillRect(0, 0, W, H);
@@ -2770,6 +2791,8 @@ void main(){
     const glassSide = new S.Material({ tex: ctex('win' + sp.id + color + (sp.tintKey || ''), () => windowsTex(sp, color)), spec: 0.7, shine: 90, blend: true, name: 'glass' });
     const glassTop = new S.Material({ tex: ctex('roof' + sp.id + color + (sp.tintKey || ''), () => roofTex(sp, color)), spec: 0.7, shine: 90, blend: true, name: 'glass' });
     root.add(new S.Node('glassSides', new S.Mesh(G.profileLoft(gl, glL, { uvBox: sp.uv, walls: false, center: gc })), glassSide));
+    const gKey = sp.id + color + (sp.tintKey || ''), glassTex = { side: glassSide.tex, top: glassTop.tex, sideC: null, topC: null };
+    const crackGlass = () => { if (!glassTex.sideC) { glassTex.sideC = ctex('winc' + gKey, () => crackTex(windowsTex(sp, color), 3)); glassTex.topC = ctex('roofc' + gKey, () => crackTex(roofTex(sp, color), 9)); } glassSide.tex = glassTex.sideC; glassTop.tex = glassTex.topC; };
     root.add(new S.Node('glassTop', new S.Mesh(G.profileLoft(gl, glL, { uvBox: sp.uv, caps: false, center: gc })), glassTop));
     // arch liners
     const liner = new S.Material({ color: '#121212', cull: false });
@@ -2851,11 +2874,33 @@ void main(){
     root.add(glows);
     root.add(new S.Node('shadow', new S.Mesh(G.plane(sp.W * 1.3, sp.L * 1.12).at([0, 0.006, 0], [-Math.PI / 2, 0, 0])), new S.Material({ tex: ctex('cshadow', () => T.blob(64, 0.2, 'rgba(0,0,0,0.62)'), { clamp: true }), blend: true, unlit: true, depthWrite: false, vcol: false, color: '#000000' })));
 
+    if (opts.spoiler) { // rear wing on the boot lid, painted in the body colour
+      const zr = Math.min(...sp.lower.map((q) => q[0])), yTop = Math.max(...sp.lower.filter((q) => q[0] < zr + 0.5).map((q) => q[1])), sg = new G.Geo();
+      sg.add(G.rbox(sp.W * 0.86, 0.035, 0.26, 0.015, '#fff').at([0, yTop + 0.13, zr + 0.2])); for (const x of [0.5, -0.5]) sg.add(G.box(0.04, 0.12, 0.08, '#fff').at([x * sp.W * 0.7, yTop + 0.06, zr + 0.22]));
+      root.add(new S.Node('paintParts', new S.Mesh(sg), new S.Material(Object.assign({}, paintOpts))));
+    }
     if (opts.low) for (const n of root.children) if (n.name !== 'wheel' && n.name !== 'shadow') n.pos = [n.pos[0], n.pos[1] - 0.05, n.pos[2]];
+    // everything above the wheels sits in one node so the body can lean in turns and dip when braking
+    const body = new S.Node('body'); for (const n of root.children.slice()) if (n.name !== 'wheel' && n.name !== 'shadow') { root.remove(n); body.add(n); } root.add(body);
+    // engine smoke when the car is badly damaged
+    const smoke = new S.Node('smoke'), puffs = []; smoke.visible = false;
+    for (let i = 0; i < 6; i++) { const m = new S.Material({ tex: ctex('puff', () => T.blob(64, 0.0, 'rgba(255,255,255,0.9)'), { clamp: true }), blend: true, depthWrite: false, vcol: false, color: '#888888', alpha: 0.5, cull: false });
+      const n = new S.Node('puff', new S.Mesh(G.merge(G.plane(0.7, 0.7), G.plane(0.7, 0.7).at([0, 0, 0], [0, Math.PI / 2, 0]))), m); n.castShadow = false; puffs.push(n); smoke.add(n); }
+    smoke.pos = [0, sp.belt + 0.05, sp.axleF + 0.15]; body.add(smoke);
     const car = {
       spec: sp, root, doors, wheels, model: opts.model, color, tune: opts.tune || null, doorOpen: 0, doorTarget: 0, lights: false, speed: 0, steer: 0, dist: 0,
       seats: { driver: [sp.driverX, seatY, sp.seatZ], passenger: [-sp.driverX, seatY, sp.seatZ] },
       setColor(c) { const cc = M.hex(c); root.traverse((n) => { if (n.mat && (n.name === 'bodySides' || n.name === 'bodyWalls' || n.name === 'doorPanel' || n.name === 'paintParts')) n.mat.color = cc; }); },
+      body, dmg: 0, roll: 0, pitch: 0,
+      // damage 0..1: cracked glass, smashed side windows, hanging bumpers, scuffed paint, smoke
+      setDamage(k) {
+        k = M.clamp(k, 0, 1); this.dmg = k;
+        if (k > 0.3) crackGlass(); else { glassSide.tex = glassTex.side; glassTop.tex = glassTex.top; }
+        const gs = root.find('glassSides'); if (gs) gs.visible = k < 0.8;
+        const cc = M.hex(this.color), f = 1 - Math.max(0, k - 0.4) * 0.45; root.traverse((n) => { if (n.mat && (n.name === 'bodySides' || n.name === 'bodyWalls' || n.name === 'doorPanel' || n.name === 'paintParts')) n.mat.color = cc.map((v) => v * f); });
+        body.traverse((n) => { if (n.name === 'chrome' || n.name === 'black') n.rot = k > 0.55 ? [0.04 * (k - 0.5), 0, 0.03 * (k - 0.5)] : [0, 0, 0]; });
+        smoke.visible = k > 0.55; puffs.forEach((p) => { p.mat.color = M.hex(k > 0.85 ? '#1d1d1d' : '#8a8a8a'); });
+      },
       setLights(on) { this.lights = on; lfM.emissive = on ? 0.9 : 0; lrM.emissive = on ? 0.7 : 0; glows.visible = on; },
       openDoors(o, which) { this.doorTarget = o ? 1 : 0; this.doorWhich = which || 'both'; },
       update(dt) {
@@ -2864,6 +2909,8 @@ void main(){
         for (const d of doors) { const use = this.doorWhich === 'both' || (this.doorWhich === 'left' && d.data.side > 0) || (this.doorWhich === 'right' && d.data.side < 0); const kk = use ? k : 0; d.rot = [0, d.data.side * kk * 1.1 * (d.data.rear ? 1 : -1), 0]; }
         this.dist += this.speed * dt;
         for (const w of wheels) { w.children[0].rot = [this.dist / sp.wheelR, 0, 0]; if (w.data.front) w.rot = [0, this.steer, 0]; }
+        body.rot = [this.pitch || 0, 0, this.roll || 0];
+        if (smoke.visible) { this.smokeT = (this.smokeT || 0) + dt; puffs.forEach((p, i) => { const t = (this.smokeT * 0.7 + i / puffs.length) % 1; p.pos = [Math.sin(i * 2.3) * 0.15, t * 1.6, -t * 0.4]; const sc = 0.35 + t * 1.3; p.scl = [sc, sc, sc]; p.mat.alpha = (1 - t) * (this.dmg > 0.85 ? 0.75 : 0.45); }); }
       },
     };
     return car;
@@ -3109,6 +3156,14 @@ void main(){
   // Москвич-2141: bigger five-door hatch
   SPECS.az2141 = derive(S9, { id: 'az2141', sx: 1.07, sy: 1.04, sw: 1.02, colors: ['#5a6e4a', '#2f3e5c', '#b8b0a0', '#7a2a2a', '#d8d2c0'], plate: 'Н 41-14 КИ' });
   // Москвич-2140: angular sedan
+  const AZ2140_PARTS = (P) => {
+      const { chrome, black, lensF, lensR, lensA } = P;
+      chrome.add(G.rbox(1.66, 0.1, 0.1, 0.03, '#fff').at([0, 0.43, 2.12])); chrome.add(G.rbox(1.66, 0.1, 0.1, 0.03, '#fff').at([0, 0.43, -2.12]));
+      for (const x of [0.58, -0.58]) lensF.add(rectLampMk(chrome, x, 0.67, 2.1, 0.3, 0.16));
+      for (const x of [0.36, -0.36]) lensA.add(G.rbox(0.1, 0.06, 0.03, 0.01, '#fff').at([x, 0.5, 2.13]));
+      for (const x of [0.56, -0.56]) lensR.add(rectLampMk(chrome, x, 0.69, -2.1, 0.42, 0.14));
+      black.add(G.box(0.5, 0.012, 0.02, '#111').at([0.2, 0.9, 0.74], [0, 0.25, 0])); black.add(G.box(0.5, 0.012, 0.02, '#111').at([-0.35, 0.9, 0.74], [0, 0.25, 0]));
+  };
   SPECS.az2140 = derive(S6, { id: 'az2140', sx: 1.02, sy: 1.02, sw: 1.0, colors: ['#e0d8b0', '#4a6a8a', '#8a3a2a', '#6a7a4a', '#c8c0a8'], plate: 'К 21-40 КИ',
     parts(P) {
       const { chrome, black, lensF, lensR, lensA } = P;
@@ -3137,6 +3192,74 @@ void main(){
   // a used foreign sedan of the 90s (no brand)
   SPECS.inomarka = derive(S9, { id: 'inomarka', sx: 1.12, sy: 0.97, sw: 1.04, colors: ['#151517', '#5a5e66', '#2a3a55', '#6a1a22', '#c8c8cc'], plate: 'АА 77-77 КИ', wheel: 'chrome', tint: [12, 14, 18], glassAlpha: 0.75,
     windows: [[[0.62, 0.9], [-0.13, 1.335], [-0.43, 1.34], [-0.43, 0.9]], [[-0.5, 0.9], [-0.5, 1.34], [-1.08, 1.345], [-1.3, 1.22], [-1.3, 0.92]], [[-1.38, 0.93], [-1.38, 1.18], [-1.75, 1.0], [-1.75, 0.94]]] });
+  // ---------- 0.4: new models and body types ----------
+  const regreen = (spc, pts, bands, sx, sy) => { spc.green = pts.map((q) => [q[0] * (sx || 1), q[1] * (sy || 1)]); if (bands) spc.glassBands = bands.map((g) => g.map((z) => z * (sx || 1))); };
+  // ВАЗ-21099: the «девятка» as a four-door sedan with a boot
+  SPECS.vaz21099 = derive(S9, { id: 'vaz21099', sx: 1.05, colors: ['#3a1f2a', '#c9c7c0', '#2b3e5c', '#5a6a3a', '#a8a39a'], plate: 'В 99-09 КИ',
+    windows: [[[0.62, 0.9], [-0.13, 1.335], [-0.43, 1.34], [-0.43, 0.9]], [[-0.5, 0.9], [-0.5, 1.34], [-0.86, 1.345], [-1.28, 1.0], [-1.28, 0.92]]] });
+  regreen(SPECS.vaz21099, [[0.82, 0.86], [-0.2, 1.385], [-0.88, 1.395], [-1.42, 0.97], [-1.42, 0.86]], [[0.8, -0.16], [-0.92, -1.42]], 1.05);
+  // ГАЗ-3110 «Волга»: the new Volga of the late 90s, plastic bumpers, square lamps
+  SPECS.volga3110 = derive(S6, { id: 'volga3110', sx: 1.17, sy: 1.03, sw: 1.13, wheelK: 1.05, colors: ['#1a1a1c', '#e8e4d8', '#5a5e66', '#3a2a3a', '#2a4a3a'], plate: 'А 31-10 КИ',
+    parts(P) {
+      const { chrome, black, lensF, lensR, lensA } = P;
+      black.add(G.rbox(1.7, 0.16, 0.16, 0.05, '#fff').at([0, 0.43, 2.11])); black.add(G.rbox(1.7, 0.16, 0.16, 0.05, '#fff').at([0, 0.43, -2.11]));
+      for (const x of [0.58, -0.58]) lensF.add(rectLampMk(chrome, x, 0.68, 2.1, 0.32, 0.15));
+      for (const x of [0.78, -0.78]) lensA.add(G.rbox(0.06, 0.14, 0.03, 0.01, '#fff').at([x, 0.68, 2.07]));
+      for (const x of [0.56, -0.56]) lensR.add(rectLampMk(black, x, 0.71, -2.1, 0.44, 0.18));
+      for (let i = -3; i <= 3; i++) chrome.add(G.box(0.012, 0.15, 0.02, '#fff').at([i * 0.06, 0.68, 2.11]));
+      black.add(G.box(0.5, 0.012, 0.02, '#111').at([0.2, 0.9, 0.74], [0, 0.25, 0])); black.add(G.box(0.5, 0.012, 0.02, '#111').at([-0.35, 0.9, 0.74], [0, 0.25, 0]));
+    }, panels: [{ tex: 'chrome', w: 0.44, h: 0.16, at: [0, 0.68, 2.097] }], glow: [[0.58, 0.68, 2.1], [-0.58, 0.68, 2.1]] });
+  // УАЗ-469: tall army jeep, boxy windows, big wheels
+  SPECS.uaz469 = derive(S4, { id: 'uaz469', sx: 0.98, sy: 1.3, sw: 1.12, wheelK: 1.3, tireK: 1.35, colors: ['#4f5a3a', '#6a6e58', '#3a4a5a', '#d8d2c0', '#2a2a2a'], plate: 'А 46-90 КИ', wheel: 'steel', gutters: false,
+    windows: [[[0.7, 0.94], [0.6, 1.37], [-0.36, 1.385], [-0.36, 0.94]], [[-0.43, 0.94], [-0.43, 1.385], [-1.2, 1.385], [-1.2, 0.95]], [[-1.27, 0.95], [-1.27, 1.385], [-1.95, 1.38], [-1.95, 0.96]]] });
+  regreen(SPECS.uaz469, [[0.78, 0.895], [0.62, 1.42], [-1.0, 1.44], [-2.0, 1.43], [-2.07, 1.38], [-2.08, 0.95], [-2.0, 0.9]], [[0.78, 0.6], [-2.0, -2.09]], 0.98, 1.3);
+  // ИЖ-2715 «каблучок»: small van, cabin in front and a steel box behind it
+  SPECS.izh2715 = derive(S6, { id: 'izh2715', sx: 1.0, sy: 1.02, colors: ['#5a6a7a', '#c8c0a8', '#3a5a3a', '#8a3a2a', '#d8d4c8'], plate: 'К 27-15 КИ',
+    windows: [[[0.72, 0.93], [0.24, 1.36], [-0.36, 1.375], [-0.36, 0.93]]],
+    parts: AZ2140_PARTS, extra(P) { P.paint.add(G.rbox(1.6, 0.96, 1.62, 0.04, '#fff').at([0, 1.34, -1.24])); P.black.add(G.box(1.5, 0.02, 0.02, '#111').at([0, 1.0, -2.06])); P.black.add(G.box(0.02, 0.85, 0.02, '#111').at([0, 1.32, -2.06])); },
+    panels: [{ tex: 'black', w: 0.8, h: 0.15, at: [0, 0.67, 2.097] }], glow: [[0.58, 0.67, 2.1], [-0.58, 0.67, 2.1]] });
+  regreen(SPECS.izh2715, [[0.8, 0.885], [0.25, 1.4], [-0.38, 1.445], [-0.42, 1.4], [-0.42, 0.885]], [[0.8, 0.27]], 1.0, 1.02);
+  SPECS.izh2715.rearSeatZ = null; SPECS.izh2715.cabin = [-0.4, 0.8];
+  // РАФ-2203: minibus («маршрутка»), its own tall body
+  SPECS.raf2203 = (() => {
+    const aF = 1.55, aR = -1.15, ar = 0.38, ay = 0.33;
+    const lower = [[2.42, 0.33], [2.47, 0.45], [2.46, 0.95], [2.38, 1.0], [-2.4, 1.0], [-2.46, 0.95], [-2.46, 0.42], [-2.4, 0.33], [-1.6, 0.3], ...arch(aR, ay, ar, 12), [-0.7, 0.27], [1.1, 0.27], ...arch(aF, ay, ar, 12), [2.0, 0.3]];
+    return {
+      id: 'raf2203', L: 4.94, W: 2.04, track: 1.62, belt: 1.0, roof: 2.0, crease: 0.82, uv: [-2.6, 2.6, 0.15, 2.1], lower,
+      green: [[2.38, 1.0], [2.06, 1.86], [1.86, 1.98], [-2.32, 2.0], [-2.43, 1.92], [-2.45, 1.0]], greenW: 1.92, greenCZ: 0,
+      axleF: aF, axleR: aR, archR: ar, archY: ay, wheelR: 0.33, tireW: 0.2, wheel: 'steel', colors: ['#e8e2c8', '#d8c03a', '#c8c8cc', '#2a5a8a', '#b8442a'],
+      windows: [[[1.95, 1.05], [1.74, 1.82], [1.26, 1.85], [1.26, 1.05]], [[1.15, 1.08], [1.15, 1.85], [0.22, 1.85], [0.22, 1.08]], [[0.12, 1.08], [0.12, 1.85], [-0.84, 1.85], [-0.84, 1.08]], [[-0.94, 1.08], [-0.94, 1.85], [-1.9, 1.85], [-1.9, 1.08]], [[-2.0, 1.08], [-2.0, 1.85], [-2.35, 1.82], [-2.35, 1.08]]],
+      glassBands: [[2.38, 1.84], [-2.3, -2.46]],
+      door: { hinge: 1.97, len: -0.74, top: 1.0, bottom: 0.36, handle: [1.32, 0.92], mirror: [1.92, 1.18], poly: [[1.97, 0.36], [1.23, 0.36], [1.23, 1.0], [1.97, 1.0]] },
+      paintSide(ctx, X, Yp, isDoor) {
+        if (!isDoor) { ctx.fillStyle = '#2b2622'; ctx.fillRect(X(1.23), Yp(1.0), X(1.97) - X(1.23), Yp(0.36) - Yp(1.0)); }
+        hline(ctx, X, Yp, -2.46, 2.46, 0.66, 0.08, 'rgba(160,40,30,0.85)'); hline(ctx, X, Yp, -2.46, 2.46, 0.6, 0.012, 'rgba(0,0,0,0.25)');
+        vseam(ctx, X, Yp, 1.18, 0.36, 1.0); vseam(ctx, X, Yp, 0.5, 0.36, 1.0); vseam(ctx, X, Yp, -0.45, 0.36, 1.0);
+        hline(ctx, X, Yp, -2.4, 2.4, 0.33, 0.05, 'rgba(0,0,0,0.25)');
+      },
+      parts(P) {
+        const { chrome, black, lensF, lensR, lensA } = P;
+        black.add(G.rbox(2.0, 0.16, 0.14, 0.04, '#fff').at([0, 0.45, 2.48])); black.add(G.rbox(2.0, 0.16, 0.14, 0.04, '#fff').at([0, 0.45, -2.48]));
+        for (const x of [0.74, -0.74]) lensF.add(roundLamp(chrome, x, 0.74, 2.46, 0.09));
+        for (const x of [0.92, -0.92]) lensA.add(G.rbox(0.08, 0.14, 0.03, 0.01, '#fff').at([x, 0.74, 2.45]));
+        for (const x of [0.88, -0.88]) lensR.add(rectLampMk(black, x, 0.72, -2.47, 0.14, 0.32));
+        black.add(G.box(1.2, 0.02, 0.02, '#111').at([0, 1.92, -2.44])); black.add(G.box(0.7, 0.014, 0.02, '#111').at([0.3, 1.05, 2.36], [0, 0.2, 0])); black.add(G.box(0.7, 0.014, 0.02, '#111').at([-0.35, 1.05, 2.36], [0, 0.2, 0]));
+        chrome.add(G.box(0.03, 0.05, 1.2, '#fff').at([0.98, 0.95, -0.3]));
+      },
+      panels: [{ tex: 'black', w: 0.9, h: 0.2, at: [0, 0.75, 2.466] }],
+      plate: 'Т 22-03 КИ', plateF: [0, 0.42, 2.56], plateR: [0, 0.62, -2.47], glow: [[0.74, 0.74, 2.46], [-0.74, 0.74, 2.46]],
+      trimColor: '#3a3a40', seatY: 0.78, floorY: 0.46, seatZ: 1.42, rearSeatZ: 0.25, dashZ: 2.02, driverX: 0.48, cabin: [-2.3, 2.1],
+    };
+  })();
+  // speed, acceleration, grip and weight of each model (top speed in km/h, acc ~ m/s², grip 1 = normal, mass for crashes)
+  V.STATS = {
+    vaz2106: { top: 112, acc: 7.2, grip: 1, mass: 1.05 }, vaz2104: { top: 106, acc: 6.8, grip: 1, mass: 1.1 }, vaz2109: { top: 122, acc: 8, grip: 1.05, mass: 1 },
+    zaz965: { top: 86, acc: 5, grip: 0.9, mass: 0.75 }, zaz968m: { top: 96, acc: 5.6, grip: 0.92, mass: 0.85 }, vaz2101: { top: 106, acc: 6.8, grip: 0.98, mass: 1 },
+    vaz2107: { top: 116, acc: 7.4, grip: 1, mass: 1.05 }, vaz2108: { top: 122, acc: 8.2, grip: 1.05, mass: 0.95 }, tavria: { top: 106, acc: 7, grip: 1, mass: 0.8 },
+    az2141: { top: 116, acc: 7.2, grip: 1, mass: 1.05 }, az2140: { top: 108, acc: 6.8, grip: 0.97, mass: 1.05 }, volga24: { top: 114, acc: 6.4, grip: 0.95, mass: 1.4 },
+    niva: { top: 100, acc: 6.6, grip: 1.12, mass: 1.15 }, inomarka: { top: 146, acc: 10, grip: 1.15, mass: 1.2 }, vaz21099: { top: 124, acc: 8, grip: 1.05, mass: 1 },
+    volga3110: { top: 128, acc: 7.4, grip: 1, mass: 1.4 }, uaz469: { top: 92, acc: 5.8, grip: 1.15, mass: 1.6 }, raf2203: { top: 92, acc: 4.8, grip: 0.9, mass: 1.8 }, izh2715: { top: 100, acc: 6, grip: 0.95, mass: 1.05 },
+  };
   V.SPECS = SPECS;
   V.LIST = [
     { id: 'vaz2109', name: { ru: 'ВАЗ-2109 «девятка»', uk: 'ВАЗ-2109 «дев’ятка»', en: 'VAZ-2109' } },
@@ -3153,6 +3276,11 @@ void main(){
     { id: 'volga24', name: { ru: 'ГАЗ-24 «Волга»', uk: 'ГАЗ-24 «Волга»', en: 'GAZ-24 Volga' } },
     { id: 'niva', name: { ru: 'ВАЗ-2121 «Нива»', uk: 'ВАЗ-2121 «Нива»', en: 'VAZ-2121 Niva' } },
     { id: 'inomarka', name: { ru: 'Иномарка (подержанная)', uk: 'Іномарка (вживана)', en: 'Used foreign sedan' } },
+    { id: 'vaz21099', name: { ru: 'ВАЗ-21099 седан', uk: 'ВАЗ-21099 седан', en: 'VAZ-21099 sedan' } },
+    { id: 'volga3110', name: { ru: 'ГАЗ-3110 «Волга»', uk: 'ГАЗ-3110 «Волга»', en: 'GAZ-3110 Volga' } },
+    { id: 'uaz469', name: { ru: 'УАЗ-469 «бобик»', uk: 'УАЗ-469 «бобик»', en: 'UAZ-469 jeep' } },
+    { id: 'izh2715', name: { ru: 'ИЖ-2715 «каблук»', uk: 'ІЖ-2715 «каблук»', en: 'IZH-2715 van' } },
+    { id: 'raf2203', name: { ru: 'РАФ-2203 маршрутка', uk: 'РАФ-2203 маршрутка', en: 'RAF-2203 minibus' } },
   ];
   V.build = (id, opts) => buildCar(SPECS[id], Object.assign({ model: id }, opts || {}));
   Y.Veh = V;
@@ -3450,11 +3578,11 @@ void main(){
     },
   };
   S.ru.d_a2 = 'Мам, давай я поведу. Соскучился по рулю.';
-  Object.assign(S.ru, { settings: 'Настройки', gfx: 'Графика', gfx_low: 'Низкая', gfx_mid: 'Средняя', gfx_high: 'Высокая', gfx_ultra: 'Ультра', gfx_note: 'Тени, свет фонарей и свечение: высокая и ультра', w_fist: 'Кулаки', w_knuckles: 'Кастет', w_bat: 'Бита', w_pistol: 'Пистолет', w_ammo: 'Патроны', w_rounds: 'патронов', w_melee: 'ближний бой', owned: 'есть ✓ (взять в руки)', need_pistol: 'Сначала купи пистолет', no_ammo: 'Нет патронов', place_guns: 'Оружейная «Зброя»', cop_down: 'Ты убил милиционера. Розыск растёт!', shoot: 'Стрелять', weapon: 'Оружие', act_leave: 'Выйти', act_talk: 'Поговорить', act_buy: 'Купить', act_go_in: 'Войти', act_tune: 'Тюнинг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Милиция на хвосте, сейчас не зайти', sto_by_car: 'Мастер: «Заезжай на машине, сделаем красиво»', item_bread: 'Хлеб', item_kefir: 'Кефир', item_kolbasa: 'Колбаса', item_lemonade: 'Лимонад «Буратино»', item_tea: 'Чай', item_pelmeni: 'Пельмени', item_kotleta: 'Котлета с пюре', item_vareniki: 'Вареники', hp_short: 'здоровье', st_short: 'стамина', no_money: 'Не хватает денег', tune_color: 'Покраска', tune_wheel: 'Диски', wheel_steel: 'Штампы', wheel_chrome: 'Хром', wheel_sport: 'Литьё', tune_tint: 'Тонировка', off: 'Нет', on: 'Да', tune_low: 'Подвеска', stock: 'Стоковая', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Выехать', witness_called: 'Прохожие вызвали милицию', cops_shoot: 'Милиция открыла огонь!', cops_lost: 'Милиция отстала', surrendered: 'Ты сдался. Штраф {n} грн, свободен', busted: 'Артёма задержали. Штраф {n} грн', punch: 'Ударить', surrender: 'Сдаться', free: 'бесплатно', buy_title: 'Что взять?', close2: 'Закрыть', cur: 'грн', reward: 'Награда: +{n} грн', reward_old: 'Награду за эту миссию ты уже получил', hospital: 'Артёма подлатали в больнице. Врачу: {n} грн', map: 'Карта', map_hint: 'Нажми на карту, чтобы поставить метку', wp_clear: 'Убрать метку', me: 'Ко мне', close: 'Закрыть',
+  Object.assign(S.ru, { act_carjack: 'Отобрать машину', act_pick: 'Вскрыть отмычкой', act_locked: 'Закрыто', need_pick: 'Машина закрыта. Нужна отмычка, она есть в гастрономе (5 грн)', picking: 'Вскрываю замок…', pick_ok: 'Замок открыт', pick_broke: 'Отмычка сломалась.', pick_none: 'Отмычек больше нет', alarm: 'Сработала сигнализация!', carjack_ok: 'Водитель убежал, ключи в замке', no_keys: 'Без ключей не завести. Поищи их в машине', no_keys_left: 'Ключей нет. Без них не завести: отбери машину у водителя или сделай ключ на СТО', no_fuel: 'Бензин кончился. Заправка отмечена на карте', engine_dead: 'Мотор заглох. Нужен ремонт на СТО', act_search: 'Искать ключи', searching: 'Ищу ключи…', keys_found: 'Ключи нашлись под козырьком!', keys_none: 'Ключей в машине нет', act_fuel: 'Заправить', fuel_done: 'Заправлено', litre: 'л', radio_name: 'Радио «Хвиля 99»', tune_body: 'Кузов', tune_spoiler: 'Спойлер', tune_brakes: 'Тормоза', tune_fix: 'Ремонт и ключи', tune_key: 'Сделать ключ', tune_fill: 'Полный бак', tune_allgood: 'С машиной всё в порядке', wheel_zaz: 'Колпаки', item_lockpick: 'Отмычка', place_azs: 'АЗС', settings: 'Настройки', gfx: 'Графика', gfx_low: 'Низкая', gfx_mid: 'Средняя', gfx_high: 'Высокая', gfx_ultra: 'Ультра', gfx_note: 'Тени, свет фонарей и свечение: высокая и ультра', w_fist: 'Кулаки', w_knuckles: 'Кастет', w_bat: 'Бита', w_pistol: 'Пистолет', w_ammo: 'Патроны', w_rounds: 'патронов', w_melee: 'ближний бой', owned: 'есть ✓ (взять в руки)', need_pistol: 'Сначала купи пистолет', no_ammo: 'Нет патронов', place_guns: 'Оружейная «Зброя»', cop_down: 'Ты убил милиционера. Розыск растёт!', shoot: 'Стрелять', weapon: 'Оружие', act_leave: 'Выйти', act_talk: 'Поговорить', act_buy: 'Купить', act_go_in: 'Войти', act_tune: 'Тюнинг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Милиция на хвосте, сейчас не зайти', sto_by_car: 'Мастер: «Заезжай на машине, сделаем красиво»', item_bread: 'Хлеб', item_kefir: 'Кефир', item_kolbasa: 'Колбаса', item_lemonade: 'Лимонад «Буратино»', item_tea: 'Чай', item_pelmeni: 'Пельмени', item_kotleta: 'Котлета с пюре', item_vareniki: 'Вареники', hp_short: 'здоровье', st_short: 'стамина', no_money: 'Не хватает денег', tune_color: 'Покраска', tune_wheel: 'Диски', wheel_steel: 'Штампы', wheel_chrome: 'Хром', wheel_sport: 'Литьё', tune_tint: 'Тонировка', off: 'Нет', on: 'Да', tune_low: 'Подвеска', stock: 'Стоковая', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Выехать', witness_called: 'Прохожие вызвали милицию', cops_shoot: 'Милиция открыла огонь!', cops_lost: 'Милиция отстала', surrendered: 'Ты сдался. Штраф {n} грн, свободен', busted: 'Артёма задержали. Штраф {n} грн', punch: 'Ударить', surrender: 'Сдаться', free: 'бесплатно', buy_title: 'Что взять?', close2: 'Закрыть', cur: 'грн', reward: 'Награда: +{n} грн', reward_old: 'Награду за эту миссию ты уже получил', hospital: 'Артёма подлатали в больнице. Врачу: {n} грн', map: 'Карта', map_hint: 'Нажми на карту, чтобы поставить метку', wp_clear: 'Убрать метку', me: 'Ко мне', close: 'Закрыть',
     lg_you: 'Ты', lg_goal: 'Задание', lg_wp: 'Метка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дом', poi_park: 'Парк', loading_world: 'Загрузка мира', credits: 'Титры', ml_maidan: 'Майдан', ml_lavra: 'Лавра', ml_statue: 'Монумент', ml_hill: 'Владимирская горка', ml_podil: 'Подол', ml_khreshchatyk: 'Крещатик', ml_dnipro: 'ДНЕПР', ml_leftbank: 'Левый берег', tap_start: 'НАЖМИ, ЧТОБЫ НАЧАТЬ', tap_skip: 'Нажми ещё раз, чтобы пропустить', presents: 'представляет', developer: 'Разработчик', dev_name: 'Андрей', music: 'Музыка', music_credit_load: 'Музыка: «Hip Hop 1» — Jason Shaw, сайт audionautix.com · лицензия CC BY 4.0', music_credit_short: 'Музыка: «Hip Hop 1» — Audionautix.com · CC BY 4.0', credits_text: ['Игра: yompix · t.me/yompixgames', 'Музыка: «Hip Hop 1» — Jason Shaw (Audionautix.com)', 'Лицензия: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Изменения: обрезана тишина в начале, добавлено плавное появление и затухание.'], press_play: 'Нажми, чтобы играть', tap_sound: 'Нажми, чтобы включить музыку', lcaps: ['Артём', 'Мама', 'Пастор', 'Погоня', 'Свои', 'Гаражи'], tips: ['Артём вернулся из армии в 1999-м. Город уже не тот, что прежде.', 'Зарплата в 99-м — около 180 гривен. Деньги в игре считай так же.', 'На СТО «Віраж» можно перекрасить машину, поставить диски и тонировку.', 'В гастрономе и кафе можно поесть, чтобы восстановить здоровье.', 'Ударил прохожего? Свидетели вызовут милицию. На одной звезде можно сдаться.', 'Бегом уйти от милиции нельзя бесконечно: следи за выносливостью.', 'Большая карта открывается кнопкой карты или клавишей M.', 'Ночью в окнах горит свет, а на проспектах включаются фонари.'], ver: 'версия 0.4 бета', tg: 'Новости игры' });
-  Object.assign(S.uk, { settings: 'Налаштування', gfx: 'Графіка', gfx_low: 'Низька', gfx_mid: 'Середня', gfx_high: 'Висока', gfx_ultra: 'Ультра', gfx_note: 'Тіні, світло ліхтарів і сяйво: висока та ультра', w_fist: 'Кулаки', w_knuckles: 'Кастет', w_bat: 'Біта', w_pistol: 'Пістолет', w_ammo: 'Набої', w_rounds: 'набоїв', w_melee: 'ближній бій', owned: 'є ✓ (взяти в руки)', need_pistol: 'Спочатку купи пістолет', no_ammo: 'Немає набоїв', place_guns: 'Зброярня «Зброя»', cop_down: 'Ти вбив міліціонера. Розшук росте!', shoot: 'Стріляти', weapon: 'Зброя', act_leave: 'Вийти', act_talk: 'Поговорити', act_buy: 'Купити', act_go_in: 'Зайти', act_tune: 'Тюнінг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Міліція на хвості, зараз не зайти', sto_by_car: 'Майстер: «Заїжджай машиною, зробимо красиво»', item_bread: 'Хліб', item_kefir: 'Кефір', item_kolbasa: 'Ковбаса', item_lemonade: 'Лимонад «Буратіно»', item_tea: 'Чай', item_pelmeni: 'Пельмені', item_kotleta: 'Котлета з пюре', item_vareniki: 'Вареники', hp_short: 'здоров’я', st_short: 'витривалість', no_money: 'Не вистачає грошей', tune_color: 'Фарбування', tune_wheel: 'Диски', wheel_steel: 'Штампи', wheel_chrome: 'Хром', wheel_sport: 'Литі', tune_tint: 'Тонування', off: 'Ні', on: 'Так', tune_low: 'Підвіска', stock: 'Стокова', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Виїхати', witness_called: 'Перехожі викликали міліцію', cops_shoot: 'Міліція відкрила вогонь!', cops_lost: 'Міліція відстала', surrendered: 'Ти здався. Штраф {n} грн, вільний', busted: 'Артема затримали. Штраф {n} грн', punch: 'Вдарити', surrender: 'Здатися', free: 'безкоштовно', buy_title: 'Що взяти?', close2: 'Закрити', cur: 'грн', reward: 'Нагорода: +{n} грн', reward_old: 'Нагороду за цю місію ти вже отримав', hospital: 'Артема підлатали в лікарні. Лікарю: {n} грн', map: 'Мапа', map_hint: 'Натисни на мапу, щоб поставити мітку', wp_clear: 'Прибрати мітку', me: 'До мене', close: 'Закрити',
+  Object.assign(S.uk, { act_carjack: 'Відібрати машину', act_pick: 'Відкрити відмичкою', act_locked: 'Зачинено', need_pick: 'Машина зачинена. Потрібна відмичка, вона є в гастрономі (5 грн)', picking: 'Відкриваю замок…', pick_ok: 'Замок відкрито', pick_broke: 'Відмичка зламалася.', pick_none: 'Відмичок більше немає', alarm: 'Спрацювала сигналізація!', carjack_ok: 'Водій утік, ключі в замку', no_keys: 'Без ключів не завести. Пошукай їх у машині', no_keys_left: 'Ключів немає. Без них не завести: відбери машину у водія або зроби ключ на СТО', no_fuel: 'Бензин скінчився. Заправка позначена на мапі', engine_dead: 'Мотор заглух. Потрібен ремонт на СТО', act_search: 'Шукати ключі', searching: 'Шукаю ключі…', keys_found: 'Ключі знайшлися під козирком!', keys_none: 'Ключів у машині немає', act_fuel: 'Заправити', fuel_done: 'Заправлено', litre: 'л', radio_name: 'Радіо «Хвиля 99»', tune_body: 'Кузов', tune_spoiler: 'Спойлер', tune_brakes: 'Гальма', tune_fix: 'Ремонт і ключі', tune_key: 'Зробити ключ', tune_fill: 'Повний бак', tune_allgood: 'З машиною все гаразд', wheel_zaz: 'Ковпаки', item_lockpick: 'Відмичка', place_azs: 'АЗС', settings: 'Налаштування', gfx: 'Графіка', gfx_low: 'Низька', gfx_mid: 'Середня', gfx_high: 'Висока', gfx_ultra: 'Ультра', gfx_note: 'Тіні, світло ліхтарів і сяйво: висока та ультра', w_fist: 'Кулаки', w_knuckles: 'Кастет', w_bat: 'Біта', w_pistol: 'Пістолет', w_ammo: 'Набої', w_rounds: 'набоїв', w_melee: 'ближній бій', owned: 'є ✓ (взяти в руки)', need_pistol: 'Спочатку купи пістолет', no_ammo: 'Немає набоїв', place_guns: 'Зброярня «Зброя»', cop_down: 'Ти вбив міліціонера. Розшук росте!', shoot: 'Стріляти', weapon: 'Зброя', act_leave: 'Вийти', act_talk: 'Поговорити', act_buy: 'Купити', act_go_in: 'Зайти', act_tune: 'Тюнінг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Міліція на хвості, зараз не зайти', sto_by_car: 'Майстер: «Заїжджай машиною, зробимо красиво»', item_bread: 'Хліб', item_kefir: 'Кефір', item_kolbasa: 'Ковбаса', item_lemonade: 'Лимонад «Буратіно»', item_tea: 'Чай', item_pelmeni: 'Пельмені', item_kotleta: 'Котлета з пюре', item_vareniki: 'Вареники', hp_short: 'здоров’я', st_short: 'витривалість', no_money: 'Не вистачає грошей', tune_color: 'Фарбування', tune_wheel: 'Диски', wheel_steel: 'Штампи', wheel_chrome: 'Хром', wheel_sport: 'Литі', tune_tint: 'Тонування', off: 'Ні', on: 'Так', tune_low: 'Підвіска', stock: 'Стокова', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Виїхати', witness_called: 'Перехожі викликали міліцію', cops_shoot: 'Міліція відкрила вогонь!', cops_lost: 'Міліція відстала', surrendered: 'Ти здався. Штраф {n} грн, вільний', busted: 'Артема затримали. Штраф {n} грн', punch: 'Вдарити', surrender: 'Здатися', free: 'безкоштовно', buy_title: 'Що взяти?', close2: 'Закрити', cur: 'грн', reward: 'Нагорода: +{n} грн', reward_old: 'Нагороду за цю місію ти вже отримав', hospital: 'Артема підлатали в лікарні. Лікарю: {n} грн', map: 'Мапа', map_hint: 'Натисни на мапу, щоб поставити мітку', wp_clear: 'Прибрати мітку', me: 'До мене', close: 'Закрити',
     lg_you: 'Ти', lg_goal: 'Завдання', lg_wp: 'Мітка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дім', poi_park: 'Парк', loading_world: 'Завантаження світу', credits: 'Титри', ml_maidan: 'Майдан', ml_lavra: 'Лавра', ml_statue: 'Монумент', ml_hill: 'Володимирська гірка', ml_podil: 'Поділ', ml_khreshchatyk: 'Хрещатик', ml_dnipro: 'ДНІПРО', ml_leftbank: 'Лівий берег', tap_start: 'НАТИСНИ, ЩОБ ПОЧАТИ', tap_skip: 'Натисни ще раз, щоб пропустити', presents: 'представляє', developer: 'Розробник', dev_name: 'Андрій', music: 'Музика', music_credit_load: 'Музика: «Hip Hop 1» — Jason Shaw, сайт audionautix.com · ліцензія CC BY 4.0', music_credit_short: 'Музика: «Hip Hop 1» — Audionautix.com · CC BY 4.0', credits_text: ['Гра: yompix · t.me/yompixgames', 'Музика: «Hip Hop 1» — Jason Shaw (Audionautix.com)', 'Ліцензія: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Зміни: обрізано тишу на початку, додано плавну появу й згасання.'], press_play: 'Натисни, щоб грати', tap_sound: 'Натисни, щоб увімкнути музику', lcaps: ['Артем', 'Мама', 'Пастор', 'Погоня', 'Свої', 'Гаражі'], tips: ['Артем повернувся з армії у 1999-му. Місто вже не те, що раніше.', 'Зарплата в 99-му — близько 180 гривень. Гроші в грі рахуй так само.', 'На СТО «Віраж» можна перефарбувати машину, поставити диски й тонування.', 'У гастрономі й кафе можна поїсти, щоб відновити здоров\'я.', 'Вдарив перехожого? Свідки викличуть міліцію. На одній зірці можна здатися.', 'Безкінечно тікати від міліції не вийде: стеж за витривалістю.', 'Велика мапа відкривається кнопкою мапи або клавішею M.', 'Вночі у вікнах світло, а на проспектах вмикаються ліхтарі.'], ver: 'версія 0.4 бета', tg: 'Новини гри' });
-  Object.assign(S.en, { settings: 'Settings', gfx: 'Graphics', gfx_low: 'Low', gfx_mid: 'Medium', gfx_high: 'High', gfx_ultra: 'Ultra', gfx_note: 'Shadows, lamp light and glow: high and ultra', w_fist: 'Fists', w_knuckles: 'Brass knuckles', w_bat: 'Bat', w_pistol: 'Pistol', w_ammo: 'Ammo', w_rounds: 'rounds', w_melee: 'melee', owned: 'owned ✓ (equip)', need_pistol: 'Buy a pistol first', no_ammo: 'Out of ammo', place_guns: 'Zbroya gun shop', cop_down: 'You killed an officer. Wanted level rises!', shoot: 'Shoot', weapon: 'Weapon', act_leave: 'Leave', act_talk: 'Talk', act_buy: 'Buy', act_go_in: 'Go in', act_tune: 'Tuning', place_shop: 'Grocery', place_cafe: 'Café Lastivka', place_sto: 'Virazh Garage', no_enter_wanted: 'The militia is on your tail, not now', sto_by_car: 'Mechanic: “Drive your car in, we’ll make it pretty”', item_bread: 'Bread', item_kefir: 'Kefir', item_kolbasa: 'Sausage', item_lemonade: 'Lemonade', item_tea: 'Tea', item_pelmeni: 'Pelmeni', item_kotleta: 'Cutlet with mash', item_vareniki: 'Vareniki', hp_short: 'health', st_short: 'stamina', no_money: 'Not enough money', tune_color: 'Paint', tune_wheel: 'Wheels', wheel_steel: 'Steel', wheel_chrome: 'Chrome', wheel_sport: 'Alloy', tune_tint: 'Window tint', off: 'No', on: 'Yes', tune_low: 'Suspension', stock: 'Stock', lowered: 'Lowered', tune_engine: 'Engine', tune_repair: 'Repair', leave_garage: 'Drive out', witness_called: 'Passers-by called the militia', cops_shoot: 'The militia opened fire!', cops_lost: 'You lost the militia', surrendered: 'You gave up. Fine {n} UAH, you’re free', busted: 'Artem got arrested. Fine {n} UAH', punch: 'Punch', surrender: 'Give up', free: 'free', buy_title: 'What will it be?', close2: 'Close', cur: 'UAH', reward: 'Reward: +{n} UAH', reward_old: 'You already got the reward for this mission', hospital: 'Artem got patched up at the hospital. Doctor: {n} UAH', map: 'Map', map_hint: 'Tap the map to set a waypoint', wp_clear: 'Clear waypoint', me: 'Center on me', close: 'Close',
+  Object.assign(S.en, { act_carjack: 'Take the car', act_pick: 'Pick the lock', act_locked: 'Locked', need_pick: 'The car is locked. You need a lockpick, the grocery sells them (5 UAH)', picking: 'Picking the lock…', pick_ok: 'The lock is open', pick_broke: 'The lockpick broke.', pick_none: 'No lockpicks left', alarm: 'The alarm went off!', carjack_ok: 'The driver ran off, the keys are in it', no_keys: 'No keys, it won\u2019t start. Search the car', no_keys_left: 'No keys. Take a car from its driver or get a key made at the garage', no_fuel: 'Out of petrol. The filling station is on the map', engine_dead: 'The engine died. The garage can repair it', act_search: 'Search for keys', searching: 'Searching for keys…', keys_found: 'Found the keys behind the sun visor!', keys_none: 'No keys in this car', act_fuel: 'Fill up', fuel_done: 'Filled up', litre: 'L', radio_name: 'Radio Khvylia 99', tune_body: 'Body', tune_spoiler: 'Spoiler', tune_brakes: 'Brakes', tune_fix: 'Repair and keys', tune_key: 'Cut a key', tune_fill: 'Full tank', tune_allgood: 'The car is fine', wheel_zaz: 'Hubcaps', item_lockpick: 'Lockpick', place_azs: 'Petrol', settings: 'Settings', gfx: 'Graphics', gfx_low: 'Low', gfx_mid: 'Medium', gfx_high: 'High', gfx_ultra: 'Ultra', gfx_note: 'Shadows, lamp light and glow: high and ultra', w_fist: 'Fists', w_knuckles: 'Brass knuckles', w_bat: 'Bat', w_pistol: 'Pistol', w_ammo: 'Ammo', w_rounds: 'rounds', w_melee: 'melee', owned: 'owned ✓ (equip)', need_pistol: 'Buy a pistol first', no_ammo: 'Out of ammo', place_guns: 'Zbroya gun shop', cop_down: 'You killed an officer. Wanted level rises!', shoot: 'Shoot', weapon: 'Weapon', act_leave: 'Leave', act_talk: 'Talk', act_buy: 'Buy', act_go_in: 'Go in', act_tune: 'Tuning', place_shop: 'Grocery', place_cafe: 'Café Lastivka', place_sto: 'Virazh Garage', no_enter_wanted: 'The militia is on your tail, not now', sto_by_car: 'Mechanic: “Drive your car in, we’ll make it pretty”', item_bread: 'Bread', item_kefir: 'Kefir', item_kolbasa: 'Sausage', item_lemonade: 'Lemonade', item_tea: 'Tea', item_pelmeni: 'Pelmeni', item_kotleta: 'Cutlet with mash', item_vareniki: 'Vareniki', hp_short: 'health', st_short: 'stamina', no_money: 'Not enough money', tune_color: 'Paint', tune_wheel: 'Wheels', wheel_steel: 'Steel', wheel_chrome: 'Chrome', wheel_sport: 'Alloy', tune_tint: 'Window tint', off: 'No', on: 'Yes', tune_low: 'Suspension', stock: 'Stock', lowered: 'Lowered', tune_engine: 'Engine', tune_repair: 'Repair', leave_garage: 'Drive out', witness_called: 'Passers-by called the militia', cops_shoot: 'The militia opened fire!', cops_lost: 'You lost the militia', surrendered: 'You gave up. Fine {n} UAH, you’re free', busted: 'Artem got arrested. Fine {n} UAH', punch: 'Punch', surrender: 'Give up', free: 'free', buy_title: 'What will it be?', close2: 'Close', cur: 'UAH', reward: 'Reward: +{n} UAH', reward_old: 'You already got the reward for this mission', hospital: 'Artem got patched up at the hospital. Doctor: {n} UAH', map: 'Map', map_hint: 'Tap the map to set a waypoint', wp_clear: 'Clear waypoint', me: 'Center on me', close: 'Close',
     lg_you: 'You', lg_goal: 'Objective', lg_wp: 'Waypoint', poi_station: 'Bus station', poi_shop: 'Grocery', poi_home: 'Home', poi_park: 'Park', loading_world: 'Loading the world', credits: 'Credits', ml_maidan: 'Maidan', ml_lavra: 'Lavra', ml_statue: 'Monument', ml_hill: 'Volodymyr Hill', ml_podil: 'Podil', ml_khreshchatyk: 'Khreshchatyk', ml_dnipro: 'DNIPRO', ml_leftbank: 'Left bank', tap_start: 'TAP TO START', tap_skip: 'Tap again to skip', presents: 'presents', developer: 'Developer', dev_name: 'Andrii', music: 'Music', music_credit_load: 'Music: "Hip Hop 1" by Jason Shaw, audionautix.com · licensed CC BY 4.0', music_credit_short: 'Music: "Hip Hop 1" by Audionautix.com · CC BY 4.0', credits_text: ['Game: yompix · t.me/yompixgames', 'Music: "Hip Hop 1" by Jason Shaw (Audionautix.com)', 'License: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Changes: leading silence trimmed, fade-in and fade-out added.'], press_play: 'Press to play', tap_sound: 'Tap to turn the music on', lcaps: ['Artem', 'Mum', 'The Pastor', 'The chase', 'Our crew', 'The garages'], tips: ['Artem is back from the army in 1999. The city is not what it used to be.', 'A monthly wage in \'99 is about 180 hryvnias. Count your money the same way.', 'At the Virazh garage you can repaint your car, fit new wheels and tint the windows.', 'Eat at the grocery or the café to get your health back.', 'Hit a passer-by? Witnesses will call the militia. At one star you can surrender.', 'You can\'t outrun the militia forever: watch your stamina.', 'Open the big map with the map button or the M key.', 'At night windows light up and street lamps come on along the avenues.'], ver: 'version 0.4 beta', tg: 'Game news' });
   S.ru.hint_move = 'Джойстик слева — идти. Справа — камера. Карта — слева вверху.'; S.uk.hint_move = 'Джойстик ліворуч — іти. Праворуч — камера. Мапа — ліворуч угорі.'; S.en.hint_move = 'Left stick to move, drag right side for camera. Map is top left.';
   S.ru.hint_move_pc = 'WASD — ходить, Shift — бег, мышь — камера, E — действие, M — карта.'; S.uk.hint_move_pc = 'WASD — ходити, Shift — біг, миша — камера, E — дія, M — мапа.'; S.en.hint_move_pc = 'WASD to walk, Shift to run, mouse for camera, E to interact, M for map.';
@@ -3463,9 +3591,9 @@ void main(){
   Object.assign(S.ru, { phone: 'телефон', act_punch: 'Удар', act_grab: 'Схватить', missions: 'Миссии', mission: 'Миссия', m_done: 'Миссия пройдена', m_fail: 'Миссия провалена', retry: 'Ещё раз', next: 'Следующая миссия', free_roam: 'Свободная игра', f_ko: 'Тебя вырубили', f_lost: 'Он ушёл', f_time: 'Не успел', f_seen: 'Тебя заметили', f_car: 'Машина разбита', dist: 'Дистанция', m: 'м', esc: 'Отрыв', delivered: 'Доставлено', hp: 'Здоровье', locked: 'Пройди предыдущую миссию', game_done: 'Конец истории. Спасибо, что играл!' });
   Object.assign(S.uk, { phone: 'телефон', act_punch: 'Удар', act_grab: 'Схопити', missions: 'Місії', mission: 'Місія', m_done: 'Місію пройдено', m_fail: 'Місію провалено', retry: 'Ще раз', next: 'Наступна місія', free_roam: 'Вільна гра', f_ko: 'Тебе вирубили', f_lost: 'Він утік', f_time: 'Не встиг', f_seen: 'Тебе помітили', f_car: 'Машину розбито', dist: 'Дистанція', m: 'м', esc: 'Відрив', delivered: 'Доставлено', hp: 'Здоров’я', locked: 'Пройди попередню місію', game_done: 'Кінець історії. Дякуємо, що грав!' });
   Object.assign(S.en, { phone: 'phone', act_punch: 'Punch', act_grab: 'Grab', missions: 'Missions', mission: 'Mission', m_done: 'Mission complete', m_fail: 'Mission failed', retry: 'Retry', next: 'Next mission', free_roam: 'Free roam', f_ko: 'You were knocked out', f_lost: 'He got away', f_time: 'Too late', f_seen: 'They spotted you', f_car: 'Your car is wrecked', dist: 'Distance', m: 'm', esc: 'Gap', delivered: 'Delivered', hp: 'Health', locked: 'Finish the previous mission', game_done: 'The end of the story. Thanks for playing!' });
-  Object.assign(S.ru, { full: 'На весь экран', full_no: 'Браузер не разрешил полный экран. Нажми F11.', keys: 'ПК: WASD — ходить и рулить, Shift — бег, Пробел — тормоз, мышь — камера, E — сесть/выйти/действие, клик — удар, M — карта, Esc — пауза.' });
-  Object.assign(S.uk, { full: 'На весь екран', full_no: 'Браузер не дозволив повний екран. Натисни F11.', keys: 'ПК: WASD — ходити й кермувати, Shift — біг, Пробіл — гальмо, миша — камера, E — сісти/вийти/дія, клік — удар, M — мапа, Esc — пауза.' });
-  Object.assign(S.en, { full: 'Full screen', full_no: 'The browser blocked full screen. Press F11.', keys: 'PC: WASD to walk and steer, Shift to run, Space to brake, mouse for camera, E to get in/out/interact, click to punch, M for map, Esc to pause.' });
+  Object.assign(S.ru, { full: 'На весь экран', full_no: 'Браузер не разрешил полный экран. Нажми F11.', keys: 'ПК: WASD — ходить и рулить, Shift — бег, Пробел — ручник (в повороте занос), N — радио, мышь — камера, E — сесть/выйти/действие, клик — удар, M — карта, Esc — пауза.' });
+  Object.assign(S.uk, { full: 'На весь екран', full_no: 'Браузер не дозволив повний екран. Натисни F11.', keys: 'ПК: WASD — ходити й кермувати, Shift — біг, Пробіл — ручник (у повороті занос), N — радіо, миша — камера, E — сісти/вийти/дія, клік — удар, M — мапа, Esc — пауза.' });
+  Object.assign(S.en, { full: 'Full screen', full_no: 'The browser blocked full screen. Press F11.', keys: 'PC: WASD to walk and steer, Shift to run, Space for handbrake (drift in turns), N for radio, mouse for camera, E to get in/out/interact, click to punch, M for map, Esc to pause.' });
   const I = { lang: 'ru', dict: S, list: [['ru', 'Русский'], ['uk', 'Українська'], ['en', 'English']] };
   I.detect = function () {
     try { const saved = localStorage.getItem('pvu_lang'); if (saved && S[saved]) return saved; } catch (e) { /* private mode */ }
@@ -3576,6 +3704,7 @@ void main(){
   const ZS = []; for (let z = -1440; z <= 1440; z += 120) ZS.push(z);
   const LBX = [-480, -360, -240, -120, 0, 120, 240, 360, 480, 600, 720, 840], RBX = [-2040, -1890, -1740, -1620, -1500, -1380, -1260, -1140, -1000];
   const KHRESHCHATYK = -1500, EMBANK = -1000;
+  const AZS = [['L', 600, -480], ['R', -1890, -360], ['L', 240, 1080], ['R', -1380, 1200]]; // filling stations (side, block corner)
   // half width of a road: axis 'z' = road running along X at z = c, axis 'x' = road running along Z at x = c
   const halfW = (axis, c, side) => {
     const rb = side === 'R' || (side == null && axis === 'x' && c <= -985);
@@ -3964,6 +4093,18 @@ void main(){
       }
       }
       if (W < 12 || D < 12) continue;
+      if (AZS.some(([sd, xa, za]) => b.side === sd && b.xA === xa && b.zA === za)) { // filling station: canopy, two pump islands, a small shop
+        b.type = 'azs'; flat(bn, 'lot', new S.Material({ tex: tA }), b.ix0, b.iz0, b.ix1, b.iz1, 0.11);
+        const g = new G.Geo(), px = cx, pz = b.iz0 + 16, cw = 26, cd = 14;
+        g.add(G.box(cw, 0.8, cd, '#d8d2c4').at([px, 5.4, pz])); g.add(G.box(cw + 0.2, 0.3, cd + 0.2, '#c23a1c').at([px, 5.1, pz]));
+        for (const [dx, dz] of [[-cw / 2 + 1, -cd / 2 + 1], [cw / 2 - 1, -cd / 2 + 1], [-cw / 2 + 1, cd / 2 - 1], [cw / 2 - 1, cd / 2 - 1]]) { g.add(G.box(0.4, 5, 0.4, '#8a8a86').at([px + dx, 2.5, pz + dz])); col(px + dx - 0.25, pz + dz - 0.25, px + dx + 0.25, pz + dz + 0.25); }
+        for (const dx of [-5, 5]) { g.add(G.box(1.2, 0.25, 4.2, '#8d8a82').at([px + dx, 0.24, pz])); for (const dz of [-1.2, 1.2]) { g.add(G.box(0.7, 1.6, 0.5, '#e8e2d4').at([px + dx, 1.1, pz + dz])); g.add(G.box(0.72, 0.4, 0.52, '#c23a1c').at([px + dx, 1.75, pz + dz])); } col(px + dx - 0.6, pz - 2.1, px + dx + 0.6, pz + 2.1); }
+        bn.add(new S.Node('azs', new S.Mesh(g), new S.Material({ spec: 0.2 })));
+        addB(bn, 'white', cx, b.iz1 - 9, 22, 10, 1);
+        const sign = G.plane(6, 1.4, '#ffffff').at([cx, 3.2, b.iz1 - 14 + 0.03]); bn.add(new S.Node('sign', new S.Mesh(sign), (glowMats[glowMats.length] = new S.Material({ tex: texSign('АЗС', '#c23a1c', '#ffffff'), vcol: false }))));
+        (pois.azs = pois.azs || []).push([px, 0, pz]); mapShapes.buildings.push([px - cw / 2, pz - cd / 2, px + cw / 2, pz + cd / 2, 'azs']);
+        continue;
+      }
       if (b.side === 'R') {
         // ---- right bank ----
         if (b.xA === -1620 && b.xB === -1500 && b.zA >= -120 && b.zB <= 120) { // Maidan: granite square with fountains
@@ -4278,7 +4419,7 @@ void main(){
 
   // goods and prices (hryvnias). heal = health points, stam = stamina
   I.MENUS = {
-    shop: [{ id: 'bread', price: 1, heal: 12 }, { id: 'kefir', price: 1, heal: 10, stam: 40 }, { id: 'kolbasa', price: 6, heal: 40 }, { id: 'lemonade', price: 1, stam: 60 }],
+    shop: [{ id: 'lockpick', price: 5, lockpick: 1 }, { id: 'bread', price: 1, heal: 12 }, { id: 'kefir', price: 1, heal: 10, stam: 40 }, { id: 'kolbasa', price: 6, heal: 40 }, { id: 'lemonade', price: 1, stam: 60 }],
     cafe: [{ id: 'tea', price: 1, stam: 30 }, { id: 'pelmeni', price: 4, heal: 45 }, { id: 'kotleta', price: 5, heal: 60 }, { id: 'vareniki', price: 3, heal: 35, stam: 20 }],
   };
   // weapons (1999 prices). melee = damage per hit; pistol fires ammo
@@ -4290,12 +4431,15 @@ void main(){
   ];
   // tuning for the car you drove in
   I.TUNING = {
-    color: { price: 60, options: ['#e8e4d8', '#151517', '#b5281c', '#2a4a7a', '#3e6a3a', '#d9b53a', '#7a2a5a', '#c8c8cc'] },
-    wheel: { price: 80, options: ['steel', 'chrome', 'sport'] },
+    color: { price: 60, options: ['#e8e4d8', '#151517', '#b5281c', '#2a4a7a', '#3e6a3a', '#d9b53a', '#7a2a5a', '#c8c8cc', '#5a5e66', '#3a1f2a', '#1f5f6a', '#d8732a', '#e8d8a8', '#2a2f3a', '#6a7a3a', '#9a8a7a'] },
+    wheel: { price: 80, options: ['steel', 'chrome', 'sport', 'zaz'] },
     tint: { price: 30 },
     low: { price: 50 },
-    engine: { price: 150, levels: [1, 1.15, 1.3] },
+    spoiler: { price: 70 },
+    engine: { price: 150, levels: [1, 1.12, 1.25, 1.4] },
+    brakes: { price: 60, levels: [1, 1.2, 1.45] },
     repair: { price: 15 },
+    key: { price: 25 },
   };
   Y.Interiors = I;
 })(globalThis.Y = globalThis.Y || {});
@@ -4341,7 +4485,7 @@ void main(){
       });
       // parked cars along the curbs, away from the crossroads
       await step(0.74, () => {
-        const r = M.rng(77), ids = ['vaz2106', 'vaz2104', 'zaz965', 'zaz968m', 'vaz2109', 'vaz2101', 'vaz2107', 'vaz2108', 'tavria', 'az2141', 'az2140', 'volga24', 'niva', 'inomarka'], cols = ['#e8e4d8', '#b5281c', '#3b6f9c', '#6f8a3e', '#d9b53a', '#4a4f57', '#7a2a3a', '#d6cfb8'];
+        const r = M.rng(77), ids = ['vaz2106', 'vaz2104', 'zaz965', 'zaz968m', 'vaz2109', 'vaz2101', 'vaz2107', 'vaz2108', 'tavria', 'az2141', 'az2140', 'volga24', 'niva', 'inomarka', 'vaz21099', 'volga3110', 'uaz469', 'izh2715', 'raf2203'], cols = ['#e8e4d8', '#b5281c', '#3b6f9c', '#6f8a3e', '#d9b53a', '#4a4f57', '#7a2a3a', '#d6cfb8'];
         const spots = [];
         for (const c of L.GRID) for (let k = -280; k <= 280; k += 17) {
           if (L.GRID.some((g) => Math.abs(k - g) < 22)) continue;
@@ -4354,9 +4498,9 @@ void main(){
       });
       // traffic
       await step(0.84, () => {
-        const ids = ['vaz2106', 'vaz2107', 'vaz2101', 'volga24', 'az2141', 'vaz2108', 'tavria', 'niva', 'vaz2104', 'az2140', 'inomarka', 'zaz968m', 'vaz2109', 'zaz965'], cols = ['#c7c2b4', '#2f5a8a', '#9a2b22', '#3e5a3a', '#e0d4a8', '#d9b53a', '#4a4f57', '#7a2a3a', '#e8e4d8', '#3b6f9c'];
+        const ids = ['vaz2106', 'vaz2107', 'raf2203', 'vaz2101', 'volga24', 'az2141', 'vaz21099', 'vaz2108', 'tavria', 'niva', 'volga3110', 'vaz2104', 'az2140', 'izh2715', 'inomarka', 'zaz968m', 'uaz469', 'vaz2109', 'zaz965'], cols = ['#c7c2b4', '#2f5a8a', '#9a2b22', '#3e5a3a', '#e0d4a8', '#d9b53a', '#4a4f57', '#7a2a3a', '#e8e4d8', '#3b6f9c'];
         const r = M.rng(2024), used = new Set();
-        for (let i = 0; i < 16; i++) {
+        for (let i = 0; i < 20; i++) {
           let na, nb, key, tries = 0;
           do { na = L.nodes[(r() * L.nodes.length) | 0]; nb = L.nodes[na.nb[(r() * na.nb.length) | 0]]; key = na.id + '-' + nb.id; } while (used.has(key) && ++tries < 20);
           used.add(key);
@@ -4424,6 +4568,7 @@ void main(){
       if (this.updateDowned) this.updateDowned(dt);
       if (this.updatePolice) this.updatePolice(dt);
       if (this.updateMedics) this.updateMedics(dt);
+      if (this.updateCarsSys) this.updateCarsSys(dt);
       const cp = this.cam.pos;
       for (const c of this.cars) { if (c !== this.inCar && !c.traffic && !c.ai && Math.abs(c.v) > 0.01) this.updateCar(c, 0, 0, true, dt); c.root.pos = c.pos.slice(); c.root.rot = [0, c.yaw, 0]; const far = Math.hypot(c.pos[0] - cp[0], c.pos[2] - cp[2]) > 170; c.root.visible = !far || c === this.inCar; if (far) continue; c.speed = c.v; c.steer = (c.steerIn || 0) * 0.5; c.update(dt); }
       this.bus.update(dt);
@@ -4540,8 +4685,9 @@ void main(){
       if (pa) { this.ui.setAction(pa.label); if (inp.action) pa.fn(); return; }
       if (this.inside) { this.ui.setAction(null); return; }
       const near = this.noCars ? null : this.nearCar();
-      this.ui.setAction(near ? I.t('act_enter') : null);
-      if (inp.action && near) this.enterCar(near);
+      const ca = near && this.carAction ? this.carAction(near) : near ? { label: I.t('act_enter'), fn: () => this.enterCar(near) } : null;
+      this.ui.setAction(ca ? ca.label : null);
+      if (inp.action && ca && ca.fn) ca.fn();
     }
     doorPoint(c, side) { // world point outside a front door; side 1 = driver (left, +X local)
       const sp = c.spec, lx = side * (sp.W / 2 + 0.42), lz = (sp.seatZ || 0) + 0.25;
@@ -4550,7 +4696,8 @@ void main(){
     nearCar() {
       const p = this.player.pos; let best = null, bd = 2.4;
       for (const c of this.cars) {
-        if (c.traffic || c.ai || c.wreck || (!c.playable && !this.freeMode) || Math.abs(c.v) > 0.5) continue;
+        if (c.ai || c.wreck || (!c.playable && !this.freeMode)) continue;
+        if (c.traffic ? !(this.freeMode && Math.abs(c.v) < 3) : Math.abs(c.v) > 0.5) continue;
         const door = this.doorPoint(c, 1), d = Math.hypot(p[0] - door[0], p[2] - door[1]); if (d < bd) { bd = d; best = c; }
       }
       return best;
@@ -4617,16 +4764,21 @@ void main(){
       this.cut = null; this.camYaw = this.player.yaw + Math.PI;
     }
     updateCar(c, steer, thr, brake, dt) {
-      const pw = c.power || 1, maxF = 30 * pw, maxR = -6;
+      const st = (Y.Veh.STATS && Y.Veh.STATS[c.model]) || { top: 108, acc: 7.5, grip: 1, mass: 1 }, pw = c.power || 1, maxF = (st.top / 3.6) * pw, maxR = -6, v0 = c.v;
+      if (c === this.inCar && this.carCanDrive && !this.carCanDrive(c, thr)) thr = 0;
       c.steerIn = M.lerp(c.steerIn || 0, -steer, Math.min(1, dt * 6));
-      if (thr > 0.05) c.v += (c.v < 0 ? 14 : 7.5 * pw * (1 - c.v / maxF)) * thr * dt;
+      if (thr > 0.05) c.v += (c.v < 0 ? 14 : st.acc * pw * (1 - c.v / maxF)) * thr * dt;
       else if (thr < -0.05) { if (c.v > 0.4) c.v -= 14 * -thr * dt; else c.v += 5 * thr * dt; }
-      if (brake) { const b = 16 * dt; c.v = Math.abs(c.v) < b ? 0 : c.v - Math.sign(c.v) * b; }
+      const drift = c === this.inCar && brake && Math.abs(c.v) > 7 && Math.abs(c.steerIn) > 0.25; // handbrake in a turn at speed: the back steps out
+      if (brake) { const b = (drift ? 4 : 16 * (c.brakeK || 1)) * dt; c.v = Math.abs(c.v) < b ? 0 : c.v - Math.sign(c.v) * b; }
       c.v -= c.v * 0.12 * dt; if (Math.abs(thr) < 0.05 && !brake) { const rr = 1.2 * dt; c.v = Math.abs(c.v) < rr ? 0 : c.v - Math.sign(c.v) * rr; }
       c.v = M.clamp(c.v, maxR, maxF);
       const wb = c.spec.axleF - c.spec.axleR, ang = c.steerIn * 0.6 / (1 + Math.abs(c.v) * 0.05);
-      c.yaw += (c.v * Math.tan(ang) / wb) * dt;
-      c.pos[0] += Math.sin(c.yaw) * c.v * dt; c.pos[2] += Math.cos(c.yaw) * c.v * dt;
+      c.slip = M.lerp(c.slip || 0, drift ? -c.steerIn * 0.55 * Math.sign(c.v) : 0, Math.min(1, dt * (drift ? 2.5 : 3 * st.grip)));
+      c.yaw += (c.v * Math.tan(ang) / wb) * dt * (1 + Math.abs(c.slip) * 1.3);
+      const dir = c.yaw + c.slip; c.pos[0] += Math.sin(dir) * c.v * dt; c.pos[2] += Math.cos(dir) * c.v * dt;
+      c.roll = M.lerp(c.roll || 0, M.clamp(c.steerIn * c.v * 0.0032, -0.07, 0.07), Math.min(1, dt * 5));
+      c.pitch = M.lerp(c.pitch || 0, M.clamp(-((c.v - v0) / Math.max(dt, 1e-3)) * 0.005, -0.045, 0.045), Math.min(1, dt * 6));
       let hit = false; this.lastHit = null;
       for (const q of this.carCircles(c)) {
         const p = [q[0], 0, q[1]], before = p.slice();
@@ -4635,17 +4787,21 @@ void main(){
       const other = this.lastHit;
       if (other && (c.hp != null || other.hp != null) && this.t > (c.ramT || 0)) { // ramming damage between cars
         const rel = Math.abs((c.v || 0) - (other.v || 0) * Math.cos(other.yaw - c.yaw));
+        if (rel > 5 && this.carDamage) { this.carDamage(c, (rel - 5) * 0.7); this.carDamage(other, (rel - 5) * 0.7); }
         if (rel > 3) { if (other.hp != null && c === this.inCar) other.hp -= rel * 2.2; if (c.hp != null && other === this.inCar) c.hp -= rel * 2.2; if (c === this.inCar && other.ai) other.v *= 0.6; c.ramT = this.t + 0.5; if (this.onRam) this.onRam(c, other, rel); }
       }
+      if (hit && Math.abs(c.v) > 5 && this.carDamage) this.carDamage(c, Math.abs(c.v) - 5);
       if (hit && Math.abs(c.v) > 2) { c.v *= -0.25; if (c === this.inCar) this.ui.shake && this.ui.shake(); }
       else if (hit) c.v *= 0.5;
       if (c === this.inCar) {
         this.ui.setSpeed(Math.abs(c.v) * 3.6);
+        const busy = this.carHud ? this.carHud(c, dt) : false;
         const canExit = (this.stage === 'free' || this.stage === 'end' || this.stage === 'mission') && !this.cut && !this.lockExit && !this.garageCam;
         const sto = this.level.pois.sto, atSto = sto && !this.inside && (this.stage === 'free' || this.stage === 'end') && !this.cut && Math.hypot(c.pos[0] - sto[0], c.pos[2] - sto[2]) < 7 && Math.abs(c.v) < 3;
-        if (atSto) { this.ui.setAction(I.t('act_tune')); if (this.input.action) { this.input.action = false; this.enterPlace(this.placeDoors().find((d) => d.kind === 'sto'), c); } }
+        if (busy) { /* the car HUD owns the action button (keys, filling station) */ }
+        else if (atSto) { this.ui.setAction(I.t('act_tune')); if (this.input.action) { this.input.action = false; this.enterPlace(this.placeDoors().find((d) => d.kind === 'sto'), c); } }
         else this.ui.setAction(Math.abs(c.v) < 1.5 && canExit ? I.t('act_exit') : null);
-        if (!atSto && this.input.action && Math.abs(c.v) < 1.5 && canExit) this.exitCar();
+        if (!busy && !atSto && this.input.action && Math.abs(c.v) < 1.5 && canExit) this.exitCar();
         // people step aside
         const ppl = Object.values(this.chars).concat(this.peds.map((p) => p.ch));
         for (const o of ppl) {
@@ -4923,24 +5079,31 @@ void main(){
   };
   G.buy = function (m) {
     if (this.money < m.price) { this.ui.toast(I.t('no_money')); return false; }
-    this.addMoney(-m.price); if (m.heal) this.hp = Math.min(100, this.hp + m.heal); if (m.stam) this.stam = Math.min(100, this.stam + m.stam); this.tired = false;
+    this.addMoney(-m.price); if (m.lockpick) this.lockpicks = (this.lockpicks || 0) + m.lockpick; if (m.heal) this.hp = Math.min(100, this.hp + m.heal); if (m.stam) this.stam = Math.min(100, this.stam + m.stam); this.tired = false;
     this.ui.toast(I.t('item_' + m.id) + ' ✓'); return true;
   };
   // interior collisions + ground replace the city's while you're inside
   G.insideCols = function (p) { return this.inside ? this.inside.it.wcols : null; };
 
   // ---------------- car service: tuning ----------------
+  const TUNE0 = (c) => Object.assign({ color: c.color, wheel: c.spec.wheel, tint: false, low: false, spoiler: false, engine: 0, brakes: 0 }, c.tune || {});
   G.tuneModel = function (c) {
-    const T = Y.Interiors.TUNING, t = Object.assign({ color: c.color, wheel: c.spec.wheel, tint: false, low: false, engine: 0 }, c.tune || {});
+    const T = Y.Interiors.TUNING, t = TUNE0(c);
     const opt = (key, value, label, price, swatch) => ({ key, value, label, price, swatch, on: JSON.stringify(t[key]) === JSON.stringify(value) });
+    const lvl = (key, levels, price) => levels.map((k, i) => opt(key, i, i ? '+' + Math.round((k - 1) * 100) + '%' : I.t('stock'), i * price));
+    const fix = [];
+    if (c.hp != null && c.hp < 100 || (c.dmg || 0) > 0) fix.push(opt('repair', true, I.t('tune_repair'), T.repair.price));
+    if (c.keys === false) fix.push(opt('key', true, I.t('tune_key'), T.key.price));
+    if (c.fuel != null && c.tank && c.fuel < c.tank - 1) fix.push(opt('fill', true, I.t('tune_fill'), Math.ceil((c.tank - c.fuel) * 1.6)));
     return {
-      money: this.money, hp: c.hp,
+      money: this.money, hp: c.hp, model: c.model,
       groups: [
-        { title: I.t('tune_color'), items: T.color.options.map((col) => opt('color', col, '', T.color.price, col)) },
-        { title: I.t('tune_wheel'), items: T.wheel.options.map((w) => opt('wheel', w, I.t('wheel_' + w), T.wheel.price)) },
-        { title: I.t('tune_tint'), items: [opt('tint', false, I.t('off'), 0), opt('tint', true, I.t('on'), T.tint.price)] },
-        { title: I.t('tune_low'), items: [opt('low', false, I.t('stock'), 0), opt('low', true, I.t('lowered'), T.low.price)] },
-        { title: I.t('tune_engine'), items: T.engine.levels.map((k, i) => opt('engine', i, i ? '+' + Math.round((k - 1) * 100) + '%' : I.t('stock'), i * T.engine.price)) },
+        { id: 'paint', title: I.t('tune_color'), items: T.color.options.map((col) => opt('color', col, '', T.color.price, col)) },
+        { id: 'wheels', title: I.t('tune_wheel'), items: T.wheel.options.map((w) => opt('wheel', w, I.t('wheel_' + w), T.wheel.price)) },
+        { id: 'body', title: I.t('tune_body'), items: [opt('tint', false, I.t('tune_tint') + ': ' + I.t('off'), 0), opt('tint', true, I.t('tune_tint') + ': ' + I.t('on'), T.tint.price), opt('low', false, I.t('stock'), 0), opt('low', true, I.t('lowered'), T.low.price), opt('spoiler', false, I.t('tune_spoiler') + ': ' + I.t('off'), 0), opt('spoiler', true, I.t('tune_spoiler'), T.spoiler.price)] },
+        { id: 'engine', title: I.t('tune_engine'), items: lvl('engine', T.engine.levels, T.engine.price) },
+        { id: 'brakes', title: I.t('tune_brakes'), items: lvl('brakes', T.brakes.levels, T.brakes.price) },
+        { id: 'fix', title: I.t('tune_fix'), items: fix.length ? fix : [{ key: 'none', label: I.t('tune_allgood'), price: 0, on: true }] },
       ],
       repair: { label: I.t('tune_repair'), price: T.repair.price },
       apply: (key, value, price) => this.applyTune(key, value, price),
@@ -4949,18 +5112,21 @@ void main(){
   };
   G.applyTune = function (key, value, price) {
     const c = this.inCar || (this.inside && this.inside.car); if (!c) return null;
-    const cur = Object.assign({ color: c.color, wheel: c.spec.wheel, tint: false, low: false, engine: 0 }, c.tune || {});
-    if (key === 'repair') { if (this.money < price) { this.ui.toast(I.t('no_money')); return this.tuneModel(c); } this.addMoney(-price); if (c.hp != null) c.hp = Math.max(c.hp, 100); c.wreck = false; this.hp = Math.min(100, this.hp + 0); this.ui.toast(I.t('tune_repair') + ' ✓'); return this.tuneModel(c); }
+    const cur = TUNE0(c), pay = () => { if (this.money < price) { this.ui.toast(I.t('no_money')); return false; } this.addMoney(-price); return true; };
+    if (key === 'none') return this.tuneModel(c);
+    if (key === 'repair') { if (!pay()) return this.tuneModel(c); if (c.hp != null) c.hp = Math.max(c.hp, 100); c.wreck = false; c.deadToast = false; c.dmg = 0; c.setDamage && c.setDamage(0); this.ui.toast(I.t('tune_repair') + ' ✓'); return this.tuneModel(c); }
+    if (key === 'key') { if (!pay()) return this.tuneModel(c); c.keys = true; this.ui.toast(I.t('tune_key') + ' ✓'); return this.tuneModel(c); }
+    if (key === 'fill') { if (!pay()) return this.tuneModel(c); c.fuel = c.tank; this.ui.toast(I.t('tune_fill') + ' ✓'); return this.tuneModel(c); }
     if (JSON.stringify(cur[key]) === JSON.stringify(value)) return this.tuneModel(c);
-    if (price > 0 && this.money < price) { this.ui.toast(I.t('no_money')); return this.tuneModel(c); }
-    if (price > 0) this.addMoney(-price);
+    if (price > 0 && !pay()) return this.tuneModel(c);
     cur[key] = value;
-    const nc = this.retune(c, cur);
-    return this.tuneModel(nc);
+    return this.tuneModel(this.retune(c, cur));
   };
   G.retune = function (c, t) {
-    const nc = Y.Veh.build(c.model, { color: t.color, wheel: t.wheel, tint: t.tint, low: t.low, tune: t, plate: c.plate });
-    nc.pos = c.pos.slice(); nc.yaw = c.yaw; nc.v = 0; nc.hp = c.hp; nc.playable = c.playable; nc.power = Y.Interiors.TUNING.engine.levels[t.engine || 0] || 1;
+    const T = Y.Interiors.TUNING, nc = Y.Veh.build(c.model, { color: t.color, wheel: t.wheel, tint: t.tint, low: t.low, spoiler: t.spoiler, tune: t, plate: c.plate });
+    nc.pos = c.pos.slice(); nc.yaw = c.yaw; nc.v = 0; nc.hp = c.hp; nc.playable = c.playable; nc.power = T.engine.levels[t.engine || 0] || 1; nc.brakeK = T.brakes.levels[t.brakes || 0] || 1;
+    for (const k of ['keys', 'locked', 'fuel', 'tank', 'own', 'used', 'searched', 'deadToast']) nc[k] = c[k];
+    if (c.dmg) { nc.dmg = c.dmg; nc.setDamage(c.dmg); }
     nc.root.pos = nc.pos.slice(); nc.root.rot = [0, nc.yaw, 0]; nc.setLights(c.lights); nc.update(0);
     const i = this.cars.indexOf(c); if (i >= 0) this.cars[i] = nc; else this.cars.push(nc);
     if (c.root.parent) c.root.parent.remove(c.root); this.root.add(nc.root);
@@ -5260,6 +5426,158 @@ void main(){
       if (p.downT <= 0 && !p.ch.dead) { p.ch.downed = false; p.hp = 50; p.flee = 8; }
     }
   };
+})(globalThis.Y = globalThis.Y || {});
+
+/* ==== game/cars.js ==== */
+/* Пацаны в ударе — 0.4 cars: locked parked cars, lockpicks and keys, taking a car from its driver,
+   fuel and filling stations, crash damage, car radio, parked cars spread over the whole city. */
+(function (Y) {
+  'use strict';
+  const M = Y.M, I = Y.I18N, G = Y.Game.prototype;
+  const free = (g) => g.freeMode && (g.stage === 'free' || g.stage === 'end');
+  const near = (a, b, r) => Math.hypot(a[0] - b[0], a[2] - b[2]) < r;
+  const TANK = 40, FUEL_PRICE = 1.3; // litres, грн per litre (1999)
+
+  // who owns a car decides whether it is locked and whether the keys are in it
+  G.carInit = function (c, kind) {
+    c.tank = TANK; if (c.dmg == null) c.dmg = 0;
+    if (kind === 'own') { c.keys = true; c.locked = false; c.fuel = c.fuel != null ? c.fuel : 30; c.own = true; }
+    else if (kind === 'traffic') { c.keys = true; c.locked = false; c.fuel = 10 + Math.random() * 25; }
+    else { c.keys = Math.random() < 0.18; c.locked = Math.random() < 0.9; c.fuel = 4 + Math.random() * 30; c.searched = false; }
+  };
+  G.initCarsSys = function () {
+    this.carSys = true; this.lockpicks = this.lockpicks || 0;
+    for (const c of this.cars) this.carInit(c, c === this.car || c.playable || c === this.gangCar ? 'own' : c.traffic ? 'traffic' : 'parked');
+    this.curbSpots = this.makeCurbSpots();
+  };
+  // curb spots along every street of the city (parked cars move near the player when he is far away from them)
+  G.makeCurbSpots = function () {
+    const L = this.level, out = [];
+    for (const a of L.nodes) for (const id of a.nb) {
+      const b = L.nodes[id]; if (b.id < a.id) continue;
+      const len = Math.hypot(b.x - a.x, b.z - a.z); if (len > 300) continue; // not on bridges
+      const alongX = a.z === b.z, hw = alongX ? a.ew || L.halfW('z', a.z) : a.ns || L.halfW('x', a.x);
+      for (let t = 24; t < len - 24; t += 16) {
+        const x = a.x + (b.x - a.x) * t / len, z = a.z + (b.z - a.z) * t / len;
+        for (const sd of [1, -1]) out.push(alongX ? [x, z + sd * (hw - 1.25), sd > 0 ? -Math.PI / 2 : Math.PI / 2] : [x + sd * (hw - 1.25), z, sd > 0 ? 0 : Math.PI]);
+      }
+    }
+    return out;
+  };
+  G.updateCarsSys = function (dt) {
+    if (!this.carSys) this.initCarsSys();
+    for (const c of this.cars) if (c.tank == null) this.carInit(c, c.playable || c === this.car ? 'own' : c.traffic ? 'traffic' : 'parked');
+    if (this.picking) this.updatePicking(dt);
+    if (this.searching) this.updateSearching(dt);
+    if ((this.parkT = (this.parkT || 0) - dt) <= 0 && !this.inside) { this.parkT = 1; this.moveParked(); }
+    if (this.radio && !this.inCar) this.radioOff();
+  };
+  G.moveParked = function () {
+    const p = this.focusPos(), cam = this.cam, fx = cam.target[0] - cam.pos[0], fz = cam.target[2] - cam.pos[2], fl = Math.hypot(fx, fz) || 1;
+    for (const c of this.cars) {
+      if (c.traffic || c.ai || c.own || c === this.inCar || c === this.car || c === this.gangCar || c.playable || c.used || Math.abs(c.v) > 0.05 || c.crew) continue;
+      if (Math.hypot(c.pos[0] - p[0], c.pos[2] - p[2]) < 240) continue;
+      for (let k = 0; k < 12; k++) {
+        const s = this.curbSpots[(Math.random() * this.curbSpots.length) | 0], d = Math.hypot(s[0] - p[0], s[1] - p[2]); if (d < 70 || d > 170) continue;
+        if (((s[0] - cam.pos[0]) * fx + (s[1] - cam.pos[2]) * fz) / fl > 0 && d < 130) continue; // not in front of the camera
+        if (this.cars.some((o) => o !== c && Math.hypot(o.pos[0] - s[0], o.pos[2] - s[1]) < 6)) continue;
+        c.pos = [s[0], 0, s[1]]; c.yaw = s[2]; c.v = 0; c.steerIn = 0; c.hp = null; c.wreck = false; if (c.dmg) { c.dmg = 0; c.setDamage(0); }
+        this.carInit(c, 'parked'); c.root.pos = c.pos.slice(); c.root.rot = [0, c.yaw, 0]; break;
+      }
+    }
+  };
+
+  // ---------- on foot near a car ----------
+  G.carAction = function (c) {
+    if (this.picking || this.searching) return { label: null };
+    if (!free(this) || c.own || c.playable || c === this.car) return { label: I.t('act_enter'), fn: () => this.enterCar(c) };
+    if (c.traffic) return { label: I.t('act_carjack'), fn: () => this.carjack(c) };
+    if (!c.locked) return { label: I.t('act_enter'), fn: () => { c.used = true; this.enterCar(c); } };
+    return { label: this.lockpicks > 0 ? I.t('act_pick') + ' (' + this.lockpicks + ')' : I.t('act_locked'), fn: () => this.pickLock(c) };
+  };
+  G.pickLock = function (c) {
+    if (!(this.lockpicks > 0)) { this.ui.toast(I.t('need_pick')); return; }
+    this.picking = { c, t: 0, need: 2.6 + Math.random() * 1.4 };
+  };
+  G.updatePicking = function (dt) {
+    const P = this.picking, c = P.c;
+    if (this.inCar || !near(this.player.pos, c.pos, 4.2) || this.cut) { this.picking = null; this.ui.bar(null); return; }
+    this.player.vel = 0; this.player.anim.play('idle', {}, 0.2);
+    P.t += dt; this.ui.bar(I.t('picking'), P.t / P.need);
+    if (P.t < P.need) return;
+    this.picking = null; this.ui.bar(null);
+    if (Math.random() < 0.72) {
+      c.locked = false; c.used = true; this.ui.toast(I.t('pick_ok'));
+      if (Math.random() < 0.3) { this.ui.toast(I.t('alarm')); this.ui.sfx && this.ui.sfx('alarm'); this.crime && this.crime('theft', c.pos); }
+    } else { this.lockpicks--; this.ui.toast(I.t('pick_broke') + (this.lockpicks ? '' : ' ' + I.t('pick_none'))); }
+  };
+  // take a car from its driver at a red light / jam
+  G.carjack = function (c) {
+    if (Math.abs(c.v) > 3) return;
+    const i = this.traffic.indexOf(c); if (i >= 0) this.traffic.splice(i, 1);
+    c.traffic = null; c.v = 0; c.keys = true; c.locked = false; c.used = true;
+    this.ui.toast(I.t('carjack_ok'));
+    if ((this.wanted || 0) < 1 && this.setWanted) { this.setWanted(1); this.ui.toast(I.t('witness_called')); }
+    this.enterCar(c);
+  };
+
+  // ---------- sitting in a car ----------
+  G.carCanDrive = function (c, thr) {
+    if (!free(this)) return true;
+    const want = Math.abs(thr) > 0.3, nag = (k) => { if (want && this.t > (this.nagT || 0)) { this.nagT = this.t + 3; this.ui.toast(I.t(k)); } };
+    if (c.keys === false) { nag(c.searched ? 'no_keys_left' : 'no_keys'); return false; }
+    if (c.fuel != null && c.fuel <= 0) { nag('no_fuel'); return false; }
+    if (c.hp != null && c.hp <= 0) { nag('engine_dead'); return false; }
+    return true;
+  };
+  G.carHud = function (c, dt) {
+    if (c.fuel != null && c.tank) { c.fuel = Math.max(0, c.fuel - Math.abs(c.v) * dt * 0.0035 * (c.power || 1)); this.ui.fuel && this.ui.fuel(c.fuel / c.tank); }
+    if (!free(this) || this.cut) return false;
+    const slow = Math.abs(c.v) < 1;
+    if (c.keys === false && !c.searched && slow) { // look under the sun visor, in the glove box
+      if (this.searching) return true;
+      this.ui.setAction(I.t('act_search')); if (this.input.action) { this.input.action = false; this.searching = { c, t: 0 }; } return true;
+    }
+    const azs = (this.level.pois.azs || []).find((q) => near(q, c.pos, 9));
+    if (azs && slow && c.fuel != null && c.fuel < c.tank - 0.5) {
+      const litres = c.tank - c.fuel, cost = Math.max(1, Math.ceil(litres * FUEL_PRICE));
+      this.ui.setAction(I.t('act_fuel') + ' ' + cost + ' ' + I.t('cur'));
+      if (this.input.action) {
+        this.input.action = false;
+        const can = Math.min(litres, Math.floor(this.money / FUEL_PRICE));
+        if (can < 1) this.ui.toast(I.t('no_money'));
+        else { const pay = Math.ceil(can * FUEL_PRICE); this.addMoney(-pay); c.fuel += can; this.ui.toast(I.t('fuel_done') + ' ' + Math.round(can) + ' ' + I.t('litre')); }
+      }
+      return true;
+    }
+    return false;
+  };
+  G.updateSearching = function (dt) {
+    const S = this.searching, c = S.c;
+    if (this.inCar !== c) { this.searching = null; this.ui.bar(null); return; }
+    S.t += dt; this.ui.bar(I.t('searching'), S.t / 2.2); if (S.t < 2.2) return;
+    this.searching = null; this.ui.bar(null); c.searched = true;
+    if (Math.random() < 0.35) { c.keys = true; this.ui.toast(I.t('keys_found')); } else this.ui.toast(I.t('keys_none'));
+  };
+  // crashes leave marks: cracked glass, smashed windows, smoke; a dead engine at the end
+  G.carDamage = function (c, x) {
+    if (!c || !c.setDamage || x <= 0) return;
+    const st = (Y.Veh.STATS && Y.Veh.STATS[c.model]) || { mass: 1 };
+    c.dmg = Math.min(1, (c.dmg || 0) + (x * 0.022) / st.mass); c.setDamage(c.dmg);
+    if (free(this) && c === this.inCar) { if (c.hp == null) c.hp = 100; c.hp -= x * 1.4; if (c.hp <= 0 && !c.deadToast) { c.deadToast = true; this.ui.toast(I.t('engine_dead')); } }
+    if (c === this.inCar && x > 7 && free(this)) { this.hp = Math.max(1, this.hp - (x - 7) * 1.5); }
+    if (this.ui.sfx && x > 3 && near(c.pos, this.focusPos(), 40)) this.ui.sfx(x > 9 ? 'glass' : 'crash');
+  };
+
+  // ---------- car radio ----------
+  // one station for now: the free beat «Hip Hop 1» by Audionautix (CC BY 4.0); the credit shows while it plays
+  G.radioToggle = function () {
+    if (this.radio) { this.radioOff(); return; }
+    if (!this.inCar || !Y.LOAD_MUSIC) return;
+    const a = new Audio(Y.LOAD_MUSIC); a.loop = true; a.volume = 0.55; const pr = a.play(); if (pr && pr.catch) pr.catch(() => {});
+    this.radio = a; this.ui.radio && this.ui.radio(true);
+  };
+  G.radioOff = function () { if (this.radio) { try { this.radio.pause(); } catch (e) { /* ignore */ } this.radio = null; } this.ui.radio && this.ui.radio(false); };
 })(globalThis.Y = globalThis.Y || {});
 
 /* ==== game/missions.js ==== */
@@ -5895,6 +6213,8 @@ void main(){
         if (/diag=night/.test(location.search)) { g.sky.tod = 22.5; g.sky.lastPaint = -1; }
         const tp = { kyiv: [-1493, -260, 0], rain: [-1493, -260, 0], podil: [-1620, 1020, Math.PI / 2], bridge: [-560, -3, -Math.PI / 2], lavra: [-1140, -1150, Math.PI] }, dm = (location.search.match(/diag=(\w+)/) || [])[1];
         if (tp[dm]) { const t = g.inCar || g.player, [x, z, yaw] = tp[dm]; t.pos = [x, 0, z]; t.yaw = yaw; if (t.v != null) t.v = 0; g.camYaw = yaw; g.camPos = [x - Math.sin(yaw) * 5, 3, z - Math.cos(yaw) * 5]; g.camLook = [x, 1.4, z]; }
+        if (dm === 'azs') { const q = g.level.pois.azs[0], A = g.player; A.pos = [q[0] - 9, 0, q[2] - 12]; A.yaw = 0.6; g.camYaw = 0.6; g.camPos = [A.pos[0] - 4, 3, A.pos[2] - 4]; g.camLook = [A.pos[0], 1.4, A.pos[2]];
+          [['raf2203', -4, 0, 0.2], ['volga3110', 5, 1, -0.3], ['uaz469', -1, 9, 1.4], ['izh2715', 9, 9, 2.6]].forEach(([id, dx, dz, yaw], i) => { const c = g.cars.find((o) => o.model === id && !o.traffic && o !== g.car) || null; if (!c) return; c.pos = [q[0] + dx, 0, q[2] + dz - 4]; c.yaw = yaw; c.v = 0; c.used = true; if (i === 3) { c.dmg = 0.9; c.setDamage(0.9); } }); }
         if (dm === 'rain') { g.forceWeather = 'rain'; if (g.weather) { g.weather.k = 1; g.weather.wet = 1; g.weather.fog = 0.45; } else g.updateWeather(0), Object.assign(g.weather, { k: 1, wet: 1, fog: 0.45 }); }
         if (/diag=load/.test(location.search)) { this.loadScreen(true, true); this.loadReady(); }
         if (/diag=cred/.test(location.search)) { this.showMenu(); this.pause(true); $('#mSet').classList.remove('hidden'); }
@@ -5953,6 +6273,7 @@ void main(){
           if (e.code === 'KeyQ') this.game.input.punch = true;
           if (e.code === 'Tab' || e.code === 'KeyR') { e.preventDefault(); this.game.cycleWeapon && this.game.cycleWeapon(); }
           if (e.code === 'KeyG') this.game.surrender && this.game.surrender();
+          if (e.code === 'KeyN' && this.game.inCar) this.game.radioToggle && this.game.radioToggle();
           if (e.code === 'KeyM') { this.bigmapOpen ? this.closeMap() : this.openMap(); }
           if (e.code === 'Escape' || e.code === 'KeyP') { if (this.bigmapOpen) this.closeMap(); else this.pause(!this.paused); }
         }
@@ -6028,7 +6349,7 @@ void main(){
         <div class="lbot"><div class="llogo"><span class="studio-tag">yompix</span><b>ПАЦАНЫ</b><b class="red">В УДАРЕ</b></div><div class="ltip" id="lTip"></div><div class="lrow"><span id="lTitle"></span><div class="bar"><i id="lBar"></i></div></div><div class="lgo hidden" id="lGo"></div><div class="lsnd hidden" id="lSnd"></div></div><div class="lcred" id="lCredL"></div></div></div>
       <div id="hud" class="hidden">
         <canvas id="mini" width="300" height="300"></canvas><div id="miniN">N</div>
-        <div id="obj"></div><div id="vit"><div class="vb hp"><b>+</b><div><i></i></div></div></div><div id="money"><span id="moneyV">0</span> <small id="moneyC"></small><em id="moneyD"></em></div><div id="timer" class="hidden"></div><div id="tbar" class="hidden"><span></span><div><i></i></div></div><div id="speed" class="hidden"></div><button id="bPause" class="round">II</button>
+        <div id="obj"></div><div id="vit"><div class="vb hp"><b>+</b><div><i></i></div></div></div><div id="money"><span id="moneyV">0</span> <small id="moneyC"></small><em id="moneyD"></em></div><div id="timer" class="hidden"></div><div id="tbar" class="hidden"><span></span><div><i></i></div></div><div id="speed" class="hidden"></div><div id="fuel" class="hidden"><b>⛽</b><div><i></i></div></div><button id="bRadio" class="round hidden">FM</button><div id="radioCred" class="hidden"></div><button id="bPause" class="round">II</button>
         <div id="stick"><div id="knob"></div></div>
         <button id="bAct" class="act hidden"></button><button id="bRun" class="act2"></button><button id="bPunch" class="act3"></button><button id="bWeap" class="act4"></button><div id="weap" class="hidden"></div><button id="bGive" class="give hidden"></button><div id="stars" class="hidden"></div><div id="shopM" class="side hidden"></div><div id="fade"></div><div id="hitF"></div>
         <div id="hint" class="hidden"></div></div>
@@ -6049,6 +6370,7 @@ void main(){
       $('#bMis').onclick = () => { $('#mList').classList.toggle('hidden'); this.fillMissions(); };
       $('#bNext1').onclick = () => this.playMission(1);
       $('#bPause').onclick = () => this.pause(true);
+      $('#bRadio').onclick = (e) => { e.stopPropagation(); if (this.game && this.game.radioToggle) { this.game.radioToggle(); $('#radioCred').textContent = '♪ ' + I.t('radio_name') + ' · ' + I.t('music_credit_short'); } };
       $('#bResume').onclick = () => this.pause(false);
       $('#bMapP').onclick = () => { this.pause(false); this.openMap(); };
       $('#bRestart').onclick = () => { this.pause(false); this.startGame(true); };
@@ -6224,7 +6546,7 @@ void main(){
       return {
         objective(t) { const o = $('#obj'); if (!t) { o.classList.remove('on'); return; } o.textContent = t; o.classList.add('on'); },
         setAction(label) { const b = $('#bAct'); if (!label) { b.classList.add('hidden'); return; } if (app.pc) label += ' [E]'; if (b.textContent !== label) b.textContent = label; b.classList.remove('hidden'); },
-        setCarMode(on) { $('#speed').classList.toggle('hidden', !on); $('#hud').classList.toggle('car', !!on); app.texts(); },
+        setCarMode(on) { $('#speed').classList.toggle('hidden', !on); $('#fuel').classList.toggle('hidden', !on); $('#bRadio').classList.toggle('hidden', !on); if (!on && app.game && app.game.radio) app.game.radioOff(); $('#hud').classList.toggle('car', !!on); app.texts(); },
         setSpeed(v) { $('#speed').textContent = Math.round(v) + ' ' + I.t('speed'); },
         shake() { const c = $('#view'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); },
         hint() { const h = $('#hint'); h.textContent = matchMedia('(pointer: coarse)').matches ? I.t('hint_move') : I.t('hint_move_pc'); h.classList.remove('hidden'); setTimeout(() => h.classList.add('hidden'), 8000); },
@@ -6250,6 +6572,9 @@ void main(){
         stars(n) { const e = $('#stars'); e.classList.toggle('hidden', !n); e.innerHTML = '★'.repeat(n) + '<i>' + '★'.repeat(Math.max(0, 4 - n)) + '</i>'; e.classList.remove('pulse'); void e.offsetWidth; e.classList.add('pulse'); $('#bGive').classList.toggle('hidden', n !== 1); },
         hitFlash() { const e = $('#hitF'); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
         shot() { app.sfx('shot'); },
+        sfx(k) { app.sfx(k); },
+        fuel(k) { const f = $('#fuel'); if (f) { f.querySelector('i').style.width = Math.round(M.clamp(k, 0, 1) * 100) + '%'; f.classList.toggle('low', k < 0.15); } },
+        radio(on) { $('#bRadio').classList.toggle('on', !!on); $('#radioCred').classList.toggle('hidden', !on); },
         weapon(id, ammo) { const e = $('#weap'); e.classList.toggle('hidden', !id || id === 'fist'); e.textContent = I.t('w_' + (id || 'fist')) + (id === 'pistol' ? ' · ' + ammo : ''); app.texts(); },
         shopMenu(m) { app.sideMenu(m); },
         tuneMenu(m) { app.tuneMenu(m); },
@@ -6299,7 +6624,7 @@ void main(){
       label(L.pois.station, I.t('poi_station'), '#ffb08a');
       // places you can walk into: round badge + name (shown on the minimap and the big map)
       const badge = (p, ch, bg, txt) => { if (!p) return; const u = U(p[0]), v = V(p[2]); x.beginPath(); x.arc(u, v, 13, 0, 7); x.fillStyle = bg; x.fill(); x.lineWidth = 3; x.strokeStyle = '#fff'; x.stroke(); x.font = 'bold 15px Arial, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#fff'; x.fillText(ch, u, v + 5); x.font = 'bold 14px Arial, sans-serif'; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,0.75)'; x.strokeText(txt, u, v - 19); x.fillStyle = '#fff'; x.fillText(txt, u, v - 19); };
-      badge(L.pois.shop, 'Г', '#2f7a3a', I.t('place_shop')); badge(L.pois.cafe, 'К', '#a0522d', I.t('place_cafe')); badge(L.pois.sto, 'С', '#c23a1c', I.t('place_sto')); if (Y.FEATURES && Y.FEATURES.guns) badge(L.pois.guns, 'О', '#3a4a6a', I.t('place_guns')); label(L.pois.home, I.t('poi_home'), '#ffffff'); label(L.pois.park, I.t('poi_park'), '#bfe3a6');
+      for (const q of L.pois.azs || []) badge(q, 'А', '#c07a10', I.t('place_azs')); badge(L.pois.shop, 'Г', '#2f7a3a', I.t('place_shop')); badge(L.pois.cafe, 'К', '#a0522d', I.t('place_cafe')); badge(L.pois.sto, 'С', '#c23a1c', I.t('place_sto')); if (Y.FEATURES && Y.FEATURES.guns) badge(L.pois.guns, 'О', '#3a4a6a', I.t('place_guns')); label(L.pois.home, I.t('poi_home'), '#ffffff'); label(L.pois.park, I.t('poi_park'), '#bfe3a6');
       for (const lb of L.mapShapes.labels || []) { const txt = I.t('ml_' + lb[2]); if (!txt) continue; x.font = 'bold 22px Arial, sans-serif'; x.textAlign = 'center'; x.lineWidth = 5; x.strokeStyle = 'rgba(0,0,0,0.75)'; x.strokeText(txt, U(lb[0]), V(lb[1])); x.fillStyle = lb[2] === 'dnipro' ? '#9fd0ea' : '#f2e6c8'; x.fillText(txt, U(lb[0]), V(lb[1])); }
       this.mapImg = { c, E, K, U, V, OX, OZ };
       return this.mapImg;
@@ -6323,28 +6648,33 @@ void main(){
     tuneMenu(m) {
       const el2 = $('#shopM'); if (!m) { el2.classList.add('hidden'); el2.innerHTML = ''; $('#hud').classList.remove('garage'); return; }
       $('#hud').classList.add('garage');
-      const t = I.t, render = (mm) => {
-        el2.innerHTML = `<h3>${t('place_sto')}</h3>`;
-        for (const g of mm.groups) {
-          el2.appendChild(el('div', 'tgrp', g.title));
-          const row = el('div', 'trow'); el2.appendChild(row);
-          for (const it of g.items) {
-            const b = el('button', 'topt' + (it.on ? ' on' : '') + (it.swatch ? ' sw' : ''), it.swatch ? '' : `${it.label}<small>${it.on ? '✓' : it.price ? it.price + ' ' + t('cur') : t('free')}</small>`);
-            if (it.swatch) { b.style.background = it.swatch; b.title = it.price + ' ' + t('cur'); }
-            b.onclick = (e) => { e.stopPropagation(); const nm = mm.apply(it.key, it.value, it.price); if (nm) render(nm); };
-            row.appendChild(b);
-          }
+      const t = I.t; this.tuneTab = this.tuneTab || 'paint';
+      const render = (mm) => {
+        el2.innerHTML = `<h3>${t('place_sto')}<span class="tmoney">${mm.money} ${t('cur')}</span></h3>`;
+        const tabs = el('div', 'ttabs'); el2.appendChild(tabs);
+        if (!mm.groups.some((g) => g.id === this.tuneTab)) this.tuneTab = mm.groups[0].id;
+        for (const g of mm.groups) { const b = el('button', 'ttab' + (g.id === this.tuneTab ? ' on' : ''), g.title); b.onclick = (e) => { e.stopPropagation(); this.tuneTab = g.id; render(mm); }; tabs.appendChild(b); }
+        const g = mm.groups.find((q) => q.id === this.tuneTab), row = el('div', 'trow'); el2.appendChild(row);
+        for (const it of g.items) {
+          const b = el('button', 'topt' + (it.on ? ' on' : '') + (it.swatch ? ' sw' : ''), it.swatch ? '' : `${it.label}<small>${it.key === 'none' ? '' : it.on ? '✓' : it.price ? it.price + ' ' + t('cur') : t('free')}</small>`);
+          if (it.swatch) { b.style.background = it.swatch; b.title = it.price + ' ' + t('cur'); }
+          b.onclick = (e) => { e.stopPropagation(); const nm = mm.apply(it.key, it.value, it.price); if (nm) render(Object.assign(nm, { money: app2.game.money })); };
+          row.appendChild(b);
         }
-        if (mm.groups[0]) el2.querySelector('.tgrp').innerHTML += ` <small>${Y.Interiors.TUNING.color.price} ${t('cur')}</small>`;
-        const rp = el('button', 'sitem', `<b>${mm.repair.label}</b><span></span><em>${mm.repair.price} ${t('cur')}</em>`); rp.onclick = (e) => { e.stopPropagation(); const nm = mm.apply('repair', true, mm.repair.price); if (nm) render(nm); }; el2.appendChild(rp);
+        if (g.id === 'paint') row.insertAdjacentHTML('beforebegin', `<div class="tgrp"><small>${Y.Interiors.TUNING.color.price} ${t('cur')}</small></div>`);
         const lv = el('button', 'sclose', t('leave_garage') + (this.pc ? ' [E]' : '')); lv.onclick = (e) => { e.stopPropagation(); mm.leave(); }; el2.appendChild(lv);
       };
+      const app2 = this;
       render(m); el2.classList.remove('hidden');
     },
     // tiny synthesized sounds (no files): gunshot
     sfx(kind) {
       try {
         const A = this.actx || (this.actx = new (window.AudioContext || window.webkitAudioContext)()); if (A.state === 'suspended') A.resume();
+        const noise = (dur, vol, f0, f1, decay) => { const n = Math.floor(A.sampleRate * dur), b = A.createBuffer(1, n, A.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay || 3); const s = A.createBufferSource(); s.buffer = b; const fl = A.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.setValueAtTime(f0, A.currentTime); fl.frequency.exponentialRampToValueAtTime(f1, A.currentTime + dur); const g = A.createGain(); g.gain.value = vol; s.connect(fl); fl.connect(g); g.connect(A.destination); s.start(); };
+        if (kind === 'crash') { noise(0.35, 0.9, 900, 120, 2.5); return; }
+        if (kind === 'glass') { noise(0.35, 0.8, 700, 140, 2.5); noise(0.6, 0.5, 5200, 2600, 1.6); return; }
+        if (kind === 'alarm') { const o = A.createOscillator(), g = A.createGain(); o.type = 'square'; g.gain.value = 0.06; for (let i = 0; i < 12; i++) o.frequency.setValueAtTime(i % 2 ? 620 : 880, A.currentTime + i * 0.25); o.connect(g); g.connect(A.destination); o.start(); o.stop(A.currentTime + 3); return; }
         if (kind === 'shot') { const n = A.sampleRate * 0.25, b = A.createBuffer(1, n, A.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6); const s2 = A.createBufferSource(); s2.buffer = b; const f = A.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800; const g2 = A.createGain(); g2.gain.value = 0.35; s2.connect(f); f.connect(g2); g2.connect(A.destination); s2.start(); }
       } catch (e) { /* sound not available */ }
     },
