@@ -1,0 +1,26 @@
+name: android
+on:
+  push:
+    branches: [patsany-windows]
+    paths: ['launcher/index.html', 'android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build APK (WebView, no Gradle); signed later outside GitHub, no key in this repo
+        run: |
+          set -e
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); PL=$(ls -d $ANDROID_HOME/platforms/android-* | sort -V | tail -1)
+          echo "build-tools $BT platform $PL"
+          cd android; mkdir -p out/c out/gen out/cls out/dex assets
+          cp ../launcher/index.html assets/index.html
+          $BT/aapt2 compile --dir res -o out/c/res.zip
+          $BT/aapt2 link -o out/base.apk -I $PL/android.jar --manifest AndroidManifest.xml -A assets --java out/gen out/c/res.zip --auto-add-overlay
+          javac -source 8 -target 8 -nowarn -encoding UTF-8 -bootclasspath $PL/android.jar -classpath $PL/android.jar -d out/cls $(find src out/gen -name '*.java')
+          $BT/d8 --min-api 24 --output out/dex $(find out/cls -name '*.class') --lib $PL/android.jar
+          cp out/base.apk out/u.apk; (cd out/dex && zip -q ../u.apk classes.dex)
+          cp out/u.apk ../PatsanyVUdare-unsigned.apk; unzip -l ../PatsanyVUdare-unsigned.apk; ls -la ../PatsanyVUdare-unsigned.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: PatsanyVUdare-unsigned, path: PatsanyVUdare-unsigned.apk, retention-days: 7 }
