@@ -111,7 +111,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmd, int show) {
   }
   wchar_t args[MAX_PATH * 16];
   swprintf(args, sizeof args / sizeof args[0],
-    L"--app=\"%ls\" --user-data-dir=\"%ls\" --no-first-run --no-default-browser-check --disable-sync --disable-background-networking "
+    L"--app=\"%ls\" --user-data-dir=\"%ls\" --no-first-run --autoplay-policy=no-user-gesture-required --no-default-browser-check --disable-sync --disable-background-networking "
     L"--disable-component-update --no-pings --disable-features=Translate,msEdgeSidebarV2,msUndersideButton --autoplay-policy=no-user-gesture-required "
     L"--start-maximized --window-size=1280,760", url, prof);
   HINSTANCE r = ShellExecuteW(NULL, L"open", br, args, game, SW_SHOWMAXIMIZED);
