@@ -8,12 +8,13 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Build exe (mingw)
         run: |
           set -e
-          sudo apt-get update -q && sudo apt-get install -y -q gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update -q && sudo apt-get -o Acquire::Retries=3 install -y -q gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64
           cd launcher
           x86_64-w64-mingw32-windres game.rc -O coff -o game.res
           x86_64-w64-mingw32-gcc -O2 -Wall -municode -mwindows -static -s -o ../PatsanyVUdare.exe launcher.c game.res -lshell32 -lole32 -luuid -ladvapi32
