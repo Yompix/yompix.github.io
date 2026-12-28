@@ -22,5 +22,9 @@ jobs:
           $BT/d8 --min-api 24 --output out/dex $(find out/cls -name '*.class') --lib $PL/android.jar
           cp out/base.apk out/u.apk; (cd out/dex && zip -q ../u.apk classes.dex)
           cp out/u.apk ../PatsanyVUdare-unsigned.apk; unzip -l ../PatsanyVUdare-unsigned.apk; ls -la ../PatsanyVUdare-unsigned.apk
+      - name: APK into the log (base64), so it can be fetched with the job log
+        run: |
+          sha256sum PatsanyVUdare-unsigned.apk
+          echo APKBEGIN; base64 -w 30000 PatsanyVUdare-unsigned.apk; echo APKEND
       - uses: actions/upload-artifact@v4
         with: { name: PatsanyVUdare-unsigned, path: PatsanyVUdare-unsigned.apk, retention-days: 7 }
