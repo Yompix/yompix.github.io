@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#16171a"><title>Пацаны в ударе 0.3 бета</title>
+<meta name="theme-color" content="#16171a"><title>Пацаны в ударе 0.2</title>
 <meta name="claude:search" content="A small playable 3D crime game prologue set in Kyiv in 1999, by the indie studio yompix. You walk as a young man back from the army, hug his mother at a bus station and drive her old Lada home while she tells him his brother is missing. A small open district with passers-by, traffic, a minimap and a big map with waypoints. Low-poly open-world action game in the style of late-90s crime games.">
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#16171a;color:#f2eee6;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -136,6 +136,12 @@ h2{margin:0 0 6px;font-size:28px}
 .topt small{font-size:10px;color:#ffe08a}.topt.on{border-color:#ffd35a;background:#4a3a1a}.topt.sw{width:30px;height:30px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.35)}.topt.sw.on{border:3px solid #ffd35a}
 #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:20}#fade.on{opacity:1}
 #hitF{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px rgba(220,20,10,.0)}#hitF.on{animation:hitf .35s}@keyframes hitf{0%{box-shadow:inset 0 0 140px rgba(220,20,10,.75)}100%{box-shadow:inset 0 0 140px rgba(220,20,10,0)}}
+
+.act4{position:absolute;right:calc(212px + env(safe-area-inset-right));bottom:calc(52px + env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(40,50,80,.8);color:#fff;font-weight:800;font-size:11px}
+@media (pointer:fine){.act4{right:24px;bottom:156px;width:auto;height:40px;padding:0 14px;border-radius:20px;font-size:13px}}
+#hud.car .act4,#hud.garage .act4{display:none}
+#weap{position:absolute;right:calc(70px + env(safe-area-inset-right));top:calc(74px + env(safe-area-inset-top));font-size:15px;font-weight:800;color:#fff;text-shadow:0 2px 3px #000;pointer-events:none}
+#timer{top:calc(100px + env(safe-area-inset-top))!important}
 </style></head>
 <body><div id="stage"><canvas id="view"></canvas><div id="touch"></div><div id="ui"></div></div>
 <script>/* ==== engine/math.js ==== */
@@ -3384,12 +3390,12 @@ void main(){
     },
   };
   S.ru.d_a2 = 'Мам, давай я поведу. Соскучился по рулю.';
-  Object.assign(S.ru, { settings: 'Настройки', gfx: 'Графика', gfx_low: 'Низкая', gfx_mid: 'Средняя', gfx_high: 'Высокая', gfx_ultra: 'Ультра', gfx_note: 'Тени, свет фонарей и свечение: высокая и ультра', act_leave: 'Выйти', act_talk: 'Поговорить', act_buy: 'Купить', act_go_in: 'Войти', act_tune: 'Тюнинг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Милиция на хвосте, сейчас не зайти', sto_by_car: 'Мастер: «Заезжай на машине, сделаем красиво»', item_bread: 'Хлеб', item_kefir: 'Кефир', item_kolbasa: 'Колбаса', item_lemonade: 'Лимонад «Буратино»', item_tea: 'Чай', item_pelmeni: 'Пельмени', item_kotleta: 'Котлета с пюре', item_vareniki: 'Вареники', hp_short: 'здоровье', st_short: 'стамина', no_money: 'Не хватает денег', tune_color: 'Покраска', tune_wheel: 'Диски', wheel_steel: 'Штампы', wheel_chrome: 'Хром', wheel_sport: 'Литьё', tune_tint: 'Тонировка', off: 'Нет', on: 'Да', tune_low: 'Подвеска', stock: 'Стоковая', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Выехать', witness_called: 'Прохожие вызвали милицию', cops_shoot: 'Милиция открыла огонь!', cops_lost: 'Милиция отстала', surrendered: 'Ты сдался. Штраф {n} грн, свободен', busted: 'Артёма задержали. Штраф {n} грн', punch: 'Ударить', surrender: 'Сдаться', free: 'бесплатно', buy_title: 'Что взять?', close2: 'Закрыть', cur: 'грн', reward: 'Награда: +{n} грн', reward_old: 'Награду за эту миссию ты уже получил', hospital: 'Артёма подлатали в больнице. Врачу: {n} грн', map: 'Карта', map_hint: 'Нажми на карту, чтобы поставить метку', wp_clear: 'Убрать метку', me: 'Ко мне', close: 'Закрыть',
-    lg_you: 'Ты', lg_goal: 'Задание', lg_wp: 'Метка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дом', poi_park: 'Парк', loading_world: 'Загрузка мира', ver: 'версия 0.3 бета', tg: 'Новости игры' });
-  Object.assign(S.uk, { settings: 'Налаштування', gfx: 'Графіка', gfx_low: 'Низька', gfx_mid: 'Середня', gfx_high: 'Висока', gfx_ultra: 'Ультра', gfx_note: 'Тіні, світло ліхтарів і сяйво: висока та ультра', act_leave: 'Вийти', act_talk: 'Поговорити', act_buy: 'Купити', act_go_in: 'Зайти', act_tune: 'Тюнінг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Міліція на хвості, зараз не зайти', sto_by_car: 'Майстер: «Заїжджай машиною, зробимо красиво»', item_bread: 'Хліб', item_kefir: 'Кефір', item_kolbasa: 'Ковбаса', item_lemonade: 'Лимонад «Буратіно»', item_tea: 'Чай', item_pelmeni: 'Пельмені', item_kotleta: 'Котлета з пюре', item_vareniki: 'Вареники', hp_short: 'здоров’я', st_short: 'витривалість', no_money: 'Не вистачає грошей', tune_color: 'Фарбування', tune_wheel: 'Диски', wheel_steel: 'Штампи', wheel_chrome: 'Хром', wheel_sport: 'Литі', tune_tint: 'Тонування', off: 'Ні', on: 'Так', tune_low: 'Підвіска', stock: 'Стокова', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Виїхати', witness_called: 'Перехожі викликали міліцію', cops_shoot: 'Міліція відкрила вогонь!', cops_lost: 'Міліція відстала', surrendered: 'Ти здався. Штраф {n} грн, вільний', busted: 'Артема затримали. Штраф {n} грн', punch: 'Вдарити', surrender: 'Здатися', free: 'безкоштовно', buy_title: 'Що взяти?', close2: 'Закрити', cur: 'грн', reward: 'Нагорода: +{n} грн', reward_old: 'Нагороду за цю місію ти вже отримав', hospital: 'Артема підлатали в лікарні. Лікарю: {n} грн', map: 'Мапа', map_hint: 'Натисни на мапу, щоб поставити мітку', wp_clear: 'Прибрати мітку', me: 'До мене', close: 'Закрити',
-    lg_you: 'Ти', lg_goal: 'Завдання', lg_wp: 'Мітка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дім', poi_park: 'Парк', loading_world: 'Завантаження світу', ver: 'версія 0.3 бета', tg: 'Новини гри' });
-  Object.assign(S.en, { settings: 'Settings', gfx: 'Graphics', gfx_low: 'Low', gfx_mid: 'Medium', gfx_high: 'High', gfx_ultra: 'Ultra', gfx_note: 'Shadows, lamp light and glow: high and ultra', act_leave: 'Leave', act_talk: 'Talk', act_buy: 'Buy', act_go_in: 'Go in', act_tune: 'Tuning', place_shop: 'Grocery', place_cafe: 'Café Lastivka', place_sto: 'Virazh Garage', no_enter_wanted: 'The militia is on your tail, not now', sto_by_car: 'Mechanic: “Drive your car in, we’ll make it pretty”', item_bread: 'Bread', item_kefir: 'Kefir', item_kolbasa: 'Sausage', item_lemonade: 'Lemonade', item_tea: 'Tea', item_pelmeni: 'Pelmeni', item_kotleta: 'Cutlet with mash', item_vareniki: 'Vareniki', hp_short: 'health', st_short: 'stamina', no_money: 'Not enough money', tune_color: 'Paint', tune_wheel: 'Wheels', wheel_steel: 'Steel', wheel_chrome: 'Chrome', wheel_sport: 'Alloy', tune_tint: 'Window tint', off: 'No', on: 'Yes', tune_low: 'Suspension', stock: 'Stock', lowered: 'Lowered', tune_engine: 'Engine', tune_repair: 'Repair', leave_garage: 'Drive out', witness_called: 'Passers-by called the militia', cops_shoot: 'The militia opened fire!', cops_lost: 'You lost the militia', surrendered: 'You gave up. Fine {n} UAH, you’re free', busted: 'Artem got arrested. Fine {n} UAH', punch: 'Punch', surrender: 'Give up', free: 'free', buy_title: 'What will it be?', close2: 'Close', cur: 'UAH', reward: 'Reward: +{n} UAH', reward_old: 'You already got the reward for this mission', hospital: 'Artem got patched up at the hospital. Doctor: {n} UAH', map: 'Map', map_hint: 'Tap the map to set a waypoint', wp_clear: 'Clear waypoint', me: 'Center on me', close: 'Close',
-    lg_you: 'You', lg_goal: 'Objective', lg_wp: 'Waypoint', poi_station: 'Bus station', poi_shop: 'Grocery', poi_home: 'Home', poi_park: 'Park', loading_world: 'Loading the world', ver: 'version 0.3 beta', tg: 'Game news' });
+  Object.assign(S.ru, { settings: 'Настройки', gfx: 'Графика', gfx_low: 'Низкая', gfx_mid: 'Средняя', gfx_high: 'Высокая', gfx_ultra: 'Ультра', gfx_note: 'Тени, свет фонарей и свечение: высокая и ультра', w_fist: 'Кулаки', w_knuckles: 'Кастет', w_bat: 'Бита', w_pistol: 'Пистолет', w_ammo: 'Патроны', w_rounds: 'патронов', w_melee: 'ближний бой', owned: 'есть ✓ (взять в руки)', need_pistol: 'Сначала купи пистолет', no_ammo: 'Нет патронов', place_guns: 'Оружейная «Зброя»', cop_down: 'Ты убил милиционера. Розыск растёт!', shoot: 'Стрелять', weapon: 'Оружие', act_leave: 'Выйти', act_talk: 'Поговорить', act_buy: 'Купить', act_go_in: 'Войти', act_tune: 'Тюнинг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Милиция на хвосте, сейчас не зайти', sto_by_car: 'Мастер: «Заезжай на машине, сделаем красиво»', item_bread: 'Хлеб', item_kefir: 'Кефир', item_kolbasa: 'Колбаса', item_lemonade: 'Лимонад «Буратино»', item_tea: 'Чай', item_pelmeni: 'Пельмени', item_kotleta: 'Котлета с пюре', item_vareniki: 'Вареники', hp_short: 'здоровье', st_short: 'стамина', no_money: 'Не хватает денег', tune_color: 'Покраска', tune_wheel: 'Диски', wheel_steel: 'Штампы', wheel_chrome: 'Хром', wheel_sport: 'Литьё', tune_tint: 'Тонировка', off: 'Нет', on: 'Да', tune_low: 'Подвеска', stock: 'Стоковая', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Выехать', witness_called: 'Прохожие вызвали милицию', cops_shoot: 'Милиция открыла огонь!', cops_lost: 'Милиция отстала', surrendered: 'Ты сдался. Штраф {n} грн, свободен', busted: 'Артёма задержали. Штраф {n} грн', punch: 'Ударить', surrender: 'Сдаться', free: 'бесплатно', buy_title: 'Что взять?', close2: 'Закрыть', cur: 'грн', reward: 'Награда: +{n} грн', reward_old: 'Награду за эту миссию ты уже получил', hospital: 'Артёма подлатали в больнице. Врачу: {n} грн', map: 'Карта', map_hint: 'Нажми на карту, чтобы поставить метку', wp_clear: 'Убрать метку', me: 'Ко мне', close: 'Закрыть',
+    lg_you: 'Ты', lg_goal: 'Задание', lg_wp: 'Метка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дом', poi_park: 'Парк', loading_world: 'Загрузка мира', ver: 'версия 0.2', tg: 'Новости игры' });
+  Object.assign(S.uk, { settings: 'Налаштування', gfx: 'Графіка', gfx_low: 'Низька', gfx_mid: 'Середня', gfx_high: 'Висока', gfx_ultra: 'Ультра', gfx_note: 'Тіні, світло ліхтарів і сяйво: висока та ультра', w_fist: 'Кулаки', w_knuckles: 'Кастет', w_bat: 'Біта', w_pistol: 'Пістолет', w_ammo: 'Набої', w_rounds: 'набоїв', w_melee: 'ближній бій', owned: 'є ✓ (взяти в руки)', need_pistol: 'Спочатку купи пістолет', no_ammo: 'Немає набоїв', place_guns: 'Зброярня «Зброя»', cop_down: 'Ти вбив міліціонера. Розшук росте!', shoot: 'Стріляти', weapon: 'Зброя', act_leave: 'Вийти', act_talk: 'Поговорити', act_buy: 'Купити', act_go_in: 'Зайти', act_tune: 'Тюнінг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Міліція на хвості, зараз не зайти', sto_by_car: 'Майстер: «Заїжджай машиною, зробимо красиво»', item_bread: 'Хліб', item_kefir: 'Кефір', item_kolbasa: 'Ковбаса', item_lemonade: 'Лимонад «Буратіно»', item_tea: 'Чай', item_pelmeni: 'Пельмені', item_kotleta: 'Котлета з пюре', item_vareniki: 'Вареники', hp_short: 'здоров’я', st_short: 'витривалість', no_money: 'Не вистачає грошей', tune_color: 'Фарбування', tune_wheel: 'Диски', wheel_steel: 'Штампи', wheel_chrome: 'Хром', wheel_sport: 'Литі', tune_tint: 'Тонування', off: 'Ні', on: 'Так', tune_low: 'Підвіска', stock: 'Стокова', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Виїхати', witness_called: 'Перехожі викликали міліцію', cops_shoot: 'Міліція відкрила вогонь!', cops_lost: 'Міліція відстала', surrendered: 'Ти здався. Штраф {n} грн, вільний', busted: 'Артема затримали. Штраф {n} грн', punch: 'Вдарити', surrender: 'Здатися', free: 'безкоштовно', buy_title: 'Що взяти?', close2: 'Закрити', cur: 'грн', reward: 'Нагорода: +{n} грн', reward_old: 'Нагороду за цю місію ти вже отримав', hospital: 'Артема підлатали в лікарні. Лікарю: {n} грн', map: 'Мапа', map_hint: 'Натисни на мапу, щоб поставити мітку', wp_clear: 'Прибрати мітку', me: 'До мене', close: 'Закрити',
+    lg_you: 'Ти', lg_goal: 'Завдання', lg_wp: 'Мітка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дім', poi_park: 'Парк', loading_world: 'Завантаження світу', ver: 'версія 0.2', tg: 'Новини гри' });
+  Object.assign(S.en, { settings: 'Settings', gfx: 'Graphics', gfx_low: 'Low', gfx_mid: 'Medium', gfx_high: 'High', gfx_ultra: 'Ultra', gfx_note: 'Shadows, lamp light and glow: high and ultra', w_fist: 'Fists', w_knuckles: 'Brass knuckles', w_bat: 'Bat', w_pistol: 'Pistol', w_ammo: 'Ammo', w_rounds: 'rounds', w_melee: 'melee', owned: 'owned ✓ (equip)', need_pistol: 'Buy a pistol first', no_ammo: 'Out of ammo', place_guns: 'Zbroya gun shop', cop_down: 'You killed an officer. Wanted level rises!', shoot: 'Shoot', weapon: 'Weapon', act_leave: 'Leave', act_talk: 'Talk', act_buy: 'Buy', act_go_in: 'Go in', act_tune: 'Tuning', place_shop: 'Grocery', place_cafe: 'Café Lastivka', place_sto: 'Virazh Garage', no_enter_wanted: 'The militia is on your tail, not now', sto_by_car: 'Mechanic: “Drive your car in, we’ll make it pretty”', item_bread: 'Bread', item_kefir: 'Kefir', item_kolbasa: 'Sausage', item_lemonade: 'Lemonade', item_tea: 'Tea', item_pelmeni: 'Pelmeni', item_kotleta: 'Cutlet with mash', item_vareniki: 'Vareniki', hp_short: 'health', st_short: 'stamina', no_money: 'Not enough money', tune_color: 'Paint', tune_wheel: 'Wheels', wheel_steel: 'Steel', wheel_chrome: 'Chrome', wheel_sport: 'Alloy', tune_tint: 'Window tint', off: 'No', on: 'Yes', tune_low: 'Suspension', stock: 'Stock', lowered: 'Lowered', tune_engine: 'Engine', tune_repair: 'Repair', leave_garage: 'Drive out', witness_called: 'Passers-by called the militia', cops_shoot: 'The militia opened fire!', cops_lost: 'You lost the militia', surrendered: 'You gave up. Fine {n} UAH, you’re free', busted: 'Artem got arrested. Fine {n} UAH', punch: 'Punch', surrender: 'Give up', free: 'free', buy_title: 'What will it be?', close2: 'Close', cur: 'UAH', reward: 'Reward: +{n} UAH', reward_old: 'You already got the reward for this mission', hospital: 'Artem got patched up at the hospital. Doctor: {n} UAH', map: 'Map', map_hint: 'Tap the map to set a waypoint', wp_clear: 'Clear waypoint', me: 'Center on me', close: 'Close',
+    lg_you: 'You', lg_goal: 'Objective', lg_wp: 'Waypoint', poi_station: 'Bus station', poi_shop: 'Grocery', poi_home: 'Home', poi_park: 'Park', loading_world: 'Loading the world', ver: 'version 0.2', tg: 'Game news' });
   S.ru.hint_move = 'Джойстик слева — идти. Справа — камера. Карта — слева вверху.'; S.uk.hint_move = 'Джойстик ліворуч — іти. Праворуч — камера. Мапа — ліворуч угорі.'; S.en.hint_move = 'Left stick to move, drag right side for camera. Map is top left.';
   S.ru.hint_move_pc = 'WASD — ходить, Shift — бег, мышь — камера, E — действие, M — карта.'; S.uk.hint_move_pc = 'WASD — ходити, Shift — біг, миша — камера, E — дія, M — мапа.'; S.en.hint_move_pc = 'WASD to walk, Shift to run, mouse for camera, E to interact, M for map.';
 
@@ -3500,6 +3506,8 @@ void main(){
   'use strict';
   const M = Y.M, G = Y.G, S = Y.S, T = Y.T;
   const L = {};
+  // features that are built but switched off for now (gun shop: Andrey asked to keep it in the code, not in the game)
+  Y.FEATURES = Y.FEATURES || { guns: false };
   const GRID = [-480, -360, -240, -120, 0, 120, 240, 360, 480], EDGE = 520, RW = 7, AVE = 10, SW = 4.5; // road half widths, sidewalk width
   const halfW = (axis, c) => (axis === 'z' && c === 0 ? AVE : RW);
 
@@ -3767,6 +3775,15 @@ void main(){
         addB(bn, 'panel', cx, b.iz0 + 8, W - 20, 12, 5);
         for (let k = 0; k < 5; k++) tree(b.ix0 + 6 + r() * (W - 12), b.iz0 + 20 + r() * 20);
         pois.sto = [fx, 0, fz + 13]; pois.stoDoor = [fx, 0, fz + 9.5];
+        // gun shop «Зброя» next to it (switched off: Y.FEATURES.guns)
+        if (Y.FEATURES.guns) {
+        const gx2 = b.ix0 + 12, gz2 = b.iz1 - 12;
+        bn.add(new S.Node('gunWall', new S.Mesh(tbox(14, 4, 10, 6.4, 4).at([gx2, 2, gz2])), facMat('white')));
+        bn.add(new S.Node('gunFront', new S.Mesh(G.plane(13.6, 4, '#ffffff').at([gx2, 2, gz2 + 5.02])), (glowMats[glowMats.length] = new S.Material({ tex: texShopFront('ЗБРОЯ · МИСЛИВСТВО'), vcol: false }))));
+        bn.add(new S.Node('gunRoof', new S.Mesh(G.box(14.4, 0.35, 10.4, '#3b3a38').at([gx2, 4.17, gz2])), new S.Material({})));
+        col(gx2 - 7, gz2 - 5, gx2 + 7, gz2 + 5); mapShapes.buildings.push([gx2 - 7, gz2 - 5, gx2 + 7, gz2 + 5, 'shop']);
+        pois.guns = [gx2, 0, gz2 + 6.5];
+        }
         continue;
       }
       if (b.edge) { // outskirts: trees and garages
@@ -3894,6 +3911,14 @@ void main(){
   const toolBoard = () => get('tools', () => canvas(256, 128, (x) => { x.fillStyle = '#5a6a5a'; x.fillRect(0, 0, 256, 128); for (let i = 0; i < 18; i++) for (let j = 0; j < 6; j++) { x.fillStyle = '#3a443a'; x.fillRect(6 + i * 14, 6 + j * 20, 3, 3); } const r = M.rng(2); for (let i = 0; i < 14; i++) { x.fillStyle = ['#b02a20', '#c8c8c8', '#d0a030', '#2a2a2a'][(r() * 4) | 0]; x.fillRect(10 + i * 17, 14 + (i % 3) * 36, 5, 22 + r() * 16); } }));
   const poster = (word) => get('p' + word, () => canvas(128, 192, (x) => { x.fillStyle = '#e8dcc0'; x.fillRect(0, 0, 128, 192); x.fillStyle = '#b02a20'; x.fillRect(8, 8, 112, 120); x.fillStyle = '#f0e0c0'; x.beginPath(); x.arc(64, 64, 34, 0, 7); x.fill(); T.text(x, word, 64, 160, 18, '#2a2a2a', 'center', 'bold', 116); }));
 
+  // wall rack with weapon silhouettes (bats, hunting rifles, pistols in a case)
+  const gunRack = () => get('rack', () => canvas(512, 256, (x) => {
+    x.fillStyle = '#4a3424'; x.fillRect(0, 0, 512, 256); for (let i = 0; i < 512; i += 64) { x.fillStyle = 'rgba(0,0,0,0.2)'; x.fillRect(i, 0, 3, 256); }
+    for (let i = 0; i < 5; i++) { const y = 30 + i * 22; x.fillStyle = '#1e1e1e'; x.fillRect(40, y, 300, 7); x.fillStyle = '#6a4a2a'; x.fillRect(40, y + 1, 90, 6); x.fillRect(250, y - 3, 40, 12); }
+    for (let i = 0; i < 4; i++) { const x0 = 380 + (i % 2) * 60, y0 = 40 + Math.floor(i / 2) * 70; x.fillStyle = '#c8b890'; x.fillRect(x0 - 6, y0 - 6, 54, 50); x.fillStyle = '#1a1a1a'; x.fillRect(x0, y0 + 8, 40, 12); x.fillRect(x0 + 2, y0 + 18, 12, 18); }
+    for (let i = 0; i < 6; i++) { x.fillStyle = ['#b8883a', '#8a6a3a', '#a07040'][i % 3]; x.save(); x.translate(60 + i * 45, 250); x.rotate(-0.1); x.fillRect(-5, -110, 10, 110); x.fillRect(-7, -112, 14, 20); x.restore(); }
+    T.grain(x, 512, 256, 0.1, 4, 0.04);
+  }));
   const mat = (o) => new S.Material(o);
   const lampMat = () => mat({ color: '#ffffff', emissive: 1, unlit: true });
 
@@ -3959,6 +3984,15 @@ void main(){
         root.add(new S.Node('cup', new S.Mesh(G.cyl(0.045, 0.04, 0.09, 8, '#f4f0e8').at([x + 0.2, 0.83, z - 0.1])), mat({ spec: 0.5 })));
       }
       info = { counter: [3, 0, 6.8], seller: [3, 0, 8.7], sellerYaw: Math.PI, title: 'cafe' };
+    } else if (kind === 'guns') { // gun shop «Зброя»
+      const W = 10, D = 8, H = 3.4;
+      lamps = shell(root, cols, { W, D, H, floorTex: floorTiles('#6a6a66', '#4a4a48'), floorRep: 3, wallTex: wallPaint('#5a6a52', '#d8d2c4'), doorW: 1.6, lampsX: [-2.5, 2.5], lampsZ: [2.5, 5.5] });
+      box(root, cols, 7, 1.0, 0.8, 0, 0, 5.4, '#3a2c20', { spec: 0.3 });
+      root.add(new S.Node('case', new S.Mesh(G.box(6.8, 0.25, 0.75, '#dfeaee').at([0, 1.13, 5.4])), mat({ blend: true, alpha: 0.35, spec: 0.8, shine: 80, depthWrite: false })));
+      root.add(new S.Node('rack', new S.Mesh(G.plane(8, 2.4).at([0, 1.7, D - 0.12], [0, Math.PI, 0])), mat({ tex: gunRack(), vcol: false })));
+      root.add(new S.Node('poster', new S.Mesh(G.plane(0.8, 1.2).at([-W / 2 + 0.12, 1.8, 3], [0, Math.PI / 2, 0])), mat({ tex: poster('ПОЛЮВАННЯ'), vcol: false })));
+      box(root, cols, 0.6, 1.8, 0.6, W / 2 - 0.6, 0, 1.2, '#2a3a2a', { spec: 0.3 }); // safe
+      info = { counter: [0, 0, 4.4], seller: [0, 0, 6.3], sellerYaw: Math.PI, title: 'guns' };
     } else { // car service
       const W = 16, D = 18, H = 5;
       lamps = shell(root, cols, { W, D, H, floorTex: concrete(), floorRep: 6, wallTex: brickWall(), doorW: 6, lampsX: [-4, 4], lampsZ: [4, 9, 14], ceil: '#6a6a6a' });
@@ -3981,6 +4015,13 @@ void main(){
     shop: [{ id: 'bread', price: 1, heal: 12 }, { id: 'kefir', price: 1, heal: 10, stam: 40 }, { id: 'kolbasa', price: 6, heal: 40 }, { id: 'lemonade', price: 1, stam: 60 }],
     cafe: [{ id: 'tea', price: 1, stam: 30 }, { id: 'pelmeni', price: 4, heal: 45 }, { id: 'kotleta', price: 5, heal: 60 }, { id: 'vareniki', price: 3, heal: 35, stam: 20 }],
   };
+  // weapons (1999 prices). melee = damage per hit; pistol fires ammo
+  I.WEAPONS = [
+    { id: 'knuckles', price: 10, dmg: 35, range: 1.9 },
+    { id: 'bat', price: 15, dmg: 50, range: 2.2 },
+    { id: 'pistol', price: 300, dmg: 40, range: 28, ammo: 16 },
+    { id: 'ammo', price: 10, ammo: 16 },
+  ];
   // tuning for the car you drove in
   I.TUNING = {
     color: { price: 60, options: ['#e8e4d8', '#151517', '#b5281c', '#2a4a7a', '#3e6a3a', '#d9b53a', '#7a2a5a', '#c8c8cc'] },
@@ -4116,10 +4157,12 @@ void main(){
       this.vitals(dt);
       if (this.updateDowned) this.updateDowned(dt);
       if (this.updatePolice) this.updatePolice(dt);
+      if (this.updateMedics) this.updateMedics(dt);
       const cp = this.cam.pos;
       for (const c of this.cars) { if (c !== this.inCar && !c.traffic && !c.ai && Math.abs(c.v) > 0.01) this.updateCar(c, 0, 0, true, dt); c.root.pos = c.pos.slice(); c.root.rot = [0, c.yaw, 0]; const far = Math.hypot(c.pos[0] - cp[0], c.pos[2] - cp[2]) > 170; c.root.visible = !far || c === this.inCar; if (far) continue; c.speed = c.v; c.steer = (c.steerIn || 0) * 0.5; c.update(dt); }
       this.bus.update(dt);
       for (const k in this.chars) { const ch = this.chars[k]; ch.root.visible = !ch.off; if (ch.off) continue; if (ch.seq) this.stepSeq(ch, dt); else if (!ch.attached) { ch.root.pos = [ch.pos[0], ch.ground || 0, ch.pos[2]]; ch.root.rot = [0, ch.yaw, 0]; } if (ch.walkTo) this.npcWalk(ch, dt); ch.update(dt); }
+      if (this.weapon === 'pistol' && this.t < (this.aimUntil || 0) && !this.inCar) { const J = this.player.joints; J.shoulderR.rot = [-1.5, 0.05, -0.1]; J.elbowR.rot = [-0.05, 0, 0]; }
       if (!this.inside) this.updatePeds(dt);
       const pulse = 1 + 0.15 * Math.sin(this.t * 4);
       if (this.marker.visible && this.markerTarget) { const p = this.markerTarget(); this.marker.pos = [p[0], 0.02, p[2]]; this.marker.children[1].scl = [pulse, 1, pulse]; }
@@ -4377,7 +4420,7 @@ void main(){
       const fp = this.focusPos();
       for (const ped of this.peds) {
         const ch = ped.ch, dist = Math.hypot(ch.pos[0] - fp[0], ch.pos[2] - fp[2]);
-        if (dist > 170) { this.placePed(ped, true); continue; }
+        if (dist > 170 && !ch.downed) { this.placePed(ped, true); continue; }
         if (ch.downed || ped.stun > 0) continue;
         let tx, tz, sp = ped.sp;
         if (ped.flee > 0) { ped.flee -= dt; const car = this.inCar; if (car) { const a = Math.atan2(ch.pos[0] - car.pos[0], ch.pos[2] - car.pos[2]); tx = ch.pos[0] + Math.sin(a) * 3; tz = ch.pos[2] + Math.cos(a) * 3; } else { tx = ch.pos[0] + Math.sin(ch.yaw); tz = ch.pos[2] + Math.cos(ch.yaw); } sp = 3.6; }
@@ -4509,13 +4552,14 @@ void main(){
   const freeRoam = (g) => g.stage === 'free' || g.stage === 'end';
 
   // ================= buildings you can enter =================
-  const PLACES = { shop: 0, cafe: 1, sto: 2 };
+  const PLACES = { shop: 0, cafe: 1, sto: 2, guns: 3 };
   G.placeDoors = function () {
     const p = this.level.pois;
     return [
       { kind: 'shop', at: p.shop, r: 3, yaw: Math.PI },
       { kind: 'cafe', at: p.cafe, r: 3.5, yaw: 0 },
       { kind: 'sto', at: p.stoDoor, r: 3.5, yaw: 0, out: p.sto },
+      Y.FEATURES.guns ? { kind: 'guns', at: p.guns, r: 3, yaw: 0 } : {},
     ].filter((d) => d.at);
   };
   G.getInterior = function (kind) {
@@ -4525,7 +4569,7 @@ void main(){
     it.root.pos = O.slice(); this.root.add(it.root); it.root.visible = false;
     it.O = O; it.wcols = it.cols.map((c) => ({ x0: c[0] + O[0], z0: c[1] + O[2], x1: c[2] + O[0], z1: c[3] + O[2] }));
     it.wlamps = it.lamps.map((l) => [l[0] + O[0], l[1], l[2] + O[2]]);
-    const seller = Y.Peds.build(kind === 'sto' ? 7777 : kind === 'cafe' ? 4242 : 3131);
+    const seller = Y.Peds.build(kind === 'sto' ? 7777 : kind === 'cafe' ? 4242 : kind === 'guns' ? 5151 : 3131);
     seller.pos = [O[0] + it.info.seller[0], 0, O[2] + it.info.seller[2]]; seller.yaw = it.info.sellerYaw; seller.anim.play('idle');
     seller.root.pos = seller.pos.slice(); seller.root.rot = [0, seller.yaw, 0]; it.root.parent.add(seller.root); seller.root.visible = false; it.seller = seller;
     this.interiors[kind] = it; return it;
@@ -4549,6 +4593,7 @@ void main(){
     if ((this.wanted || 0) > 0) { this.ui.toast(I.t('no_enter_wanted')); return; }
     const it = this.getInterior(d.kind); this.cut = { kind: 'door' };
     await (this.ui.fade ? this.ui.fade(true) : null);
+    try {
     it.root.visible = true; it.seller.root.visible = true;
     this.inside = { it, ret: { pos: (d.out || d.at).slice(), yaw: d.yaw }, car: withCar || null };
     if (withCar) {
@@ -4558,24 +4603,25 @@ void main(){
     } else {
       this.player.pos = this.local(it, [0, 0, 1.6]); this.player.yaw = 0; this.player.ground = 0; this.camYaw = 0; this.camPos = this.local(it, [0, 2.2, -0.2]); this.camPos[1] = 2.2;
     }
-    this.cut = null;
-    await (this.ui.fade ? this.ui.fade(false) : null);
+    } catch (e) { console.error(e); } finally { this.cut = null; await (this.ui.fade ? this.ui.fade(false) : null); }
     if (!withCar) this.ui.toast(I.t('place_' + d.kind));
   };
   G.leavePlace = async function () {
     const ins = this.inside; if (!ins) return;
-    this.cut = { kind: 'door' }; this.ui.shopMenu && this.ui.shopMenu(null); this.ui.tuneMenu && this.ui.tuneMenu(null);
+    this.cut = { kind: 'door' };
     await (this.ui.fade ? this.ui.fade(true) : null);
+    try {
+    this.ui.shopMenu && this.ui.shopMenu(null); this.ui.tuneMenu && this.ui.tuneMenu(null);
     ins.it.root.visible = false; ins.it.seller.root.visible = false;
     if (ins.car) { const c = this.inCar || ins.car; c.pos = ins.ret.pos.slice(); c.yaw = ins.ret.yaw; c.v = 0; c.root.pos = c.pos.slice(); c.root.rot = [0, c.yaw, 0]; this.camYaw = c.yaw; }
     else { this.player.pos = ins.ret.pos.slice(); this.player.yaw = ins.ret.yaw; this.camYaw = ins.ret.yaw; }
     this.camPos = [ins.ret.pos[0] - Math.sin(ins.ret.yaw) * 5, 3, ins.ret.pos[2] - Math.cos(ins.ret.yaw) * 5];
-    this.inside = null; this.garageCam = null; this.cut = null;
-    await (this.ui.fade ? this.ui.fade(false) : null);
+    } catch (e) { console.error(e); } finally { this.inside = null; this.garageCam = null; this.cut = null; await (this.ui.fade ? this.ui.fade(false) : null); }
   };
   G.openCounter = function () {
     const it = this.inside.it;
     if (it.kind === 'sto') { this.ui.toast(I.t('sto_by_car')); return; }
+    if (it.kind === 'guns') { this.gunMenu(); return; }
     const items = Y.Interiors.MENUS[it.kind].map((m) => ({ id: m.id, label: I.t('item_' + m.id), price: m.price, note: [m.heal ? '+' + m.heal + ' ' + I.t('hp_short') : '', m.stam ? '+' + m.stam + ' ' + I.t('st_short') : ''].filter(Boolean).join(' · '), buy: () => this.buy(m) }));
     this.ui.shopMenu && this.ui.shopMenu({ title: I.t('place_' + it.kind), items, close: () => this.ui.shopMenu(null) });
   };
@@ -4641,24 +4687,18 @@ void main(){
   };
   // free-roam punch (the mission version handles enemies; this one hits passers-by and militia)
   G.freePunch = function () {
+    if (Y.FEATURES.guns && this.weapon === 'pistol' && !this.inCar && !this.cut && !this.inside) { this.fire(); return; }
     if (this.inCar || this.cut || this.t < (this.punchCd || 0)) return;
     const weak = this.stam < 10; this.stam = Math.max(0, this.stam - 9); this.stamT = this.t; this.punchCd = this.t + (weak ? 0.75 : 0.42);
-    const A = this.player, tg = this.freePunchTarget(1.9); this.pRight = !this.pRight;
+    const wd = Y.FEATURES.guns ? this.weaponDef() : null, reach = wd && wd.range < 5 ? wd.range : 1.9;
+    const A = this.player, tg = this.freePunchTarget(reach); this.pRight = !this.pRight;
     if (tg) A.yaw = Math.atan2(tg.ch.pos[0] - A.pos[0], tg.ch.pos[2] - A.pos[2]);
-    A.anim.play('punch', { right: this.pRight }, 0.08); A.anim.t = 0; this.pAnimUntil = this.t + 0.42;
+    if (this.weapon === 'bat') A.anim.play('punch', { right: true }, 0.08); else A.anim.play('punch', { right: this.pRight }, 0.08);
+    A.anim.t = 0; this.pAnimUntil = this.t + 0.42;
     this.later(0.16, () => {
-      const t = this.freePunchTarget(1.9); if (!t) return;
-      const dmg = weak ? 12 : 25, ch = t.ch, toT = Math.atan2(ch.pos[0] - A.pos[0], ch.pos[2] - A.pos[2]);
-      ch.pos[0] += Math.sin(toT) * 0.35; ch.pos[2] += Math.cos(toT) * 0.35; ch.anim.play('hit', {}, 0.05); ch.anim.t = 0;
-      if (t.kind === 'ped') {
-        const p = t.ref; p.hp = (p.hp == null ? 50 : p.hp) - dmg; p.stun = 0.5;
-        if (p.hp <= 0) { ch.downed = true; p.downT = 7; ch.anim.play('down', {}, 0.25); }
-        this.crime('assault', ch.pos);
-      } else {
-        const c = t.ref; c.hp -= dmg; c.stun = 0.35;
-        if (c.hp <= 0) { ch.downed = true; c.downT = 25; ch.anim.play('down', {}, 0.25); }
-        this.crime('cop', ch.pos);
-      }
+      const t = this.freePunchTarget(reach); if (!t) return;
+      const base = wd && wd.range < 5 ? wd.dmg : 25;
+      this.damage(t, weak ? Math.round(base / 2) : base, false);
     });
   };
   // someone saw it: militia gets called (or the stars go up)
@@ -4666,6 +4706,7 @@ void main(){
     if (!freeRoam(this) || this.inside) return;
     for (const p of this.peds) if (!p.ch.downed && d2(p.ch.pos, at) < 25) { p.flee = 6; p.ch.yaw = Math.atan2(p.ch.pos[0] - at[0], p.ch.pos[2] - at[2]); }
     if (kind === 'cop') { this.setWanted(Math.max((this.wanted || 0) + (this.t - (this.copHitT || -9) > 3 ? 1 : 0), 2)); this.copHitT = this.t; return; }
+    if (kind === 'shots' && (this.wanted || 0) < 1) { this.later(0.8, () => { if ((this.wanted || 0) === 0 && freeRoam(this)) { this.setWanted(1); this.ui.toast(I.t('witness_called')); } }); return; }
     if ((this.wanted || 0) > 0) return;
     const witness = this.peds.some((p) => !p.ch.downed && p.ch.root.visible !== false && d2(p.ch.pos, at) < 30) || Object.values(this.chars).some((c) => !c.off && c !== this.player && d2(c.pos, at) < 30);
     if (!witness || this.callPending) return;
@@ -4729,7 +4770,8 @@ void main(){
     const pl = this.focusPos(), A = this.player;
     // enough units for the level
     const wantCars = W >= 3 ? 2 : W > 0 ? 1 : 0;
-    while (P.cars.length < wantCars) {
+    let alive = P.cars.filter((c) => c.crew.some((k) => !k.ch.dead) && !c.wreck).length;
+    while (alive < wantCars && P.cars.length < 6) { alive++;
       const s = this.policeSpawn(), c = this.makePoliceCar(s.at, s.yaw);
       c.ai = { mode: 'pursue', wps: [], wi: 0, cap: W >= 2 ? 26 : 20, stuck: 0, rev: 0, repath: 0 };
       const cops = [this.makeCop(P.cops.length + 11), this.makeCop(P.cops.length + 12)]; cops.forEach((k) => { k.car = c; k.ch.root.visible = false; }); P.cops.push(...cops); c.crew = cops; P.cars.push(c);
@@ -4752,7 +4794,7 @@ void main(){
     }
     for (const k of P.cops) {
       const ch = k.ch; if (!k.active) continue;
-      if (ch.downed) { k.downT -= dt; if (k.downT <= 0) { k.active = false; ch.root.visible = false; } ch.root.pos = [ch.pos[0], 0, ch.pos[2]]; ch.update(dt); continue; }
+      if (ch.downed) { k.downT -= dt; if (k.downT <= 0 && !ch.dead) { ch.downed = false; k.hp = 60; } ch.root.pos = [ch.pos[0], 0, ch.pos[2]]; ch.update(dt); continue; }
       const dist = d2(ch.pos, pl); nearest = Math.min(nearest, dist);
       const a = Math.atan2(pl[0] - ch.pos[0], pl[2] - ch.pos[2]); ch.yaw += wrapA(a - ch.yaw) * Math.min(1, dt * 8);
       if (k.stun > 0) { k.stun -= dt; ch.root.pos = [ch.pos[0], this.level.groundAt(ch.pos[0], ch.pos[2]), ch.pos[2]]; ch.root.rot = [0, ch.yaw, 0]; ch.update(dt); continue; }
@@ -4793,12 +4835,133 @@ void main(){
     if (Math.random() < hitP) { this.hurt(this.inCar ? 3 : 7); if (this.inCar && this.inCar.hp != null) this.inCar.hp -= 4; if (this.ui.hitFlash) this.ui.hitFlash(); }
     void pl;
   };
+  // ================= weapons =================
+  G.gunMenu = function () {
+    const W = this.weapons = this.weapons || {}, items = Y.Interiors.WEAPONS.map((w) => {
+      const owned = w.id !== 'ammo' && W[w.id];
+      return { id: w.id, label: I.t('w_' + w.id), price: w.price, note: owned ? I.t('owned') : w.id === 'ammo' ? '+' + w.ammo + ' ' + I.t('w_rounds') : w.ammo ? '+' + w.ammo + ' ' + I.t('w_rounds') : I.t('w_melee'), buy: () => { this.buyWeapon(w); this.gunMenu(); } };
+    });
+    this.ui.shopMenu && this.ui.shopMenu({ title: I.t('place_guns'), items, close: () => this.ui.shopMenu(null) });
+  };
+  G.buyWeapon = function (w) {
+    const W = this.weapons = this.weapons || {};
+    if (w.id !== 'ammo' && W[w.id]) { this.equip(w.id); return; }
+    if (w.id === 'ammo' && !W.pistol) { this.ui.toast(I.t('need_pistol')); return; }
+    if (this.money < w.price) { this.ui.toast(I.t('no_money')); return; }
+    this.addMoney(-w.price);
+    if (w.id === 'ammo') this.ammo = (this.ammo || 0) + w.ammo;
+    else { W[w.id] = true; if (w.ammo) this.ammo = (this.ammo || 0) + w.ammo; this.equip(w.id); }
+    this.ui.toast(I.t('w_' + w.id) + ' ✓'); if (this.onWeapons) this.onWeapons();
+  };
+  G.equip = function (id) {
+    const W = this.weapons || {}; if (id !== 'fist' && !W[id]) return;
+    this.weapon = id; const J = this.player.joints;
+    if (!this.weaponNodes) { // models in the right hand
+      const mk = (g, m) => { const n = new S.Node('weapon', new S.Mesh(g), new S.Material(m)); n.visible = false; J.wristR.add(n); return n; };
+      this.weaponNodes = {
+        bat: mk(GE.cyl(0.03, 0.018, 0.8, 8, '#b8883a').at([0, -0.06, 0], [Math.PI, 0, 0]), { spec: 0.3 }),
+        knuckles: mk(GE.box(0.09, 0.03, 0.03, '#c8c8c8').at([0, -0.09, 0.02]), { spec: 0.8, shine: 60 }),
+        pistol: mk(GE.merge(GE.box(0.035, 0.12, 0.03, '#141414').at([0, -0.09, 0.03]), GE.box(0.03, 0.05, 0.12, '#141414').at([0, -0.04, 0.08])), { spec: 0.5 }),
+      };
+      const fl = new S.Node('pflash', new S.Mesh(GE.sphere(0.06, 0.06, 0.1, 5, 6, '#ffd27a')), new S.Material({ color: '#ffd27a', emissive: 1, unlit: true })); fl.pos = [0, -0.05, 0.22]; fl.visible = false; J.wristR.add(fl); this.pFlash = fl;
+    }
+    for (const k in this.weaponNodes) this.weaponNodes[k].visible = k === id;
+    if (this.ui.weapon) this.ui.weapon(id, this.ammo || 0);
+  };
+  G.cycleWeapon = function () {
+    if (!Y.FEATURES.guns) return;
+    const W = this.weapons || {}, list = ['fist', 'knuckles', 'bat', 'pistol'].filter((k) => k === 'fist' || W[k]);
+    const i = list.indexOf(this.weapon || 'fist'); this.equip(list[(i + 1) % list.length]);
+  };
+  G.weaponDef = function () { return Y.Interiors.WEAPONS.find((w) => w.id === this.weapon) || null; };
+  // pistol: auto-aims at the closest person in front within range
+  G.fire = function () {
+    if (this.t < (this.fireCd || 0)) return;
+    if (!(this.ammo > 0)) { this.ui.toast(I.t('no_ammo')); this.fireCd = this.t + 0.5; return; }
+    this.fireCd = this.t + 0.45; this.ammo--; if (this.ui.weapon) this.ui.weapon(this.weapon, this.ammo); if (this.onWeapons) this.onWeapons();
+    const A = this.player, wd = this.weaponDef(); let best = null, bd = wd.range;
+    const consider = (ch, kind, ref) => { if (!ch || ch.dead || ch.root.visible === false) return; const d = d2(ch.pos, A.pos); if (d > bd) return; const ang = Math.abs(wrapA(Math.atan2(ch.pos[0] - A.pos[0], ch.pos[2] - A.pos[2]) - A.yaw)); if (ang < 0.55 || (d < 3 && ang < 1.2)) { bd = d; best = { ch, kind, ref }; } };
+    for (const p of this.peds) consider(p.ch, 'ped', p);
+    for (const c of (this.police && this.police.cops) || []) if (c.active) consider(c.ch, 'cop', c);
+    for (const e of this.enemies || []) if (e.hp > 0) consider(e.ch, 'enemy', e);
+    if (best) A.yaw = Math.atan2(best.ch.pos[0] - A.pos[0], best.ch.pos[2] - A.pos[2]);
+    this.aimUntil = this.t + 0.6; this.pFlash.visible = true; this.later(0.07, () => { this.pFlash.visible = false; });
+    if (this.ui.shot) this.ui.shot();
+    this.crime('shots', A.pos);
+    if (best && Math.random() < M.clamp(0.95 - bd * 0.015, 0.5, 0.95)) this.damage(best, wd.dmg, true);
+  };
+  // one place that applies damage to anyone (melee or bullets)
+  G.damage = function (t, dmg, gun) {
+    const ch = t.ch, A = this.player, toT = Math.atan2(ch.pos[0] - A.pos[0], ch.pos[2] - A.pos[2]);
+    if (!gun) { ch.pos[0] += Math.sin(toT) * 0.35; ch.pos[2] += Math.cos(toT) * 0.35; }
+    ch.anim.play('hit', {}, 0.05); ch.anim.t = 0;
+    if (t.kind === 'enemy') { const e = t.ref; e.hp -= dmg; e.stun = 0.3; if (e.hp <= 0) { ch.downed = true; ch.anim.play('down', {}, 0.25); } return; }
+    const r = t.ref; r.hp = (r.hp == null ? (t.kind === 'cop' ? 100 : 50) : r.hp) - dmg; r.stun = 0.4;
+    if (r.hp <= 0 && !ch.downed) {
+      ch.downed = true; ch.anim.play('down', {}, 0.25);
+      const dead = gun || r.hp <= -25 || t.kind === 'cop'; // hard hits and bullets kill; fists knock out
+      ch.dead = dead; r.downT = dead ? 1e9 : (t.kind === 'cop' ? 25 : 14);
+      this.bodies = this.bodies || []; this.bodies.push({ ch, kind: t.kind, ref: r, t: this.t });
+      if (t.kind === 'cop' && dead) { this.setWanted(Math.max(3, (this.wanted || 0) + 1)); this.ui.toast(I.t('cop_down')); }
+      else if (t.kind === 'ped' && dead) this.setWanted(Math.max(2, this.wanted || 0));
+    }
+    if (t.kind === 'cop') this.crime('cop', ch.pos); else this.crime('assault', ch.pos);
+  };
+
+  // ================= ambulance =================
+  G.makeAmbulance = function (at, yaw) {
+    const c = Y.Veh.build('vaz2104', { color: '#eeeeea', plate: '03 ШВИД' });
+    c.medic = true; c.pos = at.slice(); c.yaw = yaw; c.v = 0;
+    const sp = c.spec, word = Y.T.canvas(256, 64), x = word.getContext('2d'); x.fillStyle = '#c8201c'; x.fillRect(0, 16, 256, 32); Y.T.text(x, '✚ ШВИДКА', 128, 33, 24, '#ffffff', 'center', 'bold');
+    const wm = new S.Material({ tex: Y.T.tex(word), blend: true, vcol: false });
+    for (const s2 of [1, -1]) c.root.add(new S.Node('med', new S.Mesh(GE.plane(1.7, 0.42).at([s2 * (sp.W / 2 + 0.015), 0.72, -0.2], [0, s2 * Math.PI / 2, 0])), wm));
+    const lamp = new S.Material({ color: '#2a5cff', emissive: 1, unlit: true }); c.root.add(new S.Node('mlamp', new S.Mesh(GE.box(0.22, 0.14, 0.22, '#ffffff').at([0, (sp.roofY || 1.42) + 0.08, -0.2])), lamp)); c.mlamp = lamp;
+    c.root.pos = c.pos.slice(); c.root.rot = [0, yaw, 0]; c.update(0); this.root.add(c.root); this.cars.push(c);
+    return c;
+  };
+  G.updateMedics = function (dt) {
+    const B = this.bodies = (this.bodies || []).filter((b) => b.ch.downed && b.ch.root.parent);
+    const m = this.medic;
+    if (!m && B.length && !this.inside && this.stage !== 'mission') {
+      const body = B[0], p = body.ch.pos, n = this.level.nodes.filter((q) => { const d = Math.hypot(q.x - p[0], q.z - p[2]); return d > 70 && d < 150; });
+      const q = n.length ? n[(Math.random() * n.length) | 0] : this.level.nodes[0];
+      const c = this.makeAmbulance([q.x + 3, 0, q.z + 3], Math.atan2(p[0] - q.x, p[2] - q.z));
+      c.ai = { mode: 'route', wps: this.routeWps(c.pos, p), wi: 0, cap: 17, stuck: 0, rev: 0, repath: 1e9 };
+      this.medic = { car: c, body, phase: 'go', t: 0 };
+      return;
+    }
+    if (!m) return;
+    const c = m.car, blink = Math.floor(this.t * 5) % 2; c.mlamp.color = blink ? [0.2, 0.4, 1] : [0.05, 0.08, 0.2];
+    m.t += dt;
+    if (m.phase === 'go') {
+      const d = d2(c.pos, m.body.ch.pos);
+      if (d < 12 || (c.ai.done && d < 30)) { m.phase = 'load'; m.t = 0; }
+      else if (m.t > 45 || c.ai.done) { // stuck or the body is off the road: pull up right next to it
+        const bp = m.body.ch.pos, p2 = [bp[0] + 4, 0, bp[2] + 4]; this.pushOut(p2, 1.6); c.pos = p2; c.v = 0; c.yaw = Math.atan2(bp[0] - p2[0], bp[2] - p2[2]) + Math.PI / 2; m.phase = 'load'; m.t = 0;
+      }
+      else this.aiDrive(c, dt);
+    } else if (m.phase === 'load') {
+      this.updateCar(c, 0, 0, true, dt);
+      if (m.t > 4) { // the person is taken away
+        const b = m.body; if (b.kind === 'ped') { b.ch.downed = false; b.ch.dead = false; b.ref.hp = 50; this.placePed(b.ref, true); }
+        else { b.ch.downed = false; b.ch.dead = false; b.ref.active = false; b.ch.root.visible = false; b.ref.hp = 0; }
+        this.bodies = this.bodies.filter((x) => x !== b);
+        const next = this.bodies[0];
+        if (next && d2(next.ch.pos, c.pos) < 120) { m.body = next; m.phase = 'go'; m.t = 0; c.ai = { mode: 'route', wps: this.routeWps(c.pos, next.ch.pos), wi: 0, cap: 17, stuck: 0, rev: 0, repath: 1e9 }; }
+        else { m.phase = 'leave'; m.t = 0; const far = this.level.nodes.filter((q) => Math.hypot(q.x - c.pos[0], q.z - c.pos[2]) > 200); const g = far.length ? far[(Math.random() * far.length) | 0] : this.level.nodes[0]; c.ai = { mode: 'route', wps: this.routeWps(c.pos, [g.x, 0, g.z]), wi: 0, cap: 17, stuck: 0, rev: 0, repath: 1e9 }; }
+      }
+    } else {
+      this.aiDrive(c, dt);
+      if (m.t > 30 || d2(c.pos, this.focusPos()) > 180) { const i = this.cars.indexOf(c); if (i >= 0) this.cars.splice(i, 1); if (c.root.parent) c.root.parent.remove(c.root); this.medic = null; }
+    }
+    c.root.pos = c.pos.slice(); c.root.rot = [0, c.yaw, 0];
+  };
   // passers-by that were knocked down get up and run off
   G.updateDowned = function (dt) {
     for (const p of this.peds) {
       if (!p.ch.downed) { if (p.stun > 0) p.stun -= dt; continue; }
       p.downT -= dt; p.ch.root.pos = [p.ch.pos[0], p.ch.ground || 0.12, p.ch.pos[2]]; p.ch.update(dt);
-      if (p.downT <= 0) { p.ch.downed = false; p.hp = 50; p.flee = 8; }
+      if (p.downT <= 0 && !p.ch.dead) { p.ch.downed = false; p.hp = 50; p.flee = 8; }
     }
   };
 })(globalThis.Y = globalThis.Y || {});
@@ -5419,6 +5582,8 @@ void main(){
       if (/[?&]diag/.test(location.search)) this.preload().then((g) => {
         this.hideAll(); $('#hud').classList.remove('hidden'); this.mode = 'play'; this.texts(); g.freeDrive(); g.money = 1250; g.hp = 72; g.stam = 45;
         if (/diag=night/.test(location.search)) { g.sky.tod = 22.5; g.sky.lastPaint = -1; }
+        if (/diag=sto/.test(location.search)) { const P = g.level.pois, c = g.car; c.pos = [P.sto[0], 0, P.sto[2]]; c.yaw = Math.PI; g.enterPlace(g.placeDoors().find((d) => d.kind === 'sto'), c); }
+        if (/diag=guns/.test(location.search)) { const P = g.level.pois; g.player.pos = [P.guns[0], 0, P.guns[2]]; g.enterPlace(g.placeDoors().find((d) => d.kind === 'guns')).then(() => g.gunMenu()); }
         setTimeout(() => { const r = this.renderer; document.title = 'DIAG ' + JSON.stringify({ kind: r.kind, feat: r.feat || null, progErr: r.progErr || null, gfx: this.gfx, w: this.canvas.width, h: this.canvas.height, scale: this.scale, draws: r.stats && r.stats.draws, shadowDraws: r.stats && r.stats.shadowDraws, frames: this.frames, err: this.lastErr || null, mode: this.mode, stage: g.stage }); }, 4000);
       });
     },
@@ -5468,6 +5633,7 @@ void main(){
         if (this.mode === 'play' && this.game) {
           if (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Enter') { this.game.input.action = true; this.dialogNext(); }
           if (e.code === 'KeyQ') this.game.input.punch = true;
+          if (e.code === 'Tab' || e.code === 'KeyR') { e.preventDefault(); this.game.cycleWeapon && this.game.cycleWeapon(); }
           if (e.code === 'KeyG') this.game.surrender && this.game.surrender();
           if (e.code === 'KeyM') { this.bigmapOpen ? this.closeMap() : this.openMap(); }
           if (e.code === 'Escape' || e.code === 'KeyP') { if (this.bigmapOpen) this.closeMap(); else this.pause(!this.paused); }
@@ -5542,7 +5708,7 @@ void main(){
         <canvas id="mini" width="300" height="300"></canvas><div id="miniN">N</div>
         <div id="obj"></div><div id="vit"><div class="vb hp"><b>+</b><div><i></i></div></div><div class="vb st"><b>»</b><div><i></i></div></div></div><div id="money"><span id="moneyV">0</span> <small id="moneyC"></small><em id="moneyD"></em></div><div id="timer" class="hidden"></div><div id="tbar" class="hidden"><span></span><div><i></i></div></div><div id="speed" class="hidden"></div><button id="bPause" class="round">II</button>
         <div id="stick"><div id="knob"></div></div>
-        <button id="bAct" class="act hidden"></button><button id="bRun" class="act2"></button><button id="bPunch" class="act3"></button><button id="bGive" class="give hidden"></button><div id="stars" class="hidden"></div><div id="shopM" class="side hidden"></div><div id="fade"></div><div id="hitF"></div>
+        <button id="bAct" class="act hidden"></button><button id="bRun" class="act2"></button><button id="bPunch" class="act3"></button><button id="bWeap" class="act4"></button><div id="weap" class="hidden"></div><button id="bGive" class="give hidden"></button><div id="stars" class="hidden"></div><div id="shopM" class="side hidden"></div><div id="fade"></div><div id="hitF"></div>
         <div id="hint" class="hidden"></div></div>
       <div id="dialog" class="hidden"><div class="who" id="dWho"></div><div class="txt" id="dTxt"></div><div class="tap" id="dTap"></div></div>
       <div id="card" class="screen hidden"><div class="c1" id="c1"></div><div class="c2" id="c2"></div><div class="c3" id="c3"></div></div>
@@ -5570,6 +5736,7 @@ void main(){
       $('#bmClear').onclick = () => { if (this.game) this.game.setWaypoint(null); };
       const act = $('#bAct'); act.addEventListener('pointerdown', (e) => { e.preventDefault(); if (this.game) this.game.input.action = true; });
       $('#bPunch').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (this.game) this.game.input.punch = true; });
+      $('#bWeap').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (this.game && this.game.cycleWeapon) this.game.cycleWeapon(); });
       $('#bGive').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (this.game && this.game.surrender) this.game.surrender(); });
       const run = $('#bRun'); run.addEventListener('pointerdown', (e) => { e.preventDefault(); this.btnRun = true; }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => run.addEventListener(ev, () => { this.btnRun = false; }));
       $('#dialog').addEventListener('pointerdown', () => this.dialogNext());
@@ -5585,7 +5752,7 @@ void main(){
       $('#lLang').textContent = t('lang'); $('#lGfx').textContent = t('gfx'); $('#gfxNote').textContent = t('gfx_note'); $('#mProgT').textContent = t('loading_world');
       $('#lTitle').textContent = t('loading'); $('#pTitle').textContent = t('pause'); $('#bResume').textContent = t('resume'); $('#bRestart').textContent = t('restart'); $('#bMenu').textContent = t('menu'); $('#bMapP').textContent = t('map');
       $('#eTitle').textContent = t('end1'); $('#eSub').textContent = t('end2'); $('#bFree').textContent = t('free'); $('#bMenu2').textContent = t('menu');
-      $('#bRun').textContent = this.game && this.game.inCar ? t('brake') : t('run'); $('#bPunch').textContent = t('punch') + (this.pc ? ' [Q]' : ''); $('#bGive').textContent = t('surrender') + (this.pc ? ' [G]' : ''); $('#dTap').textContent = t('tap');
+      $('#bRun').textContent = this.game && this.game.inCar ? t('brake') : t('run'); $('#bPunch').textContent = (this.game && this.game.weapon === 'pistol' ? t('shoot') : t('punch')) + (this.pc ? ' [Q]' : ''); $('#bWeap').textContent = t('weapon') + (this.pc ? ' [R]' : ''); $('#bWeap').classList.toggle('hidden', !(Y.FEATURES && Y.FEATURES.guns)); $('#bGive').textContent = t('surrender') + (this.pc ? ' [G]' : ''); $('#dTap').textContent = t('tap');
       $('#bmTitle').textContent = t('map'); $('#bmHint').textContent = t('map_hint'); $('#bmMe').textContent = t('me'); $('#bmClear').textContent = t('wp_clear');
       $('#legend').innerHTML = `<span><i class="lg you"></i>${t('lg_you')}</span><span><i class="lg goal"></i>${t('lg_goal')}</span><span><i class="lg wp"></i>${t('lg_wp')}</span>`;
       const langs = $('#langs'); langs.innerHTML = '';
@@ -5625,6 +5792,8 @@ void main(){
         game.money = Math.max(0, parseInt(store.get('pvu_money', '0'), 10) || 0);
         game.onMoney = (v, d) => { store.set('pvu_money', String(v)); this.moneyPop(d); };
         game.onTune = (t) => store.set('pvu_tune', JSON.stringify(t));
+        game.onWeapons = () => store.set('pvu_weap', JSON.stringify({ w: game.weapons || {}, a: game.ammo || 0 }));
+        try { const sw = JSON.parse(store.get('pvu_weap', 'null')); if (sw && sw.w) { game.weapons = { knuckles: !!sw.w.knuckles, bat: !!sw.w.bat, pistol: !!sw.w.pistol }; game.ammo = Math.max(0, Math.min(999, sw.a | 0)); if (!Y.FEATURES.guns) game.weapons = {}; } } catch (e) { /* bad save */ }
         try { const tn = JSON.parse(store.get('pvu_tune', 'null')); if (tn && typeof tn === 'object') game.applySavedTune({ color: /^#[0-9a-f]{6}$/i.test(tn.color) ? tn.color : undefined, wheel: ['steel', 'chrome', 'sport'].includes(tn.wheel) ? tn.wheel : undefined, tint: !!tn.tint, low: !!tn.low, engine: Math.max(0, Math.min(2, tn.engine | 0)) }); } catch (e) { /* bad save: ignore */ }
         this.game = game; this.mapImg = null; $('#mProg').classList.add('hidden'); $('#menu').classList.add('live');
         if (this.renderer.gc) this.renderer.gc(game.root);
@@ -5680,6 +5849,7 @@ void main(){
         stars(n) { const e = $('#stars'); e.classList.toggle('hidden', !n); e.innerHTML = '★'.repeat(n) + '<i>' + '★'.repeat(Math.max(0, 4 - n)) + '</i>'; e.classList.remove('pulse'); void e.offsetWidth; e.classList.add('pulse'); $('#bGive').classList.toggle('hidden', n !== 1); },
         hitFlash() { const e = $('#hitF'); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); },
         shot() { app.sfx('shot'); },
+        weapon(id, ammo) { const e = $('#weap'); e.classList.toggle('hidden', !id || id === 'fist'); e.textContent = I.t('w_' + (id || 'fist')) + (id === 'pistol' ? ' · ' + ammo : ''); app.texts(); },
         shopMenu(m) { app.sideMenu(m); },
         tuneMenu(m) { app.tuneMenu(m); },
         hp() { /* health is drawn every frame by vitalsHud */ },
@@ -5724,7 +5894,7 @@ void main(){
       label(L.pois.station, I.t('poi_station'), '#ffb08a');
       // places you can walk into: round badge + name (shown on the minimap and the big map)
       const badge = (p, ch, bg, txt) => { if (!p) return; const u = U(p[0]), v = V(p[2]); x.beginPath(); x.arc(u, v, 13, 0, 7); x.fillStyle = bg; x.fill(); x.lineWidth = 3; x.strokeStyle = '#fff'; x.stroke(); x.font = 'bold 15px Arial, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#fff'; x.fillText(ch, u, v + 5); x.font = 'bold 14px Arial, sans-serif'; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,0.75)'; x.strokeText(txt, u, v - 19); x.fillStyle = '#fff'; x.fillText(txt, u, v - 19); };
-      badge(L.pois.shop, 'Г', '#2f7a3a', I.t('place_shop')); badge(L.pois.cafe, 'К', '#a0522d', I.t('place_cafe')); badge(L.pois.sto, 'С', '#c23a1c', I.t('place_sto')); label(L.pois.home, I.t('poi_home'), '#ffffff'); label(L.pois.park, I.t('poi_park'), '#bfe3a6');
+      badge(L.pois.shop, 'Г', '#2f7a3a', I.t('place_shop')); badge(L.pois.cafe, 'К', '#a0522d', I.t('place_cafe')); badge(L.pois.sto, 'С', '#c23a1c', I.t('place_sto')); if (Y.FEATURES && Y.FEATURES.guns) badge(L.pois.guns, 'О', '#3a4a6a', I.t('place_guns')); label(L.pois.home, I.t('poi_home'), '#ffffff'); label(L.pois.park, I.t('poi_park'), '#bfe3a6');
       this.mapImg = { c, E, K, U, V };
       return this.mapImg;
     },
@@ -5762,7 +5932,7 @@ void main(){
         }
         if (mm.groups[0]) el2.querySelector('.tgrp').innerHTML += ` <small>${Y.Interiors.TUNING.color.price} ${t('cur')}</small>`;
         const rp = el('button', 'sitem', `<b>${mm.repair.label}</b><span></span><em>${mm.repair.price} ${t('cur')}</em>`); rp.onclick = (e) => { e.stopPropagation(); const nm = mm.apply('repair', true, mm.repair.price); if (nm) render(nm); }; el2.appendChild(rp);
-        const lv = el('button', 'sclose', t('leave_garage') + (app.pc ? ' [E]' : '')); lv.onclick = (e) => { e.stopPropagation(); mm.leave(); }; el2.appendChild(lv);
+        const lv = el('button', 'sclose', t('leave_garage') + (this.pc ? ' [E]' : '')); lv.onclick = (e) => { e.stopPropagation(); mm.leave(); }; el2.appendChild(lv);
       };
       render(m); el2.classList.remove('hidden');
     },
