@@ -2641,6 +2641,42 @@ void main(){
       },
       outfits: { work: { label: L('Кожанка и кепка', 'Шкірянка й кашкет', 'Leather jacket and cap'), top: { type: 'leather', color: '#2a2018', inner: '#d8dce8', collar: '#1a1410' }, legs: { type: 'jeans', color: '#2a3a4a' }, shoes: { type: 'boots', color: '#1a1614' }, extras: [{ type: 'cap', color: '#3a3430' }] } },
     },
+    {
+      id: 'krot', defaultOutfit: 'coat', anims: ['idle', 'walk', 'talk', 'point', 'phone'],
+      name: L('Майор Кротов «Крот»', 'Майор Кротов «Кріт»', 'Major Krotov "Mole"'), nick: L('майор милиции', 'майор міліції', 'militia major'), age: 49,
+      role: L('Начальник Петровича. Выпустил Пастора и берёт у него деньги.', 'Начальник Петровича. Випустив Пастора й бере в нього гроші.', 'Petrovych\'s boss. Let the Pastor out and takes his money.'),
+      about: L('Улыбается, жмёт руку и врёт в глаза. Боится только бумаг с печатью.', 'Усміхається, тисне руку й бреше в очі. Боїться тільки паперів із печаткою.', 'Smiles, shakes your hand and lies to your face. Only afraid of papers with a stamp.'),
+      look: L('Полный, большие залысины, волосы зачёсаны назад. Серый плащ, вечная улыбка.', 'Повний, великі залисини, волосся зачесане назад. Сірий плащ, вічна усмішка.', 'Heavy-set, deep receding hairline, hair combed back. Grey raincoat, a permanent smile.'),
+      body: { height: 1.74, shoulder: 1.0, hip: 1.1, waist: 1.2, belly: 0.95, limb: 0.97, neck: 1.15 },
+      face: {
+        skin: '#dcaa8c', w: 1.08, h: 0.98, d: 1.02, jaw: 0.92, jawPow: 1.1, chin: 0.15, cheek: 0.45, brow: 0.8, fat: 0.85,
+        nose: { len: 0.018, w: 0.015, bridge: 0.006, tip: 0.008, down: 0.3 },
+        eyes: { color: '#6a5a3a', size: 0.8, spacing: 0.03, tilt: 0.1, open: 0.62, bags: 0.7 },
+        brows: { color: '#4a3a2a', thick: 0.004, arch: 0.003, angle: -0.2 },
+        lips: { w: 1.0, full: 0.55, color: '#9a5e56', smile: 0.35 },
+        age: 0.6, stubble: 0.1, blush: 0.8,
+        hair: { style: 'buzz', color: '#5a4c40', gray: 0.5, recede: 0.9 },
+      },
+      outfits: { coat: { label: L('Серый плащ', 'Сірий плащ', 'Grey raincoat'), top: { type: 'coat', long: true, color: '#6e6a60', collar: '#5a564e' }, legs: { type: 'slacks', color: '#2e2e34', beltColor: '#111111' }, shoes: { type: 'loafers', color: '#1a1412' }, extras: [] } },
+    },
+    {
+      id: 'chorny', defaultOutfit: 'boss', anims: ['idle', 'walk', 'talk', 'point', 'fight', 'phone'],
+      name: L('Руслан «Чёрный»', 'Руслан «Чорний»', 'Ruslan "Chorny"'), nick: L('главный у «Левых»', 'головний у «Лівих»', 'boss of the Left-bank crew'), age: 36,
+      role: L('Держит дальний левый берег. Хочет район Пастора. Помогает Артёму, но не бесплатно.', 'Тримає далекий лівий берег. Хоче район Пастора. Допомагає Артему, але не задарма.', 'Runs the far left bank. Wants the Pastor\'s turf. Helps Artem, but not for free.'),
+      about: L('Бывший спортсмен, говорит коротко. Держит слово, но всё считает.', 'Колишній спортсмен, говорить коротко. Тримає слово, але все рахує.', 'Ex-athlete, talks short. Keeps his word but counts everything.'),
+      look: L('Худой и жилистый, бритые виски, тёмные очки, шрам на брови. Чёрная кожанка, золотая цепь.', 'Худий і жилавий, голені скроні, темні окуляри, шрам на брові. Чорна шкірянка, золотий ланцюг.', 'Lean and wiry, shaved sides, dark glasses, scar on the brow. Black leather jacket, gold chain.'),
+      body: { height: 1.83, shoulder: 1.06, hip: 0.96, waist: 0.9, limb: 1.05, neck: 1.1 },
+      face: {
+        skin: '#c99272', w: 0.98, h: 1.05, d: 1.0, jaw: 0.97, jawPow: 0.9, chin: 0.45, cheek: 0.7, brow: 1.0,
+        nose: { len: 0.02, w: 0.0125, bridge: 0.009, tip: 0.004, crooked: 0.4 },
+        eyes: { color: '#3a2c20', size: 0.86, spacing: 0.03, tilt: -0.05, open: 0.7, bags: 0.25 },
+        brows: { color: '#1a1410', thick: 0.006, arch: 0.001, angle: -0.35, low: 0.6 },
+        lips: { w: 0.95, full: 0.6, color: '#8e5a50', smile: -0.1 },
+        age: 0.3, stubble: 0.6, blush: 0.3, scar: [[0.03, 0.055], [0.04, 0.035]],
+        hair: { style: 'buzz', color: '#15110e' },
+      },
+      outfits: { boss: { label: L('Чёрная кожанка', 'Чорна шкірянка', 'Black leather jacket'), top: { type: 'leather', color: '#111010', inner: '#e8e6e0', collar: '#0c0b0a' }, legs: { type: 'jeans', color: '#1f2530' }, shoes: { type: 'boots', color: '#0e0c0b' }, extras: ['chain', 'sunglasses'] } },
+    },
   ];
 })(globalThis.Y = globalThis.Y || {});
 
@@ -4576,7 +4612,7 @@ void main(){
       await step(0.42, () => mk('lyuda'));
       await step(0.5, () => mk('lis'));
       await step(0.58, () => mk('bugai'));
-      await step(0.61, () => { for (const id of ['sergei', 'pastor', 'petrovich', 'galya', 'zhora']) { mk(id); this.chars[id].off = true; } });
+      await step(0.61, () => { for (const id of ['sergei', 'pastor', 'petrovich', 'galya', 'zhora', 'krot', 'chorny']) { mk(id); this.chars[id].off = true; } });
       const add = (id, x, z, yaw, opts) => { const c = Y.Veh.build(id, opts); c.pos = [x, 0, z]; c.yaw = yaw; c.v = 0; c.steerIn = 0; c.update(0); c.root.pos = c.pos.slice(); c.root.rot = [0, yaw, 0]; this.root.add(c.root); this.cars.push(c); return c; };
       const SX = this.SX, SZ = this.SZ;
       await step(0.66, () => {
@@ -4784,7 +4820,7 @@ void main(){
       else if (ch.vel > 3) { ch.anim.play('run', {}, 0.2); ch.anim.speed = ch.vel / 4.2; }
       else if (ch.vel > 0.25) { ch.anim.play('walk', {}, 0.25); ch.anim.speed = Math.max(0.6, ch.vel / 1.35); }
       else { ch.anim.play(this.inFight ? 'fight' : 'idle', {}, 0.3); ch.anim.speed = 1; }
-      if (inp.punch) { inp.punch = false; if (this.inFight && this.punch) this.punch(); else if (this.freePunch) this.freePunch(); }
+      if (inp.punch) { inp.punch = false; const pwd = this.weaponDef && this.weaponDef(); if (this.inFight && this.punch && !(pwd && pwd.cat !== 'melee')) this.punch(); else if (this.freePunch) this.freePunch(); }
       const ma = this.mAction && this.mAction();
       if (ma) { this.ui.setAction(ma.label); if (inp.action) ma.fn(); return; }
       const ra = this.robAction && this.robAction();
@@ -6357,6 +6393,15 @@ void main(){
       const d = dist2(ch.pos, A.pos), a = Math.atan2(A.pos[0] - ch.pos[0], A.pos[2] - ch.pos[2]);
       ch.yaw += wrapA(a - ch.yaw) * Math.min(1, dt * 8);
       if (this.inCar || A.attached) { ch.anim.play('idle', {}, 0.3); continue; }
+      if (e.gun && !(this.inside)) { // armed: keep distance, shoot when he sees you
+        const keep = 7 + (e.seed || 0) % 4;
+        if (d > keep) { const sp = d > 12 ? 3.3 : 1.6; ch.pos[0] += Math.sin(ch.yaw) * sp * dt; ch.pos[2] += Math.cos(ch.yaw) * sp * dt; this.pushOut(ch.pos, 0.3); this.pushFromCars(ch.pos, 0.3); ch.anim.play(sp > 3 ? 'run' : 'walk', {}, 0.2); ch.anim.speed = sp / (sp > 3 ? 4.2 : 1.35); }
+        else ch.anim.play('idle', {}, 0.2);
+        if (e.cd <= 0 && d < 28) { e.cd = 1.0 + Math.random() * 0.9; if (this.los(ch.pos, A.pos) && !(this.inSmoke && (this.inSmoke(ch.pos) || this.inSmoke(A.pos)))) { this.ui.sfx && this.ui.sfx('shot'); if (Math.random() < M.clamp(0.62 - d * 0.016, 0.15, 0.6)) { this.hurt(e.dmg); this.ui.hitFlash && this.ui.hitFlash(); } } }
+        ch.root.pos = [ch.pos[0], ch.ground, ch.pos[2]]; ch.root.rot = [0, ch.yaw, 0]; ch.update(dt);
+        const J = ch.joints; if (J && J.shoulderR) { J.shoulderR.rot = [-1.45, 0.05, -0.12]; J.elbowR.rot = [-0.05, 0, 0]; }
+        continue;
+      }
       if (d > 1.15) { const sp = d > 4 ? 3.3 : 1.6; ch.pos[0] += Math.sin(ch.yaw) * sp * dt; ch.pos[2] += Math.cos(ch.yaw) * sp * dt; this.pushOut(ch.pos, 0.3); this.pushFromCars(ch.pos, 0.3); ch.anim.play(sp > 3 ? 'run' : 'walk', {}, 0.2); ch.anim.speed = sp / (sp > 3 ? 4.2 : 1.35); }
       else { if (ch.anim.cur !== 'punch' || ch.anim.t > 0.45) ch.anim.play('fight', {}, 0.2); ch.anim.speed = 1; }
       for (const o of this.enemies) { if (o === e || o.hp <= 0) continue; const dx = ch.pos[0] - o.ch.pos[0], dz = ch.pos[2] - o.ch.pos[2], dd = Math.hypot(dx, dz); if (dd < 0.7 && dd > 1e-4) { ch.pos[0] += (dx / dd) * (0.7 - dd) * 0.5; ch.pos[2] += (dz / dd) * (0.7 - dd) * 0.5; } }
@@ -6737,6 +6782,353 @@ void main(){
   Y.MISSIONS = MISSIONS;
 })(globalThis.Y = globalThis.Y || {});
 
+/* ==== game/missions2.js ==== */
+/* Пацаны в ударе — story missions 11–18 (0.4): Pastor is out, the corrupt major «Крот», the Left-bank crew.
+   All people and places in the story are fictional (real Kyiv streets only as places). */
+(function (Y) {
+  'use strict';
+  const M = Y.M, I = Y.I18N, G = Y.Game.prototype, S = Y.S, GE = Y.G;
+  const L = (ru, uk, en) => ({ ru, uk, en });
+  const dist2 = (a, b) => Math.hypot(a[0] - b[0], (a[2] != null ? a[2] : a[1]) - (b[2] != null ? b[2] : b[1]));
+  const MISSIONS = Y.MISSIONS;
+  const PH = { phone: true };
+
+  // ---------- helpers for the new missions ----------
+  // a free spot near (x, z): pushed out of walls
+  G.spotNear = function (x, z) { const q = [x, 0, z]; for (let i = 0; i < 4; i++) this.pushOut(q, 0.6); return q; };
+  // a point on the road (crossroads) near (x, z), plus a heading along the road
+  G.roadNear = function (x, z) { const n = this.level.nearestNode(x, z); return [n.x, 0, n.z]; };
+  G.giveWeapon = function (id, n) {
+    const w = Y.Interiors.WEAPONS.find((q) => q.id === id); if (!w) return;
+    const own = this.weapons = this.weapons || {}; own[id] = true;
+    const P = this.ammoP = this.ammoP || { p: this.ammo || 0, s: 0, r: 0, f: 0 };
+    if (w.cat === 'grenade') { this.nades = this.nades || {}; this.nades[id] = (this.nades[id] || 0) + (n || w.count || 1); }
+    else if (w.pool) P[w.pool] = (P[w.pool] || 0) + (n || w.ammo || 0);
+    if (w.cat !== 'grenade' && this.equip) this.equip(id);
+    if (this.onWeapons) this.onWeapons(); this.ui.toast(I.t('w_' + id) + ' ✓');
+  };
+  // a thug with a pistol in his hand
+  G.gunThug = function (seed, x, z, yaw) {
+    const p = this.spotNear(x, z), ch = this.spawnThug(seed, p[0], p[2], yaw);
+    if (ch.joints && ch.joints.wristR) ch.joints.wristR.add(new S.Node('mgun', new S.Mesh(GE.merge(GE.box(0.035, 0.12, 0.03, '#141414').at([0, -0.09, 0.03]), GE.box(0.03, 0.05, 0.1, '#141414').at([0, -0.04, 0.07]))), new S.Material({ spec: 0.5 })));
+    return ch;
+  };
+  G.thug = function (seed, x, z, yaw) { const p = this.spotNear(x, z); return this.spawnThug(seed, p[0], p[2], yaw); };
+  G.missionCops = function (n, near) {
+    const out = [], ns = this.level.nodes.filter((q) => { const d = Math.hypot(q.x - near[0], q.z - near[2]); return d > 70 && d < 170; });
+    for (let i = 0; i < n; i++) { const q = ns.length ? ns[(i * 7 + 3) % ns.length] : { x: near[0] + 90, z: near[2] }; const c = this.makePoliceCar([q.x, 0, q.z], Math.atan2(near[0] - q.x, near[2] - q.z)); c.mission = true; this.mEnts.push(c); if (this.nightK > 0.55) c.setLights(true); out.push(c); }
+    return out;
+  };
+  // pick a car lock: walk to the driver's door, hold for a few seconds
+  G.missionPick = async function (car, text) {
+    const d = this.doorPoint(car, 1);
+    await this.actAt([d[0], 0, d[1]], L('Вскрыть замок', 'Розкрити замок', 'Pick the lock'), text, 1.9);
+    this.player.yaw = Math.atan2(car.pos[0] - this.player.pos[0], car.pos[2] - this.player.pos[2]);
+    for (let k = 0; k <= 30; k++) { this.player.anim.play('point', {}, 0.2); this.pAnimUntil = this.t + 0.2; this.ui.bar(I.pick(L('Отмычка', 'Відмичка', 'Lockpick')), k / 30); await this.mWait(0.1); }
+    this.ui.bar(null); this.ui.sfx && this.ui.sfx('alarm');
+  };
+  // take a photo from a hiding spot
+  G.photo = async function (p, n, text) {
+    for (let i = 0; i < n; i++) {
+      await this.actAt(p, L('Сфотографировать', 'Сфотографувати', 'Take a photo'), i === 0 ? text : L('Ещё кадр', 'Ще кадр', 'One more shot'), 2.2);
+      this.ui.hitFlash && this.ui.hitFlash(); this.ui.sfx && this.ui.sfx('click'); this.ui.toast(I.pick(L('Кадр ' + (i + 1) + ' из ' + n, 'Кадр ' + (i + 1) + ' з ' + n, 'Shot ' + (i + 1) + ' of ' + n))); await this.mWait(0.6);
+    }
+  };
+  G.faceTo = function (ch, p) { ch.yaw = Math.atan2(p[0] - ch.pos[0], p[2] - ch.pos[2]); };
+  G.stopCar = async function () { this.obj(L('Останови машину', 'Зупини машину', 'Stop the car')); while (this.inCar && Math.abs(this.inCar.v) > 0.6) await this.mTick(); };
+
+  // 11 — the Volga for Chorny
+  MISSIONS.push({
+    id: 'volga', reward: 150, title: L('Тачка для Чёрного', 'Тачка для Чорного', 'A Car for Chorny'), sub: L('Угнать «Волгу» с Майдана', 'Викрасти «Волгу» з Майдану', 'Steal a Volga from Maidan'),
+    async run(g) {
+      const P = g.level.pois, hd = P.homeDoor;
+      g.startOnFoot(hd[0] + 1, hd[2] - 3, Math.PI); g.parkStory(hd[0] + 5, hd[2] - 7, Math.PI);
+      await g.talk([
+        ['zhora', L('Коваль, это Жора. Заедь в гаражи. Есть работа, и есть новость. Плохая.', 'Ковалю, це Жора. Заїдь у гаражі. Є робота, і є новина. Погана.', 'Koval, it\'s Zhora. Come by the garages. There\'s work, and there\'s news. Bad news.')],
+      ].map((l) => [l[0], l[1], PH]));
+      await g.getInCar(g.car, L('Садись в девятку', 'Сідай у дев’ятку', 'Get into the Lada'));
+      const gr = P.garages; await g.goto([gr[0], 0, gr[2]], 12, { car: true, text: L('Езжай в гаражи «Мотор»', 'Їдь у гаражі «Мотор»', 'Drive to the Motor garages') });
+      const Zh = g.useChar('zhora', gr[0] - 3, gr[2] + 2, 0, 'talk');
+      await g.getOutOfCar(); await g.goto([Zh.pos[0] + 1.4, 0, Zh.pos[2] + 1], 2.4, { foot: true, text: L('Поговори с Жорой', 'Поговори з Жорою', 'Talk to Zhora') });
+      g.faceTo(Zh, g.player.pos);
+      await g.talk([
+        ['zhora', L('Пастор на свободе. Вчера вышел. Говорят, его майор Кротов отпустил — без суда, без ничего.', 'Пастор на волі. Учора вийшов. Кажуть, його майор Кротов відпустив — без суду, без нічого.', 'The Pastor is out. Walked yesterday. They say Major Krotov let him go, no trial, nothing.')],
+        ['artem', L('Крот… Начальник Петровича?', 'Кріт… Начальник Петровича?', 'Krot… Petrovych\'s boss?')],
+        ['zhora', L('Он самый. Одному Пастору ты не нужен, Тёма. А вот Чёрному с дальнего левого берега — нужен.', 'Він самий. Самому Пасторові ти не потрібен, Тьомо. А от Чорному з далекого лівого берега — потрібен.', 'That\'s him. You\'re trouble for the Pastor, Tyoma. But Chorny from the far left bank wants to meet you.')],
+        ['zhora', L('Он хочет новую «Волгу». Чёрная стоит на Майдане. Пригонишь на заправку у Левых — он заплатит и поговорит.', 'Він хоче нову «Волгу». Чорна стоїть на Майдані. Приженеш на заправку біля Лівих — він заплатить і поговорить.', 'He wants a new Volga. A black one is parked on Maidan. Bring it to the filling station on Left-bank turf, he\'ll pay and talk.')],
+        ['zhora', L('Держи отмычку. Сигналка там орёт — значит, сразу ноги в руки.', 'Тримай відмичку. Сигналка там верещить — тож одразу ноги в руки.', 'Here\'s a lockpick. The alarm will scream, so run the moment it does.')],
+      ]);
+      Zh.anim.play('idle');
+      const md = P.maidan, vq = g.roadNear(md[0], md[2] + 30), volga = g.spawnCar('volga3110', vq[0] + 3.2, vq[2], 0, { color: '#141416' });
+      await g.getInCar(g.car, L('Садись в девятку', 'Сідай у дев’ятку', 'Get into the Lada'));
+      await g.goto([vq[0], 0, vq[2] - 14], 16, { car: true, text: L('Езжай на Майдан, на правый берег', 'Їдь на Майдан, на правий берег', 'Drive to Maidan, on the right bank') });
+      await g.getOutOfCar();
+      await g.missionPick(volga, L('Вскрой чёрную «Волгу»', 'Розкрий чорну «Волгу»', 'Pick the black Volga\'s lock'));
+      g.ui.toast(I.pick(L('Сигнализация! Милиция едет', 'Сигналізація! Міліція їде', 'Alarm! The militia is coming')));
+      const cops = g.missionCops(2, volga.pos);
+      await g.getInCar(volga, L('Садись в «Волгу»', 'Сідай у «Волгу»', 'Get in the Volga'));
+      await g.escape(cops, { cap: 22, dist: 160, text: L('Оторвись от милиции', 'Відірвися від міліції', 'Lose the militia') });
+      const az = P.azs[1], Ch = g.useChar('chorny', az[0] + 6, az[2] + 4, -Math.PI / 2, 'idle');
+      const t1 = g.thug(1101, az[0] + 7.5, az[2] + 6, -2), t2 = g.thug(1102, az[0] + 7.5, az[2] + 2, -1.2); t1.anim.play('idle'); t2.anim.play('idle');
+      await g.goto([az[0], 0, az[2]], 12, { car: true, text: L('Пригони «Волгу» на заправку Левых', 'Прижени «Волгу» на заправку Лівих', 'Bring the Volga to the Left-bank filling station') });
+      await g.stopCar(); await g.getOutOfCar();
+      await g.goto([Ch.pos[0] - 1.6, 0, Ch.pos[2]], 2.4, { foot: true, text: L('Подойди к Чёрному', 'Підійди до Чорного', 'Walk up to Chorny') });
+      g.faceTo(Ch, g.player.pos); Ch.anim.play('talk');
+      await g.talk([
+        ['chorny', L('Без царапины. Уважаю. Значит, ты и есть Коваль, который «Джерело» закрыл.', 'Без подряпини. Поважаю. Значить, ти і є Коваль, який «Джерело» закрив.', 'Not a scratch. Respect. So you\'re the Koval who shut down Dzherelo.')],
+        ['artem', L('Не до конца, выходит. Пастор опять гуляет.', 'Не до кінця, виходить. Пастор знову гуляє.', 'Not all the way, it seems. The Pastor is walking around again.')],
+        ['chorny', L('Его Крот выпустил. Пастор платит Кроту, Крот прикрывает Пастора. Простая арифметика.', 'Його Кріт випустив. Пастор платить Кротові, Кріт прикриває Пастора. Проста арифметика.', 'Krot let him out. The Pastor pays Krot, Krot covers the Pastor. Simple maths.')],
+        ['chorny', L('Пастор уже ищет тебя. Будь готов. Деньги за машину — у тебя в кармане.', 'Пастор уже шукає тебе. Будь готовий. Гроші за машину — у тебе в кишені.', 'The Pastor is already looking for you. Be ready. The money for the car is in your pocket.')],
+      ]);
+      Ch.anim.play('idle');
+    },
+  });
+
+  // 12 — the gun, and Pastor's men at the entrance
+  MISSIONS.push({
+    id: 'stvol', reward: 120, title: L('Ствол', 'Ствол', 'The Piece'), sub: L('Забрать пистолет и защитить подъезд', 'Забрати пістолет і захистити під’їзд', 'Pick up a pistol and defend the building'),
+    async run(g) {
+      const P = g.level.pois, gu = P.guns, hd = P.homeDoor;
+      g.startInCar(gu[0] - 60, gu[2] + 3, Math.PI / 2);
+      await g.talk([
+        ['petrovich', L('Артём, это Петрович. Пастора отпустили по бумаге от Кротова. Я ничего сделать не смог. Береги мать.', 'Артеме, це Петрович. Пастора відпустили за папером від Кротова. Я нічого не зміг зробити. Бережи матір.', 'Artem, it\'s Petrovych. The Pastor walked on a paper from Krotov. I couldn\'t stop it. Look after your mother.')],
+        ['zhora', L('Тёма, заскочи в «Зброю». Там для тебя пакет. Я договорился, денег не надо.', 'Тьомо, заскоч у «Зброю». Там для тебе пакунок. Я домовився, грошей не треба.', 'Tyoma, drop by the gun shop. There\'s a package for you. I sorted it, no money needed.')],
+      ].map((l) => [l[0], l[1], PH]));
+      await g.goto([gu[0], 0, gu[2] + 6], 10, { car: true, text: L('Езжай в оружейную «Зброя»', 'Їдь до збройової «Зброя»', 'Drive to the Zbroya gun shop') });
+      await g.getOutOfCar();
+      await g.actAt([gu[0], 0, gu[2]], L('Забрать пакет', 'Забрати пакунок', 'Take the package'), L('Забери пакет у дверей', 'Забери пакунок біля дверей', 'Pick up the package at the door'));
+      g.giveWeapon('pm', 32);
+      await g.talk([['artem', L('ПМ. Надеюсь, не пригодится.', 'ПМ. Сподіваюся, не знадобиться.', 'A Makarov. Hope I won\'t need it.')]]);
+      await g.talk([['valentina', L('Тёма! У подъезда какие-то… с пистолетами! Спрашивают про тебя!', 'Тьомо! Біля під’їзду якісь… з пістолетами! Питають про тебе!', 'Tyoma! There are men at the entrance… with guns! They\'re asking about you!')]].map((l) => [l[0], l[1], PH]));
+      await g.getInCar(g.car, L('Садись в машину', 'Сідай у машину', 'Get in the car'));
+      g.timed(150, L('До дома', 'До дому', 'Home'));
+      const e1 = g.gunThug(1201, hd[0] - 4, hd[2] - 6, 0), e2 = g.gunThug(1202, hd[0] + 4, hd[2] - 7, 0), e3 = g.thug(1203, hd[0], hd[2] - 3, 0);
+      for (const t of [e1, e2, e3]) t.anim.play('idle');
+      await g.goto([hd[0], 0, hd[2] - 20], 14, { car: true, text: L('Гони домой!', 'Жени додому!', 'Race home!') });
+      g.timer = null; g.ui.timer(null);
+      await g.getOutOfCar(L('Выйди из машины', 'Вийди з машини', 'Get out of the car'));
+      await g.fight([{ ch: e1, hp: 60, dmg: 7, gun: true, seed: 1 }, { ch: e2, hp: 60, dmg: 7, gun: true, seed: 2 }, { ch: e3, hp: 70, dmg: 9 }], L('Люди Пастора у подъезда', 'Люди Пастора біля під’їзду', 'The Pastor\'s men at the entrance'));
+      const V = g.useChar('valentina', hd[0] + 0.6, hd[2] - 1, Math.PI, 'cry');
+      await g.goto([V.pos[0], 0, V.pos[2] - 1.4], 2.4, { foot: true, text: L('Подойди к маме', 'Підійди до мами', 'Go to Mum') });
+      V.anim.play('talk'); g.faceTo(V, g.player.pos);
+      await g.talk([
+        ['valentina', L('Тёма… Опять всё начинается?', 'Тьомо… Знову все починається?', 'Tyoma… Is it all starting again?')],
+        ['artem', L('Последний раз, мам. Закончу с Пастором — и всё. Обещаю.', 'Останній раз, мам. Закінчу з Пастором — і все. Обіцяю.', 'One last time, Mum. I finish with the Pastor and that\'s it. I promise.')],
+      ]);
+      V.anim.play('idle');
+    },
+  });
+
+  // 13 — Podil: Lis is hiding from his own
+  MISSIONS.push({
+    id: 'podil', reward: 130, title: L('Подол', 'Поділ', 'Podil'), sub: L('Найти Лиса на Подоле', 'Знайти Лиса на Подолі', 'Find Fox on Podil'),
+    async run(g) {
+      const P = g.level.pois, pd = P.podil, hd = P.homeDoor;
+      g.startOnFoot(hd[0] + 1, hd[2] - 3, Math.PI); g.parkStory(hd[0] + 5, hd[2] - 7, Math.PI);
+      await g.talk([['lis', L('Коваль… это Лис. Свои меня ищут — за то, что я тебе всё рассказал. Я на Подоле. Помоги — и я скажу, где Пастор берёт деньги для Крота.', 'Ковалю… це Лис. Свої мене шукають — за те, що я тобі все розповів. Я на Подолі. Допоможи — і я скажу, де Пастор бере гроші для Крота.', 'Koval… it\'s Fox. My own people are after me for telling you everything. I\'m on Podil. Help me and I\'ll tell you where the Pastor takes Krot\'s money.')]].map((l) => [l[0], l[1], PH]));
+      await g.getInCar(g.car, L('Садись в девятку', 'Сідай у дев’ятку', 'Get into the Lada'));
+      const Li = g.useChar('lis', pd[0], pd[2] - 1, Math.PI, 'idle'); const lp = g.spotNear(pd[0], pd[2] - 1); Li.pos = [lp[0], 0, lp[2]];
+      await g.goto([pd[0], 0, pd[2] - 12], 16, { car: true, text: L('Езжай на Подол через северный мост', 'Їдь на Поділ через північний міст', 'Drive to Podil over the north bridge') });
+      await g.getOutOfCar();
+      await g.goto([Li.pos[0], 0, Li.pos[2] - 1.6], 2.4, { foot: true, text: L('Найди Лиса', 'Знайди Лиса', 'Find Fox') });
+      g.faceTo(Li, g.player.pos); Li.anim.play('talk');
+      await g.talk([
+        ['lis', L('Пришёл! Я думал, не приедешь… Тихо! Вон они!', 'Прийшов! Я думав, не приїдеш… Тихо! Он вони!', 'You came! I thought you wouldn\'t… Quiet! There they are!')],
+      ]);
+      const A = g.player.pos, en = [g.gunThug(1301, A[0] + 12, A[2] - 10, 0), g.thug(1302, A[0] - 10, A[2] - 9, 0), g.thug(1303, A[0] + 9, A[2] + 9, 0), g.gunThug(1304, A[0] - 12, A[2] + 8, 0)];
+      Li.anim.play('idle');
+      await g.fight([{ ch: en[0], hp: 60, dmg: 6, gun: true, seed: 1 }, { ch: en[1], hp: 65, dmg: 8 }, { ch: en[2], hp: 65, dmg: 8 }, { ch: en[3], hp: 60, dmg: 6, gun: true, seed: 3 }], L('Отбейся от «Джерела»', 'Відбийся від «Джерела»', 'Fight off Dzherelo'));
+      Li.anim.play('talk'); g.faceTo(Li, g.player.pos);
+      await g.talk([
+        ['lis', L('Спасибо, Коваль. Слушай. Каждую пятницу Пастор отвозит Кроту деньги. У Лавры, на стоянке.', 'Дякую, Ковалю. Слухай. Щоп’ятниці Пастор відвозить Кротові гроші. Біля Лаври, на стоянці.', 'Thanks, Koval. Listen. Every Friday the Pastor takes Krot his money. By the Lavra, in the car park.')],
+        ['lis', L('Сегодня пятница. Крот ездит на чёрной «Волге» с Крещатика.', 'Сьогодні п’ятниця. Кріт їздить чорною «Волгою» з Хрещатика.', 'Today is Friday. Krot drives a black Volga from Khreshchatyk.')],
+        ['artem', L('Уезжай из города, Стас. Пока можешь.', 'Їдь з міста, Стасе. Поки можеш.', 'Leave the city, Stas. While you still can.')],
+        ['lis', L('Держи, пригодится. Дымовые. Сам у армейцев брал.', 'Тримай, знадобиться. Димові. Сам у армійців брав.', 'Take these, you\'ll need them. Smoke grenades. Got them off army guys.')],
+      ]);
+      g.giveWeapon('smoke', 3); g.equip && g.equip('pm');
+      Li.anim.play('idle');
+    },
+  });
+
+  // 14 — the roof: tail Krot to the Lavra and take photos
+  MISSIONS.push({
+    id: 'krysha', reward: 160, title: L('Крыша', 'Дах', 'The Roof'), sub: L('Проследить за Кротом и снять встречу', 'Простежити за Кротом і зняти зустріч', 'Tail Krot and photograph the meeting'),
+    async run(g) {
+      const P = g.level.pois, md = P.maidan, lv = P.lavra;
+      const kq = g.roadNear(md[0] + 40, md[2] - 60), sq = g.roadNear(md[0] + 40, md[2] + 60);
+      g.startInCar(sq[0], sq[2], Math.PI);
+      const kv = g.spawnCar('volga3110', kq[0], kq[2], Math.PI, { color: '#151517' });
+      await g.talk([['artem', L('Чёрная «Волга». Номер сходится. Держись подальше, Тёма, — он не дурак.', 'Чорна «Волга». Номер сходиться. Тримайся подалі, Тьомо, — він не дурень.', 'Black Volga. The plate matches. Keep your distance, Tyoma, he\'s no fool.')]]);
+      const lq = g.roadNear(lv[0], lv[2] + 20);
+      await g.follow(kv, [lq[0], 0, lq[2]], { cap: 12, max: 120, min: 9, text: L('Следуй за «Волгой» Крота, не подъезжай близко', 'Їдь за «Волгою» Крота, не під’їжджай близько', 'Follow Krot\'s Volga, don\'t get close') });
+      const K = g.useChar('krot', kv.pos[0] + 2.6, kv.pos[2] + 1, Math.PI / 2, 'idle');
+      const Pa = g.useChar('pastor', kv.pos[0] + 4.4, kv.pos[2] + 1.2, -Math.PI / 2, 'idle');
+      const sp = g.spotNear(kv.pos[0] - 14, kv.pos[2] + 10);
+      await g.stopCar(); await g.getOutOfCar();
+      await g.photo([sp[0], 0, sp[2]], 3, L('Подкрадись и сфотографируй встречу', 'Підкрадися й сфотографуй зустріч', 'Sneak up and photograph the meeting'));
+      K.anim.play('talk'); Pa.anim.play('talk');
+      g.cut = { cam: { pos: [sp[0], 1.7, sp[2]], look: [K.pos[0] + 1, 1.3, K.pos[2]] } };
+      await g.talk([
+        ['pastor', L('Как договаривались, товарищ майор. За месяц.', 'Як домовлялися, товаришу майоре. За місяць.', 'As agreed, Comrade Major. For the month.')],
+        ['krot', L('Мало, Вадим. Из-за этого Коваля мне прокуратура уже звонила. Реши вопрос с ним — тогда поговорим.', 'Мало, Вадиме. Через цього Коваля мені прокуратура вже дзвонила. Виріши питання з ним — тоді поговоримо.', 'Not enough, Vadym. The prosecutor already called me because of this Koval. Deal with him, then we\'ll talk.')],
+        ['pastor', L('«Всякому времени своё». Решу.', '«Усьому свій час». Вирішу.', '"To every thing a season." I\'ll deal with it.')],
+      ]);
+      g.cut = null;
+      const w = g.gunThug(1401, kv.pos[0] + 8, kv.pos[2] - 4, 0); w.anim.play('point');
+      await g.talk([['artem', L('Заметили! Уходим.', 'Помітили! Тікаю.', 'They\'ve seen me! Time to go.')]]);
+      await g.getInCar(g.car, L('Беги к машине', 'Біжи до машини', 'Run to the car'));
+      await g.awayFrom([kv.pos[0], 0, kv.pos[2]], 170, { text: L('Уезжай от Лавры', 'Їдь геть від Лаври', 'Get away from the Lavra') });
+    },
+  });
+
+  // 15 — the roadblock: get the film to Petrovych
+  MISSIONS.push({
+    id: 'blokpost', reward: 160, title: L('Блокпост', 'Блокпост', 'The Roadblock'), sub: L('Довезти плёнку до Петровича', 'Довезти плівку до Петровича', 'Get the film to Petrovych'),
+    async run(g) {
+      const P = g.level.pois, st = P.station, kh = g.roadNear(-1500, -300);
+      g.startInCar(kh[0], kh[2], Math.PI / 2);
+      await g.talk([
+        ['krot', L('Всем постам. Синяя «девятка», за рулём Коваль Артём. Вооружён. Задержать любой ценой.', 'Усім постам. Синя «дев’ятка», за кермом Коваль Артем. Озброєний. Затримати будь-якою ціною.', 'All units. Blue Lada Nine, driver Koval Artem. Armed. Stop him at any cost.')],
+        ['artem', L('Вот так, значит. Теперь я бандит.', 'Ось так, значить. Тепер я бандит.', 'So that\'s how it is. Now I\'m the gangster.')],
+      ].map((l, i) => [l[0], l[1], i === 0 ? PH : {}]));
+      const cops = g.missionCops(3, g.inCar.pos);
+      await g.escape(cops, { cap: 22, dist: 170, text: L('Уйди от милиции', 'Піди від міліції', 'Get away from the militia') });
+      const bz = Math.max.apply(null, g.level.BRIDGES || [960]);
+      await g.goto([-700, 0, bz], 20, { car: true, text: L('Через северный мост — на левый берег', 'Через північний міст — на лівий берег', 'Over the north bridge to the left bank') });
+      const Pe = g.useChar('petrovich', st[0] + 3, st[2] + 2, -Math.PI / 2, 'idle');
+      await g.goto([st[0] - 6, 0, st[2]], 12, { car: true, text: L('Езжай к Петровичу на автовокзал', 'Їдь до Петровича на автовокзал', 'Drive to Petrovych at the bus station') });
+      await g.stopCar(); await g.getOutOfCar();
+      await g.goto([Pe.pos[0] - 1.5, 0, Pe.pos[2]], 2.4, { foot: true, text: L('Отдай плёнку Петровичу', 'Віддай плівку Петровичу', 'Give the film to Petrovych') });
+      g.faceTo(Pe, g.player.pos); Pe.anim.play('talk');
+      await g.talk([
+        ['petrovich', L('Кротов и Пастор, вместе, с деньгами… Ну, Артём. Ты даже не понимаешь, что ты сделал.', 'Кротов і Пастор, разом, із грошима… Ну, Артеме. Ти навіть не розумієш, що ти зробив.', 'Krotov and the Pastor, together, with money… Well, Artem. You don\'t even know what you\'ve done.')],
+        ['petrovich', L('Отвезу в прокуратуру. Есть там один честный человек. А ты сиди тихо пару дней.', 'Відвезу до прокуратури. Є там одна чесна людина. А ти сиди тихо пару днів.', 'I\'ll take it to the prosecutor\'s office. There\'s one honest man there. You lie low for a couple of days.')],
+      ]);
+      Pe.anim.play('idle');
+    },
+  });
+
+  // 16 — Lyuda: chase the white minibus
+  MISSIONS.push({
+    id: 'lyuda', reward: 170, title: L('Белая маршрутка', 'Біла маршрутка', 'The White Minibus'), sub: L('Отбить Люду у людей Пастора', 'Відбити Люду в людей Пастора', 'Get Lyuda back from the Pastor\'s men'),
+    async run(g) {
+      const P = g.level.pois, sh = P.shop, au = P.aunt;
+      g.startInCar(sh[0] - 50, sh[2] - 6, Math.PI / 2);
+      await g.talk([['galya', L('Артём! Это тётя Галя, я у гастронома. Люду затолкали в белую маршрутку! Только что!', 'Артеме! Це тітка Галя, я біля гастроному. Люду заштовхали в білу маршрутку! Щойно!', 'Artem! It\'s Aunt Galya, I\'m at the grocery. They\'ve shoved Lyuda into a white minibus! Just now!')]].map((l) => [l[0], l[1], PH]));
+      const rq = g.roadNear(sh[0] + 20, sh[2] - 20), raf = g.spawnCar('raf2203', rq[0], rq[2], 0, { color: '#e8e6dc' });
+      await g.chaseCar(raf, { hp: 130, cap: 20, max: 190, name: L('Маршрутка', 'Маршрутка', 'Minibus'), text: L('Догони и разбей маршрутку', 'Наздожени й розбий маршрутку', 'Catch and wreck the minibus') });
+      const e1 = g.thug(1601, raf.pos[0] + 2.5, raf.pos[2] + 1, 0), e2 = g.gunThug(1602, raf.pos[0] - 2.5, raf.pos[2] - 1, 0);
+      await g.getOutOfCar(L('Выйди из машины', 'Вийди з машини', 'Get out of the car'));
+      await g.fight([{ ch: e1, hp: 70, dmg: 9 }, { ch: e2, hp: 60, dmg: 7, gun: true, seed: 2 }], L('Разберись с похитителями', 'Розберися з викрадачами', 'Deal with the kidnappers'));
+      const Ly = g.useChar('lyuda', raf.pos[0] + 1.8, raf.pos[2] + 2.2, 0, 'idle'); const q = g.spotNear(Ly.pos[0], Ly.pos[2]); Ly.pos = [q[0], 0, q[2]];
+      await g.goto([Ly.pos[0], 0, Ly.pos[2] - 1.4], 2.4, { foot: true, text: L('Помоги Люде', 'Допоможи Люді', 'Help Lyuda') });
+      g.faceTo(Ly, g.player.pos); Ly.anim.play('talk');
+      await g.talk([
+        ['lyuda', L('Артёмка… Они всё спрашивали, где фотографии. И кто ещё видел, как Пастор с милицией…', 'Артемчику… Вони все питали, де фотографії. І хто ще бачив, як Пастор із міліцією…', 'Artem… They kept asking where the photos are. And who else saw the Pastor with the militia…')],
+        ['artem', L('Всё, Люда. Поживёшь пару дней у тёти Гали. Поехали.', 'Все, Людо. Поживеш пару днів у тітки Галі. Поїхали.', 'That\'s it, Lyuda. You\'ll stay with Aunt Galya for a couple of days. Let\'s go.')],
+      ]);
+      await g.getInCar(g.car, L('Садись в машину', 'Сідай у машину', 'Get in the car')); g.lockExit = true;
+      await g.passengerIn(Ly, g.inCar);
+      await g.goto([au[0], 0, au[2] + 4.5], 9, { car: true, text: L('Отвези Люду к тёте Гале', 'Відвези Люду до тітки Галі', 'Take Lyuda to Aunt Galya') });
+      await g.stopCar(); g.inCar.v = 0; await g.passengerOut(Ly, g.inCar); g.lockExit = false;
+      const Ga = g.useChar('galya', au[0] + 1.2, au[2] - 1.5, Math.PI, 'wave'); Ly.walkTo = [au[0], au[2] - 1];
+      await g.talk([['galya', L('Заходи, доча, заходи. А ты, Артём, — береги себя. Ты у Вали один такой.', 'Заходь, доню, заходь. А ти, Артеме, — бережи себе. Ти у Валі один такий.', 'Come in, love, come in. And you, Artem, take care of yourself. Valya only has one of you.')]]);
+      Ga.anim.play('idle');
+    },
+  });
+
+  // 17 — the deal: with Chorny against the Pastor's warehouse
+  MISSIONS.push({
+    id: 'sklad2', reward: 220, title: L('Уговор', 'Угода', 'The Deal'), sub: L('Взять склад Пастора вместе с Левыми', 'Взяти склад Пастора разом із Лівими', 'Take the Pastor\'s warehouse with the Left-bank crew'),
+    async run(g) {
+      const P = g.level.pois, az = P.azs[1], sk = P.sklad, si = P.skladIn;
+      g.startInCar(az[0] - 30, az[2], Math.PI / 2);
+      const Ch = g.useChar('chorny', az[0] + 6, az[2] + 4, -Math.PI / 2, 'idle');
+      await g.goto([az[0], 0, az[2]], 12, { car: true, text: L('Езжай к Чёрному на заправку', 'Їдь до Чорного на заправку', 'Drive to Chorny at the filling station') });
+      await g.stopCar(); await g.getOutOfCar();
+      await g.goto([Ch.pos[0] - 1.6, 0, Ch.pos[2]], 2.4, { foot: true, text: L('Поговори с Чёрным', 'Поговори з Чорним', 'Talk to Chorny') });
+      g.faceTo(Ch, g.player.pos); Ch.anim.play('talk');
+      await g.talk([
+        ['chorny', L('Слышал про маршрутку. Пастор совсем страх потерял. Значит, пора.', 'Чув про маршрутку. Пастор зовсім страх утратив. Значить, час.', 'Heard about the minibus. The Pastor has lost all fear. So it\'s time.')],
+        ['chorny', L('Склад у реки — его касса. И тетрадь, кому он платит. Тетрадь — тебе, касса — мне. Уговор?', 'Склад біля річки — його каса. І зошит, кому він платить. Зошит — тобі, каса — мені. Угода?', 'The warehouse by the river is his cash box. And a notebook of who he pays. The notebook for you, the cash for me. Deal?')],
+        ['artem', L('Уговор. Но без лишней крови.', 'Угода. Але без зайвої крові.', 'Deal. But no extra blood.')],
+        ['chorny', L('Это как пойдёт. Держи, с этим спокойнее.', 'Це як піде. Тримай, із цим спокійніше.', 'We\'ll see how it goes. Take this, you\'ll feel calmer.')],
+      ]);
+      g.giveWeapon('aks74u', 120); g.giveWeapon('f1', 2); g.equip && g.equip('aks74u');
+      Ch.anim.play('idle');
+      await g.getInCar(g.car, L('Садись в машину', 'Сідай у машину', 'Get in the car'));
+      await g.goto([sk[0] + 30, 0, sk[2]], 16, { car: true, text: L('Езжай к складу Пастора', 'Їдь до складу Пастора', 'Drive to the Pastor\'s warehouse') });
+      await g.stopCar(); await g.getOutOfCar();
+      const w1 = [g.gunThug(1701, si[0] - 4, si[2] - 6, 0), g.gunThug(1702, si[0] - 6, si[2] + 5, 0), g.thug(1703, si[0] + 3, si[2] + 7, 0)];
+      await g.fight([{ ch: w1[0], hp: 60, dmg: 7, gun: true, seed: 1 }, { ch: w1[1], hp: 60, dmg: 7, gun: true, seed: 2 }, { ch: w1[2], hp: 70, dmg: 9 }], L('Охрана у ворот склада', 'Охорона біля воріт складу', 'The guards at the gate'));
+      const B = g.useChar('bugai', sk[0] - 6, sk[2], Math.PI / 2, 'fight');
+      const w2 = [g.gunThug(1704, sk[0] - 10, sk[2] - 6, 0), g.gunThug(1705, sk[0] - 10, sk[2] + 6, 0)];
+      await g.talk([['bugai', L('Опять ты, солдатик! Ну всё, теперь по-взрослому!', 'Знову ти, солдатику! Ну все, тепер по-дорослому!', 'You again, soldier boy! Right, now it\'s for real!')]]);
+      await g.fight([{ ch: w2[0], hp: 60, dmg: 7, gun: true, seed: 3 }, { ch: w2[1], hp: 60, dmg: 7, gun: true, seed: 0 }, { ch: B, hp: 170, dmg: 12, boss: true, armor: 1.3, name: L('Бугай', 'Бугай', 'Bugai') }], L('Победи Бугая и его людей', 'Переможи Бугая та його людей', 'Beat Bugai and his men'));
+      await g.inspect([
+        { p: P.skladSpots[0], found: L('Тетрадь. Фамилия Кротова — на каждой странице.', 'Зошит. Прізвище Кротова — на кожній сторінці.', 'A notebook. Krotov\'s name is on every page.') },
+        { p: P.skladSpots[1], found: L('Мешок с деньгами. Это пусть Чёрный забирает.', 'Мішок із грошима. Це хай Чорний забирає.', 'A sack of money. Chorny can have that.') },
+      ], L('Обыщи склад', 'Обшукай склад', 'Search the warehouse'));
+      await g.talk([['artem', L('Тетрадь есть. Теперь Петровичу будет что показать прокурору.', 'Зошит є. Тепер Петровичу буде що показати прокуророві.', 'Got the notebook. Now Petrovych has something to show the prosecutor.')]]);
+    },
+  });
+
+  // 18 — dawn: the end of the Pastor and Krot, breakfast at home
+  MISSIONS.push({
+    id: 'rassvet', reward: 300, title: L('Рассвет', 'Світанок', 'Dawn'), sub: L('Остановить Пастора и вернуться домой', 'Зупинити Пастора й повернутися додому', 'Stop the Pastor and come home'),
+    async run(g) {
+      const P = g.level.pois, hd = P.homeDoor;
+      if (g.sky) { g.sky.tod = 6.1; g.sky.lastPaint = -1; }
+      g.startInCar(hd[0] + 4, hd[2] - 12, Math.PI);
+      await g.talk([
+        ['petrovich', L('Артём, прокурор подписал. Кротова берут прямо сейчас. Но Пастора кто-то предупредил — он едет из города на серебристой иномарке!', 'Артеме, прокурор підписав. Кротова беруть просто зараз. Але Пастора хтось попередив — він тікає з міста сріблястою іномаркою!', 'Artem, the prosecutor signed. They\'re picking up Krotov right now. But someone warned the Pastor, he\'s leaving town in a silver foreign car!')],
+        ['artem', L('Вижу его. Он у нашего двора.', 'Бачу його. Він біля нашого двору.', 'I see him. He\'s by our yard.')],
+      ].map((l, i) => [l[0], l[1], i === 0 ? PH : {}]));
+      const iq = g.roadNear(hd[0] + 50, hd[2] - 40), car = g.spawnCar('inomarka', iq[0], iq[2], 0, { color: '#b9bcc2' });
+      await g.chaseCar(car, { hp: 170, cap: 23, max: 200, name: L('Пастор', 'Пастор', 'The Pastor'), text: L('Не дай Пастору уйти', 'Не дай Пасторові втекти', 'Don\'t let the Pastor get away') });
+      const Pa = g.useChar('pastor', car.pos[0] + 2.4, car.pos[2] + 1, 0, 'idle'); const pq = g.spotNear(Pa.pos[0], Pa.pos[2]); Pa.pos = [pq[0], 0, pq[2]];
+      const gd = [g.gunThug(1801, car.pos[0] - 2.5, car.pos[2] - 1, 0), g.gunThug(1802, car.pos[0] + 2.5, car.pos[2] - 3, 0)];
+      await g.getOutOfCar(L('Выйди из машины', 'Вийди з машини', 'Get out of the car'));
+      await g.talk([['pastor', L('Коваль… «Кто роет яму, тот в неё и упадёт». Только яму сегодня рою я.', 'Ковалю… «Хто яму копає, той сам у неї впаде». Тільки яму сьогодні копаю я.', 'Koval… "Whoever digs a pit will fall into it." Only today I\'m the one digging.')]]);
+      await g.fight(gd.map((t, i) => ({ ch: t, hp: 65, dmg: 7, gun: true, seed: i })), L('Охрана Пастора', 'Охорона Пастора', 'The Pastor\'s guards'));
+      await g.fight([{ ch: Pa, hp: 160, dmg: 11, boss: true, armor: 1.4, name: L('Пастор', 'Пастор', 'The Pastor') }], L('Победи Пастора', 'Переможи Пастора', 'Beat the Pastor'));
+      const cp = g.missionCops(1, Pa.pos)[0]; cp.pos = [Pa.pos[0] + 6, 0, Pa.pos[2] - 6]; cp.root.pos = cp.pos.slice();
+      const Pe = g.useChar('petrovich', Pa.pos[0] + 3, Pa.pos[2] - 2.5, -0.6, 'point'), K = g.useChar('krot', Pa.pos[0] + 4.6, Pa.pos[2] - 3.6, -0.6, 'idle');
+      g.cut = { cam: { pos: [Pa.pos[0] - 3, 1.8, Pa.pos[2] + 3], look: [Pa.pos[0] + 2, 0.8, Pa.pos[2] - 2] } };
+      await g.talk([
+        ['krot', L('Петрович, ты же понимаешь, что это ошибка. Большая ошибка.', 'Петровичу, ти ж розумієш, що це помилка. Велика помилка.', 'Petrovych, you understand this is a mistake. A big mistake.')],
+        ['petrovich', L('Понимаю, товарищ майор. Ваша. Оба — в машину.', 'Розумію, товаришу майоре. Ваша. Обидва — в машину.', 'I understand, Comrade Major. Yours. Both of you, in the car.')],
+        ['pastor', L('Ничего, Коваль. Город большой. Ещё встретимся.', 'Нічого, Ковалю. Місто велике. Ще зустрінемося.', 'Never mind, Koval. It\'s a big city. We\'ll meet again.')],
+        ['artem', L('Не встретимся. Я домой.', 'Не зустрінемося. Я додому.', 'We won\'t. I\'m going home.')],
+      ]);
+      g.cut = null;
+      // breakfast in the kitchen
+      const door = g.placeDoors().find((q) => q.kind === 'home');
+      if (door && g.getInterior) {
+        await g.enterPlace(door);
+        const it = g.inside && g.inside.it;
+        if (it) {
+          const inf = it.info, L3 = (p) => { const q = g.local(it, p); q[1] = p[1]; return q; }, put = (ch, p, yaw, anim) => { const q = g.local(it, p); ch.off = false; ch.pos = [q[0], 0, q[2]]; ch.ground = p[1]; ch.yaw = yaw; ch.vel = 0; ch.anim.play(anim || 'idle', {}, 0.2); };
+          if (g.sky) { g.sky.tod = 8.2; g.sky.lastPaint = -1; }
+          const V = g.chars.valentina, Se = g.chars.sergei, A = g.player;
+          g.cut = { cam: { pos: L3(inf.camKitchen[0]), look: L3(inf.camKitchen[1]) } }; g.camPos = g.cut.cam.pos.slice(); g.camLook = g.cut.cam.look.slice();
+          put(V, [inf.kitchenMom[0] + 1.1, 3, inf.kitchenMom[2] + 0.2], -Math.PI / 2, 'idle'); put(A, inf.kitchenSon, Math.PI, 'sit'); put(Se, inf.kitchenMom, 0, 'sit');
+          await g.mWait(0.4);
+          await g.talk([
+            ['valentina', L('Ешьте, мальчики. Сырники остывают.', 'Їжте, хлопчики. Сирники холонуть.', 'Eat up, boys. The syrnyky are getting cold.')],
+            ['sergei', L('Тём… спасибо. За всё.', 'Тьомо… дякую. За все.', 'Tyoma… thanks. For everything.')],
+            ['artem', L('Ешь давай. Завтра к Жоре в гаражи — оба. Работать будем. Честно.', 'Їж давай. Завтра до Жори в гаражі — обидва. Працюватимемо. Чесно.', 'Just eat. Tomorrow we go to Zhora\'s garages, both of us. We\'ll work. Honestly.')],
+            ['valentina', L('Вот теперь я спокойна. Мои мальчики дома.', 'Ось тепер я спокійна. Мої хлопчики вдома.', 'Now I can rest easy. My boys are home.')],
+          ]);
+          await g.ui.titleCard('', I.pick(L('Конец', 'Кінець', 'The End')), I.pick(L('Пацаны в ударе · Киев, 1999', 'Пацани в ударі · Київ, 1999', 'Patsany v udare · Kyiv, 1999')));
+          g.cut = null; V.off = true; Se.off = true;
+          await g.leavePlace();
+        }
+      }
+    },
+  });
+})(globalThis.Y = globalThis.Y || {});
+
 /* ==== game/loadart.js ==== */
 // loading screen: 6 painted artworks (Figma AI, own prompts, logos removed) + music "Hip Hop 1" by Jason Shaw (Audionautix.com), CC BY 4.0 (fade in/out added)
 (function (Y) {
@@ -6800,6 +7192,10 @@ void main(){
         if (/diag=cred/.test(location.search)) { this.showMenu(); this.pause(true); $('#mSet').classList.remove('hidden'); }
         if (/diag=intro/.test(location.search)) { this.mode = 'menu'; this.hideAll(); this.intro(); setTimeout(() => $('#intro').dispatchEvent(new Event('pointerup')), 50); }
         if (/diag=sto/.test(location.search)) { const P = g.level.pois, c = g.car; c.pos = [P.sto[0], 0, P.sto[2]]; c.yaw = Math.PI; g.enterPlace(g.placeDoors().find((d) => d.kind === 'sto'), c); }
+        if (/diag=meet/.test(location.search)) { const P = g.level.pois, az = P.azs[1]; g.stage = 'mission'; g.freeMode = false; g.mEnts = g.mEnts || []; g.cut = null;
+          const Ch = g.useChar('chorny', az[0] + 6, az[2] + 4, -Math.PI / 2, 'talk'), K = g.useChar('krot', az[0] + 6.4, az[2] + 1.6, -Math.PI / 2, 'idle'); g.giveWeapon && g.giveWeapon('pm', 16);
+          const t1 = g.gunThug(1101, az[0] + 8, az[2] + 6, -2); t1.anim.play('idle'); g.player.pos = [az[0] + 3.4, 0, az[2] + 3]; g.player.yaw = Math.PI / 2;
+          g.cut = { cam: { pos: [az[0] + 1.6, 1.75, az[2] + 1.4], look: [az[0] + 6, 1.4, az[2] + 3] } }; g.camPos = g.cut.cam.pos.slice(); g.camLook = g.cut.cam.look.slice(); g.ui.say && g.say('chorny', { ru: 'Без царапины. Уважаю.', uk: 'Без подряпини. Поважаю.', en: 'Not a scratch. Respect.' }, { auto: 30 }); }
         if (/diag=guns/.test(location.search)) { const P = g.level.pois; g.player.pos = [P.guns[0], 0, P.guns[2]]; g.enterPlace(g.placeDoors().find((d) => d.kind === 'guns')).then(() => g.gunMenu()); }
         setTimeout(() => { const r = this.renderer; document.title = 'DIAG ' + JSON.stringify({ kind: r.kind, feat: r.feat || null, progErr: r.progErr || null, gfx: this.gfx, w: this.canvas.width, h: this.canvas.height, scale: this.scale, draws: r.stats && r.stats.draws, shadowDraws: r.stats && r.stats.shadowDraws, frames: this.frames, err: this.lastErr || null, mode: this.mode, stage: g.stage }); }, 4000);
       });
@@ -7258,6 +7654,7 @@ void main(){
         if (kind === 'boom') { noise(1.4, 1.2, 400, 40, 2.2); noise(0.5, 0.8, 1800, 300, 3); return; }
         if (kind === 'auto') { noise(0.09, 0.7, 2400, 700, 4); return; }
         if (kind === 'shotgun') { noise(0.35, 1.0, 1400, 200, 3); return; }
+        if (kind === 'click') { noise(0.05, 0.5, 3000, 1500, 5); noise(0.08, 0.3, 1200, 600, 4); return; }
         if (kind === 'crash') { noise(0.35, 0.9, 900, 120, 2.5); return; }
         if (kind === 'glass') { noise(0.35, 0.8, 700, 140, 2.5); noise(0.6, 0.5, 5200, 2600, 1.6); return; }
         if (kind === 'alarm') { const o = A.createOscillator(), g = A.createGain(); o.type = 'square'; g.gain.value = 0.06; for (let i = 0; i < 12; i++) o.frequency.setValueAtTime(i % 2 ? 620 : 880, A.currentTime + i * 0.25); o.connect(g); g.connect(A.destination); o.start(); o.stop(A.currentTime + 3); return; }

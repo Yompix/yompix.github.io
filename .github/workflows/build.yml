@@ -53,6 +53,7 @@ jobs:
           Run @('--window-size=1280,720', "--screenshot=$o\gang-1280.png", "$url`?diag=gang") 'gang'
           Run @('--window-size=1280,720', "--screenshot=$o\boom-1280.png", "$url`?diag=boom") 'boom'
           Run @('--window-size=1280,720', "--screenshot=$o\guns-1280.png", "$url`?diag=guns") 'guns'
+          Run @('--window-size=1280,720', "--screenshot=$o\meet-1280.png", "$url`?diag=meet") 'meet'
           Run @('--window-size=1280,720', '--dump-dom', "$url`?diag=sto") 'stodom'
           Select-String -Path "$o\stodom.out.txt" -Pattern 'DIAG [^<]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -First 1
           Get-ChildItem out
