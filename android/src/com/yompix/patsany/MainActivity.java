@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
 
   @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
   @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); web.saveState(o); }
-  @Override protected void onPause() { web.onPause(); super.onPause(); }
+  @Override protected void onPause() { web.evaluateJavascript("window.dispatchEvent(new Event('pvu-bg'))", null); web.onPause(); super.onPause(); }
   @Override protected void onResume() { super.onResume(); web.onResume(); hideBars(); }
   @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 

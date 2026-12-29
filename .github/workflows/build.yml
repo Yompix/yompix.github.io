@@ -56,6 +56,8 @@ jobs:
           Run @('--window-size=1280,720', "--screenshot=$o\meet-1280.png", "$url`?diag=meet") 'meet'
           Run @('--window-size=1280,720', '--dump-dom', "$url`?diag=sto") 'stodom'
           Select-String -Path "$o\stodom.out.txt" -Pattern 'DIAG [^<]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -First 1
+          Run @('--window-size=1280,720', '--dump-dom', "$url`?diag=restart") 'restartdom'
+          Select-String -Path "$o\restartdom.out.txt" -Pattern 'DIAG RESTART [^<]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -First 1
           Get-ChildItem out
           Select-String -Path "$o\diag.out.txt" -Pattern 'DIAG [^<]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -First 1
           Select-String -Path "$o\*.err.txt" -Pattern 'CONSOLE|Uncaught' | Where-Object { $_.Line -notmatch 'chrome-extension' } | Select-Object -First 40 | ForEach-Object { $_.Line }
@@ -86,4 +88,4 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           gh release delete patsany-windows --repo "$REPO" --yes --cleanup-tag || true
-          gh release create patsany-windows PatsanyVUdare.exe PatsanyVUdare.exe.sha256 --repo "$REPO" --target "$GITHUB_SHA" --title "Пацаны в ударе 0.4.1 бета (Windows)" --notes "Пацаны в ударе 0.4 бета для Windows 10/11. Скачай PatsanyVUdare.exe и запусти. Игра откроется в отдельном окне (через Microsoft Edge), установка и права администратора не нужны. Сохранения лежат в %LOCALAPPDATA%\\PatsanyVUdare. Сборка ${GITHUB_SHA::7}."
+          gh release create patsany-windows PatsanyVUdare.exe PatsanyVUdare.exe.sha256 --repo "$REPO" --target "$GITHUB_SHA" --title "Пацаны в ударе 0.4.1.5 бета (Windows)" --notes "Пацаны в ударе 0.4 бета для Windows 10/11. Скачай PatsanyVUdare.exe и запусти. Игра откроется в отдельном окне (через Microsoft Edge), установка и права администратора не нужны. Сохранения лежат в %LOCALAPPDATA%\\PatsanyVUdare. Сборка ${GITHUB_SHA::7}."
