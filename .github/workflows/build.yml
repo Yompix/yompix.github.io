@@ -43,21 +43,15 @@ jobs:
           New-Item -ItemType Directory -Force out | Out-Null
           $o = (Resolve-Path out).Path
           $common = @('--headless=new','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-first-run',"--user-data-dir=$env:RUNNER_TEMP\edgeprof",'--virtual-time-budget=30000','--enable-logging=stderr','--v=0')
-          function Run([string[]]$a, [string]$log) { $p = Start-Process -FilePath $edge -ArgumentList ($common + $a) -RedirectStandardOutput "$o\$log.out.txt" -RedirectStandardError "$o\$log.err.txt" -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill() } }
+          function Run([string[]]$a, [string]$log) { $p = Start-Process -FilePath $edge -ArgumentList ($common + $a) -RedirectStandardOutput "$o\$log.out.txt" -RedirectStandardError "$o\$log.err.txt" -PassThru; if (-not $p.WaitForExit(300000)) { $p.Kill() } }
           Run @('--window-size=1280,720', "--screenshot=$o\menu-1280.png", $url) 'menu'
-          Run @('--window-size=1280,720', '--dump-dom', "$url`?diag") 'diag'
-          Run @('--window-size=1280,720', "--screenshot=$o\play-pc-1280.png", "$url`?diag") 'play'
-          Run @('--window-size=1280,720', "--screenshot=$o\kyiv-1280.png", "$url`?diag=kyiv") 'kyiv'
-          Run @('--window-size=1280,720', "--screenshot=$o\gang-1280.png", "$url`?diag=gang") 'gang'
-          Run @('--window-size=1280,720', "--screenshot=$o\guns-1280.png", "$url`?diag=guns") 'guns'
-          Run @('--window-size=1280,720', "--screenshot=$o\flat-1280.png", "$url`?diag=flat") 'flat'
           Run @('--window-size=1280,720', "--screenshot=$o\faces-1280.png", "$url`?diag=faces") 'faces'
+          Run @('--window-size=1280,720', '--dump-dom', "$url`?diag=faces") 'facesdom'
           Run @('--window-size=1280,720', "--screenshot=$o\meet-1280.png", "$url`?diag=meet") 'meet'
-          Run @('--window-size=1280,720', '--dump-dom', "$url`?diag=sto") 'stodom'
-          Select-String -Path "$o\stodom.out.txt" -Pattern 'DIAG [^<]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -First 1
+          Select-String -Path "$o\facesdom.out.txt" -Pattern 'DIAG [^<]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -First 1
           Get-ChildItem out
           Select-String -Path "$o\diag.out.txt" -Pattern 'DIAG [^<]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -First 1
-          Select-String -Path "$o\*.err.txt" -Pattern 'CONSOLE|Uncaught' | Where-Object { $_.Line -notmatch 'chrome-extension' } | Select-Object -First 40 | ForEach-Object { $_.Line }
+          Select-String -Path "$o\*.err.txt" -Pattern 'Uncaught|rror|CONSOLE' | Where-Object { $_.Line -notmatch 'chrome-extension|willReadFrequently|url.parse' } | Select-Object -First 40 | ForEach-Object { $_.Line }
           # screenshots go into the log as small JPEG text so they can be checked without downloading artifacts
           Add-Type -AssemblyName System.Drawing
           $enc = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
