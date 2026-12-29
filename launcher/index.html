@@ -846,7 +846,43 @@ h2{margin:0 0 6px;font-size:28px}
     const cx = w[0] * s[0] + w[4] * s[1] + w[8] * s[2] + w[12], cz = w[2] * s[0] + w[6] * s[1] + w[10] * s[2] + w[14];
     return (cx - focus[0]) ** 2 + (cz - focus[2]) ** 2 < near * near;
   }
-  Y.S = { castsNear, shadowVP, frustumPlanes, inFrustum, Texture, Material, Mesh, Node, Camera, Orbit, defaultEnv };
+
+  // ---- skinning: node.skin = { bones:[Node], ibind:[Float32Array(16)], root:Node, frame, mats }; geo.bi / geo.bw = 4 bone ids / weights per vertex
+  let frameNo = 0; const nextFrame = () => ++frameNo;
+  const tmpA = m4.create(), tmpB = m4.create(), tmpI = m4.create();
+  function skinMats(sk) {
+    if (sk.frame === frameNo && sk.mats) return sk.mats;
+    const nb = sk.bones.length, out = sk.mats || (sk.mats = new Float32Array(nb * 12));
+    m4.invert(tmpI, sk.root.world);
+    for (let j = 0; j < nb; j++) {
+      m4.mul(tmpA, tmpI, sk.bones[j].world); m4.mul(tmpB, tmpA, sk.ibind[j]);
+      const m = tmpB, o = j * 12;
+      out[o] = m[0]; out[o + 1] = m[4]; out[o + 2] = m[8]; out[o + 3] = m[12];
+      out[o + 4] = m[1]; out[o + 5] = m[5]; out[o + 6] = m[9]; out[o + 7] = m[13];
+      out[o + 8] = m[2]; out[o + 9] = m[6]; out[o + 10] = m[10]; out[o + 11] = m[14];
+    }
+    sk.frame = frameNo; return out;
+  }
+  // CPU skinning (soft renderer, and phones whose GPU can't do it): returns {pos, nrm} in the node's own space
+  function skinGeo(n) {
+    const g = n.mesh.geo, B = skinMats(n.skin), bi = g.bi, bw = g.bw, P = g.pos, N = g.nrm, nv = P.length / 3;
+    const c = n.skin.cpu && n.skin.cpu.get(n.mesh) || null;
+    let pos, nrm; if (c && c.pos.length === nv * 3) { pos = c.pos; nrm = c.nrm; } else { pos = new Float32Array(nv * 3); nrm = new Float32Array(nv * 3); (n.skin.cpu || (n.skin.cpu = new Map())).set(n.mesh, { pos, nrm }); }
+    for (let i = 0; i < nv; i++) {
+      const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2];
+      let px = 0, py = 0, pz = 0, qx = 0, qy = 0, qz = 0;
+      for (let k = 0; k < 4; k++) {
+        const w = bw[i * 4 + k]; if (w <= 0) continue;
+        const o = bi[i * 4 + k] * 12;
+        px += w * (B[o] * x + B[o + 1] * y + B[o + 2] * z + B[o + 3]); py += w * (B[o + 4] * x + B[o + 5] * y + B[o + 6] * z + B[o + 7]); pz += w * (B[o + 8] * x + B[o + 9] * y + B[o + 10] * z + B[o + 11]);
+        qx += w * (B[o] * nx + B[o + 1] * ny + B[o + 2] * nz); qy += w * (B[o + 4] * nx + B[o + 5] * ny + B[o + 6] * nz); qz += w * (B[o + 8] * nx + B[o + 9] * ny + B[o + 10] * nz);
+      }
+      const l = Math.hypot(qx, qy, qz) || 1;
+      pos[i * 3] = px; pos[i * 3 + 1] = py; pos[i * 3 + 2] = pz; nrm[i * 3] = qx / l; nrm[i * 3 + 1] = qy / l; nrm[i * 3 + 2] = qz / l;
+    }
+    return { pos, nrm };
+  }
+  Y.S = { castsNear, shadowVP, frustumPlanes, inFrustum, Texture, Material, Mesh, Node, Camera, Orbit, defaultEnv, skinMats, skinGeo, nextFrame };
 })(globalThis.Y = globalThis.Y || {});
 
 /* ==== engine/shading.js ==== */
@@ -934,7 +970,7 @@ h2{margin:0 0 6px;font-size:28px}
         for (let y = 0; y < H; y++) { const t = y / H; const r = (top[0] + (bot[0] - top[0]) * t) * 255, g = (top[1] + (bot[1] - top[1]) * t) * 255, b = (top[2] + (bot[2] - top[2]) * t) * 255; for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; col[i] = r; col[i + 1] = g; col[i + 2] = b; } }
       }
       cam.update(W / H);
-      root.updateWorld(null);
+      root.updateWorld(null); Y.S.nextFrame();
       const vp = m4.mul(m4.create(), cam.proj, cam.view);
       const items = [];
       const planes = Y.S.frustumPlanes(vp);
@@ -955,7 +991,7 @@ h2{margin:0 0 6px;font-size:28px}
       const planes = Y.S.frustumPlanes(lvp);
       root.traverse((n) => { if (n.mesh && n.mat && isVisible(n) && !n.mat.transparent && !n.mat.unlit && n.castShadow !== false && Y.S.castsNear(n, focus, q2 || 24) && Y.S.inFrustum(n, planes)) list.push(n); });
       for (const n of list) {
-        const m = m4.mul(m4.create(), lvp, n.world), P = n.mesh.geo.pos, I = n.mesh.geo.idx, nv = P.length / 3, sx = new Float32Array(nv), sy = new Float32Array(nv), sz = new Float32Array(nv);
+        const m = m4.mul(m4.create(), lvp, n.world), P = n.skin ? Y.S.skinGeo(n).pos : n.mesh.geo.pos, I = n.mesh.geo.idx, nv = P.length / 3, sx = new Float32Array(nv), sy = new Float32Array(nv), sz = new Float32Array(nv);
         for (let i = 0; i < nv; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; sx[i] = ((m[0] * x + m[4] * y + m[8] * z + m[12]) * 0.5 + 0.5) * size; sy[i] = ((m[1] * x + m[5] * y + m[9] * z + m[13]) * 0.5 + 0.5) * size; sz[i] = m[2] * x + m[6] * y + m[10] * z + m[14]; }
         for (let t = 0; t < I.length; t += 3) {
           const a = I[t], b = I[t + 1], c = I[t + 2];
@@ -1003,7 +1039,8 @@ h2{margin:0 0 6px;font-size:28px}
       const geo = node.mesh.geo, mat = node.mat, W = this.w, H = this.h;
       const mvp = m4.mul(m4.create(), vp, node.world), nm = m4.normalMat(new Float32Array(9), node.world), wm = node.world;
       this.flip = (wm[0] * (wm[5] * wm[10] - wm[6] * wm[9]) - wm[4] * (wm[1] * wm[10] - wm[2] * wm[9]) + wm[8] * (wm[1] * wm[6] - wm[2] * wm[5])) < 0;
-      const P = geo.pos, N = geo.nrm, UV = geo.uv, C = geo.col, I = geo.idx;
+      const sg = node.skin ? Y.S.skinGeo(node) : null;
+      const P = sg ? sg.pos : geo.pos, N = sg ? sg.nrm : geo.nrm, UV = geo.uv, C = geo.col, I = geo.idx;
       const nv = P.length / 3;
       const clip = new Float32Array(nv * 4), wpos = new Float32Array(nv * 3), wn = new Float32Array(nv * 3);
       for (let i = 0; i < nv; i++) {
@@ -1097,14 +1134,28 @@ h2{margin:0 0 6px;font-size:28px}
   'use strict';
   const M = Y.M, m4 = M.m4;
 
+  // skinned characters: up to 20 bones as 3x4 rows (60 vectors, safe on old phones)
+  const SKIN_GLSL = `
+attribute vec4 aBi; attribute vec4 aBw; uniform vec4 uB[60];
+mat4 bm(float f){ int k = int(f + 0.5) * 3; vec4 a = uB[k]; vec4 b = uB[k + 1]; vec4 c = uB[k + 2];
+  return mat4(a.x, b.x, c.x, 0.0, a.y, b.y, c.y, 0.0, a.z, b.z, c.z, 0.0, a.w, b.w, c.w, 1.0); }
+mat4 skinM(){ return bm(aBi.x) * aBw.x + bm(aBi.y) * aBw.y + bm(aBi.z) * aBw.z + bm(aBi.w) * aBw.w; }`;
   const VS = `
 attribute vec3 aPos; attribute vec3 aNrm; attribute vec2 aUv; attribute vec3 aCol;
 uniform mat4 uMVP; uniform mat4 uModel; uniform mat3 uNrm;
 varying vec3 vW; varying vec3 vN; varying vec2 vUv; varying vec3 vCol;
+#ifdef SKIN
+${SKIN_GLSL}
+#endif
 void main(){
-  vec4 w = uModel * vec4(aPos,1.0); vW = w.xyz;
-  vN = normalize(uNrm * aNrm); vUv = aUv; vCol = aCol;
-  gl_Position = uMVP * vec4(aPos,1.0);
+#ifdef SKIN
+  mat4 S = skinM(); vec4 p = S * vec4(aPos, 1.0); vec3 nn = mat3(S[0].xyz, S[1].xyz, S[2].xyz) * aNrm;
+#else
+  vec4 p = vec4(aPos, 1.0); vec3 nn = aNrm;
+#endif
+  vec4 w = uModel * p; vW = w.xyz;
+  vN = normalize(uNrm * nn); vUv = aUv; vCol = aCol;
+  gl_Position = uMVP * p;
 }`;
   const FS = `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -1183,7 +1234,17 @@ void main(){
   gl_FragColor = vec4(c, a);
 }`;
 
-  const DVS = `attribute vec3 aPos; attribute vec2 aUv; uniform mat4 uMVP; varying vec2 vUv; void main(){ vUv = aUv; gl_Position = uMVP*vec4(aPos,1.0); }`;
+  const DVS = `attribute vec3 aPos; attribute vec2 aUv; uniform mat4 uMVP; varying vec2 vUv;
+#ifdef SKIN
+${SKIN_GLSL}
+#endif
+void main(){ vUv = aUv;
+#ifdef SKIN
+  gl_Position = uMVP * (skinM() * vec4(aPos, 1.0));
+#else
+  gl_Position = uMVP*vec4(aPos,1.0);
+#endif
+}`;
   const DFS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -1235,12 +1296,18 @@ void main(){
       this.gl = gl;
       this.u32 = !!gl.getExtension('OES_element_index_uint');
       this.aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+      if (this.aniso) this.anisoK = Math.max(1, Math.min(8, gl.getParameter(this.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4));
       // basic look always works; the advanced one (shadows, lamp light, sun haze) and post effects are extras:
       // if a phone's driver can't build them, the game quietly keeps the basic look instead of breaking
       this.P = this.prog_(VS, FS, ['aPos', 'aNrm', 'aUv', 'aCol'], MAIN_U);
       this.prog = this.P.p; this.loc = this.P.loc;
       this.PA = this.tryProg(VS, '#define ADV\n' + FS, ['aPos', 'aNrm', 'aUv', 'aCol'], MAIN_U);
       this.PD = this.tryProg(DVS, DFS, ['aPos', 'aUv'], ['uMVP', 'uTex', 'uAlphaTest']);
+      // skinned versions (if the phone can't build them, characters are skinned on the CPU instead)
+      const SA = ['aPos', 'aNrm', 'aUv', 'aCol', 'aBi', 'aBw'], SU = MAIN_U.concat(['uB']);
+      this.PS = this.tryProg('#define SKIN\n' + VS, FS, SA, SU);
+      this.PAS = this.PA && this.PS ? this.tryProg('#define SKIN\n' + VS, '#define ADV\n' + FS, SA, SU) : null;
+      this.PDS = this.PD ? this.tryProg('#define SKIN\n' + DVS, DFS, ['aPos', 'aUv', 'aBi', 'aBw'], ['uMVP', 'uTex', 'uAlphaTest', 'uB']) : null;
       this.PB = this.tryProg(QVS, BRIGHT, ['aP'], ['uSrc', 'uTx']);
       this.PL = this.tryProg(QVS, BLUR, ['aP'], ['uSrc', 'uDir']);
       this.PC = this.tryProg(QVS, COMP, ['aP'], ['uScene', 'uBloom', 'uPx', 'uBloomK']);
@@ -1291,13 +1358,19 @@ void main(){
       let e = this.meshes.get(mesh.id);
       if (e && e.version === mesh.version) return e;
       const gl = this.gl, g = mesh.geo;
-      if (e) ['pos', 'nrm', 'uv', 'col', 'idx'].forEach((k) => gl.deleteBuffer(e[k]));
-      const buf = (data, target) => { const b = gl.createBuffer(); gl.bindBuffer(target || gl.ARRAY_BUFFER, b); gl.bufferData(target || gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; };
+      if (e && mesh.dyn && e.nv === g.pos.length) { // face/hand shapes: only the moved positions + normals go to the GPU
+        gl.bindBuffer(gl.ARRAY_BUFFER, e.pos); gl.bufferSubData(gl.ARRAY_BUFFER, 0, g.pos instanceof Float32Array ? g.pos : new Float32Array(g.pos));
+        gl.bindBuffer(gl.ARRAY_BUFFER, e.nrm); gl.bufferSubData(gl.ARRAY_BUFFER, 0, g.nrm instanceof Float32Array ? g.nrm : new Float32Array(g.nrm));
+        e.version = mesh.version; return e;
+      }
+      if (e) ['pos', 'nrm', 'uv', 'col', 'idx', 'bi', 'bw'].forEach((k) => e[k] && gl.deleteBuffer(e[k]));
+      const buf = (data, target) => { const b = gl.createBuffer(); gl.bindBuffer(target || gl.ARRAY_BUFFER, b); gl.bufferData(target || gl.ARRAY_BUFFER, data, mesh.dyn && !target ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW); return b; };
       const big = g.pos.length / 3 > 65535;
       if (big && !this.u32) throw new Error('mesh too big');
       e = {
         version: mesh.version, pos: buf(new Float32Array(g.pos)), nrm: buf(new Float32Array(g.nrm)), uv: buf(new Float32Array(g.uv)), col: buf(new Float32Array(g.col)),
-        idx: buf(big ? new Uint32Array(g.idx) : new Uint16Array(g.idx), gl.ELEMENT_ARRAY_BUFFER), count: g.idx.length, type: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
+        idx: buf(big ? new Uint32Array(g.idx) : new Uint16Array(g.idx), gl.ELEMENT_ARRAY_BUFFER), count: g.idx.length, type: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, nv: g.pos.length,
+        bi: g.bi ? buf(new Float32Array(g.bi)) : null, bw: g.bw ? buf(new Float32Array(g.bw)) : null,
       };
       this.meshes.set(mesh.id, e); return e;
     }
@@ -1315,7 +1388,7 @@ void main(){
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, tex.opts.clamp ? gl.CLAMP_TO_EDGE : gl.REPEAT);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, tex.opts.clamp ? gl.CLAMP_TO_EDGE : gl.REPEAT);
-        if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+        if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, this.anisoK || 8);
       } else {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -1325,11 +1398,26 @@ void main(){
       this.textures.set(tex.id, { t, version: tex.version });
       return t;
     }
+    envUniforms(cam, env, adv, lvp, shSize) {
+      const gl = this.gl, L = this.loc;
+      gl.useProgram(this.prog);
+      gl.uniform3fv(L.uEye, cam.pos); gl.uniform3fv(L.uSunDir, env.sunDir); gl.uniform3fv(L.uSun, env.sun); gl.uniform1f(L.uSunK, env.sunK);
+      gl.uniform3fv(L.uSky, env.sky); gl.uniform3fv(L.uGround, env.ground); gl.uniform1f(L.uAmbK, env.ambK); gl.uniform3fv(L.uFog, env.fog);
+      gl.uniform2f(L.uFogR, env.fogNear, env.fogFar); gl.uniform3fv(L.uRimC, env.rim); gl.uniform1f(L.uExposure, env.exposure || 1);
+      gl.uniform1i(L.uTex, 0);
+      if (adv) {
+        gl.uniform1i(L.uShadow, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lvp ? this.sh.t : this.white); gl.activeTexture(gl.TEXTURE0);
+        gl.uniform1f(L.uShadowOn, lvp ? 1 : 0); if (lvp) { gl.uniformMatrix4fv(L.uLVP, false, lvp); gl.uniform1f(L.uShTx, 1 / shSize); }
+        const lt = env.lights || [], LP = new Float32Array(32), LC = new Float32Array(32), n = Math.min(8, lt.length);
+        for (let i = 0; i < n; i++) { LP.set([lt[i].p[0], lt[i].p[1], lt[i].p[2], lt[i].r], i * 4); LC.set([lt[i].c[0], lt[i].c[1], lt[i].c[2], lt[i].k], i * 4); }
+        gl.uniform4fv(L.uLP, LP); gl.uniform4fv(L.uLC, LC); gl.uniform1f(L.uLN, n); gl.uniform1f(L.uHaze, env.haze || 0);
+      }
+    }
     render(root, cam, env) {
       if (this.lost) return;
       const gl = this.gl, W = this.canvas.width, H = this.canvas.height, q = env.quality || {};
       cam.update(W / H);
-      root.updateWorld(null);
+      root.updateWorld(null); Y.S.nextFrame();
       const vp = m4.mul(m4.create(), cam.proj, cam.view);
       const items = [];
       root.traverse((n) => { if (n.mesh && n.mat) items.push(n); });
@@ -1359,27 +1447,20 @@ void main(){
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
       const adv = this.PA && (lvp || (env.lights && env.lights.length) || env.haze > 0) && q.adv !== false;
-      const P = adv ? this.PA : this.P; this.prog = P.p; this.loc = P.loc; const L = this.loc;
+      const P = adv ? this.PA : this.P, PSk = adv ? this.PAS : this.PS;
+      const progs = [P]; if (PSk) progs.push(PSk);
+      for (const PP of progs) { this.prog = PP.p; this.loc = PP.loc; this.envUniforms(cam, env, adv, lvp, shSize); }
+      this.prog = P.p; this.loc = P.loc;
       gl.useProgram(this.prog);
-      gl.uniform3fv(L.uEye, cam.pos); gl.uniform3fv(L.uSunDir, env.sunDir); gl.uniform3fv(L.uSun, env.sun); gl.uniform1f(L.uSunK, env.sunK);
-      gl.uniform3fv(L.uSky, env.sky); gl.uniform3fv(L.uGround, env.ground); gl.uniform1f(L.uAmbK, env.ambK); gl.uniform3fv(L.uFog, env.fog);
-      gl.uniform2f(L.uFogR, env.fogNear, env.fogFar); gl.uniform3fv(L.uRimC, env.rim); gl.uniform1f(L.uExposure, env.exposure || 1);
-      gl.uniform1i(L.uTex, 0);
-      if (adv) {
-        gl.uniform1i(L.uShadow, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lvp ? this.sh.t : this.white); gl.activeTexture(gl.TEXTURE0);
-        gl.uniform1f(L.uShadowOn, lvp ? 1 : 0); if (lvp) { gl.uniformMatrix4fv(L.uLVP, false, lvp); gl.uniform1f(L.uShTx, 1 / shSize); }
-        const lt = env.lights || [], LP = new Float32Array(32), LC = new Float32Array(32), n = Math.min(8, lt.length);
-        for (let i = 0; i < n; i++) { LP.set([lt[i].p[0], lt[i].p[1], lt[i].p[2], lt[i].r], i * 4); LC.set([lt[i].c[0], lt[i].c[1], lt[i].c[2], lt[i].k], i * 4); }
-        gl.uniform4fv(L.uLP, LP); gl.uniform4fv(L.uLC, LC); gl.uniform1f(L.uLN, n); gl.uniform1f(L.uHaze, env.haze || 0);
-      }
       const planes = Y.S.frustumPlanes(vp);
       const vis = shown.filter((n) => Y.S.inFrustum(n, planes));
-      const opaque = vis.filter((n) => !n.mat.transparent), trans = vis.filter((n) => n.mat.transparent);
+      const opaque = vis.filter((n) => !n.mat.transparent && !(n.skin && PSk)), skinned = PSk ? vis.filter((n) => n.skin && !n.mat.transparent) : [], trans = vis.filter((n) => n.mat.transparent);
       const d2 = (n) => { const w = n.world; return (w[12] - cam.pos[0]) ** 2 + (w[13] - cam.pos[1]) ** 2 + (w[14] - cam.pos[2]) ** 2; };
       trans.sort((a, b) => d2(b) - d2(a));
       this.stats.draws = 0; this.stats.tris = 0;
       gl.disable(gl.BLEND); gl.depthMask(true);
       for (const n of opaque) this.draw(n, vp);
+      if (skinned.length) { this.prog = PSk.p; this.loc = PSk.loc; gl.useProgram(this.prog); for (const n of skinned) this.draw(n, vp); for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i); this.prog = P.p; this.loc = P.loc; gl.useProgram(this.prog); }
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       for (const n of trans) { gl.depthMask(n.mat.depthWrite && n.mat.alpha > 0.95); this.draw(n, vp); }
       gl.depthMask(true); gl.disable(gl.BLEND);
@@ -1403,11 +1484,12 @@ void main(){
       gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(true);
       gl.useProgram(P.p); gl.uniform1i(L.uTex, 0);
-      const planes = Y.S.frustumPlanes(lvp);
+      const planes = Y.S.frustumPlanes(lvp), skinQ = [];
       for (const n of nodes) {
         const mat = n.mat;
         if (mat.transparent || mat.unlit || n.castShadow === false || !Y.S.castsNear(n, focus, near) || !Y.S.inFrustum(n, planes)) continue;
-        const e = this.getMesh(n.mesh);
+        if (n.skin && this.PDS) { skinQ.push(n); continue; }
+        const e = n.skin ? this.cpuSkin(n) : this.getMesh(n.mesh);
         gl.uniformMatrix4fv(L.uMVP, false, m4.mul(m4.create(), lvp, n.world));
         gl.uniform1f(L.uAlphaTest, mat.alphaTest && mat.tex ? mat.alphaTest : 0);
         gl.bindTexture(gl.TEXTURE_2D, mat.alphaTest && mat.tex ? this.getTex(mat.tex) : this.white);
@@ -1415,6 +1497,17 @@ void main(){
         if (L.aUv >= 0) { gl.bindBuffer(gl.ARRAY_BUFFER, e.uv); gl.enableVertexAttribArray(L.aUv); gl.vertexAttribPointer(L.aUv, 2, gl.FLOAT, false, 0, 0); }
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e.idx); gl.drawElements(gl.TRIANGLES, e.count, e.type, 0);
         this.stats.shadowDraws = (this.stats.shadowDraws || 0) + 1;
+      }
+      if (skinQ.length) {
+        for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i);
+        const Q = this.PDS, K = Q.loc; gl.useProgram(Q.p); gl.uniform1i(K.uTex, 0); gl.uniform1f(K.uAlphaTest, 0); gl.bindTexture(gl.TEXTURE_2D, this.white);
+        for (const n of skinQ) {
+          const e = this.getMesh(n.mesh);
+          gl.uniformMatrix4fv(K.uMVP, false, m4.mul(m4.create(), lvp, n.world)); gl.uniform4fv(K.uB, Y.S.skinMats(n.skin));
+          for (const [b, a, sz] of [[e.pos, K.aPos, 3], [e.uv, K.aUv, 2], [e.bi, K.aBi, 4], [e.bw, K.aBw, 4]]) { if (a < 0) continue; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, sz, gl.FLOAT, false, 0, 0); }
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e.idx); gl.drawElements(gl.TRIANGLES, e.count, e.type, 0);
+          this.stats.shadowDraws++;
+        }
       }
       for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1445,7 +1538,7 @@ void main(){
       for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i);
     }
     draw(n, vp) {
-      const gl = this.gl, L = this.loc, mat = n.mat, e = this.getMesh(n.mesh);
+      const gl = this.gl, L = this.loc, mat = n.mat, e = n.skin && !L.uB ? this.cpuSkin(n) : this.getMesh(n.mesh);
       const mvp = m4.mul(m4.create(), vp, n.world);
       gl.uniformMatrix4fv(L.uMVP, false, mvp); gl.uniformMatrix4fv(L.uModel, false, n.world);
       gl.uniformMatrix3fv(L.uNrm, false, m4.normalMat(new Float32Array(9), n.world));
@@ -1458,17 +1551,26 @@ void main(){
       const w = n.world, det = w[0] * (w[5] * w[10] - w[6] * w[9]) - w[4] * (w[1] * w[10] - w[2] * w[9]) + w[8] * (w[1] * w[6] - w[2] * w[5]);
       gl.frontFace(det < 0 ? gl.CW : gl.CCW);
       const bind = (b, a, size) => { if (a < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, size, gl.FLOAT, false, 0, 0); };
+      if (n.skin && L.uB) { gl.uniform4fv(L.uB, Y.S.skinMats(n.skin)); bind(e.bi, L.aBi, 4); bind(e.bw, L.aBw, 4); }
       bind(e.pos, L.aPos, 3); bind(e.nrm, L.aNrm, 3); bind(e.uv, L.aUv, 2); bind(e.col, L.aCol, 3);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e.idx);
       gl.drawElements(gl.TRIANGLES, e.count, e.type, 0);
       this.stats.draws++; this.stats.tris += e.count / 3;
+    }
+    // GPU without skinning: skin on the CPU into a private dynamic copy
+    cpuSkin(n) {
+      const sk = n.skin, c = (sk.gpu || (sk.gpu = new Map())), r = Y.S.skinGeo(n);
+      let m = c.get(n.mesh);
+      if (!m) { m = new Y.S.Mesh({ pos: r.pos, nrm: r.nrm, uv: n.mesh.geo.uv, col: n.mesh.geo.col, idx: n.mesh.geo.idx }); m.dyn = true; c.set(n.mesh, m); }
+      else { m.geo.pos = r.pos; m.geo.nrm = r.nrm; m.update(); }
+      return this.getMesh(m);
     }
     // free GPU memory for meshes/textures no longer in use
     gc(root) {
       const keepM = new Set(), keepT = new Set();
       root.traverse((n) => { if (n.mesh) keepM.add(n.mesh.id); if (n.mat && n.mat.tex) keepT.add(n.mat.tex.id); });
       const gl = this.gl;
-      for (const [id, e] of this.meshes) if (!keepM.has(id)) { ['pos', 'nrm', 'uv', 'col', 'idx'].forEach((k) => gl.deleteBuffer(e[k])); this.meshes.delete(id); }
+      for (const [id, e] of this.meshes) if (!keepM.has(id)) { ['pos', 'nrm', 'uv', 'col', 'idx', 'bi', 'bw'].forEach((k) => e[k] && gl.deleteBuffer(e[k])); this.meshes.delete(id); }
       for (const [id, e] of this.textures) if (!keepT.has(id)) { gl.deleteTexture(e.t); this.textures.delete(id); }
     }
   }
@@ -1545,152 +1647,254 @@ void main(){
 })(globalThis.Y = globalThis.Y || {});
 
 /* ==== engine/anim.js ==== */
-/* yompix engine — skeletal pose animation (procedural clips + crossfade) */
+/* yompix engine — skeletal pose animation (procedural clips + crossfade). 0.4.3: new gait, gestures, combat, hand poses */
 (function (Y) {
   'use strict';
-  const M = Y.M;
   const JOINTS = ['hips', 'spine', 'neck', 'head', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR', 'thighL', 'thighR', 'kneeL', 'kneeR', 'ankleL', 'ankleR'];
-  const zero = () => { const p = { root: [0, 0, 0] }; JOINTS.forEach((j) => (p[j] = [0, 0, 0])); return p; };
-  const sin = Math.sin, cos = Math.cos, max = Math.max, PI = Math.PI;
+  const zero = () => { const p = { root: [0, 0, 0], chest: [0, 0, 0] }; JOINTS.forEach((j) => (p[j] = [0, 0, 0])); return p; };
+  const sin = Math.sin, cos = Math.cos, max = Math.max, min = Math.min, PI = Math.PI, TAU = PI * 2;
   const pos = (x) => max(0, x);
+  const bell = (u, c, w) => { let d = Math.abs(u - c); d = min(d, 1 - d); return Math.exp(-(d * d) / (2 * w * w)); }; // periodic bump on [0,1)
+  const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const fr = (x) => x - Math.floor(x);
+  const hash = (n) => fr(sin(n * 127.1 + 311.7) * 43758.5453);
+  const mix = (a, b, k) => a + (b - a) * k;
 
-  // base standing pose: arms relaxed slightly out, soft elbows
+  // relaxed standing: arms hang a little away from the body, soft elbows, palms in
   function base(p) {
-    p.shoulderL[2] += 0.09; p.shoulderR[2] -= 0.09; p.shoulderL[0] -= 0.04; p.shoulderR[0] -= 0.04; p.elbowL[0] -= 0.24; p.elbowR[0] -= 0.24;
-    p.wristL[1] -= 0.25; p.wristR[1] += 0.25;
+    p.shoulderL[2] += 0.1; p.shoulderR[2] -= 0.1; p.shoulderL[0] -= 0.03; p.shoulderR[0] -= 0.03; p.elbowL[0] -= 0.2; p.elbowR[0] -= 0.2;
+    p.wristL[1] -= 0.2; p.wristR[1] += 0.2; p.wristL[2] -= 0.05; p.wristR[2] += 0.05;
     return p;
   }
+  // a leg through one step cycle: u = 0 heel strike, 0..0.6 on the ground, 0.6..1 swinging forward
+  function legWalk(p, s, u, k) { // k = stride size
+    const th = -0.06 - 0.44 * k * cos(TAU * u) + 0.06 * k * sin(TAU * u * 2) * 0.3;
+    const kn = 0.05 + 0.17 * bell(u, 0.1, 0.06) + 0.06 * bell(u, 0.42, 0.1) + 1.02 * k * bell(u, 0.77, 0.115) + 0.2 * bell(u, 0.62, 0.05);
+    const roll = -0.18 * bell(u, 0.0, 0.05) + 0.42 * bell(u, 0.56, 0.06) - 0.12 * bell(u, 0.82, 0.08);
+    p['thigh' + s][0] = th; p['knee' + s][0] = kn; p['ankle' + s][0] = -(th + kn) * 0.92 + roll;
+  }
+  function legRun(p, s, u, k) {
+    const th = -0.3 - 0.72 * k * cos(TAU * (u - 0.02)) ;
+    const kn = 0.3 + 0.42 * bell(u, 0.12, 0.07) + 1.75 * k * bell(u, 0.68, 0.13) + 0.3 * bell(u, 0.45, 0.08);
+    const roll = -0.12 * bell(u, 0.0, 0.04) + 0.55 * bell(u, 0.36, 0.06) + 0.2 * bell(u, 0.7, 0.12);
+    p['thigh' + s][0] = th; p['knee' + s][0] = kn; p['ankle' + s][0] = -(th + kn) * 0.85 + roll;
+  }
+  const HANDS = (L, R) => ({ L, R });
 
   const CLIPS = {};
   CLIPS.idle = { loop: true, f(t, o) {
-    const p = base(zero()), b = sin(t * 1.7), w = sin(t * 0.45);
-    p.spine[0] = 0.015 * b; p.neck[0] = -0.01 * b; p.root[0] = 0.012 * w; p.hips[2] = -0.025 * w; p.spine[2] = 0.03 * w;
-    p.thighL[2] = 0.025 * w; p.thighR[2] = 0.025 * w; p.ankleL[2] = -0.025 * w; p.ankleR[2] = -0.025 * w;
-    p.kneeL[0] = 0.05 + 0.04 * pos(-w); p.kneeR[0] = 0.05 + 0.04 * pos(w); p.thighL[0] = -0.025 * pos(-w); p.thighR[0] = -0.025 * pos(w);
-    p.head[1] = 0.22 * sin(t * 0.31) * sin(t * 0.13 + 1); p.head[0] = 0.04 * sin(t * 0.23);
-    p.shoulderL[0] = 0.03 * b; p.shoulderR[0] = 0.03 * b; p.shoulderL[2] += 0.015 * b; p.shoulderR[2] -= 0.015 * b;
-    if (o && o.weary) { p.spine[0] += 0.08; p.head[0] += 0.12; p.shoulderL[2] -= 0.03; p.shoulderR[2] += 0.03; }
+    o = o || {}; const p = base(zero()), sd = o.seed || 0;
+    const br = sin(t * 1.55), w = sin(t * 0.42 + sd) * 0.7 + sin(t * 0.17 + 2 + sd) * 0.3; // breathing, weight shift
+    p.chest[0] = -0.018 * br; p.spine[0] = 0.012 * br; p.neck[0] = 0.01 * br; p.shoulderL[2] += 0.012 * br; p.shoulderR[2] -= 0.012 * br;
+    p.root[0] = 0.018 * w; p.root[1] = -0.006 * Math.abs(w); p.hips[2] = -0.04 * w; p.spine[2] = 0.035 * w; p.chest[2] = 0.015 * w;
+    p.thighL[2] = 0.035 * w; p.thighR[2] = 0.035 * w; p.ankleL[2] = -0.035 * w; p.ankleR[2] = -0.035 * w;
+    p.kneeL[0] = 0.04 + 0.12 * pos(-w); p.kneeR[0] = 0.04 + 0.12 * pos(w); p.thighL[0] = -0.06 * pos(-w); p.thighR[0] = -0.06 * pos(w); p.ankleL[0] = 0.02 + 0.06 * pos(-w); p.ankleR[0] = 0.02 + 0.06 * pos(w);
+    p.thighL[1] = -0.08; p.thighR[1] = 0.08; // toes a little out
+    // looking around now and then
+    const lk = Math.floor(t / 3.7 + sd), lp = fr(t / 3.7 + sd), tgt = (hash(lk) - 0.5) * 0.7, prv = (hash(lk - 1) - 0.5) * 0.7, k = ss(0, 0.25, lp);
+    p.head[1] = mix(prv, tgt, k) + 0.02 * sin(t * 0.9); p.neck[1] = p.head[1] * 0.3; p.head[0] = 0.03 * sin(t * 0.23) + (hash(lk + 9) - 0.5) * 0.12;
+    p.elbowL[0] -= 0.04 * br; p.elbowR[0] -= 0.04 * br;
+    if (o.weary) { p.spine[0] += 0.07; p.chest[0] += 0.05; p.head[0] += 0.14; p.shoulderL[2] -= 0.04; p.shoulderR[2] += 0.04; }
+    p.hands = HANDS('relaxed', 'relaxed');
     return p;
   } };
   CLIPS.walk = { loop: true, speed: 1.35, f(t, o) {
-    const p = base(zero()), ph = t * PI * 2 * 0.92, s = sin(ph), c = cos(ph);
-    p.thighL[0] = -0.46 * s - 0.04; p.thighR[0] = 0.46 * s - 0.04;
-    p.kneeL[0] = 0.12 + 0.8 * pos(sin(ph + 2.3)) ** 1.4; p.kneeR[0] = 0.12 + 0.8 * pos(sin(ph + 2.3 + PI)) ** 1.4;
-    p.ankleL[0] = -p.thighL[0] * 0.35 - p.kneeL[0] * 0.55 + 0.1 * pos(s); p.ankleR[0] = -p.thighR[0] * 0.35 - p.kneeR[0] * 0.55 + 0.1 * pos(-s);
-    p.root[1] = -0.022 + 0.022 * Math.abs(c); p.hips[1] = 0.09 * s; p.spine[1] = -0.15 * s; p.hips[2] = 0.03 * c; p.spine[2] = -0.03 * c;
-    p.spine[0] = 0.04; p.head[1] = 0.06 * s;
-    p.shoulderL[0] = 0.38 * s; p.shoulderR[0] = -0.38 * s; p.elbowL[0] = -0.22 - 0.25 * pos(-s); p.elbowR[0] = -0.22 - 0.25 * pos(s);
-    if (o && o.weary) { p.spine[0] += 0.07; p.head[0] += 0.1; }
+    o = o || {}; const p = base(zero()), c = t * 0.92, uL = fr(c), uR = fr(c + 0.5), k = o.weary ? 0.8 : 1;
+    legWalk(p, 'L', uL, k); legWalk(p, 'R', uR, k);
+    const ph = TAU * c;
+    p.root[1] = -0.022 - 0.016 * cos(2 * ph) ; p.root[0] = 0.014 * sin(ph);
+    p.hips[1] = -0.1 * cos(ph); p.hips[2] = 0.035 * sin(ph) ; p.hips[0] = 0.02 * cos(2 * ph);
+    p.spine[1] = 0.06 * cos(ph); p.chest[1] = 0.1 * cos(ph); p.spine[0] = 0.035; p.chest[0] = 0.01 + 0.012 * cos(2 * ph); p.spine[2] = -0.03 * sin(ph);
+    p.head[1] = -0.05 * cos(ph); p.head[0] = -0.02 - 0.012 * cos(2 * ph); p.neck[2] = 0.01 * sin(ph);
+    const aL = 0.34 * k * cos(TAU * (uL - 0.04)), aR = 0.34 * k * cos(TAU * (uR - 0.04));
+    p.shoulderL[0] = aL; p.shoulderR[0] = aR; p.elbowL[0] = -0.2 - 0.38 * pos(-aL / 0.34) - 0.05; p.elbowR[0] = -0.2 - 0.38 * pos(-aR / 0.34) - 0.05;
+    p.wristL[0] = 0.08 * pos(aL); p.wristR[0] = 0.08 * pos(aR);
+    if (o.weary) { p.spine[0] += 0.06; p.chest[0] += 0.04; p.head[0] += 0.1; }
+    p.hands = HANDS('relaxed', 'relaxed');
     return p;
   } };
   CLIPS.run = { loop: true, speed: 4.2, f(t) {
-    const p = base(zero()), ph = t * PI * 2 * 1.45, s = sin(ph), c = cos(ph);
-    p.thighL[0] = -0.78 * s - 0.28; p.thighR[0] = 0.78 * s - 0.28;
-    p.kneeL[0] = 0.35 + 1.45 * pos(sin(ph + 2.0)) ** 1.2; p.kneeR[0] = 0.35 + 1.45 * pos(sin(ph + 2.0 + PI)) ** 1.2;
-    p.ankleL[0] = -0.2 + 0.3 * s; p.ankleR[0] = -0.2 - 0.3 * s;
-    p.root[1] = -0.04 + 0.06 * Math.abs(c); p.spine[0] = 0.22; p.head[0] = -0.12; p.hips[1] = 0.12 * s; p.spine[1] = -0.22 * s;
-    p.shoulderL[0] = 0.75 * s + 0.1; p.shoulderR[0] = -0.75 * s + 0.1; p.elbowL[0] = -1.45 + 0.2 * s; p.elbowR[0] = -1.45 - 0.2 * s;
-    p.shoulderL[2] += 0.08; p.shoulderR[2] -= 0.08;
+    const p = base(zero()), c = t * 1.42, uL = fr(c), uR = fr(c + 0.5), ph = TAU * c;
+    legRun(p, 'L', uL, 1); legRun(p, 'R', uR, 1);
+    p.root[1] = -0.045 + 0.05 * Math.abs(sin(ph + 0.6)); p.root[0] = 0.01 * sin(ph);
+    p.hips[1] = -0.14 * cos(ph); p.hips[2] = 0.05 * sin(ph); p.spine[0] = 0.16; p.chest[0] = 0.08; p.spine[1] = 0.1 * cos(ph); p.chest[1] = 0.16 * cos(ph);
+    p.head[0] = -0.16; p.head[1] = -0.08 * cos(ph); p.neck[0] = -0.04;
+    const aL = cos(TAU * (uL - 0.03)), aR = cos(TAU * (uR - 0.03));
+    p.shoulderL[0] = 0.72 * aL + 0.05; p.shoulderR[0] = 0.72 * aR + 0.05; p.shoulderL[2] = 0.14; p.shoulderR[2] = -0.14;
+    p.shoulderL[1] = -0.15 * aL; p.shoulderR[1] = 0.15 * aR;
+    p.elbowL[0] = -1.35 - 0.3 * pos(-aL) + 0.15 * pos(aL); p.elbowR[0] = -1.35 - 0.3 * pos(-aR) + 0.15 * pos(aR);
+    p.wristL[1] = -0.3; p.wristR[1] = 0.3;
+    p.hands = HANDS('cup', 'cup');
     return p;
   } };
-  CLIPS.talk = { loop: true, talk: true, f(t, o) {
-    const p = CLIPS.idle.f(t, o), g = sin(t * 2.3), g2 = sin(t * 3.7 + 1);
-    p.shoulderR[0] = -0.45 - 0.18 * g; p.shoulderR[2] = -0.18; p.elbowR[0] = -1.25 + 0.3 * g2; p.wristR[1] = 0.8 + 0.3 * g; p.wristR[2] = -0.3;
-    p.shoulderL[0] = -0.12 - 0.08 * sin(t * 1.9 + 2); p.elbowL[0] = -0.45 - 0.2 * pos(sin(t * 1.9 + 2));
-    p.head[0] += 0.05 * sin(t * 4.1); p.head[2] = 0.05 * sin(t * 1.3);
+  // conversation gestures: several hand gestures one after another, a beat on the stressed words
+  const GEST = [
+    (p, b) => { p.shoulderR[0] = -0.45 - 0.12 * b; p.shoulderR[2] = -0.2; p.elbowR[0] = -1.3 + 0.2 * b; p.wristR[1] = 0.9; p.wristR[2] = -0.25; return ['relaxed', 'open']; }, // right palm up, explaining
+    (p, b) => { for (const [s, g] of [['L', 1], ['R', -1]]) { p['shoulder' + s][0] = -0.42 - 0.08 * b; p['shoulder' + s][2] = 0.14 * g; p['elbow' + s][0] = -1.35 + 0.15 * b; p['wrist' + s][1] = -0.95 * g; p['wrist' + s][2] = 0.2 * g; } return ['open', 'open']; }, // both hands open
+    (p, b) => { p.shoulderR[0] = -0.75 - 0.25 * b; p.shoulderR[2] = -0.12; p.elbowR[0] = -1.55 + 0.35 * b; p.wristR[1] = 0.25; p.wristR[0] = 0.25 * b; return ['relaxed', 'cup']; }, // chopping beat
+    (p, b) => { p.shoulderL[2] = 0.32; p.shoulderR[2] = -0.32; p.shoulderL[0] = -0.2; p.shoulderR[0] = -0.2; p.elbowL[0] = -1.05; p.elbowR[0] = -1.05; p.wristL[1] = -1.1; p.wristR[1] = 1.1; p.spine[0] -= 0.02; p.neck[2] = 0.08; p.chest[0] -= 0.02 * b; return ['open', 'open']; }, // shrug
+    (p, b) => { p.shoulderR[0] = -0.55; p.shoulderR[2] = 0.1; p.shoulderR[1] = 0.55; p.elbowR[0] = -1.75 + 0.1 * b; p.elbowR[1] = 0.25; p.wristR[1] = 0.3; return ['relaxed', 'open']; }, // hand to own chest
+    (p, b) => { p.shoulderL[0] = -0.5 - 0.1 * b; p.shoulderL[2] = 0.15; p.elbowL[0] = -1.25 + 0.15 * b; p.wristL[1] = -0.85; p.shoulderR[2] = -0.35; p.elbowR[0] = -1.6; p.shoulderR[1] = -0.5; p.wristR[0] = 0.4; return ['open', 'fist']; }, // left explains, right on the hip
+  ];
+  function gestures(t, o, p, set) {
+    const len = 1.9, n = Math.floor(t / len), u = fr(t / len), sd = (o && o.seed) || 0, list = set || [0, 1, 2, 3, 4, 5];
+    const gA = list[Math.floor(hash(n + sd) * list.length)], gB = list[Math.floor(hash(n + 1 + sd) * list.length)];
+    const beat = Math.pow(pos(sin(t * 6.3 + sd)), 3) * (0.6 + 0.4 * sin(t * 1.3));
+    const A = zero(), Bp = zero(); for (const k of ['root', 'chest', ...JOINTS]) { A[k] = p[k].slice(); Bp[k] = p[k].slice(); }
+    const hA = GEST[gA](A, beat), hB = GEST[gB](Bp, beat), k = ss(0.72, 1.0, u);
+    for (const key of ['root', 'chest', ...JOINTS]) for (let i = 0; i < 3; i++) p[key][i] = mix(A[key][i], Bp[key][i], k);
+    p.hands = k < 0.5 ? HANDS(hA[0], hA[1]) : HANDS(hB[0], hB[1]);
+    p.head[0] += 0.05 * beat - 0.02; p.chest[0] += 0.02 * beat;
     return p;
-  } };
+  }
+  CLIPS.talk = { loop: true, talk: true, f(t, o) { return gestures(t, o, CLIPS.idle.f(t * 0.8, o)); } };
+  CLIPS.explain = CLIPS.talk;
   CLIPS.wave = { loop: true, f(t) {
     const p = CLIPS.idle.f(t), w = sin(t * 7);
-    p.shoulderR[2] = -2.5; p.shoulderR[0] = -0.2; p.elbowR[0] = -0.35; p.elbowR[2] = 0.35 * w; p.wristR[2] = 0.25 * w; p.head[2] = -0.06;
+    p.shoulderR[2] = -2.45; p.shoulderR[0] = -0.25; p.elbowR[0] = -0.55; p.elbowR[2] = 0.3 * w; p.wristR[2] = 0.3 * w; p.wristR[1] = 0.4; p.head[2] = -0.06; p.chest[2] = 0.04;
+    p.hands = HANDS('relaxed', 'open');
     return p;
   } };
   CLIPS.hug = { loop: true, f(t) {
     const p = CLIPS.idle.f(t), sway = sin(t * 1.3);
     p.shoulderL[0] = -1.25; p.shoulderR[0] = -1.25; p.shoulderL[1] = -0.55; p.shoulderR[1] = 0.55; p.shoulderL[2] = 0.15; p.shoulderR[2] = -0.15;
-    p.elbowL[0] = -0.25; p.elbowR[0] = -0.25; p.elbowL[2] = -1.25; p.elbowR[2] = 1.25;
-    p.wristL[0] = 0.2; p.wristR[0] = 0.2;
-    p.spine[0] = 0.1; p.spine[2] = 0.05 * sway; p.head[0] = 0.12; p.head[1] = 0.35; p.hips[2] = 0.03 * sway;
+    p.elbowL[0] = -0.3; p.elbowR[0] = -0.3; p.elbowL[2] = -1.2; p.elbowR[2] = 1.2;
+    p.wristL[0] = 0.25; p.wristR[0] = 0.25; p.wristL[2] = 0.3 * sin(t * 2.1); 
+    p.spine[0] = 0.08; p.chest[0] = 0.05; p.spine[2] = 0.05 * sway; p.head[0] = 0.12; p.head[1] = 0.35; p.hips[2] = 0.03 * sway;
+    p.hands = HANDS('open', 'open');
     return p;
   } };
   CLIPS.sit = { loop: true, f(t, o) {
-    const p = zero(), b = sin(t * 1.7);
-    p.root[1] = -(o && o.seatDrop != null ? o.seatDrop : 0.45); p.thighL[0] = -1.48; p.thighR[0] = -1.48; p.thighL[2] = 0.06; p.thighR[2] = -0.06;
+    const p = zero(), b = sin(t * 1.55);
+    p.root[1] = -(o && o.seatDrop != null ? o.seatDrop : 0.45); p.thighL[0] = -1.48; p.thighR[0] = -1.48; p.thighL[2] = 0.07; p.thighR[2] = -0.07;
     p.kneeL[0] = 1.35; p.kneeR[0] = 1.35; p.ankleL[0] = 0.1; p.ankleR[0] = 0.1;
-    p.spine[0] = -0.08 + 0.015 * b; p.head[0] = 0.08; p.head[1] = 0.15 * sin(t * 0.4);
-    if (o && o.drive) { p.shoulderL[0] = -1.05; p.shoulderR[0] = -1.05; p.shoulderL[2] = -0.05; p.shoulderR[2] = 0.05; p.elbowL[0] = -0.55; p.elbowR[0] = -0.55; p.wristL[0] = 0.3; p.wristR[0] = 0.3; }
-    else { p.shoulderL[0] = -0.35; p.shoulderR[0] = -0.35; p.elbowL[0] = -0.95; p.elbowR[0] = -0.95; p.shoulderL[2] = 0.12; p.shoulderR[2] = -0.12; p.wristL[1] = -0.4; p.wristR[1] = 0.4; }
+    p.spine[0] = -0.06 + 0.012 * b; p.chest[0] = -0.015 * b; p.head[0] = 0.08; p.head[1] = 0.15 * sin(t * 0.4);
+    if (o && o.drive) { p.shoulderL[0] = -1.05; p.shoulderR[0] = -1.05; p.shoulderL[2] = -0.05; p.shoulderR[2] = 0.05; p.elbowL[0] = -0.55; p.elbowR[0] = -0.55; p.wristL[0] = 0.3; p.wristR[0] = 0.3; p.hands = HANDS('grip', 'grip'); }
+    else { p.shoulderL[0] = -0.35; p.shoulderR[0] = -0.35; p.elbowL[0] = -0.95; p.elbowR[0] = -0.95; p.shoulderL[2] = 0.12; p.shoulderR[2] = -0.12; p.wristL[1] = -0.4; p.wristR[1] = 0.4; p.hands = HANDS('relaxed', 'relaxed'); }
     return p;
   } };
   CLIPS.phone = { loop: true, talk: true, f(t, o) {
     const p = CLIPS.idle.f(t, o);
     p.shoulderR[0] = -0.55; p.shoulderR[2] = -0.5; p.elbowR[0] = -2.45; p.elbowR[1] = 0.35; p.wristR[0] = -0.2; p.wristR[2] = -0.3;
-    p.head[2] = -0.12; p.head[1] = 0.1 + 0.15 * sin(t * 0.5); p.shoulderL[0] = -0.25; p.elbowL[0] = -1.4; p.shoulderL[1] = -0.6; p.elbowL[1] = -0.5;
+    p.head[2] = -0.12; p.head[1] = 0.1 + 0.15 * sin(t * 0.5); p.shoulderL[0] = -0.25 - 0.15 * pos(sin(t * 1.7)); p.elbowL[0] = -1.4 + 0.2 * sin(t * 1.7); p.shoulderL[1] = -0.6; p.elbowL[1] = -0.5; p.wristL[1] = -0.6;
+    p.hands = HANDS('cup', 'grip');
     return p;
   } };
   CLIPS.fight = { loop: true, f(t) {
-    const p = zero(), b = sin(t * 5.5);
-    p.root[1] = -0.05 + 0.015 * b; p.spine[0] = 0.12; p.spine[1] = -0.35; p.hips[1] = 0.35; p.head[1] = -0.05; p.head[0] = 0.1;
-    p.thighL[0] = -0.35; p.thighR[0] = 0.25; p.kneeL[0] = 0.4; p.kneeR[0] = 0.35; p.thighL[2] = 0.08; p.thighR[2] = -0.12;
-    p.ankleL[0] = -0.05; p.ankleR[0] = -0.4;
-    p.shoulderL[0] = -0.95; p.shoulderR[0] = -0.7; p.shoulderL[2] = 0.15; p.shoulderR[2] = -0.25; p.elbowL[0] = -2.1; p.elbowR[0] = -2.2;
+    const p = zero(), b = sin(t * 5.5), sw = sin(t * 1.9);
+    p.root[1] = -0.06 + 0.018 * b; p.root[0] = 0.02 * sw; p.spine[0] = 0.1; p.chest[0] = 0.06; p.spine[1] = -0.32; p.hips[1] = 0.32; p.head[1] = 0.0; p.head[0] = 0.14; p.neck[0] = 0.05;
+    p.thighL[0] = -0.38; p.thighR[0] = 0.25; p.kneeL[0] = 0.45; p.kneeR[0] = 0.4; p.thighL[2] = 0.1; p.thighR[2] = -0.12; p.thighL[1] = -0.2; p.thighR[1] = 0.25;
+    p.ankleL[0] = -0.05; p.ankleR[0] = -0.48;
+    p.shoulderL[0] = -0.95; p.shoulderR[0] = -0.75; p.shoulderL[2] = 0.18; p.shoulderR[2] = -0.25; p.elbowL[0] = -2.1; p.elbowR[0] = -2.2;
     p.elbowL[1] = -0.3; p.elbowR[1] = 0.4; p.wristL[0] = 0.3; p.wristR[0] = 0.3;
-    p.shoulderL[0] += 0.05 * b; p.shoulderR[0] -= 0.05 * b;
+    p.shoulderL[0] += 0.06 * b; p.shoulderR[0] -= 0.06 * b; p.chest[1] = 0.05 * sw;
+    p.hands = HANDS('fist', 'fist');
     return p;
   } };
   CLIPS.point = { loop: true, talk: true, f(t, o) { // threatening point / order
-    const p = CLIPS.idle.f(t, o), g = sin(t * 3.1);
-    p.shoulderR[0] = -1.4 + 0.08 * g; p.shoulderR[2] = -0.1; p.elbowR[0] = -0.15; p.wristR[0] = 0.1;
-    p.spine[0] += 0.05; p.head[0] -= 0.05; p.shoulderL[2] = 0.1; p.elbowL[0] = -0.3;
+    const p = CLIPS.idle.f(t, o), g = sin(t * 3.1), jab = Math.pow(pos(sin(t * 2.3)), 4);
+    p.shoulderR[0] = -1.4 + 0.08 * g - 0.08 * jab; p.shoulderR[2] = -0.1; p.elbowR[0] = -0.2 + 0.15 * jab; p.wristR[0] = 0.1; p.wristR[1] = 0.2;
+    p.spine[0] += 0.05; p.chest[0] += 0.04 * jab; p.head[0] -= 0.06; p.shoulderL[2] = 0.12; p.elbowL[0] = -0.35;
+    p.hands = HANDS('fist', 'point');
     return p;
   } };
   CLIPS.cry = { loop: true, f(t, o) { // worried, hand to face (Valentina)
     const p = CLIPS.idle.f(t, { weary: true }), s = sin(t * 2.2);
-    p.shoulderL[0] = -0.7; p.shoulderL[2] = -0.25; p.elbowL[0] = -2.25 + 0.05 * s; p.elbowL[1] = -0.4; p.wristL[0] = 0.3;
-    p.head[0] += 0.1 + 0.03 * s; p.spine[0] += 0.04 * s;
+    p.shoulderL[0] = -0.7; p.shoulderL[2] = -0.25; p.elbowL[0] = -2.25 + 0.05 * s; p.elbowL[1] = -0.4; p.wristL[0] = 0.3; p.wristL[1] = -0.5;
+    p.shoulderR[0] = -0.4; p.shoulderR[1] = 0.6; p.elbowR[0] = -1.5; p.wristR[1] = 0.6;
+    p.head[0] += 0.1 + 0.03 * s; p.spine[0] += 0.04 * s; p.chest[0] += 0.03 * s;
+    p.hands = HANDS('open', 'relaxed');
     return p;
   } };
+  CLIPS.think = { loop: true, talk: false, f(t, o) {
+    const p = CLIPS.idle.f(t, o);
+    p.shoulderR[0] = -0.75; p.shoulderR[1] = 0.45; p.elbowR[0] = -2.2; p.wristR[0] = 0.4; p.shoulderL[1] = 0.6; p.shoulderL[0] = -0.35; p.elbowL[0] = -1.5; p.elbowL[1] = -0.6; p.head[0] += 0.08; p.head[2] = 0.06;
+    p.hands = HANDS('relaxed', 'cup'); return p;
+  } };
+  CLIPS.arms = { loop: true, f(t, o) { // arms crossed
+    const p = CLIPS.idle.f(t, o);
+    p.shoulderL[0] = -0.6; p.shoulderR[0] = -0.55; p.shoulderL[1] = -0.75; p.shoulderR[1] = 0.75; p.elbowL[0] = -1.9; p.elbowR[0] = -1.95; p.elbowL[1] = -0.5; p.elbowR[1] = 0.5; p.wristL[0] = 0.2; p.wristR[0] = 0.2;
+    p.hands = HANDS('relaxed', 'relaxed'); return p;
+  } };
 
-  // a single punch from the fighting stance (o.right: which hand). Plays once, ~0.4 s
+  // punches: a combo from the guard (jab, cross, hook, uppercut). Plays once, ~0.42 s
   CLIPS.punch = { loop: false, f(t, o) {
-    const p = CLIPS.fight.f(t), u = Math.min(1, t / 0.4), k = Math.sin(Math.PI * Math.min(1, u * 1.6)) * (u < 0.62 ? 1 : 0), h = o && o.right === false ? 'L' : 'R', sg = h === 'R' ? 1 : -1;
-    p['shoulder' + h][0] = M0(p['shoulder' + h][0], -1.55, k); p['elbow' + h][0] = M0(p['elbow' + h][0], -0.15, k); p['shoulder' + h][2] = M0(p['shoulder' + h][2], -0.05 * sg, k);
-    p.spine[1] += sg * 0.35 * k; p.hips[1] += sg * 0.15 * k;
+    o = o || {}; const p = CLIPS.fight.f(t), u = min(1, t / 0.42), h = o.right === false ? 'L' : 'R', sg = h === 'R' ? 1 : -1, kind = o.kind != null ? o.kind : (h === 'R' ? 1 : 0);
+    const wind = ss(0, 0.14, u) * (1 - ss(0.14, 0.24, u)), hit = ss(0.12, 0.3, u) * (1 - ss(0.55, 1, u));
+    const S = 'shoulder' + h, E = 'elbow' + h, Wr = 'wrist' + h;
+    if (kind === 2) { // hook
+      p[S][0] = mix(p[S][0], -1.45, hit); p[S][2] = mix(p[S][2], -0.75 * sg, hit) ; p[S][1] = mix(p[S][1], -0.6 * sg, hit); p[E][0] = mix(p[E][0], -1.45, hit); p[E][1] = mix(p[E][1], 0, hit);
+      p.chest[1] += sg * (0.55 * hit - 0.25 * wind); p.spine[1] += sg * 0.25 * hit; p.hips[1] += sg * 0.25 * hit;
+    } else if (kind === 3) { // uppercut
+      p[S][0] = mix(p[S][0], -1.1, hit) + 0.4 * wind; p[E][0] = mix(p[E][0], -1.9, hit); p.root[1] -= 0.07 * wind - 0.03 * hit; p.kneeL[0] += 0.25 * wind; p.kneeR[0] += 0.25 * wind;
+      p.chest[0] -= 0.15 * hit; p.chest[1] += sg * 0.3 * hit; p.spine[1] += sg * 0.2 * hit;
+    } else { // jab / cross: straight
+      p[S][0] = mix(p[S][0], -1.58, hit) + 0.15 * wind; p[E][0] = mix(p[E][0], -0.12, hit); p[S][2] = mix(p[S][2], -0.04 * sg, hit); p[S][1] = mix(p[S][1], 0.12 * sg, hit); p[Wr][1] = mix(p[Wr][1], sg * 1.2, hit);
+      p.chest[1] += sg * (0.4 * hit - 0.12 * wind); p.spine[1] += sg * 0.25 * hit; p.hips[1] += sg * 0.2 * hit; p.root[2] = 0.06 * hit;
+      if (h === 'R') { p.ankleR[0] += 0.3 * hit; p.thighR[1] -= 0.2 * hit; p.kneeR[0] += 0.1 * hit; }
+    }
+    p.head[1] -= sg * 0.15 * hit;
+    p.hands = HANDS('fist', 'fist');
+    return p;
+  } };
+  // running punch: a big lunging overhand while still moving forward (~0.58 s)
+  CLIPS.runpunch = { loop: false, f(t, o) {
+    o = o || {}; const p = zero(), u = min(1, t / 0.58), h = o.right === false ? 'L' : 'R', g = h === 'L' ? 'R' : 'L', sg = h === 'R' ? 1 : -1;
+    const wind = ss(0.0, 0.2, u) * (1 - ss(0.2, 0.34, u)), hit = ss(0.18, 0.36, u) * (1 - ss(0.62, 1, u)), rec = ss(0.55, 1, u), air = Math.sin(PI * ss(0.05, 0.6, u));
+    // legs: a long last stride, rear leg kicks back on the hit
+    p.thighL[0] = mix(-0.75 * hit - 0.2, -0.3, rec) ; p.kneeL[0] = 0.55 + 0.4 * wind - 0.2 * hit; p.ankleL[0] = -p.thighL[0] - p.kneeL[0] * 0.8;
+    p.thighR[0] = mix(0.15 + 0.5 * hit, 0.2, rec); p.kneeR[0] = 0.4 + 0.7 * hit; p.ankleR[0] = 0.35 * hit;
+    if (h === 'L') { const a = p.thighL[0], b = p.kneeL[0], c2 = p.ankleL[0]; p.thighL[0] = p.thighR[0]; p.kneeL[0] = p.kneeR[0]; p.ankleL[0] = p.ankleR[0]; p.thighR[0] = a; p.kneeR[0] = b; p.ankleR[0] = c2; }
+    p.root[1] = -0.06 - 0.06 * wind + 0.05 * air - 0.04 * rec; p.root[2] = 0.2 * hit;
+    p.spine[0] = 0.18 + 0.2 * hit - 0.05 * wind; p.chest[0] = 0.08 + 0.15 * hit;
+    p.hips[1] = sg * (0.35 * hit - 0.3 * wind); p.spine[1] = sg * (0.3 * hit - 0.35 * wind); p.chest[1] = sg * (0.45 * hit - 0.5 * wind); p.head[1] = -sg * 0.3 * hit + sg * 0.2 * wind; p.head[0] = -0.1;
+    const S = 'shoulder' + h, E = 'elbow' + h, Wr = 'wrist' + h, S2 = 'shoulder' + g, E2 = 'elbow' + g;
+    // striking arm: drawn back high, then thrown forward and over the top
+    p[S][0] = 0.75 * wind - 1.7 * hit + mix(0, 0.3, rec); p[S][2] = -sg * (0.45 * wind + 0.1 * hit); p[S][1] = sg * 0.2 * hit; p[E][0] = -2.0 * wind - 0.15 * hit - 1.2 * rec; p[Wr][1] = sg * 1.1 * hit;
+    // other arm: guards the face, then pulls back to drive the hit
+    p[S2][0] = -1.0 * (1 - hit) + 0.45 * hit; p[S2][2] = sg * 0.25; p[E2][0] = -2.0 + 0.6 * hit; p[E2][1] = -sg * 0.3;
+    p.hands = HANDS('fist', 'fist');
     return p;
   } };
   // knocked out, lying on the back
   CLIPS.down = { loop: true, f(t) {
     const p = zero(); p.root[1] = -0.8; p.hips[0] = -1.52; p.head[1] = 0.4; p.head[0] = -0.1;
     p.shoulderL[2] = 0.9; p.shoulderR[2] = -0.9; p.elbowL[0] = -0.4; p.elbowR[0] = -0.3; p.thighL[2] = 0.15; p.thighR[2] = -0.1; p.kneeL[0] = 0.4; p.thighL[0] = -0.3;
-    p.spine[0] = 0.02 * Math.sin(t * 1.3);
+    p.chest[0] = 0.02 * sin(t * 1.3); p.hands = HANDS('relaxed', 'open');
     return p;
   } };
-  // got hit: short flinch
-  CLIPS.hit = { loop: false, f(t) { const p = CLIPS.fight.f(t), k = Math.sin(Math.PI * Math.min(1, t / 0.35)); p.spine[0] -= 0.35 * k; p.head[0] -= 0.4 * k; p.root[2] = -0.08 * k; return p; } };
+  // got hit: the head snaps back, body staggers
+  CLIPS.hit = { loop: false, f(t) {
+    const p = CLIPS.fight.f(t), k = sin(PI * min(1, t / 0.38)), k2 = sin(PI * min(1, Math.max(0, t - 0.05) / 0.45));
+    p.spine[0] -= 0.3 * k; p.chest[0] -= 0.2 * k; p.head[0] -= 0.45 * k; p.head[1] += 0.25 * k; p.neck[0] -= 0.15 * k; p.root[2] = -0.1 * k2; p.chest[1] += 0.2 * k;
+    p.shoulderL[2] += 0.35 * k; p.shoulderR[2] -= 0.35 * k; p.elbowL[0] += 0.8 * k; p.elbowR[0] += 0.8 * k; p.kneeL[0] += 0.15 * k2; p.kneeR[0] += 0.2 * k2;
+    p.hands = HANDS('open', 'open');
+    return p;
+  } };
 
   // getting into / out of a car seat: o.k 0 = standing at the door, 1 = seated. o.side 1 = driver (left), -1 = passenger
   CLIPS.getin = { loop: true, f(t, o) {
     o = o || {}; const k = Math.max(0, Math.min(1, o.k || 0)), sk = k * k * (3 - 2 * k);
     const p = blend(CLIPS.idle.f(t, {}), CLIPS.sit.f(0, { seatDrop: o.seatDrop, drive: o.drive }), sk);
-    const duck = Math.sin(Math.PI * Math.min(1, k * 1.15));
-    p.spine[0] += 0.42 * duck; p.head[0] -= 0.18 * duck;
+    const duck = sin(PI * min(1, k * 1.15));
+    p.spine[0] += 0.3 * duck; p.chest[0] += 0.15 * duck; p.head[0] -= 0.18 * duck;
     const lead = (o.side || 1) > 0 ? 'L' : 'R';
-    if (k < 0.65) { const q = Math.sin(Math.PI * k / 0.65); p['thigh' + lead][0] -= 0.8 * q; p['knee' + lead][0] += 0.9 * q; }
-    // hand on the roof edge while ducking
+    if (k < 0.65) { const q = sin(PI * k / 0.65); p['thigh' + lead][0] -= 0.8 * q; p['knee' + lead][0] += 0.9 * q; }
     const arm = lead === 'L' ? 'R' : 'L', sg = lead === 'L' ? -1 : 1;
     p['shoulder' + arm][0] -= 1.6 * duck * (1 - sk); p['shoulder' + arm][2] += sg * 0.3 * duck; p['elbow' + arm][0] -= 0.5 * duck;
+    p.hands = HANDS('grip', 'grip');
     return p;
   } };
 
-  function M0(a, b, k) { return a + (b - a) * k; }
   function blend(a, b, k) {
     const out = { root: [0, 0, 0] };
-    for (const key of ['root', ...JOINTS]) { const x = a[key], y = b[key]; out[key] = [x[0] + (y[0] - x[0]) * k, x[1] + (y[1] - x[1]) * k, x[2] + (y[2] - x[2]) * k]; }
+    for (const key of ['root', 'chest', ...JOINTS]) { const x = a[key] || [0, 0, 0], y = b[key] || [0, 0, 0]; out[key] = [x[0] + (y[0] - x[0]) * k, x[1] + (y[1] - x[1]) * k, x[2] + (y[2] - x[2]) * k]; }
+    out.hands = k < 0.5 ? a.hands : b.hands;
     return out;
   }
 
   class Animator {
-    constructor(rig) { this.rig = rig; this.cur = 'idle'; this.prev = null; this.t = 0; this.tPrev = 0; this.fade = 0; this.fadeLen = 0.35; this.opts = {}; this.speed = 1; this.time = 0; }
+    constructor(rig) { this.rig = rig; this.cur = 'idle'; this.prev = null; this.t = 0; this.tPrev = 0; this.fade = 0; this.fadeLen = 0.35; this.opts = {}; this.speed = 1; this.time = 0; this.seed = Math.random() * 50; this.hands = null; }
     play(name, opts, fadeLen) {
       if (!CLIPS[name]) return;
       if (name === this.cur) { this.opts = opts || this.opts; return; }
@@ -1699,19 +1903,27 @@ void main(){
     update(dt) {
       this.time += dt;
       this.t += dt * this.speed; this.tPrev += dt * this.speed;
-      let pose = CLIPS[this.cur].f(this.t, this.opts);
+      const o = this.opts.seed != null ? this.opts : Object.assign({ seed: this.seed }, this.opts);
+      let pose = CLIPS[this.cur].f(this.t, o);
       if (this.prev && this.fade < 1) {
         this.fade = Math.min(1, this.fade + dt / this.fadeLen);
         const k = this.fade * this.fade * (3 - 2 * this.fade);
-        pose = blend(CLIPS[this.prev].f(this.tPrev, this.optsPrev), pose, k);
+        const op = this.optsPrev && this.optsPrev.seed != null ? this.optsPrev : Object.assign({ seed: this.seed }, this.optsPrev || {});
+        pose = blend(CLIPS[this.prev].f(this.tPrev, op), pose, k);
         if (this.fade >= 1) this.prev = null;
       }
+      this.hands = pose.hands || null;
       this.apply(pose);
       return pose;
     }
     apply(pose) {
-      const J = this.rig.joints;
-      for (const k of JOINTS) { const n = J[k]; if (!n) continue; const b = n.data.rest || [0, 0, 0]; n.rot = [b[0] + pose[k][0], b[1] + pose[k][1], b[2] + pose[k][2]]; }
+      const J = this.rig.joints, ch = J.chest;
+      for (const k of JOINTS) {
+        const n = J[k]; if (!n) continue; const b = n.data.rest || [0, 0, 0]; let r = pose[k];
+        if (k === 'spine' && ch) r = [r[0] * 0.55, r[1] * 0.5, r[2] * 0.55];
+        n.rot = [b[0] + r[0], b[1] + r[1], b[2] + r[2]];
+      }
+      if (ch) { const s = pose.spine, c = pose.chest || [0, 0, 0]; ch.rot = [s[0] * 0.45 + c[0], s[1] * 0.5 + c[1], s[2] * 0.45 + c[2]]; }
       if (J.hips) { const r = J.hips.data.restPos; J.hips.pos = [r[0] + pose.root[0], r[1] + pose.root[1], r[2] + pose.root[2]]; }
     }
     get talking() { return !!CLIPS[this.cur].talk; }
@@ -1926,7 +2138,7 @@ void main(){
     radial(ctx, 0, -0.033 - P.nose.down * 0.006, 0.014, 0.006, 'rgba(90,40,35,A)', 0.4);
     for (const s of [-1, 1]) radial(ctx, s * 0.011, 0.0, 0.006, 0.018, 'rgba(120,70,60,A)', 0.18);
     // ---- eyes
-    for (const s of [-1, 1]) paintEye(ctx, P, s, opt.eyes === 'closed', r);
+    for (const s of [-1, 1]) paintEye(ctx, P, s, opt.eyes === 'closed', r, opt.rig);
     // ---- brows
     for (const s of [-1, 1]) paintBrow(ctx, P, s, r);
     if (P.brows.uni > 0) { ctx.fillStyle = rgba(P.brows.color, 0.35 * P.brows.uni); for (let i = 0; i < 260 * P.brows.uni; i++) { ctx.fillRect(U(-0.011 + r() * 0.022), V(0.021 + r() * 0.006), 1.5, 3); } }
@@ -1952,7 +2164,7 @@ void main(){
     return c;
   };
 
-  function paintEye(ctx, P, s, closed, r) {
+  function paintEye(ctx, P, s, closed, r, rig) {
     const E = P.eyes, sz = E.size, cx = s * E.spacing, cy = 0.004 + E.y;
     const a = 0.0148 * sz, hu = 0.0068 * sz * E.open, hl = 0.0044 * sz, tilt = E.tilt * 0.004;
     const inner = [cx - s * a, cy - tilt * 0.5], outer = [cx + s * a, cy + tilt];
@@ -1967,6 +2179,16 @@ void main(){
     if (closed) {
       ctx.strokeStyle = '#2b1b15'; ctx.lineWidth = 3.2; curve(ctx, [inner, [cx, cy - hl * 0.4], outer]); ctx.stroke();
       ctx.strokeStyle = 'rgba(95,50,40,0.4)'; ctx.lineWidth = 2; curve(ctx, [inner, [cx, cy + hu * 0.3], outer]); ctx.stroke();
+      return;
+    }
+    if (rig) { // real eyes sit in a hole here: paint only the lash line and the lower lid rim along the outline
+      const e = F.layout(P).eyes[s > 0 ? 0 : 1], N = 14, ptsU = [], ptsL = [];
+      for (let i = 0; i <= N; i++) { const fx = e.x0 + ((e.x1 - e.x0) * i) / N; ptsU.push([fx, e.up(fx)]); ptsL.push([fx, e.lo(fx)]); }
+      ctx.fillStyle = '#2a1712'; ctx.beginPath(); ptsU.forEach((p, i) => (i ? ctx.lineTo(U(p[0]), V(p[1])) : ctx.moveTo(U(p[0]), V(p[1])))); for (let i = N; i >= 0; i--) ctx.lineTo(U(ptsL[i][0]), V(ptsL[i][1])); ctx.closePath(); ctx.fill();
+      const lw = (P.makeup && P.makeup.liner) ? 5 : 3.6;
+      ctx.strokeStyle = '#20130d'; ctx.lineWidth = lw; ctx.beginPath(); ptsU.forEach((p, i) => (i ? ctx.lineTo(U(p[0]), V(p[1] + 0.0004)) : ctx.moveTo(U(p[0]), V(p[1] + 0.0004)))); ctx.stroke();
+      ctx.strokeStyle = 'rgba(60,30,25,0.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ptsL.forEach((p, i) => (i ? ctx.lineTo(U(p[0]), V(p[1] - 0.0003)) : ctx.moveTo(U(p[0]), V(p[1] - 0.0003)))); ctx.stroke();
+      ctx.strokeStyle = 'rgba(205,140,130,0.5)'; ctx.lineWidth = 1.2; ctx.beginPath(); ptsL.forEach((p, i) => (i ? ctx.lineTo(U(p[0]), V(p[1] - 0.0009)) : ctx.moveTo(U(p[0]), V(p[1] - 0.0009)))); ctx.stroke();
       return;
     }
     // almond white
@@ -2073,24 +2295,302 @@ void main(){
     }
   }
 
-  // full head node set: head mesh + nose + ears + hair; returns {node, mats:{open,talk,blink}}
-  F.build = function (P, lite) {
-    const S = Y.S;
+  // ======================= 0.4.3 face rig =======================
+  // One skin mesh, dense on the face, with real holes for the eyes and the mouth. 3D eyeballs look around,
+  // eyelids close over them, the jaw opens on teeth and a tongue, and blend shapes move lips, cheeks and brows.
+  const VIS = { // letter -> mouth shape (jaw open, wide, pucker, press)
+    'а': [0.78, 0.1, 0, 0], 'a': [0.78, 0.1, 0, 0], 'я': [0.66, 0.25, 0, 0], 'о': [0.52, 0, 0.62, 0], 'o': [0.52, 0, 0.62, 0], 'ё': [0.5, 0, 0.5, 0],
+    'у': [0.24, 0, 0.92, 0], 'u': [0.24, 0, 0.92, 0], 'ю': [0.28, 0.1, 0.8, 0], 'w': [0.18, 0, 0.8, 0],
+    'е': [0.46, 0.55, 0, 0], 'e': [0.46, 0.55, 0, 0], 'э': [0.5, 0.45, 0, 0], 'є': [0.46, 0.5, 0, 0],
+    'и': [0.26, 0.7, 0, 0], 'і': [0.26, 0.7, 0, 0], 'ы': [0.3, 0.55, 0, 0], 'ї': [0.28, 0.65, 0, 0], 'i': [0.26, 0.7, 0, 0], 'y': [0.26, 0.6, 0, 0], 'й': [0.18, 0.5, 0, 0],
+    'м': [0, 0, 0, 1], 'б': [0, 0, 0, 1], 'п': [0, 0, 0, 1], 'm': [0, 0, 0, 1], 'b': [0, 0, 0, 1], 'p': [0, 0, 0, 1],
+    'в': [0.1, 0.1, 0, 0.5], 'ф': [0.1, 0.1, 0, 0.5], 'v': [0.1, 0.1, 0, 0.5], 'f': [0.1, 0.1, 0, 0.5],
+    'ш': [0.16, 0, 0.45, 0], 'щ': [0.16, 0, 0.45, 0], 'ж': [0.16, 0, 0.4, 0], 'ч': [0.18, 0, 0.35, 0],
+    'с': [0.12, 0.4, 0, 0], 'з': [0.12, 0.4, 0, 0], 'ц': [0.12, 0.35, 0, 0], 's': [0.12, 0.4, 0, 0], 'z': [0.12, 0.4, 0, 0], 'c': [0.14, 0.3, 0, 0], 'x': [0.2, 0.2, 0, 0],
+    'л': [0.28, 0.15, 0, 0], 'д': [0.24, 0.15, 0, 0], 'т': [0.22, 0.15, 0, 0], 'н': [0.24, 0.15, 0, 0], 'l': [0.28, 0.15, 0, 0], 'd': [0.24, 0.15, 0, 0], 't': [0.22, 0.15, 0, 0], 'n': [0.24, 0.15, 0, 0],
+    'р': [0.22, 0.1, 0.1, 0], 'r': [0.22, 0.05, 0.2, 0], 'к': [0.3, 0.1, 0, 0], 'г': [0.32, 0.1, 0, 0], 'х': [0.32, 0.1, 0, 0], 'ґ': [0.3, 0.1, 0, 0], 'k': [0.3, 0.1, 0, 0], 'g': [0.32, 0.1, 0, 0], 'h': [0.3, 0.1, 0, 0], 'j': [0.2, 0.3, 0.2, 0], 'q': [0.25, 0, 0.5, 0],
+  };
+  const EMO = { // emotion -> blend shape weights
+    neutral: {}, happy: { smile: 0.75, browUp: 0.15 }, smile: { smile: 0.5 }, angry: { browAngry: 0.95, frown: 0.35, lipUp: 0.35 }, sad: { browSad: 0.85, frown: 0.55 },
+    worried: { browSad: 0.6, frown: 0.2 }, surprised: { browUp: 1, jaw: 0.18 }, smirk: { smile: 0.35, browUp: 0.1 }, tough: { browAngry: 0.35, frown: 0.1 }, scared: { browSad: 0.6, browUp: 0.5, frown: 0.3 },
+  };
+  const SHAPES = ['jaw', 'smile', 'frown', 'wide', 'pucker', 'press', 'browUp', 'browAngry', 'browSad', 'lipUp', 'blinkL', 'blinkR'];
+  // samples on [lo,hi] with extra density around c (inverse of the cumulative density)
+  function warp(n, lo, hi, c, sig, amp) {
+    const K = 2000, cum = [0];
+    for (let i = 1; i <= K; i++) { const x = lo + ((hi - lo) * (i - 0.5)) / K; cum.push(cum[i - 1] + 1 + amp * Math.exp(-((x - c) * (x - c)) / (2 * sig * sig))); }
+    const tot = cum[K], out = []; let j = 0;
+    for (let i = 0; i <= n; i++) { const tgt = (tot * i) / n; while (j < K && cum[j + 1] < tgt) j++; const f = (tgt - cum[j]) / Math.max(1e-9, cum[j + 1] - cum[j]); out.push(lo + ((hi - lo) * (j + f)) / K); }
+    out[0] = lo; out[n] = hi; return out;
+  }
+  F.layout = function (P) { // eye and mouth outlines in face coordinates
+    const E = P.eyes, sz = E.size, L = P.lips;
+    const eye = (s) => { const cx = s * E.spacing, cy = 0.004 + E.y, a = 0.0148 * sz, hu = 0.0068 * sz * E.open, hl = 0.0044 * sz, tilt = E.tilt * 0.004;
+      const inner = [cx - s * a, cy - tilt * 0.5], outer = [cx + s * a, cy + tilt];
+      const x0 = Math.min(inner[0], outer[0]), x1 = Math.max(inner[0], outer[0]), y0 = s > 0 ? inner[1] : outer[1], y1 = s > 0 ? outer[1] : inner[1];
+      const base = (fx) => y0 + ((fx - x0) / (x1 - x0)) * (y1 - y0), bump = (fx) => { const t = (fx - x0) / (x1 - x0); return 4 * t * (1 - t); };
+      return { cx, cy, a, x0, x1, up: (fx) => base(fx) + hu * 1.05 * bump(fx) ** 0.85, lo: (fx) => base(fx) - hl * 1.0 * bump(fx) ** 0.9 };
+    };
+    const mw = 0.0245 * L.w, my = -0.05, smile = L.smile * 0.004;
+    return { eyes: [eye(1), eye(-1)], mouth: { w: mw, y: (fx) => my + smile * (fx / mw) * (fx / mw) - 0.0004 * (1 - (fx / mw) * (fx / mw)) } };
+  };
+  F.rigGeo = function (P, res) {
+    const nPh = res === 'full' ? 128 : 84, nTh = res === 'full' ? 104 : 68;
+    const phs = warp(nPh, -Math.PI, Math.PI, 0, 0.52, res === 'full' ? 5.5 : 4.5), ths = warp(nTh, 0, Math.PI, 1.78, 0.38, res === 'full' ? 4.5 : 3.6);
+    const def = F.deform(P), Lay = F.layout(P), g = new G.Geo(), FX = [], FY = [];
+    const surfAt = (fx, fy, out) => { const ph = fx / KX, th = Math.PI / 2 - fy / RY; const dir = [Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph)]; const p = def(null, dir); out = out || 0; return [p[0] + dir[0] * out, p[1] + dir[1] * out, p[2] + dir[2] * out, dir]; };
+    for (let j = 0; j <= nTh; j++) for (let i = 0; i <= nPh; i++) {
+      const fx = phs[i] * KX, fy = (Math.PI / 2 - ths[j]) * RY, p = surfAt(fx, fy);
+      g.v([p[0], p[1], p[2]], [i / nPh * 0 + (phs[i] + Math.PI) / (2 * Math.PI), ths[j] / Math.PI], '#ffffff', p[3]); FX.push(fx); FY.push(fy);
+    }
+    const W = nPh + 1, hole = [], keep = [];
+    const inEye = (fx, fy) => { for (const e of Lay.eyes) if (fx > e.x0 && fx < e.x1 && fy < e.up(fx) && fy > e.lo(fx)) return e; return null; };
+    const M_ = Lay.mouth;
+    for (let j = 0; j < nTh; j++) for (let i = 0; i < nPh; i++) {
+      const a = j * W + i, b = a + 1, c = a + W + 1, d = a + W;
+      for (const t of (j === 0 ? [[b, d, c]] : j === nTh - 1 ? [[a, d, b]] : [[a, d, b], [b, d, c]])) {
+        const cx = (FX[t[0]] + FX[t[1]] + FX[t[2]]) / 3, cy = (FY[t[0]] + FY[t[1]] + FY[t[2]]) / 3;
+        let h = !!inEye(cx, cy);
+        if (!h && Math.abs(cx) < M_.w) { const ly = M_.y(cx), mn = Math.min(FY[t[0]], FY[t[1]], FY[t[2]]), mx = Math.max(FY[t[0]], FY[t[1]], FY[t[2]]); h = mn < ly && mx > ly && cy > -0.08; }
+        (h ? hole : keep).push(t);
+      }
+    }
+    // snap the hole edges onto the outlines so the eyes and lips have clean edges
+    const used = new Uint8Array(g.vcount), inHole = new Uint8Array(g.vcount);
+    for (const t of keep) for (const v of t) used[v] = 1;
+    for (const t of hole) for (const v of t) inHole[v] = 1;
+    const tag = new Int8Array(g.vcount); // 1 upper lid, 2 lower lid (eyes); 3 upper lip, 4 lower lip; side in sign of fx
+    for (let v = 0; v < g.vcount; v++) {
+      if (!(used[v] && inHole[v])) continue;
+      let fx = FX[v], fy = FY[v];
+      const e = Lay.eyes.find((q) => fx > q.x0 - 0.004 && fx < q.x1 + 0.004 && fy < q.up(M.clamp(fx, q.x0, q.x1)) + 0.004 && fy > q.lo(M.clamp(fx, q.x0, q.x1)) - 0.004);
+      if (e) { const cf = M.clamp(fx, e.x0, e.x1), u = e.up(cf), l = e.lo(cf); fx = cf; if (fy >= (u + l) / 2) { fy = u; tag[v] = 1; } else { fy = l; tag[v] = 2; } }
+      else if (Math.abs(fx) < M_.w + 0.004) { const cf = M.clamp(fx, -M_.w, M_.w); tag[v] = fy >= M_.y(cf) ? 3 : 4; fx = cf; fy = M_.y(cf); }
+      else continue;
+      const p = surfAt(fx, fy); FX[v] = fx; FY[v] = fy;
+      g.pos[v * 3] = p[0]; g.pos[v * 3 + 1] = p[1]; g.pos[v * 3 + 2] = p[2];
+      g.uv[v * 2] = U(fx) / TW; g.uv[v * 2 + 1] = 1 - V(fy) / TH; g.uv[v * 2 + 1] = V(fy) / TH;
+    }
+    for (const t of keep) g.idx.push(t[0], t[1], t[2]);
+    g.smooth();
+    return { g, FX, FY, tag, Lay, surfAt, hole };
+  };
+  // displacement of every vertex for one blend shape (only the moved ones are kept)
+  F.buildShape = buildShape; function buildShape(R, name, P) {
+    const { g, FX, FY, tag, Lay, surfAt } = R, n = g.vcount, ids = [], d = [], dn = [], BP = R.base, BN = R.baseN;
+    const mw = Lay.mouth.w, my = Lay.mouth.y(0), G2 = (x, s) => Math.exp(-(x * x) / (2 * s * s));
+    const JP = [0, -0.018, -0.012], JA = 0.24;
+    for (let v = 0; v < n; v++) {
+      const fx = FX[v], fy = FY[v], ax = Math.abs(fx), side = fx >= 0 ? 1 : -1, p0 = [BP[v * 3], BP[v * 3 + 1], BP[v * 3 + 2]];
+      let nfx = fx, nfy = fy, out = 0, w = 0, rot = 0;
+      const front = M.smooth(-0.35, 0.35, p0[2] / 0.09);
+      if (name === 'jaw') {
+        const ly = Lay.mouth.y(M.clamp(fx, -mw, mw)), taper = M.smooth(mw * 1.05, mw * 0.3, ax);
+        if (tag[v] === 3 || (tag[v] !== 4 && fy >= ly && fy < ly + 0.009 && ax < mw * 1.15)) { // upper lip lifts a little in the middle
+          w = taper * (tag[v] === 3 ? 1 : M.smooth(ly + 0.009, ly, fy)); if (w < 0.003) continue; nfy = fy + 0.0024 * w; out = 0.0004 * w;
+        } else {
+          w = (tag[v] === 4 ? 1 : M.smooth(ly + 0.004, ly - 0.007, fy)) * M.smooth(-0.85, -0.1, p0[2] / 0.09) * M.smooth(0.075, 0.045, ax);
+          const lipZone = M.smooth(ly - 0.016, ly - 0.004, fy); w *= 1 - lipZone * (1 - (0.25 + 0.75 * taper)); // corners stay closed: an oval mouth
+          w *= 1 - 0.5 * M.smooth(-0.105, -0.135, fy) * M.smooth(-0.2, -0.6, p0[2] / 0.09); // keep the neck seam still
+          if (w < 0.002) continue; rot = JA * w;
+        }
+      } else if (name === 'smile') {
+        const k = G2(ax - mw, 0.011) * G2(fy - my, 0.012); const ck = G2(ax - 0.036, 0.014) * G2(fy + 0.018, 0.013);
+        const lid = (tag[v] === 2 ? 1 : 0.5 * G2(ax - 0.031, 0.012) * G2(fy + 0.004, 0.005)) * 0.5;
+        w = Math.max(k, ck, lid); if (w < 0.004) continue;
+        nfx = fx + side * 0.004 * k; nfy = fy + 0.0042 * k + 0.0028 * ck + 0.0022 * lid; out = -0.0015 * k + 0.0016 * ck;
+      } else if (name === 'frown') {
+        const k = G2(ax - mw, 0.01) * G2(fy - my, 0.011), ch = G2(ax, 0.02) * G2(fy + 0.085, 0.012);
+        w = Math.max(k, ch); if (w < 0.004) continue; nfy = fy - 0.0042 * k + 0.0018 * ch; out = 0.001 * ch;
+      } else if (name === 'wide') {
+        const k = G2(ax - mw * 0.9, 0.012) * G2(fy - my, 0.01); w = k; if (w < 0.004) continue; nfx = fx + side * 0.0048 * k; out = -0.001 * k;
+      } else if (name === 'pucker') {
+        const k = M.smooth(mw + 0.016, mw * 0.3, ax) * G2(fy - my, 0.011); w = k; if (w < 0.004) continue; nfx = fx * (1 - 0.36 * k); out = 0.0042 * k * G2(fy - my, 0.006);
+      } else if (name === 'press') {
+        const k = M.smooth(mw + 0.006, mw * 0.5, ax) * G2(fy - my, 0.006); w = k; if (w < 0.004) continue; nfy = fy + (my - fy) * 0.35 * k; out = -0.0012 * k;
+      } else if (name === 'lipUp') {
+        const k = M.smooth(mw + 0.008, mw * 0.2, ax) * M.smooth(my - 0.001, my + 0.003, fy) * M.smooth(my + 0.016, my + 0.006, fy); w = k; if (w < 0.004) continue; nfy = fy + 0.0026 * k; out = 0.0008 * k;
+      } else if (name.startsWith('brow')) {
+        const by = 0.021 - P.brows.low * 0.004 + P.eyes.y, inner = G2(ax - 0.016, 0.012), outer = G2(ax - 0.048, 0.013), band = M.smooth(0.004, 0.014, fy) * M.smooth(0.075, 0.03, fy) * M.smooth(0.075, 0.055, ax);
+        if (band < 0.004) continue; w = band;
+        if (name === 'browUp') { nfy = fy + 0.0048 * band * M.smooth(0.07, by, fy); const lidU = tag[v] === 1 ? 0 : 0; void lidU; }
+        else if (name === 'browAngry') { nfy = fy - 0.004 * band * inner + 0.0012 * band * outer; nfx = fx - side * 0.0025 * band * inner; out = 0.0012 * band * inner; }
+        else { nfy = fy + 0.0045 * band * inner - 0.0015 * band * outer; }
+      } else if (name === 'blinkL' || name === 'blinkR') {
+        const e = Lay.eyes[name === 'blinkL' ? 0 : 1];
+        if (fx < e.x0 - 0.006 || fx > e.x1 + 0.006) continue;
+        const cf = M.clamp(fx, e.x0, e.x1), u = e.up(cf), l = e.lo(cf), gap = u - l, edge = M.smooth(e.a * 1.35, e.a * 0.9, Math.abs(fx - e.cx));
+        if (tag[v] === 2) { w = 1; nfy = fy + gap * 0.18; }
+        else if (fy >= u - 1e-6 && fy < u + 0.009) { w = M.smooth(u + 0.009, u, fy) * edge; if (tag[v] === 1) w = 1; nfy = fy - gap * 0.82 * w; out = 0.0014 * w * Math.sin(Math.PI * Math.min(1, w)) + 0.0004 * w; }
+        else if (fy < l && fy > l - 0.004) { w = M.smooth(l - 0.004, l, fy) * edge * 0.3; nfy = fy + gap * 0.18 * w; }
+        else continue;
+        if (w < 0.004) continue;
+      }
+      let p;
+      if (rot) { const y = p0[1] - JP[1], z = p0[2] - JP[2], c = Math.cos(rot), s = Math.sin(rot); p = [p0[0], JP[1] + y * c - z * s, JP[2] + y * s + z * c]; }
+      else p = surfAt(nfx, nfy, out);
+      ids.push(v); d.push(p[0] - p0[0], p[1] - p0[1], p[2] - p0[2]);
+      if (rot) { const ny = BN[v * 3 + 1], nz = BN[v * 3 + 2], c = Math.cos(rot), s = Math.sin(rot); dn.push(0, ny * c - nz * s - ny, ny * s + nz * c - nz); } else dn.push(0, 0, 0);
+    }
+    return { ids: Int32Array.from(ids), d: Float32Array.from(d), dn: Float32Array.from(dn), JP, JA };
+  }
+  function eyeTex(P) {
+    const c = T.canvas(256, 128), x = c.getContext('2d');
+    let g = x.createLinearGradient(0, 0, 256, 0); g.addColorStop(0, '#c9a89c'); g.addColorStop(0.3, '#efe8de'); g.addColorStop(0.5, '#f4efe6'); g.addColorStop(0.7, '#efe8de'); g.addColorStop(1, '#c9a89c');
+    x.fillStyle = g; x.fillRect(0, 0, 256, 128);
+    x.strokeStyle = 'rgba(190,80,80,0.22)'; x.lineWidth = 0.7; const r = M.rng(M.hashStr(P.eyes.color));
+    for (let i = 0; i < 26; i++) { const sx = r() < 0.5 ? 80 + r() * 20 : 156 + r() * 20, sy = 40 + r() * 48; x.beginPath(); x.moveTo(sx, sy); x.quadraticCurveTo(sx + (r() - 0.5) * 30, sy + (r() - 0.5) * 20, sx + (sx < 128 ? -25 : 25), sy + (r() - 0.5) * 30); x.stroke(); }
+    const ir = 0.48, cx = 128, cy = 64, rx = (ir / (2 * Math.PI)) * 256, ry = (ir / Math.PI) * 128;
+    x.save(); x.translate(cx, cy); x.scale(rx, ry);
+    g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, M.shade(P.eyes.color, 0.35)); g.addColorStop(0.45, P.eyes.color); g.addColorStop(0.86, M.shade(P.eyes.color, -0.35)); g.addColorStop(1, '#1b1410');
+    x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, 7); x.fill();
+    x.strokeStyle = 'rgba(0,0,0,0.25)'; x.lineWidth = 0.025; for (let i = 0; i < 40; i++) { const a = (i / 40) * 7; x.beginPath(); x.moveTo(Math.cos(a) * 0.45, Math.sin(a) * 0.45); x.lineTo(Math.cos(a) * 0.95, Math.sin(a) * 0.95); x.stroke(); }
+    x.fillStyle = '#080605'; x.beginPath(); x.arc(0, 0, 0.4, 0, 7); x.fill();
+    x.restore();
+    return c;
+  }
+  function teethGeo(lower, zf, my) {
+    const g = new G.Geo(), N = 22, top = lower ? -0.0008 : 0.0062, bot = lower ? -0.0068 : -0.0004, gum = lower ? -0.0052 : 0.0046;
+    const pt = (u, y, inset) => { const x = 0.0172 * u, z = zf - 0.0125 * u * u - inset; return [x, y, z]; };
+    for (const [inset, flip] of [[0, false], [0.0035, true]]) {
+      const base = g.vcount;
+      for (let i = 0; i <= N; i++) {
+        const u = -1 + (2 * i) / N, tooth = Math.abs(Math.cos((u * 7.5 + 0.5) * Math.PI)), bulge = flip ? 0 : 0.0007 * tooth;
+        for (const y of [top, gum, (gum + (lower ? top : bot)) / 2 * 0 + (lower ? (gum + top) / 2 : (gum + bot) / 2), lower ? top : bot]) {
+          const isGum = lower ? y < gum + 1e-6 && y !== top : y > gum - 1e-6 && y !== bot;
+          const yy = y === top || y === bot ? y - (lower ? 0 : 0.0006 * (1 - tooth)) * 0 : y;
+          const col = isGum ? '#b8615c' : M.mix('#efe7d4', '#bfb49c', (1 - tooth) * 0.6 + Math.abs(u) * 0.25);
+          g.v(pt(u, yy, inset - bulge), [0, 0], col, [0, 0, flip ? -1 : 1]);
+        }
+      }
+      const R = 4;
+      for (let i = 0; i < N; i++) for (let k = 0; k < R - 1; k++) { const a = base + i * R + k, b = a + R, c = b + 1, d = a + 1; if (flip) { g.tri(a, b, c); g.tri(a, c, d); } else { g.tri(a, c, b); g.tri(a, d, c); } }
+    }
+    return g.smooth();
+  }
+  F.build = function (P, lite, def) {
+    const S = Y.S, res = lite ? 'mid' : 'full';
     const node = new S.Node('headMesh');
-    let tOpen, tTalk, tBlink;
-    if (lite) { // passers-by: one small face texture (saves memory on phones)
-      const big = F.paint(P, {}), sm = T.canvas(256, 128); sm.getContext('2d').drawImage(big, 0, 0, 256, 128);
-      tOpen = tTalk = tBlink = T.tex(sm);
-    } else { tOpen = T.tex(F.paint(P, {})); tTalk = T.tex(F.paint(P, { mouth: 'open' })); tBlink = T.tex(F.paint(P, { eyes: 'closed' })); }
-    const tHalf = lite ? tTalk : T.tex(F.paint(P, { mouth: 'half' }));
-    const faceMat = new S.Material({ tex: tOpen, rim: 0.12, vcol: false, sss: 1, name: 'face' });
-    node.add(new S.Node('skull', new S.Mesh(F.headGeo(P)), faceMat));
-    const skinMat = new S.Material({ rim: 0.12, sss: 1, name: 'skin' });
-    node.add(new S.Node('nose', new S.Mesh(F.noseGeo(P)), skinMat));
-    node.add(new S.Node('earL', new S.Mesh(F.earGeo(P, 1)), skinMat), new S.Node('earR', new S.Mesh(F.earGeo(P, -1)), skinMat));
+    let cv = F.paint(P, { rig: true });
+    if (lite) { const sm = T.canvas(512, 256); sm.getContext('2d').drawImage(cv, 0, 0, 512, 256); cv = sm; }
+    const faceMat = new S.Material({ tex: T.tex(cv), rim: 0.12, vcol: false, sss: 1, spec: 0.08, shine: 14, name: 'face' });
+    const R = F.rigGeo(P, res), base = Float32Array.from(R.g.pos), baseN = Float32Array.from(R.g.nrm); R.base = base; R.baseN = baseN;
+    R.g.pos = Float32Array.from(R.g.pos); R.g.nrm = Float32Array.from(R.g.nrm);
+    const skullMesh = new S.Mesh(R.g); skullMesh.dyn = true;
+    node.add(new S.Node('skull', skullMesh, faceMat));
+    const skinMat = new S.Material({ rim: 0.12, sss: 1, spec: 0.06, shine: 16, name: 'skin', color: P.skin });
+    node.add(new S.Node('nose', new S.Mesh(F.noseGeo(P)), new S.Material({ rim: 0.12, sss: 1, spec: 0.1, shine: 20 })));
+    node.add(new S.Node('earL', new S.Mesh(F.earGeo(P, 1)), new S.Material({ rim: 0.12, sss: 1 })), new S.Node('earR', new S.Mesh(F.earGeo(P, -1)), new S.Material({ rim: 0.12, sss: 1 })));
     const hair = F.hairGeo(P);
     if (hair) node.add(new S.Node('hair', new S.Mesh(hair.geo), new S.Material({ spec: hair.shine, shine: 30, rim: 0.15, name: 'hair' })));
-    return { node, faceMat, tex: { open: tOpen, talk: tTalk, half: tHalf, blink: tBlink } };
+    void skinMat;
+    // eyes
+    const Lay = R.Lay, eyes = [], eyeMat = new S.Material({ tex: T.tex(eyeTex(P)), vcol: false, spec: 0.75, shine: 90, rim: 0.05 });
+    for (const e of Lay.eyes) {
+      const c = R.surfAt(e.cx, e.cy), dir = c[3], Re = 0.0122 * P.eyes.size;
+      const ctr = [c[0] - dir[0] * (Re + 0.0009), c[1] - dir[1] * (Re + 0.0009), c[2] - dir[2] * (Re + 0.0009)];
+      const en = new S.Node('eye'); en.pos = ctr; en.data.rest = [0, Math.atan2(dir[0], dir[2]) * 0.35, 0]; en.rot = en.data.rest.slice();
+      en.add(new S.Node('ball', new S.Mesh(G.sphere(Re, Re, Re, lite ? 10 : 16, lite ? 14 : 24, '#ffffff')), eyeMat));
+      node.add(en); eyes.push(en);
+      const sock = G.sphere(e.a * 1.15, 0.0095, 0.009, 8, 12, '#5a2e2a').at([ctr[0], ctr[1], ctr[2] - 0.004]);
+      node.add(new S.Node('socket', new S.Mesh(sock), new S.Material({ cull: false, rim: 0 })));
+    }
+    // mouth: dark inside, teeth, tongue; the jaw holds the lower teeth and tongue
+    const my = Lay.mouth.y(0), ms = R.surfAt(0, my), zf = ms[2] - 0.0056;
+    // inside of the mouth: an inside-out shell (only its far wall shows), so it never covers the teeth or pokes through the chin
+    const cav = G.sphere(0.03 * P.lips.w, 0.0145, 0.02, 12, 16, '#2a0f0e').at([0, my - 0.002, zf - 0.02]);
+    for (let i = 0; i < cav.vcount; i++) { const k = M.smooth(zf - 0.04, zf - 0.008, cav.pos[i * 3 + 2]); cav.col[i * 3] = 0.07 + 0.22 * k; cav.col[i * 3 + 1] = 0.025 + 0.07 * k; cav.col[i * 3 + 2] = 0.025 + 0.06 * k; cav.nrm[i * 3] *= -1; cav.nrm[i * 3 + 1] *= -1; cav.nrm[i * 3 + 2] *= -1; }
+    for (let t = 0; t < cav.idx.length; t += 3) { const q = cav.idx[t + 1]; cav.idx[t + 1] = cav.idx[t + 2]; cav.idx[t + 2] = q; }
+    node.add(new S.Node('mouthIn', new S.Mesh(cav), new S.Material({ rim: 0, color: '#ffffff' })));
+    const teethMat = new S.Material({ spec: 0.4, shine: 50, rim: 0 });
+    node.add(new S.Node('teethU', new S.Mesh(teethGeo(false, zf, my).at([0, my, 0])), teethMat));
+    if (P.goldTooth) node.add(new S.Node('gold', new S.Mesh(G.box(0.0042, 0.006, 0.002, '#d8a93a').at([0.0068, my + 0.0026, zf - 0.0007])), new S.Material({ spec: 0.9, shine: 60 })));
+    const jaw = new S.Node('jaw'); const JP = [0, -0.018, -0.012]; jaw.pos = JP.slice(); node.add(jaw);
+    jaw.add(new S.Node('teethL', new S.Mesh(teethGeo(true, zf - 0.0016, my).at([0, my - JP[1], -JP[2]])), teethMat));
+    const tg = G.sphere(0.0135, 0.0038, 0.014, 8, 12, '#b4505a').at([0, my - 0.0058 - JP[1], zf - 0.0195 - JP[2]]);
+    jaw.add(new S.Node('tongue', new S.Mesh(tg), new S.Material({ spec: 0.35, shine: 30, sss: 1 })));
+    // ---- runtime
+    const shapes = {}; const getShape = (n) => shapes[n] || (shapes[n] = buildShape(R, n, P));
+    const W = {}, Tg = {}; SHAPES.forEach((n) => { W[n] = 0; Tg[n] = 0; });
+    let last = '';
+    const rig = {
+      node, faceMat, eyes, jaw, speaking: false, nod: 0, turn: 0, tilt: 0,
+      emo: def && def.mood ? def.mood : 'neutral', emoK: 0.6, emoT: 0, line: null, blinkT: 1 + Math.random() * 3, blinkK: 0, sacT: 0.5, gaze: [0, 0], gazeT: [0, 0], liveT: 0,
+      speak(text, dur, emo) {
+        const tl = []; let tot = 0; const s = String(text || '').toLowerCase();
+        for (const ch of s) {
+          let d, v;
+          if (VIS[ch]) { v = VIS[ch]; d = 'аоуеэиыяюёєіїaeiouy'.indexOf(ch) >= 0 ? 1.35 : 0.8; }
+          else if (/[,.!?;:…—-]/.test(ch)) { v = [0, 0, 0, 0]; d = 2.6; }
+          else if (/\s/.test(ch)) { v = [0.05, 0, 0, 0]; d = 0.55; }
+          else { v = [0.2, 0.1, 0, 0]; d = 0.7; }
+          tl.push([tot, v, ch]); tot += d;
+        }
+        const D = Math.max(0.6, (dur || (1.4 + s.length * 0.06)) * 0.9);
+        this.line = { tl, k: D / Math.max(1, tot), t: 0, D, i: 0 }; this.speaking = true;
+        if (emo) this.emote(emo);
+        else { // read the line for a mood
+          if (/[!]/.test(s)) this.emote(this.emo === 'neutral' ? 'surprised' : this.emo, 0.75);
+          if (/\?/.test(s)) this.brPulse = 0.5;
+        }
+      },
+      stopSpeak() { this.line = null; this.speaking = false; },
+      emote(name, k) { if (!EMO[name]) return; this.emoNow = name; this.emoK = k != null ? k : 0.8; this.emoT = 4; },
+      update(dt, st) {
+        this.liveT += dt;
+        for (const n of SHAPES) Tg[n] = 0;
+        // emotion (the character's mood under it, a stronger one for a few seconds)
+        const moodW = EMO[this.emo] || {}; for (const k in moodW) Tg[k] = moodW[k] * 0.45;
+        if (this.emoT > 0) { this.emoT -= dt; const e = EMO[this.emoNow] || {}; for (const k in e) Tg[k] = Math.max(Tg[k], e[k] * this.emoK); }
+        if (st.clip === 'cry') { Tg.browSad = Math.max(Tg.browSad, 0.9); Tg.frown = Math.max(Tg.frown, 0.6); }
+        if (st.clip === 'fight' || st.clip === 'punch' || st.clip === 'runpunch' || st.clip === 'point') { Tg.browAngry = Math.max(Tg.browAngry, 0.8); Tg.lipUp = Math.max(Tg.lipUp, 0.25); }
+        if (st.clip === 'hit') { Tg.blinkL = Tg.blinkR = 0.8; Tg.browSad = 0.6; Tg.jaw = 0.25; }
+        if (st.clip === 'hug' || st.clip === 'wave') Tg.smile = Math.max(Tg.smile, 0.55);
+        // speech: letters of the line, timed to its length
+        let energy = 0;
+        if (this.line) {
+          const L = this.line; L.t += dt; const tt = L.t / L.k;
+          while (L.i < L.tl.length - 1 && L.tl[L.i + 1][0] <= tt) { L.i++; const c = L.tl[L.i][2]; if ('аоуеиaeiou'.indexOf(c) >= 0 && Math.random() < 0.12) this.brPulse = 0.35 + Math.random() * 0.3; }
+          const v = L.tl[L.i][1];
+          Tg.jaw = Math.max(Tg.jaw, v[0] * 0.95); Tg.wide = Math.max(Tg.wide, v[1]); Tg.pucker = Math.max(Tg.pucker, v[2]); Tg.press = Math.max(Tg.press, v[3]);
+          if (v[3] > 0.5) Tg.jaw = 0;
+          energy = v[0];
+          if (L.t > L.D) this.stopSpeak();
+        } else if (st.talking) { // talking without a known line (crowd chatter)
+          const ph = this.liveT * 9.5; Tg.jaw = Math.max(Tg.jaw, 0.18 + 0.32 * Math.max(0, Math.sin(ph) * Math.sin(ph * 0.37 + 1))); Tg.wide = Math.max(Tg.wide, 0.2 * Math.max(0, Math.sin(ph * 0.7))); energy = Tg.jaw;
+        }
+        if (this.brPulse > 0) { Tg.browUp = Math.max(Tg.browUp, this.brPulse); this.brPulse -= dt * 1.6; }
+        // speech head motion
+        const ht = this.liveT; this.nod = this.speaking ? energy * 0.6 * Math.sin(ht * 6.1) + 0.25 * Math.sin(ht * 1.3) : 0; this.turn = this.speaking ? 0.4 * Math.sin(ht * 0.9 + 1) : 0; this.tilt = this.speaking ? 0.35 * Math.sin(ht * 0.7) : 0;
+        // blinks (more often while talking), eyes dart around
+        this.blinkT -= dt;
+        if (this.blinkT <= 0) { this.blinkK = 0.16; this.blinkT = (this.speaking ? 1.4 : 2.4) + Math.random() * 3; }
+        if (this.blinkK > 0) { this.blinkK -= dt; const b = Math.sin(Math.PI * M.clamp(1 - this.blinkK / 0.16, 0, 1)); Tg.blinkL = Math.max(Tg.blinkL, b); Tg.blinkR = Math.max(Tg.blinkR, b); }
+        if (Tg.smile > 0.5) { Tg.blinkL = Math.max(Tg.blinkL, 0.25 * Tg.smile); Tg.blinkR = Math.max(Tg.blinkR, 0.25 * Tg.smile); }
+        this.sacT -= dt;
+        if (this.sacT <= 0) { this.sacT = 0.4 + Math.random() * (this.speaking ? 1.2 : 2.2); this.gazeT = Math.random() < 0.35 ? [0, 0] : [(Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.25]; }
+        const hr = st.headRot || [0, 0, 0];
+        this.gaze[0] += (this.gazeT[0] - hr[1] * 0.3 - this.gaze[0]) * Math.min(1, dt * 22); this.gaze[1] += (this.gazeT[1] + hr[0] * 0.3 - this.gaze[1]) * Math.min(1, dt * 22);
+        for (const e of eyes) e.rot = [e.data.rest[0] + this.gaze[1], e.data.rest[1] + this.gaze[0], 0];
+        // ease every shape toward its target (lips fast, brows slower)
+        let sig = '';
+        for (const n of SHAPES) {
+          const rate = n.startsWith('blink') ? 60 : n === 'jaw' || n === 'press' || n === 'pucker' || n === 'wide' ? 20 : 7;
+          W[n] += (Tg[n] - W[n]) * Math.min(1, dt * rate); if (W[n] < 0.003) W[n] = 0;
+          sig += (W[n] * 40 | 0) + ',';
+        }
+        jaw.rot = [0.24 * W.jaw, 0, 0];
+        if (!st.near || sig === last) return; last = sig;
+        // apply blend shapes to the skin
+        const pos = R.g.pos, nrm = R.g.nrm; pos.set(base); nrm.set(baseN);
+        for (const n of SHAPES) {
+          const w = W[n]; if (!w) continue; const sh = getShape(n), ids = sh.ids, d = sh.d, dn = sh.dn;
+          for (let i = 0; i < ids.length; i++) { const v = ids[i] * 3, o = i * 3; pos[v] += d[o] * w; pos[v + 1] += d[o + 1] * w; pos[v + 2] += d[o + 2] * w; nrm[v + 1] += dn[o + 1] * w; nrm[v + 2] += dn[o + 2] * w; }
+        }
+        skullMesh.update();
+      },
+    };
+    return rig;
   };
   F.TEX = [TW, TH]; F.U = U; F.V = V; F.RY = RY;
   Y.Faces = F;
@@ -2108,9 +2608,17 @@ void main(){
   // Painters work in a 256x256 canvas with y flipped so "up" on the garment is up (v=1 at top ring for torso/pelvis).
   const TS = 256;
   function cloth(base, seed, rough) {
-    const c = T.canvas(TS, TS), ctx = c.getContext('2d');
-    ctx.fillStyle = base; ctx.fillRect(0, 0, TS, TS);
-    T.grain(ctx, TS, TS, rough != null ? rough : 0.25, seed || 5, 0.09);
+    const K = C.texK || 1, c = T.canvas(TS * K, TS * K), ctx = c.getContext('2d');
+    ctx.fillStyle = base; ctx.fillRect(0, 0, TS * K, TS * K);
+    T.grain(ctx, TS * K, TS * K, rough != null ? rough : 0.25, seed || 5, 0.09 / K);
+    if (K > 1) { // fine fabric weave at full resolution (main characters)
+      const r = M.rng(seed || 5), d = ctx.getImageData(0, 0, TS * K, TS * K), px = d.data, W = TS * K;
+      for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+        const o = (y * W + x) * 4, wv = ((x + (y >> 1)) % 4 < 2 ? 1 : -1) * ((y + (x >> 1)) % 4 < 2 ? 1 : -1), n = (r() - 0.5) * 10 + wv * 3 * (rough != null ? rough * 2 : 0.5);
+        px[o] = Math.max(0, Math.min(255, px[o] + n)); px[o + 1] = Math.max(0, Math.min(255, px[o + 1] + n)); px[o + 2] = Math.max(0, Math.min(255, px[o + 2] + n));
+      }
+      ctx.putImageData(d, 0, 0); ctx.setTransform(K, 0, 0, K, 0, 0);
+    }
     return { c, ctx };
   }
   const U = (u) => u * TS; // u -> px
@@ -2226,124 +2734,266 @@ void main(){
     return c;
   };
 
-  // ---------------- body construction ----------------
+  // ---------------- body construction (0.4.3: one smooth skinned body per garment, bones blend at the joints) ----------------
   function ringsY(list, color) { return list.map((r) => ({ c: [r[3] || 0, r[0], r[4] || 0], rx: r[1], rz: r[2], n: r[5] || 2, front: r[6], back: r[7], color: r[8] || color })); }
+  const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR', 'thighL', 'thighR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'cloth'];
+  const BI = {}; BONES.forEach((b, i) => (BI[b] = i));
+  const sm = (a, b, x) => M.smooth(a, b, x);
+  // give a geometry 4 bone ids + weights per vertex from fn(p) -> {bone: weight}
+  function skinW(g, fn) {
+    const n = g.vcount, bi = new Float32Array(n * 4), bw = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      const w = fn([g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2]]), list = [];
+      for (const k in w) if (w[k] > 0.001) list.push([BI[k], w[k]]);
+      list.sort((a, b) => b[1] - a[1]); list.length = Math.min(4, list.length);
+      const tot = list.reduce((a, b) => a + b[1], 0) || 1;
+      list.forEach((e, k) => { bi[i * 4 + k] = e[0]; bw[i * 4 + k] = e[1] / tot; });
+      if (!list.length) bw[i * 4] = 1;
+    }
+    g.bi = bi; g.bw = bw; return g;
+  }
+  const mix2 = (a, b, t) => { t = M.clamp(t, 0, 1); const o = {}; o[a] = 1 - t; o[b] = (o[b] || 0) + t; return o; };
+
+  // ---- hands: shared pose meshes (built once for everyone). Fingers have 3 bending joints, thumb 2
+  const HPOSE = {
+    relaxed: { c: [[0.22, 0.32, 0.22], [0.28, 0.38, 0.26], [0.34, 0.44, 0.3], [0.42, 0.5, 0.34]], sp: 0.03, th: [0.25, 0.2], op: 0.25 },
+    fist: { c: [[1.45, 1.6, 1.0], [1.5, 1.62, 1.0], [1.5, 1.6, 1.0], [1.45, 1.55, 1.0]], sp: 0, th: [0.75, 0.6], op: 0.85 },
+    open: { c: [[0.04, 0.05, 0.03], [0.04, 0.05, 0.03], [0.05, 0.06, 0.04], [0.06, 0.07, 0.05]], sp: 0.13, th: [0.05, 0.05], op: 0.05 },
+    point: { c: [[0.02, 0.04, 0.02], [1.5, 1.6, 1.0], [1.5, 1.6, 1.0], [1.45, 1.55, 1.0]], sp: 0.02, th: [0.6, 0.5], op: 0.7 },
+    grip: { c: [[0.95, 1.05, 0.75], [1.0, 1.1, 0.78], [1.0, 1.12, 0.8], [1.0, 1.1, 0.8]], sp: 0, th: [0.5, 0.35], op: 0.75 },
+    cup: { c: [[0.3, 0.35, 0.2], [0.34, 0.38, 0.22], [0.38, 0.42, 0.24], [0.45, 0.48, 0.28]], sp: 0.07, th: [0.2, 0.15], op: 0.35 },
+  };
+  function handGeo(poseName, sd, lite) {
+    const pz = HPOSE[poseName] || HPOSE.relaxed, segR = lite ? 6 : 9, g = new G.Geo();
+    // palm: back of hand faces outward (+sd x), palm faces the body
+    g.add(G.loft(ringsY([[0.016, 0.019, 0.023], [-0.008, 0.0175, 0.029, 0, 0, 2.2], [-0.035, 0.0158, 0.036, -sd * 0.001, 0.002, 2.3], [-0.062, 0.0148, 0.0385, -sd * 0.0015, 0.002, 2.35], [-0.08, 0.0135, 0.037, -sd * 0.001, 0.002, 2.3], [-0.088, 0.011, 0.033, 0, 0.002, 2.2]]), { seg: lite ? 12 : 18, caps: true }));
+    const rotZ = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a), v[2]];
+    const rotX = (v, a) => [v[0], v[1] * Math.cos(a) - v[2] * Math.sin(a), v[1] * Math.sin(a) + v[2] * Math.cos(a)];
+    const nail = '#f3e3dc', skin = '#ffffff';
+    const finger = (base, dir0, segs, curls, axisFn, r0, r1, flat) => {
+      const pts = [base], dirs = []; let d = dir0, p = base, acc = 0;
+      for (let k = 0; k < segs.length; k++) { acc += curls[k]; d = axisFn(dir0, acc); dirs.push(d); p = [p[0] + d[0] * segs[k], p[1] + d[1] * segs[k], p[2] + d[2] * segs[k]]; pts.push(p); }
+      // rings: at each joint plus mid points, then a rounded tip
+      const R = []; const NR = pts.length;
+      for (let i = 0; i < NR; i++) {
+        const t = i / (NR - 1), tan = i === 0 ? dirs[0] : i === NR - 1 ? dirs[NR - 2] : M.v3.norm(M.v3.add(dirs[i - 1], dirs[i]));
+        R.push({ p: pts[i], t: tan, r: r0 + (r1 - r0) * t, knuckle: i > 0 && i < NR - 1 });
+        if (i < NR - 1) { const mid = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2, (pts[i][2] + pts[i + 1][2]) / 2]; R.push({ p: mid, t: dirs[i], r: (r0 + (r1 - r0) * (t + 0.5 / (NR - 1))) * 0.94 }); }
+      }
+      const last = R[R.length - 1]; R.push({ p: M.v3.add(last.p, M.v3.scale(last.t, last.r * 0.55)), t: last.t, r: last.r * 0.72 }); R.push({ p: M.v3.add(last.p, M.v3.scale(last.t, last.r * 0.95)), t: last.t, r: last.r * 0.25 });
+      const base0 = g.vcount;
+      R.forEach((ring, ri) => {
+        let n1 = M.v3.cross(ring.t, [0, 0, 1]); if (M.v3.len(n1) < 1e-4) n1 = [1, 0, 0]; n1 = M.v3.norm(n1); const n2 = M.v3.norm(M.v3.cross(n1, ring.t));
+        const isTip = ri >= R.length - 4;
+        for (let i = 0; i <= segR; i++) {
+          const a = (i / segR) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+          const kr = ring.r * (ring.knuckle ? 1.08 : 1), rx = kr * (flat || 0.9), rz = kr;
+          const v = M.v3.add(ring.p, M.v3.add(M.v3.scale(n1, ca * rx), M.v3.scale(n2, sa * rz)));
+          const back = ca * sd > 0.35; // nail on the back of the last bone
+          g.v(v, [i / segR, ri / R.length], back && isTip && ri < R.length - 1 ? nail : skin, M.v3.norm(M.v3.add(M.v3.scale(n1, ca), M.v3.scale(n2, sa))));
+        }
+      });
+      for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < segR; i++) { const a = base0 + k * (segR + 1) + i, b = a + 1, c = a + segR + 2, d = a + segR + 1; g.tri(a, b, c); g.tri(a, c, d); }
+    };
+    const lens = [0.052, 0.058, 0.055, 0.044];
+    for (let f = 0; f < 4; f++) {
+      const z = 0.0285 - f * 0.0188, spread = (1.5 - f) * pz.sp, L = lens[f], cv = pz.c[f];
+      const dir0 = rotX([0, -1, 0], spread);
+      finger([0, -0.08, z], dir0, [L * 0.44, L * 0.31, L * 0.25], cv, (d, a) => rotZ(d, -sd * a), 0.0088 - f * 0.0004, 0.0066 - f * 0.0004, 0.92);
+    }
+    // thumb: comes out of the palm's side and closes across it
+    const op = pz.op, tb = [sd * -0.009, -0.042, 0.027], td = M.v3.norm([-sd * (0.18 + 0.55 * op), -1 + 0.45 * op, 0.28 + 0.25 * op]);
+    finger(tb, td, [0.02, 0.017, 0.014], [0, pz.th[0], pz.th[1]], (d, a) => M.v3.norm(rotX(rotZ(d, -sd * a * 0.9), -a * 0.25)), 0.0118, 0.0085, 0.95);
+    g.smooth();
+    return g;
+  }
+  const HANDS = { full: {}, lite: {} };
+  C.handMesh = function (pose, sd, lite) {
+    const box = HANDS[lite ? 'lite' : 'full'], k = pose + sd;
+    return box[k] || (box[k] = new S.Mesh(handGeo(pose, sd, lite)));
+  };
+  C.HPOSES = Object.keys(HPOSE);
 
   C.build = function (def, outfitKey, opts) {
     opts = opts || {};
+    const lite = !!opts.lite;
+    C.texK = lite ? 1 : 2;
     const B = Object.assign({ height: 1.8, shoulder: 1, hip: 1, waist: 1, belly: 0, bust: 0, limb: 1, neck: 1 }, def.body || {});
     const s = B.height / 1.8, L = B.limb;
     const outfit = (def.outfits && def.outfits[outfitKey || def.defaultOutfit]) || def.outfit;
     const face = F.merge(F.defaults(), def.face || {});
-    const skinMat = new S.Material({ color: face.skin, rim: 0.12, sss: 1, name: 'skin' });
+    const skinMat = new S.Material({ color: face.skin, rim: 0.12, sss: 1, spec: 0.06, shine: 16, name: 'skin' });
     const texMat = (cv, o2) => new S.Material(Object.assign({ tex: T.tex(cv), vcol: true, rim: 0.1 }, o2 || {}));
     const top = outfit.top, legs = outfit.legs, shoes = outfit.shoes;
     const topGloss = top.type === 'leather' ? { spec: 0.35, shine: 18 } : top.type === 'tracksuit' && top.shiny ? { spec: 0.25, shine: 14 } : {};
     const torsoMat = texMat(P.torso(outfit), topGloss), pelvisMat = texMat(P.pelvis(outfit), top.long ? topGloss : {});
     const sleeveL = texMat(P.sleeve(outfit, 1), topGloss), sleeveR = texMat(P.sleeve(outfit, -1), topGloss);
     const legL = texMat(P.leg(outfit, 1)), legR = texMat(P.leg(outfit, -1));
+    C.texK = 1;
     const root = new S.Node(def.id || 'character');
-    const J = {};
-    const joint = (name, parent, pos, rest) => { const n = new S.Node(name); n.pos = pos.slice(); n.data.rest = rest || [0, 0, 0]; n.data.restPos = pos.slice(); n.rot = n.data.rest.slice(); parent.add(n); J[name] = n; return n; };
+    const J = {}, MP = {}; // joints and their rest positions in body space
+    const joint = (name, parent, pos, rest) => { const n = new S.Node(name); n.pos = pos.slice(); n.data.rest = rest || [0, 0, 0]; n.data.restPos = pos.slice(); n.rot = n.data.rest.slice(); parent.add(n); J[name] = n; const pp = MP[parent.name] || [0, 0, 0]; MP[name] = [pp[0] + pos[0], pp[1] + pos[1], pp[2] + pos[2]]; return n; };
     const hips = joint('hips', root, [0, 0.95 * s, 0]);
     const spine = joint('spine', hips, [0, 0.08 * s, 0]);
-    const neck = joint('neck', spine, [0, 0.47 * s, -0.005]);
+    const chest = joint('chest', spine, [0, 0.22 * s, 0]);
+    const neck = joint('neck', chest, [0, 0.25 * s, -0.005]);
     const head = joint('head', neck, [0, 0.085 * s, 0.012]);
-    const sh = 0.178 * B.shoulder;
-    const shL = joint('shoulderL', spine, [sh, 0.405 * s, -0.012]), shR = joint('shoulderR', spine, [-sh, 0.405 * s, -0.012]);
+    const sh = 0.178 * B.shoulder, shY = 0.185 * s;
+    const shL = joint('shoulderL', chest, [sh, shY, -0.012]), shR = joint('shoulderR', chest, [-sh, shY, -0.012]);
     const elL = joint('elbowL', shL, [0, -0.29 * s, 0]), elR = joint('elbowR', shR, [0, -0.29 * s, 0]);
     const wrL = joint('wristL', elL, [0, -0.255 * s, 0]), wrR = joint('wristR', elR, [0, -0.255 * s, 0]);
     const hx = 0.092 * B.hip;
     const thL = joint('thighL', hips, [hx, -0.04 * s, 0]), thR = joint('thighR', hips, [-hx, -0.04 * s, 0]);
     const knL = joint('kneeL', thL, [0, -0.42 * s, 0]), knR = joint('kneeR', thR, [0, -0.42 * s, 0]);
     const anL = joint('ankleL', knL, [0, -0.40 * s, 0]), anR = joint('ankleR', knR, [0, -0.40 * s, 0]);
+    joint('cloth', hips, [0, 0.1 * s, 0]);
     const add = (parent, name, geo, mat) => { const n = new S.Node(name, new S.Mesh(geo), mat); parent.add(n); return n; };
-
+    const skin = { bones: BONES.map((b) => J[b]), ibind: BONES.map((b) => { const m = M.m4.create(); m[12] = -MP[b][0]; m[13] = -MP[b][1]; m[14] = -MP[b][2]; return m; }), root };
+    const addSk = (name, geo, mat, at, fn) => { // geometry built around joint `at`, moved into body space, skinned
+      const o = MP[at]; geo.at([o[0], o[1], o[2]]); skinW(geo, fn);
+      const n = new S.Node(name, new S.Mesh(geo), mat); n.skin = skin; n.mesh._sph = [0, 0.95 * s, 0, 1.15]; root.add(n); return n;
+    };
+    const H = MP.hips[1], SP = MP.spine[1], CH = MP.chest[1], NK = MP.neck[1], SHY = MP.shoulderL[1];
+    const seg = (n) => Math.max(8, Math.round(n * (lite ? 0.62 : 1)));
+    const jacket = /leather|coat|blazer|uniform|smock|tracksuit/.test(top.type);
+    // body weights: hips -> spine -> chest -> neck along the height, shoulders pull the top corners, jacket hem swings on the cloth bone
+    const trunkW = (p) => {
+      const y = p[1]; let w;
+      if (y <= H) w = { hips: 1 };
+      else if (y <= SP + 0.03 * s) w = mix2('hips', 'spine', (y - H) / (SP + 0.03 * s - H));
+      else if (y <= CH + 0.05 * s) w = mix2('spine', 'chest', (y - SP - 0.03 * s) / (CH - SP + 0.02 * s));
+      else if (y <= NK - 0.02 * s) w = { chest: 1 };
+      else w = mix2('chest', 'neck', (y - NK + 0.02 * s) / (0.06 * s));
+      const ax = Math.abs(p[0]), shw = 0.4 * sm(0.1, 0.17, ax) * sm(SHY - 0.07 * s, SHY + 0.01 * s, y);
+      if (shw > 0) { for (const k in w) w[k] *= 1 - shw; w[p[0] > 0 ? 'shoulderL' : 'shoulderR'] = shw; }
+      if (jacket) { const cw = 0.3 * sm(H + 0.06 * s, H - 0.05 * s, y); if (cw > 0) { for (const k in w) w[k] *= 1 - cw; w.cloth = cw; } }
+      return w;
+    };
+    const pelvisW = (p) => {
+      const y = p[1], ax = Math.abs(p[0]); const w = trunkW(p);
+      const lw = 0.5 * sm(H - 0.03 * s, H - 0.14 * s, y) * sm(0.01, 0.07, ax);
+      if (lw > 0) { for (const k in w) w[k] *= 1 - lw; w[p[0] > 0 ? 'thighL' : 'thighR'] = lw; }
+      return w;
+    };
     // pelvis
     const hp = B.hip, wa = B.waist;
-    add(hips, 'pelvis', G.loft(ringsY([[-0.13 * s, 0.1 * hp, 0.085], [-0.07 * s, 0.155 * hp, 0.105], [0.0, 0.165 * hp, 0.11, 0, 0.0, 2.3, 1.05], [0.06 * s, 0.155 * wa, 0.105, 0, 0, 2.3], [0.095 * s, 0.148 * wa, 0.1, 0, 0, 2.3]]), { seg: 22, caps: true }), pelvisMat);
-    // torso
+    addSk('pelvis', G.loft(ringsY([[-0.13 * s, 0.1 * hp, 0.085], [-0.1 * s, 0.13 * hp, 0.095], [-0.07 * s, 0.155 * hp, 0.105], [0.0, 0.165 * hp, 0.11, 0, 0.0, 2.3, 1.05], [0.06 * s, 0.155 * wa, 0.105, 0, 0, 2.3], [0.095 * s, 0.148 * wa, 0.1, 0, 0, 2.3]]), { seg: seg(26), caps: true }), pelvisMat, 'hips', pelvisW);
+    // torso: chest, natural shoulder slope into the neck
     const be = B.belly, bu = B.bust, shw = B.shoulder;
-    // torso: chest, natural shoulder slope (trapezius) into the neck; deltoids come from the arm caps
-    add(spine, 'torso', G.loft(ringsY([
+    addSk('torso', G.loft(ringsY([
       [0.0, 0.148 * wa, 0.1, 0, 0, 2.2],
+      [0.05 * s, (0.15 + be * 0.02) * wa, 0.103 + be * 0.015, 0, 0, 2.2, 1 + be * 0.25],
       [0.1 * s, (0.152 + be * 0.03) * wa, 0.105 + be * 0.02, 0, 0, 2.2, 1 + be * 0.3],
+      [0.15 * s, (0.156 + be * 0.025) * wa, 0.109 + be * 0.015, 0, 0.001, 2.22, 1.02 + be * 0.25 + bu * 0.15],
       [0.2 * s, 0.16 + be * 0.02, 0.113 + be * 0.01, 0, 0.002, 2.25, 1.04 + be * 0.2 + bu * 0.3],
+      [0.25 * s, 0.165 * shw, 0.117, 0, 0.003, 2.25, 1.06 + bu * 0.3],
       [0.29 * s, 0.168 * shw, 0.118, 0, 0.003, 2.25, 1.06 + bu * 0.22],
+      [0.325 * s, 0.17 * shw, 0.116, 0, 0.002, 2.28, 1.04],
       [0.355 * s, 0.168 * shw, 0.112, 0, 0, 2.3, 1.02],
-      [0.405 * s, 0.158 * shw, 0.098, 0, -0.006, 2.2],
+      [0.385 * s, 0.164 * shw, 0.105, 0, -0.003, 2.25],
+      [0.405 * s, 0.155 * shw, 0.097, 0, -0.006, 2.2],
+      [0.425 * s, 0.136 * shw, 0.088, 0, -0.008, 2.15],
       [0.44 * s, 0.112 * shw, 0.078, 0, -0.01, 2.1],
+      [0.455 * s, 0.088, 0.069, 0, -0.009, 2.05],
       [0.468 * s, 0.07, 0.062, 0, -0.008, 2],
       [0.49 * s, 0.055, 0.052, 0, -0.006, 2],
-    ]), { seg: 30, caps: true }), torsoMat);
-    if (top.hem !== false && !top.long && (top.type === 'blazer' || top.type === 'uniform' || top.type === 'coat' || top.type === 'smock')) {
-      add(hips, 'hem', G.loft(ringsY([[-0.075 * s, 0.176 * hp, 0.12, 0, 0, 2.3], [0.0, 0.17 * hp, 0.116, 0, 0, 2.3], [0.1 * s, 0.153 * wa, 0.106, 0, 0, 2.3]]), { seg: 22 }), new S.Material(Object.assign({ tex: torsoMat.tex, cull: false }, topGloss)));
+    ]), { seg: seg(34), caps: true }), torsoMat, 'spine', trunkW);
+    if (top.hem !== false && !top.long && (top.type === 'blazer' || top.type === 'uniform' || top.type === 'coat' || top.type === 'smock' || top.type === 'leather')) {
+      addSk('hem', G.loft(ringsY([[-0.075 * s, 0.178 * hp, 0.122, 0, 0, 2.3], [-0.035 * s, 0.174 * hp, 0.119, 0, 0, 2.3], [0.0, 0.17 * hp, 0.116, 0, 0, 2.3], [0.1 * s, 0.153 * wa, 0.106, 0, 0, 2.3]]), { seg: seg(26) }), new S.Material(Object.assign({ tex: torsoMat.tex, cull: false }, topGloss)), 'hips',
+        (p) => { const cw = 0.4 * sm(H + 0.05 * s, H - 0.07 * s, p[1]); const w = trunkW(p); for (const k in w) w[k] *= 1 - cw; w.cloth = (w.cloth || 0) + cw; return w; });
     }
-    if (top.long) { // long coat skirt to the knees
-      const skirt = add(hips, 'skirt', G.loft(ringsY([[-0.47 * s, 0.215 * hp, 0.17, 0, 0.01, 2.2], [-0.25 * s, 0.2 * hp, 0.15, 0, 0, 2.2], [-0.05 * s, 0.178 * hp, 0.124, 0, 0, 2.3], [0.1 * s, 0.153 * wa, 0.106, 0, 0, 2.3]]), { seg: 24 }), new S.Material(Object.assign({ tex: pelvisMat.tex, cull: false }, topGloss)));
-      skirt.data.skirt = true;
+    if (top.long) { // long coat skirt to the knees: top on the hips, bottom follows the legs and swings
+      addSk('skirt', G.loft(ringsY([[-0.47 * s, 0.215 * hp, 0.17, 0, 0.01, 2.2], [-0.36 * s, 0.208 * hp, 0.16, 0, 0.005, 2.2], [-0.25 * s, 0.2 * hp, 0.15, 0, 0, 2.2], [-0.15 * s, 0.19 * hp, 0.137, 0, 0, 2.25], [-0.05 * s, 0.178 * hp, 0.124, 0, 0, 2.3], [0.1 * s, 0.153 * wa, 0.106, 0, 0, 2.3]]), { seg: seg(28) }), new S.Material(Object.assign({ tex: pelvisMat.tex, cull: false }, topGloss)), 'hips',
+        (p) => { const d = M.clamp((H - p[1]) / (0.47 * s), 0, 1), side = sm(-0.05, 0.05, p[0]); const lw = 0.55 * d, cw = 0.35 * d; return { hips: 1 - lw - cw, thighL: lw * side, thighR: lw * (1 - side), cloth: cw }; });
     }
     // neck
     const nk = B.neck, neckCol = top.neckColor;
-    add(neck, 'neckMesh', G.loft(ringsY([[-0.045, 0.06 * nk, 0.058 * nk, 0, -0.004], [0.0, 0.053 * nk, 0.053 * nk, 0, -0.002], [0.05, 0.05 * nk, 0.052 * nk], [0.085, 0.052 * nk, 0.054 * nk, 0, 0.004]]), { seg: 20 }), neckCol ? new S.Material({ color: neckCol, rim: 0.1 }) : skinMat);
-    if (top.collar) add(neck, 'collar', G.loft(ringsY([[-0.03, 0.075, 0.07, 0, -0.005], [0.03, 0.066, 0.064, 0, -0.008], [0.05, 0.068, 0.066, 0, -0.01]]), { seg: 18 }), new S.Material({ color: top.collar, cull: false, rim: 0.1 }));
+    addSk('neckMesh', G.loft(ringsY([[-0.045, 0.06 * nk, 0.058 * nk, 0, -0.004], [-0.02, 0.056 * nk, 0.055 * nk, 0, -0.003], [0.0, 0.053 * nk, 0.053 * nk, 0, -0.002], [0.03, 0.051 * nk, 0.052 * nk, 0, 0.001], [0.06, 0.05 * nk, 0.052 * nk, 0, 0.003], [0.09, 0.052 * nk, 0.054 * nk, 0, 0.004]]), { seg: seg(22) }), neckCol ? new S.Material({ color: neckCol, rim: 0.1 }) : skinMat, 'neck',
+      (p) => { const y = p[1]; return y < NK - 0.02 * s ? mix2('chest', 'neck', (y - NK + 0.045) / 0.025) : mix2('neck', 'head', (y - NK - 0.035) / 0.05); });
+    if (top.collar) add(neck, 'collar', G.loft(ringsY([[-0.03, 0.075, 0.07, 0, -0.005], [0.03, 0.066, 0.064, 0, -0.008], [0.05, 0.068, 0.066, 0, -0.01]]), { seg: seg(18) }), new S.Material({ color: top.collar, cull: false, rim: 0.1 }));
     // head
-    const hb = F.build(face, !!opts.lite);
+    const hb = F.build(face, lite, def);
     hb.node.pos = [0, 0.062 * s + 0.005, 0.01]; hb.node.scl = [1.1, 1.1, 1.1];
     head.add(hb.node);
-    // arms
-    for (const [sd, shN, elN, wrN, mat] of [[1, shL, elL, wrL, sleeveL], [-1, shR, elR, wrR, sleeveR]]) {
-      const tk = L * (top.type === 'leather' || top.type === 'coat' ? 1.12 : 1);
-      const delt = G.sphere(0.05 * tk, 0.058 * tk, 0.052 * tk, 12, 18, '#ffffff').at([-sd * 0.006, -0.05, 0]);
-      add(shN, 'upperArm', G.merge(delt, G.loft(ringsY([[0.02, 0.05 * tk, 0.054 * tk], [-0.04 * s, 0.058 * tk, 0.06 * tk], [-0.14 * s, 0.054 * tk, 0.056 * tk, 0, 0.002], [-0.24 * s, 0.047 * tk, 0.049 * tk], [-0.3 * s, 0.043 * tk, 0.044 * tk]]), { seg: 18, caps: true })), mat);
-      add(elN, 'foreArm', G.loft(ringsY([[0.03, 0.043 * tk, 0.044 * tk], [-0.05 * s, 0.047 * tk, 0.045 * tk, 0, 0.003], [-0.13 * s, 0.041 * tk, 0.038 * tk], [-0.215 * s, 0.033 * tk, 0.03 * tk], [-0.25 * s, 0.034 * tk, 0.031 * tk]]), { seg: 18, caps: true }), mat);
-      const hand = G.loft(ringsY([[0.015, 0.021, 0.025], [-0.015, 0.019, 0.034, 0, 0, 2.5], [-0.055, 0.016, 0.043, 0, 0.002, 2.7], [-0.085, 0.014, 0.042, 0, 0.003, 2.7]]), { seg: 14, caps: true });
-      for (let f = 0; f < 4; f++) { const z = 0.028 - f * 0.0185, len = [0.052, 0.058, 0.055, 0.044][f]; hand.add(G.loft(ringsY([[0, 0.0085, 0.0085], [-len * 0.5, 0.0078, 0.0078, 0, 0.0015], [-len, 0.0062, 0.0062, 0, 0.003]]), { seg: 8, caps: true }).at([0, -0.08, z], [0, 0, sd * 0.12])); }
-      const thumb = G.loft(ringsY([[0, 0.012, 0.012], [-0.028, 0.0105, 0.0105], [-0.052, 0.008, 0.008]]), { seg: 8, caps: true }).at([sd * 0.006, -0.022, 0.03], [-0.55, 0, -sd * 0.4]);
-      add(wrN, 'hand', G.merge(hand, thumb), skinMat);
+    // arms: one tube from the shoulder cap to the wrist; elbow and wrist bend smoothly
+    for (const [sd, side, mat] of [[1, 'L', sleeveL], [-1, 'R', sleeveR]]) {
+      const tk = L * (top.type === 'leather' || top.type === 'coat' ? 1.12 : 1), e = -0.29 * s, o = sd * 0.004;
+      const rings = ringsY([[0.036, 0.02 * tk, 0.024 * tk, o], [0.028, 0.038 * tk, 0.043 * tk, o], [0.012, 0.05 * tk, 0.054 * tk, o], [-0.01, 0.055 * tk, 0.058 * tk, o * 0.6], [-0.045 * s, 0.056 * tk, 0.058 * tk],
+        [-0.1 * s, 0.056 * tk, 0.058 * tk, 0, 0.002], [-0.17 * s, 0.052 * tk, 0.054 * tk, 0, 0.002], [-0.24 * s, 0.047 * tk, 0.049 * tk], [e + 0.012, 0.044 * tk, 0.046 * tk, 0, 0, 2, 1, 1.06], [e - 0.01, 0.045 * tk, 0.046 * tk, 0, 0, 2, 1, 1.05],
+        [e - 0.05 * s, 0.047 * tk, 0.045 * tk, 0, 0.003], [e - 0.09 * s, 0.045 * tk, 0.042 * tk, 0, 0.002], [e - 0.13 * s, 0.041 * tk, 0.038 * tk], [e - 0.18 * s, 0.037 * tk, 0.034 * tk], [e - 0.215 * s, 0.033 * tk, 0.03 * tk], [e - 0.25 * s, 0.034 * tk, 0.031 * tk]]);
+      const S_ = 'shoulder' + side, E_ = 'elbow' + side, W_ = 'wrist' + side;
+      addSk('arm' + side, G.loft(rings, { seg: seg(20), caps: true }), mat, S_, (p) => {
+        const y = p[1] - SHY; let w;
+        if (y > 0.0) w = mix2(S_, 'chest', 0.45 * sm(-0.01, 0.06, y));
+        else if (y > e + 0.045) w = { [S_]: 1 };
+        else if (y > e - 0.045) w = mix2(S_, E_, (e + 0.045 - y) / 0.09);
+        else w = mix2(E_, W_, 0.35 * sm(e - 0.2 * s, e - 0.255 * s, y));
+        return w;
+      });
+      const hand = new S.Node('hand', C.handMesh('relaxed', sd, lite), skinMat); hand.scl = [s, s, s].map((v) => v * (def.female ? 0.93 : 1)); hand.data.side = sd; J[W_].add(hand); J['hand' + side] = hand;
     }
-    // legs
-    for (const [sd, thN, knN, anN, mat] of [[1, thL, knL, anL, legL], [-1, thR, knR, anR, legR]]) {
-      const tk = L * (legs.type === 'trackpants' || legs.type === 'pants' ? 1.07 : 1);
-      add(thN, 'thigh', G.loft(ringsY([[0.06, 0.088 * tk * hp, 0.094 * tk], [0.0, 0.09 * tk * hp, 0.096 * tk], [-0.2 * s, 0.076 * tk, 0.082 * tk], [-0.44 * s, 0.056 * tk, 0.06 * tk]]), { seg: 16, caps: true }), legs.type === 'tights' ? skinMatFor(legs.color) : mat);
-      const shinMat = legs.type === 'tights' ? skinMatFor(legs.color) : mat;
-      add(knN, 'shin', G.loft(ringsY([[0.02, 0.057 * tk, 0.06 * tk], [-0.11 * s, 0.056 * tk, 0.064 * tk, 0, -0.006], [-0.27 * s, 0.044 * tk, 0.048 * tk], [-0.405 * s, 0.038 * tk, 0.041 * tk]]), { seg: 16, caps: true }), shinMat);
-      if (shoes.type === 'boots') add(knN, 'bootShaft', G.loft(ringsY([[-0.2 * s, 0.05, 0.054], [-0.405 * s, 0.045, 0.048]]), { seg: 16, caps: true }), new S.Material({ color: shoes.color, spec: 0.35, shine: 30 }));
-      add(anN, 'shoe', shoeGeo(shoes, s), new S.Material({ spec: shoes.type === 'loafers' || shoes.type === 'boots' ? 0.45 : 0.05, shine: 40 }));
-      void sd;
+    // legs: hip to ankle in one tube
+    for (const [sd, side, mat] of [[1, 'L', legL], [-1, 'R', legR]]) {
+      const tk = L * (legs.type === 'trackpants' || legs.type === 'pants' ? 1.07 : 1), k = -0.42 * s;
+      const rings = ringsY([[0.07, 0.07 * tk * hp, 0.075 * tk], [0.04, 0.088 * tk * hp, 0.094 * tk], [0.0, 0.09 * tk * hp, 0.096 * tk], [-0.1 * s, 0.084 * tk, 0.09 * tk], [-0.2 * s, 0.076 * tk, 0.082 * tk], [-0.32 * s, 0.066 * tk, 0.07 * tk],
+        [k + 0.035, 0.058 * tk, 0.062 * tk], [k, 0.057 * tk, 0.062 * tk, 0, 0.002, 2, 1.06], [k - 0.04 * s, 0.056 * tk, 0.062 * tk, 0, -0.003], [k - 0.11 * s, 0.057 * tk, 0.065 * tk, 0, -0.007], [k - 0.19 * s, 0.051 * tk, 0.056 * tk, 0, -0.004], [k - 0.27 * s, 0.044 * tk, 0.048 * tk], [k - 0.34 * s, 0.04 * tk, 0.043 * tk], [k - 0.405 * s, 0.038 * tk, 0.041 * tk]]);
+      const T_ = 'thigh' + side, K_ = 'knee' + side, A_ = 'ankle' + side, TY = MP[T_][1];
+      addSk('leg' + side, G.loft(rings, { seg: seg(18), caps: true }), legs.type === 'tights' ? skinMatFor(legs.color) : mat, T_, (p) => {
+        const y = p[1] - TY; let w;
+        if (y > -0.02) w = mix2(T_, 'hips', 0.5 * sm(-0.02, 0.07, y));
+        else if (y > k + 0.05) w = { [T_]: 1 };
+        else if (y > k - 0.05) w = mix2(T_, K_, (k + 0.05 - y) / 0.1);
+        else w = mix2(K_, A_, 0.6 * sm(k - 0.36 * s, k - 0.405 * s, y));
+        return w;
+      });
+      if (shoes.type === 'boots') add(J[K_], 'bootShaft', G.loft(ringsY([[-0.2 * s, 0.05, 0.054], [-0.405 * s, 0.045, 0.048]]), { seg: 16, caps: true }), new S.Material({ color: shoes.color, spec: 0.35, shine: 30 }));
+      add(J[A_], 'shoe', shoeGeo(shoes, s), new S.Material({ spec: shoes.type === 'loafers' || shoes.type === 'boots' ? 0.45 : 0.05, shine: 40 }));
     }
     function skinMatFor(c) { return new S.Material({ color: c, spec: 0.15, shine: 20, rim: 0.1 }); }
-    // accessories
-    for (const a of outfit.extras || []) addExtra(a, { J, s, add, face, hb, B });
+    // accessories (built for the old spine; those hung on the spine move to the chest so they bend with the shoulders)
+    const spineKids = spine.children.slice();
+    for (const a of outfit.extras || []) addExtra(a, { J: Object.assign({}, J, { spine: { add: (n) => { chest.add(n); n.pos = [0, -0.22 * s, 0]; return n; } } }), s, add: (parent, name, geo, mat) => { const n = new S.Node(name, new S.Mesh(geo), mat); parent.add(n); return n; }, face, hb, B });
+    void spineKids;
     // blob shadow
-    const shadow = new S.Node('shadow', new S.Mesh(G.plane(0.9, 0.9).at([0, 0.004, 0], [-Math.PI / 2, 0, 0])), new S.Material({ tex: T.tex(T.blob(64, 0.05, 'rgba(0,0,0,0.5)'), { clamp: true }), blend: true, unlit: true, depthWrite: false, vcol: false, color: '#000000' }));
-    root.add(shadow);
+    const shadow = new S.Node('shadow', new S.Mesh(G.plane(0.9, 0.9).at([0, 0.004, 0], [-Math.PI / 2, 0, 0])), new S.Material({ tex: T.tex(T.blob(64, 0.05, 'rgba(0,0,0,0.5)'), { clamp: true }), blend: true, unlit: true, depthWrite: false, vcol: false, color: '#ffffff' }));
+    shadow.castShadow = false; root.add(shadow);
 
     const anim = new Y.Anim.Animator({ joints: J });
     const hairN = hb.node.find('hair'), flaps = []; root.traverse((n) => { if (n !== root && /scarf|tail|strap/i.test(n.name) && n.mesh) { n.data.base = n.rot.slice(); flaps.push(n); } });
+    const cloth = J.cloth, cv = [0, 0], cr = [0, 0];
+    const gripNames = /weapon|gun|mgun|mobile|bat|knife|pipe/i;
     const ch = {
-      def, root, joints: J, anim, face: hb, outfit: outfitKey || def.defaultOutfit, forceTalk: false,
-      blinkT: 2 + Math.random() * 2, blinkOn: 0, talkT: 0, talkOpen: false, phase: Math.random() * 6,
+      def, root, joints: J, anim, face: hb, outfit: outfitKey || def.defaultOutfit, forceTalk: false, lite,
+      phase: Math.random() * 6, hands: { L: 'relaxed', R: 'relaxed' },
+      setHand(side, pose) { if (this.hands[side] === pose) return; this.hands[side] = pose; const h = J['hand' + side]; h.mesh = C.handMesh(pose, side === 'L' ? 1 : -1, lite); },
+      speak(text, dur, emo) { hb.speak(text, dur, emo); },
+      stopSpeak() { hb.stopSpeak(); },
+      emote(name, k) { hb.emote(name, k); },
       update(dt) {
         anim.update(dt);
-        // coat skirt follows legs
-        const sk = root.find('skirt');
-        if (sk) { const a = J.thighL.rot[0], b = J.thighR.rot[0]; sk.rot = [Math.min(a, b) * 0.35 + Math.max(a, b) * 0.15, 0, 0]; sk.scl = [1, 1, 1 + Math.abs(a - b) * 0.35]; }
         shadow.pos = [J.hips.pos[0], 0, J.hips.pos[2]];
-        // face animation: blink + lip flap
-        this.blinkT -= dt;
-        if (this.blinkT <= 0) { this.blinkOn = 0.13; this.blinkT = 2.2 + Math.random() * 3.5; }
-        if (this.blinkOn > 0) this.blinkOn -= dt;
-        const talking = this.forceTalk || anim.talking;
-        if (talking) { this.talkT -= dt; if (this.talkT <= 0) { const r = Math.random(); this.talkOpen = r < 0.3 ? false : r < 0.7 ? 'half' : 'wide'; this.talkT = 0.06 + Math.random() * 0.1; } } else this.talkOpen = false;
-        hb.faceMat.tex = this.blinkOn > 0 ? hb.tex.blink : this.talkOpen === 'wide' ? hb.tex.talk : this.talkOpen ? hb.tex.half || hb.tex.talk : hb.tex.open;
         this.liveT = (this.liveT || 0) + dt;
-        if (talking) { const h = J.head.rot; J.head.rot = [h[0] + Math.sin(this.liveT * 7.3) * 0.025 + (this.talkOpen === 'wide' ? 0.02 : 0), h[1] + Math.sin(this.liveT * 2.1) * 0.03, h[2]]; }
-        // wind and motion: hair, scarf ends, coat
+        // hands: the clip's pose, a grip when something is held in the right hand
+        const hp2 = anim.hands || {};
+        let hR = hp2.R || 'relaxed';
+        for (const c of J.wristR.children) if (c.visible && c !== J.handR && gripNames.test(c.name)) { hR = 'grip'; break; }
+        this.setHand('L', hp2.L || 'relaxed'); this.setHand('R', hR);
+        // face: talking, blinking, looking around, emotions
+        const talking = this.forceTalk || anim.talking, cp = Y.CAMPOS, wp = root.pos, fr = Y.FACE_R || 11;
+        const near = this.near !== false && (!cp || (wp[0] - cp[0]) ** 2 + (wp[2] - cp[2]) ** 2 < fr * fr);
+        hb.update(dt, { talking, near, clip: anim.cur, look: this.lookAt || null, headRot: J.head.rot });
+        if (talking && !hb.speaking) { const h = J.head.rot, t = this.liveT; J.head.rot = [h[0] + Math.sin(t * 7.3) * 0.02, h[1] + Math.sin(t * 2.1) * 0.03, h[2]]; }
+        if (hb.speaking) { const h = J.head.rot; J.head.rot = [h[0] + hb.nod * 0.06, h[1] + hb.turn * 0.05, h[2] + hb.tilt * 0.04]; }
+        // cloth: the jacket hem lags behind the hips and swings with the steps (simple spring)
         const W = Y.WIND || { x: 0.6, z: 0.3, k: 0.3 }, t = this.liveT, sp = Math.min(1, Math.abs(this.vel || 0) / 4), gust = W.k * (0.6 + 0.4 * Math.sin(t * 1.7 + this.phase) * Math.sin(t * 0.63));
+        const tx = -sp * 0.16 + (J.thighL.rot[0] + J.thighR.rot[0]) * 0.18 - (J.hips.rot[0] - (this._hx || 0)) / Math.max(dt, 1e-3) * 0.02 + Math.sin(t * 5.5 + this.phase) * 0.015 * gust;
+        const tz = -(J.hips.rot[2] - (this._hz || 0)) / Math.max(dt, 1e-3) * 0.05 - (J.hips.rot[1] - (this._hy || 0)) / Math.max(dt, 1e-3) * 0.03;
+        this._hx = J.hips.rot[0]; this._hz = J.hips.rot[2]; this._hy = J.hips.rot[1];
+        const kS = 60, kD = 9, d2 = Math.min(dt, 0.05);
+        cv[0] += ((M.clamp(tx, -0.5, 0.5) - cr[0]) * kS - cv[0] * kD) * d2; cv[1] += ((M.clamp(tz, -0.3, 0.3) - cr[1]) * kS - cv[1] * kD) * d2;
+        cr[0] += cv[0] * d2; cr[1] += cv[1] * d2; cloth.rot = [cr[0], 0, cr[1]];
         if (hairN) hairN.rot = [-sp * 0.05 + Math.sin(t * 5.1 + this.phase) * 0.012 * (1 + gust * 2), 0, Math.sin(t * 3.7 + this.phase) * 0.018 * gust + W.x * 0.01 * gust];
-        for (const n of flaps) n.rot = [n.data.base[0] + Math.sin(t * 6 + this.phase) * 0.06 * gust - sp * 0.12, n.data.base[1], n.data.base[2] + Math.sin(t * 4.3 + this.phase) * 0.05 * gust];
-        if (sk) sk.rot[0] += sp * 0.05 + Math.sin(t * 5.5 + this.phase) * 0.025 * gust;
+        for (const n of flaps) n.rot = [n.data.base[0] + Math.sin(t * 6 + this.phase) * 0.06 * gust - sp * 0.12 - cr[0] * 0.5, n.data.base[1], n.data.base[2] + Math.sin(t * 4.3 + this.phase) * 0.05 * gust];
       },
     };
     return ch;
@@ -3645,11 +4295,11 @@ void main(){
   };
   S.ru.d_a2 = 'Мам, давай я поведу. Соскучился по рулю.';
   Object.assign(S.ru, { w_knuckles: 'Кастет', w_bat: 'Бита', w_crowbar: 'Монтировка', w_knife: 'Финка', w_butterfly: 'Нож-бабочка', w_axe: 'Топор', w_shovel: 'Сапёрная лопатка', w_pipe: 'Труба', w_chain: 'Цепь', w_rebar: 'Арматура', w_machete: 'Мачете', w_baton: 'Дубинка', w_pm: 'Пистолет Макарова', w_tt: 'ТТ', w_nagan: 'Наган', w_psm: 'ПСМ', w_aps: 'Стечкин АПС', w_gas: 'Газовый пистолет', w_obrez: 'Обрез', w_izh27: 'Двустволка ИЖ-27', w_toz34: 'ТОЗ-34', w_saiga: 'Сайга-12', w_ppsh: 'ППШ', w_aks74u: 'АКС-74У', w_ak74: 'АК-74', w_akm: 'АКМ', w_rpk: 'РПК', w_toz8: 'Мелкашка ТОЗ-8', w_sks: 'СКС', w_mosin: 'Мосинка', w_svd: 'СВД', w_flare: 'Ракетница', w_f1: 'Граната Ф-1', w_rgd5: 'Граната РГД-5', w_rgn: 'Граната РГН', w_smoke: 'Дымовая шашка', w_flashbang: 'Светошумовая', w_molotov: 'Коктейль Молотова', w_tear: 'Слезоточивый газ', w_cracker: 'Петарда', w_ammo_p: 'Патроны к пистолетам', w_ammo_s: 'Патроны 12 калибра', w_ammo_r: 'Патроны к автоматам и винтовкам', w_ammo_f: 'Ракеты к ракетнице', wc_pistol: 'Пистолеты', wc_shotgun: 'Ружья', wc_auto: 'Автоматы', wc_rifle: 'Винтовки', wc_melee: 'Холодное', wc_grenade: 'Гранаты', wc_ammo: 'Патроны', ws_dmg: 'урон', ws_range: 'дальность', headshot: 'В голову!', loot: 'Подобрал {n} грн', gang_warn_dzherelo: '«Джерело»: «Ты чё тут забыл? Это наш Подол»', gang_warn_levye: 'Левобережные: «Шёл бы ты отсюда, служивый»', ev_fight: 'Рядом драка', ev_mugging: 'Кто-то кричит: «Помогите, грабят!»', ev_thief: 'Милиция гонится за вором. Останови его!', ev_thanks: '«Спасибо, брат!» +{n} грн', ev_saved: '«Спаситель! Возьми, это тебе» +{n} грн', ev_caught: 'Вор пойман. Милиция благодарит: +{n} грн', act_rob: 'Ограбить', act_rob_kiosk: 'Ограбить ларёк', act_rob_till: 'Ограбить кассу', robbing: 'Касса…', rob_ped: 'Отдал кошелёк: +{n} грн', rob_kiosk: 'Продавщица отдала выручку: +{n} грн', rob_till: 'Касса пуста: +{n} грн. Милиция уже едет!', roadblock: 'Впереди милицейский заслон!', place_home: 'Подъезд', morning: 'Утро', morning2: 'Следующий день, 7:30', k_v1: 'Садись, сынок, я борщ погрею. Худой какой стал…', k_a1: 'Мам, рассказывай. Что с Серым?', k_v2: 'Неделю как пропал. Ушёл утром за хлебом и не вернулся.', k_v3: 'Говорят, крутился с этими… из «Джерела». Машины им гонял.', k_a2: 'Кто говорит?', k_v4: 'Люда из гастронома. Она всех знает, у неё весь район хлеб берёт.', k_a3: 'Завтра схожу к ней. Ложись, мам, поздно уже.', m_v1: 'Тёма, вставай. Восемь скоро.', m_a1: 'Встаю, мам.', m_v2: 'Сходи в гастроном, хлеба купи. И Люду про Серёжу спроси. Только переоденься, форму я в шкаф повесила.', d_a7: 'Пошёл я. Найду его, мам.', obj_park: 'Останови машину у дома и выйди', obj_home: 'Проводи маму до подъезда', act_podezd: 'Войти в подъезд', obj_up: 'Поднимись на второй этаж, квартира 12', obj_change: 'Переоденься: шкаф в прихожей', act_change: 'Переодеться', dressed: 'Одежда', d_v9: 'Ну вот и дома. Сними ты эту форму, сынок, в шкафу твои вещи, я всё постирала.', d_v10: 'Вот, совсем другое дело. Как будто и не уходил никуда.', act_carjack: 'Отобрать машину', act_pick: 'Вскрыть отмычкой', act_locked: 'Закрыто', need_pick: 'Машина закрыта. Нужна отмычка, она есть в гастрономе (5 грн)', picking: 'Вскрываю замок…', pick_ok: 'Замок открыт', pick_broke: 'Отмычка сломалась.', pick_none: 'Отмычек больше нет', alarm: 'Сработала сигнализация!', carjack_ok: 'Водитель убежал, ключи в замке', no_keys: 'Без ключей не завести. Поищи их в машине', no_keys_left: 'Ключей нет. Без них не завести: отбери машину у водителя или сделай ключ на СТО', no_fuel: 'Бензин кончился. Заправка отмечена на карте', engine_dead: 'Мотор заглох. Нужен ремонт на СТО', act_search: 'Искать ключи', searching: 'Ищу ключи…', keys_found: 'Ключи нашлись под козырьком!', keys_none: 'Ключей в машине нет', act_fuel: 'Заправить', fuel_done: 'Заправлено', litre: 'л', radio_name: 'Радио «Хвиля 99»', tune_body: 'Кузов', tune_spoiler: 'Спойлер', tune_brakes: 'Тормоза', tune_fix: 'Ремонт и ключи', tune_key: 'Сделать ключ', tune_fill: 'Полный бак', tune_allgood: 'С машиной всё в порядке', wheel_zaz: 'Колпаки', item_lockpick: 'Отмычка', place_azs: 'АЗС', settings: 'Настройки', gfx: 'Графика', gfx_low: 'Низкая', gfx_mid: 'Средняя', gfx_high: 'Высокая', gfx_ultra: 'Ультра', gfx_note: 'Тени, свет фонарей и свечение: высокая и ультра', w_fist: 'Кулаки', w_knuckles: 'Кастет', w_bat: 'Бита', w_pistol: 'Пистолет', w_ammo: 'Патроны', w_rounds: 'патронов', w_melee: 'ближний бой', owned: 'есть ✓ (взять в руки)', need_pistol: 'Сначала купи пистолет', no_ammo: 'Нет патронов', place_guns: 'Оружейная «Зброя»', cop_down: 'Ты убил милиционера. Розыск растёт!', shoot: 'Стрелять', weapon: 'Оружие', act_leave: 'Выйти', act_talk: 'Поговорить', act_buy: 'Купить', act_go_in: 'Войти', act_tune: 'Тюнинг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Милиция на хвосте, сейчас не зайти', sto_by_car: 'Мастер: «Заезжай на машине, сделаем красиво»', item_bread: 'Хлеб', item_kefir: 'Кефир', item_kolbasa: 'Колбаса', item_lemonade: 'Лимонад «Буратино»', item_tea: 'Чай', item_pelmeni: 'Пельмени', item_kotleta: 'Котлета с пюре', item_vareniki: 'Вареники', hp_short: 'здоровье', st_short: 'стамина', no_money: 'Не хватает денег', tune_color: 'Покраска', tune_wheel: 'Диски', wheel_steel: 'Штампы', wheel_chrome: 'Хром', wheel_sport: 'Литьё', tune_tint: 'Тонировка', off: 'Нет', on: 'Да', tune_low: 'Подвеска', stock: 'Стоковая', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Выехать', witness_called: 'Прохожие вызвали милицию', cops_shoot: 'Милиция открыла огонь!', cops_lost: 'Милиция отстала', surrendered: 'Ты сдался. Штраф {n} грн, свободен', busted: 'Артёма задержали. Штраф {n} грн', punch: 'Ударить', surrender: 'Сдаться', free: 'бесплатно', buy_title: 'Что взять?', close2: 'Закрыть', cur: 'грн', reward: 'Награда: +{n} грн', reward_old: 'Награду за эту миссию ты уже получил', hospital: 'Артёма подлатали в больнице. Врачу: {n} грн', map: 'Карта', map_hint: 'Нажми на карту, чтобы поставить метку', wp_clear: 'Убрать метку', me: 'Ко мне', close: 'Закрыть',
-    lg_you: 'Ты', lg_goal: 'Задание', lg_wp: 'Метка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дом', poi_park: 'Парк', loading_world: 'Загрузка мира', credits: 'Титры', ml_maidan: 'Майдан', ml_lavra: 'Лавра', ml_statue: 'Монумент', ml_hill: 'Владимирская горка', ml_podil: 'Подол', ml_khreshchatyk: 'Крещатик', ml_dnipro: 'ДНЕПР', ml_leftbank: 'Левый берег', tap_start: 'НАЖМИ, ЧТОБЫ НАЧАТЬ', tap_skip: 'Нажми ещё раз, чтобы пропустить', presents: 'представляет', developer: 'Разработчик', dev_name: 'Андрей', music: 'Музыка', music_credit_load: 'Музыка: «Hip Hop 1» — Jason Shaw, сайт audionautix.com · лицензия CC BY 4.0', music_credit_short: 'Музыка: «Hip Hop 1» — Audionautix.com · CC BY 4.0', credits_text: ['Игра: yompix · t.me/yompixgames', 'Музыка: «Hip Hop 1» — Jason Shaw (Audionautix.com)', 'Лицензия: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Изменения: обрезана тишина в начале, добавлено плавное появление и затухание.'], press_play: 'Нажми, чтобы играть', tap_sound: 'Нажми, чтобы включить музыку', lcaps: ['Артём', 'Мама', 'Пастор', 'Погоня', 'Свои', 'Гаражи'], tips: ['Артём вернулся из армии в 1999-м. Город уже не тот, что прежде.', 'Зарплата в 99-м — около 180 гривен. Деньги в игре считай так же.', 'На СТО «Віраж» можно перекрасить машину, поставить диски и тонировку.', 'В гастрономе и кафе можно поесть, чтобы восстановить здоровье.', 'Ударил прохожего? Свидетели вызовут милицию. На одной звезде можно сдаться.', 'Бегом уйти от милиции нельзя бесконечно: следи за выносливостью.', 'Большая карта открывается кнопкой карты или клавишей M.', 'Ночью в окнах горит свет, а на проспектах включаются фонари.'], ver: 'версия 0.4.2.5 бета', tg: 'Новости игры' });
+    lg_you: 'Ты', lg_goal: 'Задание', lg_wp: 'Метка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дом', poi_park: 'Парк', loading_world: 'Загрузка мира', credits: 'Титры', ml_maidan: 'Майдан', ml_lavra: 'Лавра', ml_statue: 'Монумент', ml_hill: 'Владимирская горка', ml_podil: 'Подол', ml_khreshchatyk: 'Крещатик', ml_dnipro: 'ДНЕПР', ml_leftbank: 'Левый берег', tap_start: 'НАЖМИ, ЧТОБЫ НАЧАТЬ', tap_skip: 'Нажми ещё раз, чтобы пропустить', presents: 'представляет', developer: 'Разработчик', dev_name: 'Андрей', music: 'Музыка', music_credit_load: 'Музыка: «Hip Hop 1» — Jason Shaw, сайт audionautix.com · лицензия CC BY 4.0', music_credit_short: 'Музыка: «Hip Hop 1» — Audionautix.com · CC BY 4.0', credits_text: ['Игра: yompix · t.me/yompixgames', 'Музыка: «Hip Hop 1» — Jason Shaw (Audionautix.com)', 'Лицензия: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Изменения: обрезана тишина в начале, добавлено плавное появление и затухание.'], press_play: 'Нажми, чтобы играть', tap_sound: 'Нажми, чтобы включить музыку', lcaps: ['Артём', 'Мама', 'Пастор', 'Погоня', 'Свои', 'Гаражи'], tips: ['Артём вернулся из армии в 1999-м. Город уже не тот, что прежде.', 'Зарплата в 99-м — около 180 гривен. Деньги в игре считай так же.', 'На СТО «Віраж» можно перекрасить машину, поставить диски и тонировку.', 'В гастрономе и кафе можно поесть, чтобы восстановить здоровье.', 'Ударил прохожего? Свидетели вызовут милицию. На одной звезде можно сдаться.', 'Бегом уйти от милиции нельзя бесконечно: следи за выносливостью.', 'Большая карта открывается кнопкой карты или клавишей M.', 'Ночью в окнах горит свет, а на проспектах включаются фонари.'], ver: 'версия 0.4.3 бета', tg: 'Новости игры' });
   Object.assign(S.uk, { w_knuckles: 'Кастет', w_bat: 'Біта', w_crowbar: 'Монтування', w_knife: 'Фінка', w_butterfly: 'Ніж-метелик', w_axe: 'Сокира', w_shovel: 'Саперна лопатка', w_pipe: 'Труба', w_chain: 'Ланцюг', w_rebar: 'Арматура', w_machete: 'Мачете', w_baton: 'Кийок', w_pm: 'Пістолет Макарова', w_tt: 'ТТ', w_nagan: 'Наган', w_psm: 'ПСМ', w_aps: 'Стєчкін АПС', w_gas: 'Газовий пістолет', w_obrez: 'Обріз', w_izh27: 'Двостволка ІЖ-27', w_toz34: 'ТОЗ-34', w_saiga: 'Сайга-12', w_ppsh: 'ППШ', w_aks74u: 'АКС-74У', w_ak74: 'АК-74', w_akm: 'АКМ', w_rpk: 'РПК', w_toz8: 'Дрібнокаліберка ТОЗ-8', w_sks: 'СКС', w_mosin: 'Мосінка', w_svd: 'СВД', w_flare: 'Ракетниця', w_f1: 'Граната Ф-1', w_rgd5: 'Граната РГД-5', w_rgn: 'Граната РГН', w_smoke: 'Димова шашка', w_flashbang: 'Світлошумова', w_molotov: 'Коктейль Молотова', w_tear: 'Сльозогінний газ', w_cracker: 'Петарда', w_ammo_p: 'Набої до пістолетів', w_ammo_s: 'Набої 12 калібру', w_ammo_r: 'Набої до автоматів і гвинтівок', w_ammo_f: 'Ракети до ракетниці', wc_pistol: 'Пістолети', wc_shotgun: 'Рушниці', wc_auto: 'Автомати', wc_rifle: 'Гвинтівки', wc_melee: 'Холодна', wc_grenade: 'Гранати', wc_ammo: 'Набої', ws_dmg: 'шкода', ws_range: 'дальність', headshot: 'У голову!', loot: 'Підібрав {n} грн', gang_warn_dzherelo: '«Джерело»: «Ти чого тут забув? Це наш Поділ»', gang_warn_levye: 'Лівобережні: «Ішов би ти звідси, служивий»', ev_fight: 'Поруч бійка', ev_mugging: 'Хтось кричить: «Допоможіть, грабують!»', ev_thief: 'Міліція женеться за злодієм. Зупини його!', ev_thanks: '«Дякую, брате!» +{n} грн', ev_saved: '«Рятівник! Візьми, це тобі» +{n} грн', ev_caught: 'Злодія спіймано. Міліція дякує: +{n} грн', act_rob: 'Пограбувати', act_rob_kiosk: 'Пограбувати кіоск', act_rob_till: 'Пограбувати касу', robbing: 'Каса…', rob_ped: 'Віддав гаманець: +{n} грн', rob_kiosk: 'Продавчиня віддала виторг: +{n} грн', rob_till: 'Каса порожня: +{n} грн. Міліція вже їде!', roadblock: 'Попереду міліцейський заслін!', place_home: 'Під’їзд', morning: 'Ранок', morning2: 'Наступного дня, 7:30', k_v1: 'Сідай, синку, я борщ підігрію. Худий який став…', k_a1: 'Мам, розповідай. Що з Сірим?', k_v2: 'Тиждень як зник. Пішов зранку по хліб і не повернувся.', k_v3: 'Кажуть, крутився з тими… з «Джерела». Машини їм ганяв.', k_a2: 'Хто каже?', k_v4: 'Люда з гастроному. Вона всіх знає, у неї весь район хліб бере.', k_a3: 'Завтра зайду до неї. Лягай, мам, пізно вже.', m_v1: 'Тьомо, вставай. Скоро восьма.', m_a1: 'Встаю, мам.', m_v2: 'Сходи в гастроном, хліба купи. І Люду про Сергійка спитай. Тільки перевдягнися, форму я в шафу повісила.', d_a7: 'Пішов я. Знайду його, мам.', obj_park: 'Зупини машину біля дому й вийди', obj_home: 'Проведи маму до під’їзду', act_podezd: 'Зайти в під’їзд', obj_up: 'Піднімися на другий поверх, квартира 12', obj_change: 'Перевдягнися: шафа в передпокої', act_change: 'Перевдягнутися', dressed: 'Одяг', d_v9: 'Ну от і вдома. Зніми ти цю форму, синку, у шафі твої речі, я все попрала.', d_v10: 'От, зовсім інша справа. Наче й не йшов нікуди.', act_carjack: 'Відібрати машину', act_pick: 'Відкрити відмичкою', act_locked: 'Зачинено', need_pick: 'Машина зачинена. Потрібна відмичка, вона є в гастрономі (5 грн)', picking: 'Відкриваю замок…', pick_ok: 'Замок відкрито', pick_broke: 'Відмичка зламалася.', pick_none: 'Відмичок більше немає', alarm: 'Спрацювала сигналізація!', carjack_ok: 'Водій утік, ключі в замку', no_keys: 'Без ключів не завести. Пошукай їх у машині', no_keys_left: 'Ключів немає. Без них не завести: відбери машину у водія або зроби ключ на СТО', no_fuel: 'Бензин скінчився. Заправка позначена на мапі', engine_dead: 'Мотор заглух. Потрібен ремонт на СТО', act_search: 'Шукати ключі', searching: 'Шукаю ключі…', keys_found: 'Ключі знайшлися під козирком!', keys_none: 'Ключів у машині немає', act_fuel: 'Заправити', fuel_done: 'Заправлено', litre: 'л', radio_name: 'Радіо «Хвиля 99»', tune_body: 'Кузов', tune_spoiler: 'Спойлер', tune_brakes: 'Гальма', tune_fix: 'Ремонт і ключі', tune_key: 'Зробити ключ', tune_fill: 'Повний бак', tune_allgood: 'З машиною все гаразд', wheel_zaz: 'Ковпаки', item_lockpick: 'Відмичка', place_azs: 'АЗС', settings: 'Налаштування', gfx: 'Графіка', gfx_low: 'Низька', gfx_mid: 'Середня', gfx_high: 'Висока', gfx_ultra: 'Ультра', gfx_note: 'Тіні, світло ліхтарів і сяйво: висока та ультра', w_fist: 'Кулаки', w_knuckles: 'Кастет', w_bat: 'Біта', w_pistol: 'Пістолет', w_ammo: 'Набої', w_rounds: 'набоїв', w_melee: 'ближній бій', owned: 'є ✓ (взяти в руки)', need_pistol: 'Спочатку купи пістолет', no_ammo: 'Немає набоїв', place_guns: 'Зброярня «Зброя»', cop_down: 'Ти вбив міліціонера. Розшук росте!', shoot: 'Стріляти', weapon: 'Зброя', act_leave: 'Вийти', act_talk: 'Поговорити', act_buy: 'Купити', act_go_in: 'Зайти', act_tune: 'Тюнінг', place_shop: 'Гастроном', place_cafe: 'Кафе «Ластівка»', place_sto: 'СТО «Віраж»', no_enter_wanted: 'Міліція на хвості, зараз не зайти', sto_by_car: 'Майстер: «Заїжджай машиною, зробимо красиво»', item_bread: 'Хліб', item_kefir: 'Кефір', item_kolbasa: 'Ковбаса', item_lemonade: 'Лимонад «Буратіно»', item_tea: 'Чай', item_pelmeni: 'Пельмені', item_kotleta: 'Котлета з пюре', item_vareniki: 'Вареники', hp_short: 'здоров’я', st_short: 'витривалість', no_money: 'Не вистачає грошей', tune_color: 'Фарбування', tune_wheel: 'Диски', wheel_steel: 'Штампи', wheel_chrome: 'Хром', wheel_sport: 'Литі', tune_tint: 'Тонування', off: 'Ні', on: 'Так', tune_low: 'Підвіска', stock: 'Стокова', lowered: 'Занижена', tune_engine: 'Мотор', tune_repair: 'Ремонт', leave_garage: 'Виїхати', witness_called: 'Перехожі викликали міліцію', cops_shoot: 'Міліція відкрила вогонь!', cops_lost: 'Міліція відстала', surrendered: 'Ти здався. Штраф {n} грн, вільний', busted: 'Артема затримали. Штраф {n} грн', punch: 'Вдарити', surrender: 'Здатися', free: 'безкоштовно', buy_title: 'Що взяти?', close2: 'Закрити', cur: 'грн', reward: 'Нагорода: +{n} грн', reward_old: 'Нагороду за цю місію ти вже отримав', hospital: 'Артема підлатали в лікарні. Лікарю: {n} грн', map: 'Мапа', map_hint: 'Натисни на мапу, щоб поставити мітку', wp_clear: 'Прибрати мітку', me: 'До мене', close: 'Закрити',
-    lg_you: 'Ти', lg_goal: 'Завдання', lg_wp: 'Мітка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дім', poi_park: 'Парк', loading_world: 'Завантаження світу', credits: 'Титри', ml_maidan: 'Майдан', ml_lavra: 'Лавра', ml_statue: 'Монумент', ml_hill: 'Володимирська гірка', ml_podil: 'Поділ', ml_khreshchatyk: 'Хрещатик', ml_dnipro: 'ДНІПРО', ml_leftbank: 'Лівий берег', tap_start: 'НАТИСНИ, ЩОБ ПОЧАТИ', tap_skip: 'Натисни ще раз, щоб пропустити', presents: 'представляє', developer: 'Розробник', dev_name: 'Андрій', music: 'Музика', music_credit_load: 'Музика: «Hip Hop 1» — Jason Shaw, сайт audionautix.com · ліцензія CC BY 4.0', music_credit_short: 'Музика: «Hip Hop 1» — Audionautix.com · CC BY 4.0', credits_text: ['Гра: yompix · t.me/yompixgames', 'Музика: «Hip Hop 1» — Jason Shaw (Audionautix.com)', 'Ліцензія: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Зміни: обрізано тишу на початку, додано плавну появу й згасання.'], press_play: 'Натисни, щоб грати', tap_sound: 'Натисни, щоб увімкнути музику', lcaps: ['Артем', 'Мама', 'Пастор', 'Погоня', 'Свої', 'Гаражі'], tips: ['Артем повернувся з армії у 1999-му. Місто вже не те, що раніше.', 'Зарплата в 99-му — близько 180 гривень. Гроші в грі рахуй так само.', 'На СТО «Віраж» можна перефарбувати машину, поставити диски й тонування.', 'У гастрономі й кафе можна поїсти, щоб відновити здоров\'я.', 'Вдарив перехожого? Свідки викличуть міліцію. На одній зірці можна здатися.', 'Безкінечно тікати від міліції не вийде: стеж за витривалістю.', 'Велика мапа відкривається кнопкою мапи або клавішею M.', 'Вночі у вікнах світло, а на проспектах вмикаються ліхтарі.'], ver: 'версія 0.4.2.5 бета', tg: 'Новини гри' });
+    lg_you: 'Ти', lg_goal: 'Завдання', lg_wp: 'Мітка', poi_station: 'Автовокзал', poi_shop: 'Гастроном', poi_home: 'Дім', poi_park: 'Парк', loading_world: 'Завантаження світу', credits: 'Титри', ml_maidan: 'Майдан', ml_lavra: 'Лавра', ml_statue: 'Монумент', ml_hill: 'Володимирська гірка', ml_podil: 'Поділ', ml_khreshchatyk: 'Хрещатик', ml_dnipro: 'ДНІПРО', ml_leftbank: 'Лівий берег', tap_start: 'НАТИСНИ, ЩОБ ПОЧАТИ', tap_skip: 'Натисни ще раз, щоб пропустити', presents: 'представляє', developer: 'Розробник', dev_name: 'Андрій', music: 'Музика', music_credit_load: 'Музика: «Hip Hop 1» — Jason Shaw, сайт audionautix.com · ліцензія CC BY 4.0', music_credit_short: 'Музика: «Hip Hop 1» — Audionautix.com · CC BY 4.0', credits_text: ['Гра: yompix · t.me/yompixgames', 'Музика: «Hip Hop 1» — Jason Shaw (Audionautix.com)', 'Ліцензія: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Зміни: обрізано тишу на початку, додано плавну появу й згасання.'], press_play: 'Натисни, щоб грати', tap_sound: 'Натисни, щоб увімкнути музику', lcaps: ['Артем', 'Мама', 'Пастор', 'Погоня', 'Свої', 'Гаражі'], tips: ['Артем повернувся з армії у 1999-му. Місто вже не те, що раніше.', 'Зарплата в 99-му — близько 180 гривень. Гроші в грі рахуй так само.', 'На СТО «Віраж» можна перефарбувати машину, поставити диски й тонування.', 'У гастрономі й кафе можна поїсти, щоб відновити здоров\'я.', 'Вдарив перехожого? Свідки викличуть міліцію. На одній зірці можна здатися.', 'Безкінечно тікати від міліції не вийде: стеж за витривалістю.', 'Велика мапа відкривається кнопкою мапи або клавішею M.', 'Вночі у вікнах світло, а на проспектах вмикаються ліхтарі.'], ver: 'версія 0.4.3 бета', tg: 'Новини гри' });
   Object.assign(S.en, { w_knuckles: 'Brass knuckles', w_bat: 'Bat', w_crowbar: 'Crowbar', w_knife: 'Knife', w_butterfly: 'Butterfly knife', w_axe: 'Axe', w_shovel: 'Entrenching shovel', w_pipe: 'Pipe', w_chain: 'Chain', w_rebar: 'Rebar', w_machete: 'Machete', w_baton: 'Baton', w_pm: 'Makarov pistol', w_tt: 'TT pistol', w_nagan: 'Nagant revolver', w_psm: 'PSM pistol', w_aps: 'Stechkin APS', w_gas: 'Gas pistol', w_obrez: 'Sawn-off', w_izh27: 'IZH-27 double barrel', w_toz34: 'TOZ-34 shotgun', w_saiga: 'Saiga-12', w_ppsh: 'PPSh', w_aks74u: 'AKS-74U', w_ak74: 'AK-74', w_akm: 'AKM', w_rpk: 'RPK', w_toz8: 'TOZ-8 small-bore', w_sks: 'SKS', w_mosin: 'Mosin rifle', w_svd: 'SVD', w_flare: 'Flare gun', w_f1: 'F-1 grenade', w_rgd5: 'RGD-5 grenade', w_rgn: 'RGN grenade', w_smoke: 'Smoke grenade', w_flashbang: 'Flashbang', w_molotov: 'Molotov cocktail', w_tear: 'Tear gas', w_cracker: 'Firecracker', w_ammo_p: 'Pistol rounds', w_ammo_s: '12-gauge shells', w_ammo_r: 'Rifle rounds', w_ammo_f: 'Flares', wc_pistol: 'Pistols', wc_shotgun: 'Shotguns', wc_auto: 'Automatics', wc_rifle: 'Rifles', wc_melee: 'Melee', wc_grenade: 'Grenades', wc_ammo: 'Ammo', ws_dmg: 'damage', ws_range: 'range', headshot: 'Headshot!', loot: 'Picked up {n} UAH', gang_warn_dzherelo: 'Dzherelo: “What are you doing here? This is our Podil”', gang_warn_levye: 'Left-bank crew: “Walk on, soldier boy”', ev_fight: 'A fight nearby', ev_mugging: 'Someone shouts: “Help, I’m being robbed!”', ev_thief: 'The militia is chasing a thief. Stop him!', ev_thanks: '“Thanks, brother!” +{n} UAH', ev_saved: '“My saviour! Take this” +{n} UAH', ev_caught: 'Thief caught. The militia thanks you: +{n} UAH', act_rob: 'Rob', act_rob_kiosk: 'Rob the kiosk', act_rob_till: 'Rob the till', robbing: 'The till…', rob_ped: 'Handed over his wallet: +{n} UAH', rob_kiosk: 'The seller gave you the takings: +{n} UAH', rob_till: 'The till is empty: +{n} UAH. The militia is on its way!', roadblock: 'Militia roadblock ahead!', place_home: 'Entrance', morning: 'Morning', morning2: 'The next day, 7:30', k_v1: 'Sit down, son, I will warm up the borscht. You got so thin…', k_a1: 'Mom, tell me. What happened to Sergei?', k_v2: 'He went missing a week ago. Went out for bread in the morning and never came back.', k_v3: 'They say he hung around with those… from Dzherelo. Drove cars for them.', k_a2: 'Who says?', k_v4: 'Lyuda from the grocery. She knows everyone, the whole district buys bread from her.', k_a3: 'I will go see her tomorrow. Go to bed, Mom, it is late.', m_v1: 'Tyoma, get up. It is almost eight.', m_a1: 'Getting up, Mom.', m_v2: 'Go to the grocery, buy some bread. And ask Lyuda about Seryozha. Change first, I hung your uniform in the wardrobe.', d_a7: 'I am off. I will find him, Mom.', obj_park: 'Stop the car by the house and get out', obj_home: 'Walk Mom to the entrance', act_podezd: 'Go into the building', obj_up: 'Go up to the second floor, flat 12', obj_change: 'Change clothes: the wardrobe in the hall', act_change: 'Change clothes', dressed: 'Outfit', d_v9: 'Well, we are home. Take that uniform off, son, your things are in the wardrobe, I washed everything.', d_v10: 'There, that is much better. As if you never left.', act_carjack: 'Take the car', act_pick: 'Pick the lock', act_locked: 'Locked', need_pick: 'The car is locked. You need a lockpick, the grocery sells them (5 UAH)', picking: 'Picking the lock…', pick_ok: 'The lock is open', pick_broke: 'The lockpick broke.', pick_none: 'No lockpicks left', alarm: 'The alarm went off!', carjack_ok: 'The driver ran off, the keys are in it', no_keys: 'No keys, it won\u2019t start. Search the car', no_keys_left: 'No keys. Take a car from its driver or get a key made at the garage', no_fuel: 'Out of petrol. The filling station is on the map', engine_dead: 'The engine died. The garage can repair it', act_search: 'Search for keys', searching: 'Searching for keys…', keys_found: 'Found the keys behind the sun visor!', keys_none: 'No keys in this car', act_fuel: 'Fill up', fuel_done: 'Filled up', litre: 'L', radio_name: 'Radio Khvylia 99', tune_body: 'Body', tune_spoiler: 'Spoiler', tune_brakes: 'Brakes', tune_fix: 'Repair and keys', tune_key: 'Cut a key', tune_fill: 'Full tank', tune_allgood: 'The car is fine', wheel_zaz: 'Hubcaps', item_lockpick: 'Lockpick', place_azs: 'Petrol', settings: 'Settings', gfx: 'Graphics', gfx_low: 'Low', gfx_mid: 'Medium', gfx_high: 'High', gfx_ultra: 'Ultra', gfx_note: 'Shadows, lamp light and glow: high and ultra', w_fist: 'Fists', w_knuckles: 'Brass knuckles', w_bat: 'Bat', w_pistol: 'Pistol', w_ammo: 'Ammo', w_rounds: 'rounds', w_melee: 'melee', owned: 'owned ✓ (equip)', need_pistol: 'Buy a pistol first', no_ammo: 'Out of ammo', place_guns: 'Zbroya gun shop', cop_down: 'You killed an officer. Wanted level rises!', shoot: 'Shoot', weapon: 'Weapon', act_leave: 'Leave', act_talk: 'Talk', act_buy: 'Buy', act_go_in: 'Go in', act_tune: 'Tuning', place_shop: 'Grocery', place_cafe: 'Café Lastivka', place_sto: 'Virazh Garage', no_enter_wanted: 'The militia is on your tail, not now', sto_by_car: 'Mechanic: “Drive your car in, we’ll make it pretty”', item_bread: 'Bread', item_kefir: 'Kefir', item_kolbasa: 'Sausage', item_lemonade: 'Lemonade', item_tea: 'Tea', item_pelmeni: 'Pelmeni', item_kotleta: 'Cutlet with mash', item_vareniki: 'Vareniki', hp_short: 'health', st_short: 'stamina', no_money: 'Not enough money', tune_color: 'Paint', tune_wheel: 'Wheels', wheel_steel: 'Steel', wheel_chrome: 'Chrome', wheel_sport: 'Alloy', tune_tint: 'Window tint', off: 'No', on: 'Yes', tune_low: 'Suspension', stock: 'Stock', lowered: 'Lowered', tune_engine: 'Engine', tune_repair: 'Repair', leave_garage: 'Drive out', witness_called: 'Passers-by called the militia', cops_shoot: 'The militia opened fire!', cops_lost: 'You lost the militia', surrendered: 'You gave up. Fine {n} UAH, you’re free', busted: 'Artem got arrested. Fine {n} UAH', punch: 'Punch', surrender: 'Give up', free: 'free', buy_title: 'What will it be?', close2: 'Close', cur: 'UAH', reward: 'Reward: +{n} UAH', reward_old: 'You already got the reward for this mission', hospital: 'Artem got patched up at the hospital. Doctor: {n} UAH', map: 'Map', map_hint: 'Tap the map to set a waypoint', wp_clear: 'Clear waypoint', me: 'Center on me', close: 'Close',
-    lg_you: 'You', lg_goal: 'Objective', lg_wp: 'Waypoint', poi_station: 'Bus station', poi_shop: 'Grocery', poi_home: 'Home', poi_park: 'Park', loading_world: 'Loading the world', credits: 'Credits', ml_maidan: 'Maidan', ml_lavra: 'Lavra', ml_statue: 'Monument', ml_hill: 'Volodymyr Hill', ml_podil: 'Podil', ml_khreshchatyk: 'Khreshchatyk', ml_dnipro: 'DNIPRO', ml_leftbank: 'Left bank', tap_start: 'TAP TO START', tap_skip: 'Tap again to skip', presents: 'presents', developer: 'Developer', dev_name: 'Andrii', music: 'Music', music_credit_load: 'Music: "Hip Hop 1" by Jason Shaw, audionautix.com · licensed CC BY 4.0', music_credit_short: 'Music: "Hip Hop 1" by Audionautix.com · CC BY 4.0', credits_text: ['Game: yompix · t.me/yompixgames', 'Music: "Hip Hop 1" by Jason Shaw (Audionautix.com)', 'License: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Changes: leading silence trimmed, fade-in and fade-out added.'], press_play: 'Press to play', tap_sound: 'Tap to turn the music on', lcaps: ['Artem', 'Mum', 'The Pastor', 'The chase', 'Our crew', 'The garages'], tips: ['Artem is back from the army in 1999. The city is not what it used to be.', 'A monthly wage in \'99 is about 180 hryvnias. Count your money the same way.', 'At the Virazh garage you can repaint your car, fit new wheels and tint the windows.', 'Eat at the grocery or the café to get your health back.', 'Hit a passer-by? Witnesses will call the militia. At one star you can surrender.', 'You can\'t outrun the militia forever: watch your stamina.', 'Open the big map with the map button or the M key.', 'At night windows light up and street lamps come on along the avenues.'], ver: 'version 0.4.2.5 beta', tg: 'Game news' });
+    lg_you: 'You', lg_goal: 'Objective', lg_wp: 'Waypoint', poi_station: 'Bus station', poi_shop: 'Grocery', poi_home: 'Home', poi_park: 'Park', loading_world: 'Loading the world', credits: 'Credits', ml_maidan: 'Maidan', ml_lavra: 'Lavra', ml_statue: 'Monument', ml_hill: 'Volodymyr Hill', ml_podil: 'Podil', ml_khreshchatyk: 'Khreshchatyk', ml_dnipro: 'DNIPRO', ml_leftbank: 'Left bank', tap_start: 'TAP TO START', tap_skip: 'Tap again to skip', presents: 'presents', developer: 'Developer', dev_name: 'Andrii', music: 'Music', music_credit_load: 'Music: "Hip Hop 1" by Jason Shaw, audionautix.com · licensed CC BY 4.0', music_credit_short: 'Music: "Hip Hop 1" by Audionautix.com · CC BY 4.0', credits_text: ['Game: yompix · t.me/yompixgames', 'Music: "Hip Hop 1" by Jason Shaw (Audionautix.com)', 'License: Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0)', 'Changes: leading silence trimmed, fade-in and fade-out added.'], press_play: 'Press to play', tap_sound: 'Tap to turn the music on', lcaps: ['Artem', 'Mum', 'The Pastor', 'The chase', 'Our crew', 'The garages'], tips: ['Artem is back from the army in 1999. The city is not what it used to be.', 'A monthly wage in \'99 is about 180 hryvnias. Count your money the same way.', 'At the Virazh garage you can repaint your car, fit new wheels and tint the windows.', 'Eat at the grocery or the café to get your health back.', 'Hit a passer-by? Witnesses will call the militia. At one star you can surrender.', 'You can\'t outrun the militia forever: watch your stamina.', 'Open the big map with the map button or the M key.', 'At night windows light up and street lamps come on along the avenues.'], ver: 'version 0.4.3 beta', tg: 'Game news' });
   S.ru.hint_move = 'Джойстик слева — идти. Справа — камера. Карта — слева вверху.'; S.uk.hint_move = 'Джойстик ліворуч — іти. Праворуч — камера. Мапа — ліворуч угорі.'; S.en.hint_move = 'Left stick to move, drag right side for camera. Map is top left.';
   S.ru.hint_move_pc = 'WASD — ходить, Shift — бег, мышь — камера, E — действие, M — карта.'; S.uk.hint_move_pc = 'WASD — ходити, Shift — біг, миша — камера, E — дія, M — мапа.'; S.en.hint_move_pc = 'WASD to walk, Shift to run, mouse for camera, E to interact, M for map.';
 
@@ -5116,6 +5766,7 @@ void main(){
           const cols = this.inside.it.wcols, dx = want[0] - target[0], dz = want[2] - target[2], L = Math.hypot(dx, dz) || 1, n = Math.ceil(L / 0.08); let k = 1;
           for (let i = 1; i <= n; i++) { const x = target[0] + dx * i / n, z = target[2] + dz * i / n; if (cols.some((c) => x > c.x0 - 0.22 && x < c.x1 + 0.22 && z > c.z0 - 0.22 && z < c.z1 + 0.22)) { k = Math.max(0.12, (i - 1) / n); break; } }
           want[0] = target[0] + dx * k; want[2] = target[2] + dz * k; if (k < 0.5) want[1] = Math.max(want[1], target[1] + 0.35);
+          if (L * k < 0.9) want[1] = Math.max(want[1], target[1] + 0.8); // wall right behind: look over his head instead of through it
           if (Math.hypot(this.camPos[0] - target[0], this.camPos[2] - target[2]) > L * k + 0.15) this.camPos = want.slice(); // never slide through a wall
         } else { const p2 = [want[0], 0, want[2]]; if (this.pushOut(p2, 0.4)) { want[0] = p2[0]; want[2] = p2[2]; } }
         this.camPos = M.v3.add(this.camPos, M.v3.scale(M.v3.sub(want, this.camPos), Math.min(1, dt * 7)));
@@ -5145,11 +5796,11 @@ void main(){
     // ---------------- prologue script ----------------
     async say(who, key, opt) {
       const ch = this.chars[who];
-      if (ch) ch.forceTalk = true;
+      const text = typeof key === 'string' ? I.t(key) : I.pick(key);
+      if (ch) { ch.forceTalk = true; if (ch.speak && !(opt && opt.phone && !opt.onScreen)) ch.speak(text, (opt && opt.auto) || 2.2 + text.length * 0.045, opt && opt.emo); }
       let name = I.pick(castById(who).name).split(' ')[0];
       if (opt && opt.phone) name += ' · ' + I.t('phone');
-      await this.ui.say(name, typeof key === 'string' ? I.t(key) : I.pick(key), opt || {});
-      if (ch) ch.forceTalk = false;
+      try { await this.ui.say(name, text, opt || {}); } finally { if (ch) { ch.forceTalk = false; ch.stopSpeak && ch.stopSpeak(); } }
     }
     async startPrologue() {
       this.stage = 'intro'; this.ui.objective(null); if (this.sky) this.sky.tod = 16.6;
@@ -5999,7 +6650,13 @@ void main(){
     this.punchCd = this.t + 0.42;
     const reach = wd ? wd.range : 1.9, A = this.player, tg = this.freePunchTarget(reach); this.pRight = !this.pRight;
     if (tg) A.yaw = Math.atan2(tg.ch.pos[0] - A.pos[0], tg.ch.pos[2] - A.pos[2]);
-    A.anim.play('punch', { right: wd ? true : this.pRight }, 0.08); A.anim.t = 0; this.pAnimUntil = this.t + 0.42;
+    if (!wd && A.vel > 3) { // running punch: a lunge that keeps the run going and hits harder
+      const t0 = this.freePunchTarget(2.6); if (t0) A.yaw = Math.atan2(t0.ch.pos[0] - A.pos[0], t0.ch.pos[2] - A.pos[2]);
+      A.anim.play('runpunch', { right: this.pRight }, 0.06); A.anim.t = 0; A.anim.speed = 1; this.pAnimUntil = this.t + 0.58; this.punchCd = this.t + 0.72; A.vel = Math.min(A.vel, 3.6);
+      this.later(0.21, () => { const t = this.freePunchTarget(2.4); if (!t) return; this.damage(t, 42, false); const a = A.yaw, c = t.ch; if (c && c.pos) { c.pos[0] += Math.sin(a) * 0.55; c.pos[2] += Math.cos(a) * 0.55; } this.ui.sfx && this.ui.sfx('hit'); });
+      return;
+    }
+    A.anim.play('punch', { right: wd ? true : this.pRight, kind: wd ? 1 : this.pKind = ((this.pKind || 0) + 1) % 4 }, 0.08); A.anim.t = 0; A.anim.speed = 1; this.pAnimUntil = this.t + 0.42;
     this.later(0.16, () => { const t = this.freePunchTarget(reach); if (t) this.damage(t, wd ? wd.dmg : 25, false); });
   };
   G.fire = function () {
@@ -6300,8 +6957,9 @@ void main(){
     A.yaw = Math.atan2(ch.pos[0] - A.pos[0], ch.pos[2] - A.pos[2]); A.vel = 0;
     const set = TALK[I.lang] || TALK.ru, line = set[(p.lineIx = p.lineIx != null ? p.lineIx : R(set.length))];
     const nm = I.pick(ch.pedName) || '…';
-    await this.ui.say(I.t('you'), line[0], { auto: 1.6 + line[0].length * 0.04 });
-    await this.ui.say(nm, line[1], { auto: 2.2 + line[1].length * 0.05 });
+    const sp = (c, txt, d) => { if (c && c.speak) { c.forceTalk = true; c.speak(txt, d); } }, st = (c) => { if (c) { c.forceTalk = false; c.stopSpeak && c.stopSpeak(); } };
+    sp(A, line[0], 1.6 + line[0].length * 0.04); try { await this.ui.say(I.t('you'), line[0], { auto: 1.6 + line[0].length * 0.04 }); } finally { st(A); }
+    sp(p.ch, line[1], 2.2 + line[1].length * 0.05); try { await this.ui.say(nm, line[1], { auto: 2.2 + line[1].length * 0.05 }); } finally { st(p.ch); }
     p.talkUntil = this.t + 0.5;
   };
   G.shakePed = function (p) {
@@ -6582,14 +7240,17 @@ void main(){
   G.punch = function () {
     if (this.t < (this.punchCd || 0)) return;
     const weak = this.stam < 10; this.stam = Math.max(0, this.stam - 9); this.stamT = this.t; this.punchCd = this.t + (weak ? 0.75 : 0.42);
-    const A = this.player, e = this.nearestEnemy(1.9); this.pRight = !this.pRight;
+    const A = this.player, e = this.nearestEnemy(A.vel > 3 ? 2.6 : 1.9); this.pRight = !this.pRight;
     if (e) A.yaw = Math.atan2(e.ch.pos[0] - A.pos[0], e.ch.pos[2] - A.pos[2]);
-    A.anim.play('punch', { right: this.pRight }, 0.08); A.anim.t = 0; this.pAnimUntil = this.t + 0.42;
-    this.later(0.16, () => {
-      const t = this.nearestEnemy(1.9); if (!t) return;
+    const lunge = A.vel > 3 && !weak;
+    if (lunge) { A.anim.play('runpunch', { right: this.pRight }, 0.06); A.vel = Math.min(A.vel, 3.6); this.punchCd = this.t + 0.72; }
+    else A.anim.play('punch', { right: this.pRight, kind: this.pKind = ((this.pKind || 0) + 1) % 4 }, 0.08);
+    A.anim.t = 0; A.anim.speed = 1; this.pAnimUntil = this.t + (lunge ? 0.58 : 0.42);
+    this.later(lunge ? 0.21 : 0.16, () => {
+      const t = this.nearestEnemy(lunge ? 2.4 : 1.9); if (!t) return;
       const toT = Math.atan2(t.ch.pos[0] - A.pos[0], t.ch.pos[2] - A.pos[2]); if (Math.abs(wrapA(toT - A.yaw)) > 1.1) return;
-      const dmg = weak ? 12 : 25; t.hp -= t.armor ? dmg / t.armor : dmg; t.stun = 0.2; t.ch.anim.play('hit', {}, 0.05); t.ch.anim.t = 0;
-      t.ch.pos[0] += Math.sin(toT) * 0.35; t.ch.pos[2] += Math.cos(toT) * 0.35;
+      const dmg = weak ? 12 : lunge ? 40 : 25; t.hp -= t.armor ? dmg / t.armor : dmg; t.stun = 0.2; t.ch.anim.play('hit', {}, 0.05); t.ch.anim.t = 0;
+      t.ch.pos[0] += Math.sin(toT) * (lunge ? 0.6 : 0.35); t.ch.pos[2] += Math.cos(toT) * (lunge ? 0.6 : 0.35);
       if (t.boss) this.ui.bar(I.pick(t.name), Math.max(0, t.hp / t.max));
       if (t.hp <= 0) { t.ch.downed = true; t.ch.anim.play('down', {}, 0.25); }
     });
@@ -7509,8 +8170,12 @@ void main(){
           const Ch = g.useChar('chorny', az[0] + 6, az[2] + 4, -Math.PI / 2, 'talk'), K = g.useChar('krot', az[0] + 6.4, az[2] + 1.6, -Math.PI / 2, 'idle'); g.giveWeapon && g.giveWeapon('pm', 16);
           const t1 = g.gunThug(1101, az[0] + 8, az[2] + 6, -2); t1.anim.play('idle'); g.player.pos = [az[0] + 3.4, 0, az[2] + 3]; g.player.yaw = Math.PI / 2;
           g.cut = { cam: { pos: [az[0] + 1.6, 1.75, az[2] + 1.4], look: [az[0] + 6, 1.4, az[2] + 3] } }; g.camPos = g.cut.cam.pos.slice(); g.camLook = g.cut.cam.look.slice(); g.ui.say && g.say('chorny', { ru: 'Без царапины. Уважаю.', uk: 'Без подряпини. Поважаю.', en: 'Not a scratch. Respect.' }, { auto: 30 }); }
+        if (/diag=faces/.test(location.search)) { const P = g.level.pois, az = P.azs[1]; g.stage = 'mission'; g.freeMode = false; g.mEnts = g.mEnts || []; g.cut = null; if (g.sky) g.sky.tod = 13;
+          const V = g.useChar('valentina', az[0] + 6, az[2] + 3, -Math.PI / 2 - 0.35, 'talk'); g.player.pos = [az[0] + 5.2, 0, az[2] + 3.9]; g.player.yaw = Math.PI / 2 + 0.6; g.player.anim.play('idle');
+          const hy = 1.52; g.cut = { cam: { pos: [az[0] + 5.12, hy + 0.03, az[2] + 2.68], look: [az[0] + 6, hy - 0.01, az[2] + 3] } }; g.camPos = g.cut.cam.pos.slice(); g.camLook = g.cut.cam.look.slice();
+          g.ui.say && g.say('valentina', { ru: 'Сынок, ты вернулся! Я так ждала тебя…', uk: 'Синку, ти повернувся! Я так на тебе чекала…', en: 'Son, you are back! I waited for you so long…' }, { auto: 30, emo: 'happy' }); void V; }
         if (/diag=guns/.test(location.search)) { const P = g.level.pois; g.player.pos = [P.guns[0], 0, P.guns[2]]; g.enterPlace(g.placeDoors().find((d) => d.kind === 'guns')).then(() => g.gunMenu()); }
-        setTimeout(() => { const r = this.renderer; document.title = 'DIAG ' + JSON.stringify({ kind: r.kind, feat: r.feat || null, progErr: r.progErr || null, gfx: this.gfx, w: this.canvas.width, h: this.canvas.height, scale: this.scale, draws: r.stats && r.stats.draws, shadowDraws: r.stats && r.stats.shadowDraws, frames: this.frames, err: this.lastErr || null, mode: this.mode, stage: g.stage }); }, 4000);
+        setTimeout(() => { const r = this.renderer; document.title = 'DIAG ' + JSON.stringify({ kind: r.kind, feat: r.feat || null, progErr: r.progErr || null, skin: !!r.PS, skinAdv: !!r.PAS, skinDepth: !!r.PDS, gfx: this.gfx, w: this.canvas.width, h: this.canvas.height, scale: this.scale, draws: r.stats && r.stats.draws, shadowDraws: r.stats && r.stats.shadowDraws, frames: this.frames, err: this.lastErr || null, mode: this.mode, stage: g.stage }); }, 4000);
       });
     },
     useSoft() {
@@ -7534,7 +8199,7 @@ void main(){
     draw(root, cam, env) {
       env.quality = this.renderer.kind === 'soft' ? QUAL.low : QUAL[this.gfx];
       if (this.renderer.kind === 'soft') { const r = this.renderer.r; r.render(root, cam, env); const img = this.soft.ctx.createImageData(r.w, r.h); img.data.set(r.color); this.soft.ctx.putImageData(img, 0, 0); }
-      else this.renderer.render(root, cam, env);
+      else { Y.CAMPOS = cam.pos; Y.FACE_R = this.gfx === 'low' ? 4 : this.gfx === 'mid' ? 7 : 11; this.renderer.render(root, cam, env); }
     },
     frame(t) {
       requestAnimationFrame((tt) => this.frame(tt)); this.frames = (this.frames || 0) + 1;
