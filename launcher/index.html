@@ -2335,7 +2335,7 @@ void main(){
     return { eyes: [eye(1), eye(-1)], mouth: { w: mw, y: (fx) => my + smile * (fx / mw) * (fx / mw) - 0.0004 * (1 - (fx / mw) * (fx / mw)) } };
   };
   F.rigGeo = function (P, res) {
-    const nPh = res === 'full' ? 128 : 84, nTh = res === 'full' ? 104 : 68;
+    const nPh = res === 'full' ? 112 : 72, nTh = res === 'full' ? 92 : 58;
     const phs = warp(nPh, -Math.PI, Math.PI, 0, 0.52, res === 'full' ? 5.5 : 4.5), ths = warp(nTh, 0, Math.PI, 1.78, 0.38, res === 'full' ? 4.5 : 3.6);
     const def = F.deform(P), Lay = F.layout(P), g = new G.Geo(), FX = [], FY = [];
     const surfAt = (fx, fy, out) => { const ph = fx / KX, th = Math.PI / 2 - fy / RY; const dir = [Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph)]; const p = def(null, dir); out = out || 0; return [p[0] + dir[0] * out, p[1] + dir[1] * out, p[2] + dir[2] * out, dir]; };
