@@ -24,6 +24,7 @@ jobs:
   test:
     needs: build
     runs-on: windows-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/download-artifact@v4
         with: { name: exe }
@@ -56,8 +57,6 @@ jobs:
           Run @('--window-size=1280,720', "--screenshot=$o\meet-1280.png", "$url`?diag=meet") 'meet'
           Run @('--window-size=1280,720', '--dump-dom', "$url`?diag=sto") 'stodom'
           Select-String -Path "$o\stodom.out.txt" -Pattern 'DIAG [^<]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -First 1
-          Run @('--window-size=1280,720', '--dump-dom', "$url`?diag=restart") 'restartdom'
-          Select-String -Path "$o\restartdom.out.txt" -Pattern 'DIAG RESTART [^<]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -First 1
           Get-ChildItem out
           Select-String -Path "$o\diag.out.txt" -Pattern 'DIAG [^<]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -First 1
           Select-String -Path "$o\*.err.txt" -Pattern 'CONSOLE|Uncaught' | Where-Object { $_.Line -notmatch 'chrome-extension' } | Select-Object -First 40 | ForEach-Object { $_.Line }
