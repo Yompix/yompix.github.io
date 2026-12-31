@@ -6,7 +6,7 @@
   const mem = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { return null; } };
   const guess = () => { for (const l of navigator.languages || [navigator.language || 'en']) { const c = l.slice(0, 2).toLowerCase(); if (I.T[c]) return c; if (['be', 'kk', 'ky', 'uz', 'tg', 'hy', 'az'].includes(c)) return 'ru'; } return 'en'; };
   let lang = I.T[qs.get('lang')] ? qs.get('lang') : I.T[mem('don_lang')] ? mem('don_lang') : guess();
-  let info = null, M = [{ id: 'stars', min: 50, max: 10000 }], way = 'stars', pick = { paypal: '', mono: 'UAH', crypto: 'usdt_trc20' }, amt = 100, cur = null, tg = null, state = 'form', busy = false, errKey = '', drawn = '';
+  let info = null, M = [{ id: 'stars', min: 50, max: 10000 }], way = 'stars', pick = { paypal: '', mono: 'UAH', card: 'UAH', crypto: 'usdt_trc20' }, amt = 100, cur = null, tg = null, state = 'form', busy = false, errKey = '', drawn = '';
   const t = (k, v) => I.get(lang, k).replace(/\{(\w)\}/g, (m, x) => (v && v[x] != null ? v[x] : m)), S = (a, c) => Don.sum({ amt: a, cur: c }, lang);
   const phone = /android|iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /mac/i.test(navigator.platform || ''));
 
@@ -43,7 +43,7 @@
   function build() {
     const s = sel(), w = W(), sig = [lang, way, pick[way], M.map((x) => x.id), s.set].join('|'); if (sig === drawn) return; drawn = sig;
     $('ways').textContent = ''; $('ways').hidden = M.length < 2;
-    M.forEach((x) => { const b = Don.el('button', t({ stars: 'mStars', paypal: 'mCard', mono: 'mMono', crypto: 'mCrypto' }[x.id])); b.type = 'button'; b.dataset.w = x.id; b.onclick = () => { if (way === x.id) return; way = x.id; mem('don_way', way); errKey = ''; preset(); draw(); }; $('ways').append(b); });
+    M.forEach((x) => { const b = Don.el('button', t({ stars: 'mStars', paypal: 'mCard', mono: 'mMono', card: 'mBank', crypto: 'mCrypto' }[x.id])); b.type = 'button'; b.dataset.w = x.id; b.onclick = () => { if (way === x.id) return; way = x.id; mem('don_way', way); errKey = ''; preset(); draw(); }; $('ways').append(b); });
     const o = w.id === 'crypto' ? w.coins.map((c) => [c.id, c.sym + ' · ' + c.net]) : w.id === 'paypal' ? w.curs.map((c) => { let n = c.c; try { n = c.c + ' · ' + new Intl.DisplayNames([lang], { type: 'currency' }).of(c.c); } catch (e) {} return [c.c, n]; }) : [];
     $('pick').hidden = !o.length; $('pickl').textContent = t(w.id === 'crypto' ? 'coin' : 'cur'); $('cur').textContent = '';
     o.forEach(([v, n]) => { const e = Don.el('option', n); e.value = v; $('cur').append(e); }); if (o.length) $('cur').value = w.id === 'crypto' ? coin().id : s.cur;
@@ -58,16 +58,18 @@
     $('ways').querySelectorAll('button').forEach((b) => { const on = b.dataset.w === w.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     $('amts').querySelectorAll('button').forEach((b) => { const on = +b.dataset.a === amt; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     $('suml').textContent = w.id === 'stars' ? t('amount') : t('sum') + ', ' + (w.id === 'crypto' ? 'USD' : s.cur); $('num').setAttribute('aria-label', $('suml').textContent); $('num').inputMode = s.whole ? 'numeric' : 'decimal';
-    const c = coin(); $('hint').hidden = w.id === 'stars'; Don.put($('hint'), w.id === 'crypto' ? '≈ ' + S(amt / c.r, c.sym) : w.id === 'stars' ? '' : t(w.id === 'mono' ? 'monoD' : 'ppD'));
+    const c = coin(); $('hint').hidden = w.id === 'stars'; Don.put($('hint'), w.id === 'crypto' ? '≈ ' + S(amt / c.r, c.sym) : w.id === 'stars' ? '' : t(w.id === 'mono' ? 'monoD' : w.id === 'card' ? 'bankD' : 'ppD'));
     Don.put($('go'), t('go', n)); $('cnt').textContent = Array.from($('msg').value).length + '/200';
     $('err').hidden = !errKey; Don.put($('err'), errKey ? t(errKey, { m: S(s.min, s.cur), x: S(s.max, s.cur) }) : '');
     $('form').hidden = state !== 'form'; $('pay').hidden = state === 'form';
     if (state !== 'form') {
       const ok = state === 'ok', k = { n: S(cur.amt, cur.cur) }, cry = !!cur.to, st = cur.m === 'stars';
-      $('pt').textContent = t(ok ? 'okT' : cry ? 'cryT' : 'payT'); Don.put($('pd'), ok ? t('okD', k) : cry ? '' : t(!st ? (cur.m === 'mono' ? 'monoD' : 'ppD') : phone || tg ? 'payD' : 'scan')); $('pd').hidden = !$('pd').textContent;
-      $('cry').hidden = !cry || ok; if (cry) { $('c_a').textContent = cur.amount + ' ' + cur.sym; $('c_a').dataset.v = cur.amount; $('c_t').textContent = $('c_t').dataset.v = cur.to; $('c_n').textContent = t('netw', { x: cur.net }); $('pay').querySelectorAll('[data-cp]').forEach((b) => { if (!b.dataset.ok) b.textContent = t('copy'); }); }
+      $('pt').textContent = t(ok ? 'okT' : cry ? 'cryT' : 'payT'); Don.put($('pd'), ok ? t('okD', k) : cry ? '' : t(!st ? (cur.m === 'mono' ? 'monoD' : cur.code ? 'bankP' : 'ppD') : phone || tg ? 'payD' : 'scan', k)); $('pd').hidden = !$('pd').textContent;
+      $('cry').hidden = !cry || ok; if (cry) { $('c_a').textContent = cur.amount + ' ' + cur.sym; $('c_a').dataset.v = cur.amount; $('c_t').textContent = $('c_t').dataset.v = cur.to; $('c_n').textContent = t('netw', { x: cur.net }); }
+      const hb = !!cur.code && !ok; $('hnd').hidden = !hb; $('sent').hidden = !hb || !!cur.sent; $('sent').textContent = t('iPaid'); if (hb) $('h_c').textContent = $('h_c').dataset.v = cur.code;
+      if (cry || hb) $('pay').querySelectorAll('[data-cp]').forEach((b) => { if (!b.dataset.ok) b.textContent = t('copy'); });
       $('qr').hidden = ok || !$('qr').firstChild || (!cry && (phone || !!tg)); $('open').hidden = ok || (cry && !cur.link); Don.put($('open'), cry ? t('wallet') : t(st ? 'open' : 'toPay', k)); $('open').href = cur.url || cur.link || '#';
-      if (ok || !st) $('alt').hidden = true; $('alt').textContent = t('alt'); $('alt').href = cur.url || '#'; $('wait').hidden = ok; $('wait').textContent = t(cry ? 'cryWait' : 'wait'); $('back').textContent = t(ok ? 'again' : 'back');
+      if (ok || !st) $('alt').hidden = true; $('alt').textContent = t('alt'); $('alt').href = cur.url || '#'; $('wait').hidden = ok || (hb && !cur.sent); $('wait').textContent = t(cry ? 'cryWait' : hb ? 'bankW' : 'wait'); $('back').textContent = t(ok ? 'again' : 'back');
     }
     lists();
   }
@@ -89,6 +91,7 @@
   function openPay() {
     if (!cur) return;
     if (cur.to) { if (cur.link) location.href = cur.link; return; }
+    if (cur.code) { if (tg && tg.openLink) tg.openLink(cur.url); else window.open(cur.url, '_blank', 'noopener'); return; }
     if (cur.m !== 'stars') { if (tg && tg.openLink) tg.openLink(cur.url); else location.href = cur.url; return; }
     if (tg) { try { tg.openInvoice(cur.url, (st) => { if (st === 'paid') check(true); }); return; } catch (e) { tg = null; } }
     const m = /t\.me\/(?:\$|invoice\/)([\w-]+)/.exec(cur.url);
@@ -122,10 +125,11 @@
     busy = false; $('go').disabled = false;
     if (!j.ok) { if (j.err === 'method') load(); errKey = j.err === 'amount' ? 'eAmt' : j.err === 'slow' ? 'eSlow' : 'eNet'; return draw(); }
     mem('don_name', $('name').value); setCur(j); state = 'pay'; $('alt').hidden = true; draw(); qr(cur);
-    if (j.m === 'stars' ? tg || phone : !j.to) openPay(); $('pay').scrollIntoView({ block: phone ? 'start' : 'center' }); check();
+    if (j.m === 'stars' ? tg || phone : !j.to && !j.code) openPay(); $('pay').scrollIntoView({ block: phone ? 'start' : 'center' }); check();
   };
   $('open').onclick = (e) => { e.preventDefault(); openPay(); };
   $('pay').querySelectorAll('[data-cp]').forEach((b) => { b.onclick = async () => { if (await Don.copy($(b.dataset.cp).dataset.v)) { b.dataset.ok = 1; b.textContent = t('copied'); setTimeout(() => { delete b.dataset.ok; b.textContent = t('copy'); }, 1800); } }; });
+  $('sent').onclick = async () => { $('sent').disabled = true; const c = cur, j = await Don.api('sent', { body: { id: c.id } }); $('sent').disabled = false; if (cur !== c) return; if (j.ok) { c.sent = 1; setCur(c); $('errp').hidden = true; } else { $('errp').hidden = false; $('errp').textContent = t(j.err === 'slow' ? 'eSlow' : 'eNet'); } draw(); };
   $('back').onclick = () => { clearTimeout(timer); if (state === 'ok') $('msg').value = ''; setCur(null); state = 'form'; draw(); };
   $('num').oninput = () => { const v = Number($('num').value); if (v > 0) amt = Math.min(v, sel().max); errKey = ''; draw(); };
   $('cur').onchange = () => { pick[W().id] = $('cur').value; if (W().id === 'paypal') mem('don_cur', $('cur').value); errKey = ''; if (W().id === 'paypal') preset(); draw(); };
@@ -135,7 +139,7 @@
   $('lang').onchange = () => { lang = $('lang').value; mem('don_lang', lang); draw(); };
   const wa = Number(qs.get('a')), want = Number.isInteger(wa) && wa >= 10 && wa <= 10000 ? wa : 0; if (want) amt = want; $('num').value = amt; $('name').value = mem('don_name') || '';
   // страницу обновили или вернулись с PayPal, пока шла оплата, — продолжаем ждать тот же счёт
-  try { const c = JSON.parse(sessionStorage.getItem('don_pay') || 'null'); if (c && c.id && (c.to || /^https:\/\/(t\.me|www\.paypal\.com|send\.monobank\.ua)\//.test(c.url))) { cur = c; if (qs.get('back') === '0') { setCur(null); errKey = 'back0'; } else { state = 'pay'; qr(c); check(); } } } catch (e) {}
+  try { const c = JSON.parse(sessionStorage.getItem('don_pay') || 'null'); if (c && c.id && (c.to || (c.code && /^https:\/\//.test(c.url)) || /^https:\/\/(t\.me|www\.paypal\.com|send\.monobank\.ua)\//.test(c.url))) { cur = c; if (qs.get('back') === '0') { setCur(null); errKey = 'back0'; } else { state = 'pay'; qr(c); check(); } } } catch (e) {}
   if (qs.has('back')) history.replaceState(null, '', location.pathname + location.hash);
   draw(); load(); setInterval(() => { if (!document.hidden) load(); }, 20000);
 })();

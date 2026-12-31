@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id), K = Don.key(), HERE = location.href.replace(/[^/]*([?#].*)?$/, '');
   let S = null, tm = 0, dirty = {};
   const say = (t) => { $('msgbar').textContent = t; $('msgbar').hidden = false; clearTimeout(tm); tm = setTimeout(() => { $('msgbar').hidden = true; }, 3500); };
-  const ERR = { net: 'Нет связи с сервером. Проверь интернет и нажми ещё раз.', gone: 'Этого доната уже нет в списке.', slow: 'Слишком часто. Подожди минуту.', amount: 'Впиши сумму.' };
+  const ERR = { net: 'Нет связи с сервером. Проверь интернет и нажми ещё раз.', gone: 'Этого доната уже нет в списке.', slow: 'Слишком часто. Подожди минуту.', amount: 'Впиши сумму.', link: 'Нужна ссылка, которая начинается с https://' };
   const stop = (t) => { $('all').hidden = true; $('stop').hidden = false; $('stop').textContent = t; };
   async function act(b, ok) { const j = await Don.api('panel', { key: K, body: b }); if (!j.ok) { if (j.err === 'key') stop('Ссылка устарела. Напиши боту /donat, он пришлёт новую.'); else say(ERR[j.err] || 'Не получилось. Попробуй ещё раз.'); return false; } S = j; draw(); if (ok) say(ok); return true; }
   const copy = async (t) => { if (await Don.copy(t)) say('Скопировано'); else prompt('Скопируй ссылку:', t); };
@@ -22,11 +22,11 @@
     $('live').textContent = on ? 'OBS на связи' : 'Окно OBS не открыто'; $('live').classList.toggle('on', !!on);
     [['s1', 'day'], ['s2', 'month'], ['s3', 'all']].forEach(([i, k]) => { const v = S.sum[k]; Don.put($(i), Don.sum({ amt: Math.round(v.usd * 100) / 100, cur: 'USD' })); Don.put($(i + 'n'), v.stars ? 'из них ' + Don.sum({ amt: v.stars, cur: 'XTR' }) : ''); });
     if (!$('a_c').options.length) S.curs.forEach((c) => { const o = Don.el('option', c); o.value = c; $('a_c').append(o); });
-    $('ways').textContent = 'Сейчас принимаем: ' + S.ways.map((w) => ({ stars: 'звёзды', paypal: 'PayPal', mono: 'Monobank', crypto: 'крипту' }[w])).join(', ') + '.';
+    $('ways').textContent = 'Сейчас принимаем: ' + S.ways.map((w) => ({ stars: 'звёзды', paypal: 'PayPal', mono: 'Monobank', card: 'карту по ссылке банка', crypto: 'крипту' }[w])).join(', ') + '.';
     $('pause').textContent = c.paused ? 'Включить оповещения' : 'Пауза'; $('pause').classList.toggle('w', c.paused);
     if (!dirty.fg) { $('g_on').checked = c.goal.on; $('g_t').value = c.goal.title; $('g_n').value = c.goal.need; $('g_c').value = c.goal.cur; }
     Don.put($('g_h'), S.goal ? 'Собрано ' + Don.sum({ amt: S.goal.have, cur: S.goal.cur }) + ' из ' + Don.sum({ amt: S.goal.need, cur: S.goal.cur }) : 'Сейчас цель нигде не видна.');
-    if (!dirty.fc) { ['min', 'dur', 'vol'].forEach((k) => { $('c_' + k).value = c[k]; }); ['showMsg', 'filter'].forEach((k) => { $('c_' + k).checked = c[k]; }); $('volv').textContent = c.vol + '%'; }
+    if (!dirty.fc) { ['min', 'dur', 'vol', 'card'].forEach((k) => { $('c_' + k).value = c[k]; }); ['showMsg', 'filter'].forEach((k) => { $('c_' + k).checked = c[k]; }); $('volv').textContent = c.vol + '%'; }
     const box = $('list'); if (box.contains(document.activeElement) && document.activeElement !== document.body && box.dataset.v === JSON.stringify(S.list)) return;
     if (box.dataset.v === JSON.stringify(S.list)) return; box.dataset.v = JSON.stringify(S.list); box.textContent = '';
     if (!S.list.length) box.append(Don.el('p', 'Донатов пока нет. Нажми «Проверка», чтобы увидеть оповещение.', 'note'));
@@ -50,7 +50,7 @@
   ['fg', 'fc'].forEach((f) => $(f).addEventListener('input', () => { dirty[f] = 1; $('volv').textContent = $('c_vol').value + '%'; }));
   const goal = (reset) => act({ act: 'goal', v: { on: $('g_on').checked, title: $('g_t').value, need: $('g_n').value, cur: $('g_c').value, reset } }, reset ? 'Сбор начат с нуля' : 'Цель сохранена').then((ok) => { if (ok) { dirty.fg = 0; draw(); } });
   $('fg').onsubmit = (e) => { e.preventDefault(); goal(false); }; $('g_r').onclick = () => { if (confirm('Начать сбор с нуля? Сами донаты останутся в списке.')) goal(true); };
-  $('fc').onsubmit = async (e) => { e.preventDefault(); if (await act({ act: 'cfg', v: { min: $('c_min').value, dur: $('c_dur').value, vol: $('c_vol').value, showMsg: $('c_showMsg').checked, filter: $('c_filter').checked } }, 'Сохранено')) { dirty.fc = 0; draw(); } };
+  $('fc').onsubmit = async (e) => { e.preventDefault(); if (await act({ act: 'cfg', v: { min: $('c_min').value, dur: $('c_dur').value, vol: $('c_vol').value, showMsg: $('c_showMsg').checked, filter: $('c_filter').checked, card: $('c_card').value } }, 'Сохранено')) { dirty.fc = 0; draw(); } };
   $('fa').onsubmit = async (e) => { e.preventDefault(); if (await act({ act: 'add', name: $('a_n').value, amt: $('a_l').value, cur: $('a_c').value, msg: $('a_m').value }, 'Сейчас выйдет на стриме')) { e.target.reset(); } };
   if (!K) stop('Открой панель по ссылке из бота: команда /donat.'); else load();
 })();
