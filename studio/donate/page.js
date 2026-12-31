@@ -58,7 +58,7 @@
     $('ways').querySelectorAll('button').forEach((b) => { const on = b.dataset.w === w.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     $('amts').querySelectorAll('button').forEach((b) => { const on = +b.dataset.a === amt; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     $('suml').textContent = w.id === 'stars' ? t('amount') : t('sum') + ', ' + (w.id === 'crypto' ? 'USD' : s.cur); $('num').setAttribute('aria-label', $('suml').textContent); $('num').inputMode = s.whole ? 'numeric' : 'decimal';
-    const c = coin(); $('hint').hidden = w.id === 'stars'; Don.put($('hint'), w.id === 'crypto' ? '≈ ' + S(amt / c.r, c.sym) : w.id === 'stars' ? '' : t(w.id === 'mono' ? 'monoD' : w.id === 'card' ? 'bankD' : 'ppD'));
+    const c = coin(); Don.put($('hint'), w.id === 'crypto' ? '≈ ' + S(amt / c.r, c.sym) : w.id === 'stars' ? t('starD') : t(w.id === 'mono' ? 'monoD' : w.id === 'card' ? 'bankD' : 'ppD'));
     Don.put($('go'), t('go', n)); $('cnt').textContent = Array.from($('msg').value).length + '/200';
     $('err').hidden = !errKey; Don.put($('err'), errKey ? t(errKey, { m: S(s.min, s.cur), x: S(s.max, s.cur) }) : '');
     $('form').hidden = state !== 'form'; $('pay').hidden = state === 'form';

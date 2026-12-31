@@ -26,7 +26,7 @@
     $('pause').textContent = c.paused ? 'Включить оповещения' : 'Пауза'; $('pause').classList.toggle('w', c.paused);
     if (!dirty.fg) { $('g_on').checked = c.goal.on; $('g_t').value = c.goal.title; $('g_n').value = c.goal.need; $('g_c').value = c.goal.cur; }
     Don.put($('g_h'), S.goal ? 'Собрано ' + Don.sum({ amt: S.goal.have, cur: S.goal.cur }) + ' из ' + Don.sum({ amt: S.goal.need, cur: S.goal.cur }) : 'Сейчас цель нигде не видна.');
-    if (!dirty.fc) { ['min', 'dur', 'vol', 'card'].forEach((k) => { $('c_' + k).value = c[k]; }); ['showMsg', 'filter'].forEach((k) => { $('c_' + k).checked = c[k]; }); $('volv').textContent = c.vol + '%'; }
+    if (!dirty.fc) { ['min', 'dur', 'vol', 'card'].forEach((k) => { $('c_' + k).value = c[k]; }); ['showMsg', 'filter', 'paypal'].forEach((k) => { $('c_' + k).checked = c[k]; }); $('volv').textContent = c.vol + '%'; }
     const box = $('list'); if (box.contains(document.activeElement) && document.activeElement !== document.body && box.dataset.v === JSON.stringify(S.list)) return;
     if (box.dataset.v === JSON.stringify(S.list)) return; box.dataset.v = JSON.stringify(S.list); box.textContent = '';
     if (!S.list.length) box.append(Don.el('p', 'Донатов пока нет. Нажми «Проверка», чтобы увидеть оповещение.', 'note'));
@@ -50,7 +50,7 @@
   ['fg', 'fc'].forEach((f) => $(f).addEventListener('input', () => { dirty[f] = 1; $('volv').textContent = $('c_vol').value + '%'; }));
   const goal = (reset) => act({ act: 'goal', v: { on: $('g_on').checked, title: $('g_t').value, need: $('g_n').value, cur: $('g_c').value, reset } }, reset ? 'Сбор начат с нуля' : 'Цель сохранена').then((ok) => { if (ok) { dirty.fg = 0; draw(); } });
   $('fg').onsubmit = (e) => { e.preventDefault(); goal(false); }; $('g_r').onclick = () => { if (confirm('Начать сбор с нуля? Сами донаты останутся в списке.')) goal(true); };
-  $('fc').onsubmit = async (e) => { e.preventDefault(); if (await act({ act: 'cfg', v: { min: $('c_min').value, dur: $('c_dur').value, vol: $('c_vol').value, showMsg: $('c_showMsg').checked, filter: $('c_filter').checked, card: $('c_card').value } }, 'Сохранено')) { dirty.fc = 0; draw(); } };
+  $('fc').onsubmit = async (e) => { e.preventDefault(); if (await act({ act: 'cfg', v: { min: $('c_min').value, dur: $('c_dur').value, vol: $('c_vol').value, showMsg: $('c_showMsg').checked, filter: $('c_filter').checked, card: $('c_card').value, paypal: $('c_paypal').checked } }, 'Сохранено')) { dirty.fc = 0; draw(); } };
   $('fa').onsubmit = async (e) => { e.preventDefault(); if (await act({ act: 'add', name: $('a_n').value, amt: $('a_l').value, cur: $('a_c').value, msg: $('a_m').value }, 'Сейчас выйдет на стриме')) { e.target.reset(); } };
   if (!K) stop('Открой панель по ссылке из бота: команда /donat.'); else load();
 })();
