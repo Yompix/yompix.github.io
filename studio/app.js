@@ -716,7 +716,7 @@
   // Страна — по часовому поясу (REGION); вкладками можно переключить. Пустой способ в data.js не показывается
   const SUP_REG = { ua: 'ua', ru: 'cis', kz: 'cis', by: 'cis', kg: 'cis', uz: 'cis', tj: 'cis', tm: 'cis', am: 'cis', az: 'cis', md: 'cis' };
   let supReg = SUP_REG[REGION] || 'world';   // пока страна по IP не пришла — по часовому поясу
-  const SUP_ORDER = { ua: ['mono', 'stars', 'pp', 'buy', 'crypto', 'channel'], cis: ['crypto', 'stars', 'channel'], world: ['pp', 'world', 'stars', 'buy', 'crypto', 'channel'] };
+  const SUP_ORDER = { ua: ['don', 'mono', 'stars', 'pp', 'buy', 'crypto', 'channel'], cis: ['don', 'crypto', 'stars', 'channel'], world: ['don', 'pp', 'world', 'stars', 'buy', 'crypto', 'channel'] };
   // валюта посетителя (29 ноя, владелец: «японец платит в иенах»): страна — из языка браузера (ja-JP → JP), иначе из часового пояса; суммы — 3/5/10/25 $ по курсу
   const CUR = { JP: 'JPY', US: 'USD', GB: 'GBP', CA: 'CAD', AU: 'AUD', NZ: 'NZD', CH: 'CHF', PL: 'PLN', CZ: 'CZK', HU: 'HUF', SE: 'SEK', NO: 'NOK', DK: 'DKK', BR: 'BRL', MX: 'MXN', CN: 'CNY', HK: 'HKD',
     TW: 'TWD', SG: 'SGD', MY: 'MYR', TH: 'THB', PH: 'PHP', IL: 'ILS', KR: 'KRW', TR: 'TRY', IN: 'INR', UA: 'UAH', KZ: 'KZT', ID: 'IDR', VN: 'VND', AR: 'ARS', CL: 'CLP', CO: 'COP', ZA: 'ZAR', AE: 'AED', SA: 'SAR', RO: 'RON', BG: 'BGN', GE: 'GEL', MD: 'MDL' };
@@ -776,7 +776,8 @@
     const W = {
       mono: () => SUPPORT.mono && way(SUPPORT.mono, '₴', 'mono'),
       world: () => SUPPORT.world && way(SUPPORT.world, '💳', 'world'),
-      stars: () => SUPPORT.stars && way(SUPPORT.stars, '★', 'stars'),
+      don: () => way('donate/?lang=' + lang, '♥', 'don'),   // 31 дек: своя страница доната (office-dreams/apps/donate)
+      stars: () => SUPPORT.stars && way('donate/?m=stars&lang=' + lang, '★', 'stars'),   // платят на странице, без чата с ботом
       buy: () => SUPPORT.buy && way(SUPPORT.buy, '▶', 'buy'),
       channel: () => SUPPORT.channel && way(SUPPORT.channel, '✈', 'free'),
       pp: () => { if (!SUPPORT.paypal) return ''; const c = PP_OK.indexOf(myCur) >= 0 ? myCur : 'USD', r = FX[c] || 1, mail = /^mailto:/.test(SUPPORT.paypal) ? SUPPORT.paypal.slice(7) : '', base = SUPPORT.paypal.replace(/\/+$/, '');

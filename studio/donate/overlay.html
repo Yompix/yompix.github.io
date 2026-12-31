@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Донаты Yompix — окно для OBS</title>
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="don.css?v=1">
+<style>
+html, body { height: 100%; overflow: hidden; background: transparent; }
+#alert { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 5vh; opacity: 0; transition: opacity .35s; }
+#alert.on { opacity: 1; }
+#cv { height: 44vh; aspect-ratio: 8 / 5; image-rendering: pixelated; }
+#txt { margin-top: -3vh; max-width: 74vw; background: #0a0a09; --px: 1vh; padding: 2.6vh 4vh; text-align: center; transform: translateY(3vh) scale(.94); opacity: 0; transition: transform .4s cubic-bezier(.2,1.5,.4,1), opacity .2s; }
+#txt.on { transform: none; opacity: 1; }
+#who { font: 400 4.4vh/1.25 Arcade, Inter, sans-serif; overflow-wrap: anywhere; }
+#sum { font: 400 5.6vh/1.3 Arcade, Inter, sans-serif; color: var(--gold); }
+#msg { font: 500 4.6vh/1.2 Pixel, Inter, sans-serif; margin-top: 1.2vh; overflow-wrap: anywhere; }
+#msg i { font-style: normal; opacity: 0; } #msg i.on { opacity: 1; }
+#goal, #lst { position: fixed; inset: 0; padding: 2vh 2vw; display: flex; flex-direction: column; justify-content: center; }
+#goal > div, #lst > div { background: #0a0a09; padding: 18px 22px; }
+#goal .goal-h { font-size: 34px; } #goal .bar { height: 40px; --px: 6px; }
+#lst .list b, #lst .list span { font-size: 32px; }
+#bad { position: fixed; left: 0; top: 0; padding: 14px 18px; background: #300; color: #fff; font-size: 24px; }
+</style></head><body>
+<div id="alert" hidden><canvas id="cv" width="240" height="150"></canvas><div id="txt" class="pxc"><div id="who"></div><div id="sum"></div><div id="msg"></div></div></div>
+<div id="goal" hidden><div class="pxc"><div class="goal-h"><b id="gt"></b><span id="gn"></span></div><div class="bar"><i id="gb" style="width:0"></i></div></div></div>
+<div id="lst" hidden><div class="pxc"><ul class="list" id="ul"></ul></div></div>
+<div id="bad" hidden></div>
+<script src="common.js?v=1"></script><script src="fx.js?v=1"></script><script src="overlay.js?v=1"></script>
+</body></html>
