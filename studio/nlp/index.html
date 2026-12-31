@@ -33,17 +33,20 @@ button { font: inherit; font-size: 21px; color: #0b0e12; background: #e3d7b4; bo
   <p id="how">WASD to walk, mouse to look, E to act, F for the light.<br>Best with headphones. Contains jump scares.</p>
   <p id="ph" hidden>The browser version is made for computers. It may run slowly on a phone.</p>
 </div>
-<script src="gd12b778f.js"></script>
+<script src="g8b606d3e.js"></script>
 <script>
-let RU = /^(ru|uk|be|kk)/i.test(navigator.language); try { const q = localStorage.getItem('nlp-lang'); if (q) RU = q === 'ru'; } catch (e) {}
-const T = (r, e) => RU ? r : e;
-const CFG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"gd12b778f","experimentalVK":false,"fileSizes":{"gd12b778f.pck":138373700,"gd12b778f.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, PACK = {"gz":1,"pck":[["gd12b778f.p00.bin",3145728],["gd12b778f.p01.bin",3145728],["gd12b778f.p02.bin",3145728],["gd12b778f.p03.bin",3145728],["gd12b778f.p04.bin",3145728],["gd12b778f.p05.bin",3145728],["gd12b778f.p06.bin",3145728],["gd12b778f.p07.bin",3145728],["gd12b778f.p08.bin",3145728],["gd12b778f.p09.bin",3145728],["gd12b778f.p10.bin",3145728],["gd12b778f.p11.bin",3145728],["gd12b778f.p12.bin",3145728],["gd12b778f.p13.bin",3145728],["gd12b778f.p14.bin",3145728],["gd12b778f.p15.bin",3145728],["gd12b778f.p16.bin",3145728],["gd12b778f.p17.bin",3145728],["gd12b778f.p18.bin",3145728],["gd12b778f.p19.bin",3145728],["gd12b778f.p20.bin",3145728],["gd12b778f.p21.bin",3145728],["gd12b778f.p22.bin",3145728],["gd12b778f.p23.bin",3145728],["gd12b778f.p24.bin",3145728],["gd12b778f.p25.bin",3145728],["gd12b778f.p26.bin",3145728],["gd12b778f.p27.bin",3145728],["gd12b778f.p28.bin",3145728],["gd12b778f.p29.bin",3145728],["gd12b778f.p30.bin",3145728],["gd12b778f.p31.bin",3145728],["gd12b778f.p32.bin",3145728],["gd12b778f.p33.bin",3145728],["gd12b778f.p34.bin",3145728],["gd12b778f.p35.bin",3145728],["gd12b778f.p36.bin",3145728],["gd12b778f.p37.bin",3145728],["gd12b778f.p38.bin",3145728],["gd12b778f.p39.bin",3145728],["gd12b778f.p40.bin",3145728],["gd12b778f.p41.bin",3145728],["gd12b778f.p42.bin",3145728],["gd12b778f.p43.bin",3107396]],"wasm":[["gd12b778f.w00.bin",3145728],["gd12b778f.w01.bin",3145728],["gd12b778f.w02.bin",3145728],["gd12b778f.w03.bin",716626]]}, $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
+// Украинский: язык браузера, регион «Украина» или киевский часовой пояс. Выбор в меню игры важнее. Ту же догадку берёт сама игра (db.gd guess)
+const LL = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']; let Z = ''; try { Z = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+let LG = /^uk/i.test(LL[0]) || LL.some(l => /[-_]UA$/i.test(l)) || /^Europe\/(Kyiv|Kiev|Uzhgorod|Zaporozhye)$/.test(Z) ? 'uk' : /^(ru|be|kk)/i.test(LL[0]) ? 'ru' : 'en'; window.NLP_LANG = LG;
+try { const q = localStorage.getItem('nlp-lang'); if (['uk', 'ru', 'en'].includes(q)) LG = q; } catch (e) {}
+const T = (r, e, u) => LG === 'ru' ? r : LG === 'uk' ? u : e;
+const CFG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"g8b606d3e","experimentalVK":false,"fileSizes":{"g8b606d3e.pck":138616296,"g8b606d3e.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, PACK = {"gz":1,"pck":[["g8b606d3e.p00.bin",3145728],["g8b606d3e.p01.bin",3145728],["g8b606d3e.p02.bin",3145728],["g8b606d3e.p03.bin",3145728],["g8b606d3e.p04.bin",3145728],["g8b606d3e.p05.bin",3145728],["g8b606d3e.p06.bin",3145728],["g8b606d3e.p07.bin",3145728],["g8b606d3e.p08.bin",3145728],["g8b606d3e.p09.bin",3145728],["g8b606d3e.p10.bin",3145728],["g8b606d3e.p11.bin",3145728],["g8b606d3e.p12.bin",3145728],["g8b606d3e.p13.bin",3145728],["g8b606d3e.p14.bin",3145728],["g8b606d3e.p15.bin",3145728],["g8b606d3e.p16.bin",3145728],["g8b606d3e.p17.bin",3145728],["g8b606d3e.p18.bin",3145728],["g8b606d3e.p19.bin",3145728],["g8b606d3e.p20.bin",3145728],["g8b606d3e.p21.bin",3145728],["g8b606d3e.p22.bin",3145728],["g8b606d3e.p23.bin",3145728],["g8b606d3e.p24.bin",3145728],["g8b606d3e.p25.bin",3145728],["g8b606d3e.p26.bin",3145728],["g8b606d3e.p27.bin",3145728],["g8b606d3e.p28.bin",3145728],["g8b606d3e.p29.bin",3145728],["g8b606d3e.p30.bin",3145728],["g8b606d3e.p31.bin",3145728],["g8b606d3e.p32.bin",3145728],["g8b606d3e.p33.bin",3145728],["g8b606d3e.p34.bin",3145728],["g8b606d3e.p35.bin",3145728],["g8b606d3e.p36.bin",3145728],["g8b606d3e.p37.bin",3145728],["g8b606d3e.p38.bin",3145728],["g8b606d3e.p39.bin",3145728],["g8b606d3e.p40.bin",3145728],["g8b606d3e.p41.bin",3145728],["g8b606d3e.p42.bin",3145728],["g8b606d3e.p43.bin",3145728],["g8b606d3e.p44.bin",204264]],"wasm":[["g8b606d3e.w00.bin",3145728],["g8b606d3e.w01.bin",3145728],["g8b606d3e.w02.bin",3145728],["g8b606d3e.w03.bin",716626]]}, $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
 const mb = n => (n / 1048576).toFixed(0), total = [...PACK.pck, ...PACK.wasm].reduce((a, b) => a + b[1], 0), got = {}; let ended = false;
-const say = t => { $('tx').textContent = t; }, prog = () => { const n = Object.values(got).reduce((a, b) => a + b, 0); $('bar').firstElementChild.style.width = Math.min(100, n / total * 100) + '%'; if (!ended) say(T('Загружено ', 'Loaded ') + mb(Math.min(n, total)) + T(' из ', ' of ') + mb(total) + T(' МБ', ' MB')); };
-if (RU) { document.documentElement.lang = 'ru'; $('go').textContent = 'Играть'; $('tx').textContent = 'Загрузка…'; $('how').innerHTML = 'WASD — идти, мышь — смотреть, E — действие, F — фонарь.<br>Лучше в наушниках. В игре есть скримеры.'; $('ph').textContent = 'Браузерная версия сделана для компьютера. На телефоне она может тормозить.'; }
+const say = t => { $('tx').textContent = t; }, prog = () => { const n = Object.values(got).reduce((a, b) => a + b, 0); $('bar').firstElementChild.style.width = Math.min(100, n / total * 100) + '%'; if (!ended) say(T('Загружено ', 'Loaded ', 'Завантажено ') + mb(Math.min(n, total)) + T(' из ', ' of ', ' із ') + mb(total) + T(' МБ', ' MB', ' МБ')); };
+if (LG !== 'en') { document.documentElement.lang = LG; $('go').textContent = T('Играть', '', 'Грати'); $('tx').textContent = T('Загрузка…', '', 'Завантаження…'); $('how').innerHTML = T('WASD — идти, мышь — смотреть, E — действие, F — фонарь.<br>Лучше в наушниках. В игре есть скримеры.', '', 'WASD — іти, миша — дивитися, E — дія, F — ліхтар.<br>Краще в навушниках. У грі є скримери.'); $('ph').textContent = T('Браузерная версия сделана для компьютера. На телефоне она может тормозить.', '', 'Браузерна версія зроблена для комп’ютера. На телефоні вона може гальмувати.'); }
 const phone = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
-if (phone) { $('ph').hidden = false; $('how').innerHTML = T('Лучше в наушниках. В игре есть скримеры.', 'Best with headphones. Contains jump scares.'); }
-function fail(t, again, label = T('Повторить', 'Retry')) { ended = true; say(t); $('bar').hidden = true; $('go').textContent = label; $('go').hidden = false; $('go').onclick = again || (() => location.reload()); }
+if (phone) { $('ph').hidden = false; $('how').innerHTML = T('Лучше в наушниках. В игре есть скримеры.', 'Best with headphones. Contains jump scares.', 'Краще в навушниках. У грі є скримери.'); }
+function fail(t, again, label = T('Повторить', 'Retry', 'Повторити')) { ended = true; say(t); $('bar').hidden = true; $('go').textContent = label; $('go').hidden = false; $('go').onclick = again || (() => location.reload()); }
 /* Кусок качается сам, с повторами; скачанное лежит в кэше браузера: обрыв или обновление страницы не начинают всё заново. */
 let box = null;
 async function part(name, size) {
@@ -57,7 +60,7 @@ async function part(name, size) {
       clearTimeout(live); if (at !== size) throw Error('cut'); if (box) await box.put(name, new Response(out.slice())).catch(() => {}); return out.buffer;
     } catch (e) {
       clearTimeout(live); got[name] = 0; if (e.gone || n > 7) throw e;
-      if (!navigator.onLine) { say(T('Нет связи. Продолжу, когда она появится.', 'No connection. Loading will resume when it is back.')); await Promise.race([new Promise(r => addEventListener('online', r, { once: true })), sleep(15000)]); } else await sleep(Math.min(8000, 500 * 2 ** n));
+      if (!navigator.onLine) { say(T('Нет связи. Продолжу, когда она появится.', 'No connection. Loading will resume when it is back.', 'Немає зв’язку. Продовжу, коли він з’явиться.')); await Promise.race([new Promise(r => addEventListener('online', r, { once: true })), sleep(15000)]); } else await sleep(Math.min(8000, 500 * 2 ** n));
     }
   }
 }
@@ -71,23 +74,23 @@ async function load() {
 }
 async function boot() {
   const miss = typeof Engine === 'undefined' ? null : Engine.getMissingFeatures({ threads: false });
-  if (miss === null) return fail(T('Не удалось загрузить игру. Проверь связь.', 'Could not load the game. Check your connection.'));
-  if (miss.length || typeof DecompressionStream === 'undefined') { ended = true; $('bar').hidden = true; return say(T('Этот браузер не потянет игру: нужна поддержка WebGL 2. Обнови браузер или открой страницу в Chrome, Edge или Firefox.', 'This browser cannot run the game: it needs WebGL 2. Update it, or open this page in Chrome, Edge or Firefox.')); }
-  let D; try { D = await load(); } catch (e) { return e.gone ? fail(T('Вышла новая версия игры.', 'A new version of the game is out.'), null, T('Обновить', 'Reload')) : fail(T('Связь прервалась. Скачанное сохранилось.', 'The connection dropped. Your download progress is saved.')); }
+  if (miss === null) return fail(T('Не удалось загрузить игру. Проверь связь.', 'Could not load the game. Check your connection.', 'Не вдалося завантажити гру. Перевір зв’язок.'));
+  if (miss.length || typeof DecompressionStream === 'undefined') { ended = true; $('bar').hidden = true; return say(T('Этот браузер не потянет игру: нужна поддержка WebGL 2. Обнови браузер или открой страницу в Chrome, Edge или Firefox.', 'This browser cannot run the game: it needs WebGL 2. Update it, or open this page in Chrome, Edge or Firefox.', 'Цей браузер не потягне гру: потрібна підтримка WebGL 2. Онови браузер або відкрий сторінку в Chrome, Edge чи Firefox.')); }
+  let D; try { D = await load(); } catch (e) { return e.gone ? fail(T('Вышла новая версия игры.', 'A new version of the game is out.', 'Вийшла нова версія гри.'), null, T('Обновить', 'Reload', 'Оновити')) : fail(T('Связь прервалась. Скачанное сохранилось.', 'The connection dropped. Your download progress is saved.', 'Зв’язок перервався. Завантажене збереглося.')); }
   ended = true; $('bar').hidden = true; say(''); $('go').hidden = false; $('go').focus();
   $('go').onclick = async () => {
-    $('go').hidden = true; say(T('Поезд подходит…', 'The train is arriving…')); await sleep(60);
+    $('go').hidden = true; say(T('Поезд подходит…', 'The train is arriving…', 'Поїзд підходить…')); await sleep(60);
     const real = window.fetch; // движку отдаём уже скачанное, второй раз он в сеть не идёт
     window.fetch = (u, o) => String(u.url || u).split('?')[0].endsWith(CFG.executable + '.wasm') ? Promise.resolve(new Response(D[1], { headers: { 'Content-Type': 'application/wasm' } })) : real(u, o);
     try {
       const pack = CFG.executable + '.pck', eng = new Engine({ ...CFG, canvas: $('canvas'), args: ['--main-pack', pack], onExit: () => location.reload() });
       await eng.init(CFG.executable); await eng.preloadFile(D[0], pack); D = null; await eng.start(); window.fetch = real; for (let i = 0; i < 120 && !window.NLP_READY; i++) await sleep(100); // игра греет краски под этой же заставкой
       $('ld').style.opacity = 0; $('canvas').focus(); setTimeout(() => $('ld').remove(), 500);
-    } catch (e) { console.error(e); window.fetch = real; fail(T('Игра не запустилась. Закрой лишние вкладки и попробуй ещё раз.', 'The game did not start. Close other tabs and try again.')); }
+    } catch (e) { console.error(e); window.fetch = real; fail(T('Игра не запустилась. Закрой лишние вкладки и попробуй ещё раз.', 'The game did not start. Close other tabs and try again.', 'Гра не запустилася. Закрий зайві вкладки і спробуй ще раз.')); }
   };
 }
 $('canvas').addEventListener('contextmenu', e => e.preventDefault());
-$('canvas').addEventListener('webglcontextlost', () => { const d = document.createElement('div'); d.id = 'ld'; d.innerHTML = '<div>' + T('Сбой видеокарты. Сохранение цело: эта ночь начнётся сначала.', 'The graphics card reset. Your save is safe: this night will start over.') + '</div><button onclick="location.reload()">' + T('Запустить снова', 'Restart') + '</button>'; document.body.append(d); });
+$('canvas').addEventListener('webglcontextlost', () => { const d = document.createElement('div'); d.id = 'ld'; d.innerHTML = '<div>' + T('Сбой видеокарты. Сохранение цело: эта ночь начнётся сначала.', 'The graphics card reset. Your save is safe: this night will start over.', 'Збій відеокарти. Збереження ціле: ця ніч почнеться спочатку.') + '</div><button onclick="location.reload()">' + T('Запустить снова', 'Restart', 'Запустити знову') + '</button>'; document.body.append(d); });
 boot();
 </script>
 <noscript>Turn on JavaScript to play.</noscript>
