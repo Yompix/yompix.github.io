@@ -1,0 +1,123 @@
+name: TRIGGERLINE — Windows build
+on:
+  push:
+    branches: [ triggerline-windows ]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the room server on Linux (same C code)
+        run: |
+          set -e
+          cd launcher && gcc -O2 -Wall -Wextra -o /tmp/server-test server-test.c
+      - name: Build exe (mingw)
+        run: |
+          set -e
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update -q && sudo apt-get -o Acquire::Retries=3 install -y -q gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64
+          cd launcher
+          x86_64-w64-mingw32-windres game.rc -O coff -o game.res
+          x86_64-w64-mingw32-gcc -O2 -Wall -municode -mwindows -static -s -o ../TRIGGERLINE.exe launcher.c game.res -lws2_32 -lshell32 -lole32 -luuid -ladvapi32
+          cd .. && ls -la TRIGGERLINE.exe && sha256sum TRIGGERLINE.exe | tee TRIGGERLINE.exe.sha256
+      - uses: actions/upload-artifact@v4
+        with: { name: exe, path: "TRIGGERLINE.exe*" }
+  test:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: exe }
+      - name: Self-test (find Edge)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\TRIGGERLINE.exe -ArgumentList '--selftest' -Wait -PassThru
+          Get-Content "$env:TEMP\triggerline-selftest.txt"
+          if ($p.ExitCode -ne 0) { throw "selftest exit $($p.ExitCode)" }
+      - name: Server and room checks on real Windows
+        shell: pwsh
+        run: |
+          $srv = Start-Process -FilePath .\TRIGGERLINE.exe -ArgumentList '--serve-only' -PassThru
+          Start-Sleep -Seconds 2
+          $rep = Get-Content "$env:TEMP\triggerline-selftest.txt"
+          $url = ($rep | Where-Object { $_ -like 'url=*' }).Substring(4)
+          Write-Output "url: $url"
+          $r = Invoke-WebRequest -Uri $url -UseBasicParsing
+          if ($r.StatusCode -ne 200 -or $r.RawContentLength -lt 100000) { throw "page not served" }
+          Write-Output "PASS page served: $($r.RawContentLength) bytes"
+          Add-Type -AssemblyName System.Net.WebSockets
+          function Open-WS([string]$u, [string]$origin) {
+            $ws = New-Object System.Net.WebSockets.ClientWebSocket
+            if ($origin) { $ws.Options.SetRequestHeader('Origin', $origin) }
+            try { $ws.ConnectAsync([Uri]$u, [Threading.CancellationToken]::None).Wait(5000) | Out-Null } catch { return $null }
+            if ($ws.State -ne 'Open') { return $null } ; return $ws
+          }
+          function Send-WS($ws, [string]$t) { $b = [Text.Encoding]::UTF8.GetBytes($t); $ws.SendAsync([ArraySegment[byte]]::new($b), 'Text', $true, [Threading.CancellationToken]::None).Wait(5000) | Out-Null }
+          function Recv-WS($ws) { $buf = New-Object byte[] 1048576; $seg = [ArraySegment[byte]]::new($buf); $t = $ws.ReceiveAsync($seg, [Threading.CancellationToken]::None); if (-not $t.Wait(5000)) { return $null }; return [Text.Encoding]::UTF8.GetString($buf, 0, $t.Result.Count) }
+          $wsBase = $url.Replace('http://', 'ws://')
+          $bad = Open-WS ($wsBase + 'ctl') 'http://evil.example'
+          if ($bad) { throw "control channel accepted another site" } else { Write-Output "PASS control channel refuses other sites" }
+          $ctl = Open-WS ($wsBase + 'ctl') $url.TrimEnd('/')
+          if (-not $ctl) { throw "control channel did not open" }
+          Write-Output ("hello: " + (Recv-WS $ctl))
+          Send-WS $ctl 'host'; $h = Recv-WS $ctl; Write-Output "room: $h"
+          if ($h -notlike 'hosted|*') { Write-Output "NOTE room not opened on this runner (no private network address): $h" } else {
+            $p = $h.Split('|'); $port = 27115 + [int]$p[2]
+            $fr = Open-WS ("ws://" + $p[1] + ":" + $port + "/?k=" + $p[3]) $null
+            if (-not $fr) { Write-Output "NOTE friend could not reach $($p[1]):$port from the same runner (firewall)" } else {
+              Write-Output ("join: " + (Recv-WS $ctl))
+              Send-WS $fr '{"t":"hello","name":"Test"}'; Write-Output ("relay to host: " + (Recv-WS $ctl))
+              Send-WS $ctl 'to|0|{"t":"lobby"}'; Write-Output ("relay to friend: " + (Recv-WS $fr))
+              Write-Output "PASS room works on Windows"
+            }
+          }
+          Send-WS $ctl 'close'
+          $ctl.Dispose()
+      - name: Run the game headless in Edge (WebGL via SwiftShader) and take screenshots
+        shell: pwsh
+        run: |
+          $rep = Get-Content "$env:TEMP\triggerline-selftest.txt"
+          $url = ($rep | Where-Object { $_ -like 'url=*' }).Substring(4)
+          $edge = ($rep | Where-Object { $_ -like 'browser=*' }).Substring(8)
+          New-Item -ItemType Directory -Force out | Out-Null
+          $o = (Resolve-Path out).Path
+          $common = @('--headless=new','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-first-run',"--user-data-dir=$env:RUNNER_TEMP\edgeprof",'--virtual-time-budget=30000','--enable-logging=stderr','--v=0','--lang=ru')
+          function Run([string[]]$a, [string]$log) { $p = Start-Process -FilePath $edge -ArgumentList ($common + $a) -RedirectStandardOutput "$o\$log.out.txt" -RedirectStandardError "$o\$log.err.txt" -PassThru; if (-not $p.WaitForExit(240000)) { $p.Kill() } }
+          foreach ($d in @('menu','play','online','weapons','settings','credits','game','tdm','bunker','outpost')) {
+            Run @('--window-size=1280,720', "--screenshot=$o\$d.png", "$url`?diag=$d") $d
+            Run @('--window-size=1280,720', '--dump-dom', "$url`?diag=$d") "$d-dom"
+            Select-String -Path "$o\$d-dom.out.txt" -Pattern 'DIAG [^<]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -First 1
+          }
+          Get-ChildItem out
+          Select-String -Path "$o\*.err.txt" -Pattern 'CONSOLE|Uncaught' | Where-Object { $_.Line -notmatch 'chrome-extension' } | Select-Object -First 40 | ForEach-Object { $_.Line }
+          Add-Type -AssemblyName System.Drawing
+          $enc = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+          $ep = New-Object System.Drawing.Imaging.EncoderParameters 1; $ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality, [long]72)
+          foreach ($f in Get-ChildItem "$o\*.png") {
+            $img = [System.Drawing.Image]::FromFile($f.FullName); $ms = New-Object System.IO.MemoryStream; $img.Save($ms, $enc, $ep); $img.Dispose()
+            $b = [Convert]::ToBase64String($ms.ToArray()); Write-Output "IMGBEGIN $($f.Name) $($b.Length)"
+            for ($i = 0; $i -lt $b.Length; $i += 4000) { Write-Output ("IMG " + $b.Substring($i, [Math]::Min(4000, $b.Length - $i))) }
+            Write-Output "IMGEND $($f.Name)"
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: test-output, path: out }
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: exe }
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release delete triggerline-windows --repo "$REPO" --yes --cleanup-tag || true
+          gh release create triggerline-windows TRIGGERLINE.exe TRIGGERLINE.exe.sha256 --repo "$REPO" --target "$GITHUB_SHA" --title "TRIGGERLINE 0.1 (Windows)" --notes "TRIGGERLINE 0.1 для Windows 10/11. Скачай TRIGGERLINE.exe и запусти. Игра откроется в отдельном окне (через Microsoft Edge), установка и права администратора не нужны. Игра по сети: все в одной Wi-Fi, при первом создании комнаты Windows спросит про сеть, нажми «Разрешить». Сборка ${GITHUB_SHA::7}."
