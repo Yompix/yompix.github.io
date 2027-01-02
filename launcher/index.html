@@ -7338,52 +7338,75 @@ version=版本
   }
   UI.weaponView = null; UI.wthumbs = {}; UI.wicons = {}; UI.wScroll = 0;
   function inLoadout(d, lo) { return lo.primary === d.id || lo.secondary === d.id || (d.kind === 'grenade' && (lo.grenade || 'frag') === d.id) || d.kind === 'launcher'; }
+  // weapons screen in steps: 1) types of weapon, 2) the guns of that type, 3) the chosen gun with its name and stats.
+  // Tiles sit at the bottom left: [text | the gun's outline in orange, no textures].
+  const CAT_ICON = { rifle: 'volk', smg: 'wasp', shotgun: 'bull', sniper: 'longshot', lmg: 'bear', pistol: 'kobra', launcher: 'pike', grenade: 'frag' };
+  function gunTile(id, r, label, iconId, o) {
+    const s = UI.s, sel = o.sel, h = hover(id, r);
+    chamfer(r.x, r.y, r.w, r.h, 8 * s); X.fillStyle = sel ? rgba(OR, 0.16) : h ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.025)'; X.fill();
+    X.lineWidth = Math.max(1, (sel ? 2.6 : h ? 2 : 1.4) * s); X.strokeStyle = rgba(OR, sel ? 1 : h ? 0.9 : 0.6); X.stroke();
+    const tW = r.w * 0.44 - 16 * s;
+    fit(label, 22 * s, 11 * s, tW, 700, FT, 1.4); text(label, r.x + 18 * s, r.y + r.h / 2, { color: sel ? rgba(OR, 1) : '#ece9e4', sp: 1.4 * s });
+    if (o.dot) { X.fillStyle = rgba(OR, 1); X.beginPath(); X.arc(r.x + r.w - 12 * s, r.y + 12 * s, 4 * s, 0, Math.PI * 2); X.fill(); }
+    const im = UI.wicons[iconId], ir = { x: r.x + r.w * 0.47, y: r.y + 10 * s, w: r.w * 0.53 - 16 * s, h: r.h - 20 * s };
+    if (im && im.width) {
+      const k = Math.min(ir.w / im.width, ir.h / im.height), iw = im.width * k, ih = im.height * k;
+      X.drawImage(im, ir.x + (ir.w - iw) / 2, ir.y + (ir.h - ih) / 2, iw, ih);
+    }
+    return clicked(id, r);
+  }
   function scrWeapons() {
     const s = UI.s, lo = UI.cfg.loadout;
     background(1); header(t('weapons'));
-    if (backButton()) { UI.go(UI.backTo || 'main'); UI.backTo = null; return; }
-    const list = []; for (const c of CATS) for (const d of TL.WEAPONS) if (d.kind === c) list.push(d);
-    if (!TL.weaponById(UI.weaponSel)) UI.weaponSel = lo.primary;
-    // tiles at the bottom left: [type | orange outline of the gun]; a click shows that gun above
-    const x0 = 48 * s, gap = 12 * s, W0 = UI.w - 96 * s;
-    const cols = Math.max(3, Math.floor((W0 + gap) / (286 * s + gap))), tw = (W0 - gap * (cols - 1)) / cols;
-    const rows = Math.ceil(list.length / cols), th = M.clamp((UI.h * 0.42 - gap * (rows - 1)) / rows, 70 * s, 100 * s);
-    const gridH = rows * th + (rows - 1) * gap, gy = UI.h - 36 * s - gridH;
-    list.forEach((d, i) => {
-      const r = { x: x0 + (i % cols) * (tw + gap), y: gy + Math.floor(i / cols) * (th + gap), w: tw, h: th };
-      const sel = UI.weaponSel === d.id, on = inLoadout(d, lo), h = hover('w:' + d.id, r);
-      chamfer(r.x, r.y, r.w, r.h, 8 * s); X.fillStyle = sel ? rgba(OR, 0.16) : h ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.025)'; X.fill();
-      X.lineWidth = Math.max(1, (sel ? 2.6 : h ? 2 : 1.4) * s); X.strokeStyle = rgba(OR, sel ? 1 : h ? 0.9 : 0.6); X.stroke();
-      const tW = r.w * 0.44 - 14 * s;
-      fit(upper(t('k_' + d.kind)), 19 * s, 10 * s, tW, 700, FT, 1.2); text(upper(t('k_' + d.kind)), r.x + 14 * s, r.y + r.h / 2, { color: sel ? rgba(OR, 1) : '#ece9e4', sp: 1.2 * s });
-      if (on) { X.fillStyle = rgba(OR, 1); X.beginPath(); X.arc(r.x + r.w - 11 * s, r.y + 11 * s, 3.5 * s, 0, Math.PI * 2); X.fill(); }
-      const im = UI.wicons[d.id], ir = { x: r.x + r.w * 0.47, y: r.y + 10 * s, w: r.w * 0.53 - 14 * s, h: r.h - 20 * s };
-      if (im && im.width) {
-        const k = Math.min(ir.w / im.width, ir.h / im.height), iw = im.width * k, ih = im.height * k;
-        X.drawImage(im, ir.x + (ir.w - iw) / 2, ir.y + (ir.h - ih) / 2, iw, ih);
+    if (backButton()) {
+      if (UI.wCat) { UI.wCat = null; UI.wPick = null; } else { UI.go(UI.backTo || 'main'); UI.backTo = null; }
+      return;
+    }
+    const x0 = 48 * s, gap = 12 * s, tw = Math.min(480 * s, UI.w * 0.3), bottom = UI.h - 40 * s;
+    const click = () => { if (TL.Audio) TL.Audio.play('uiClick', null, { vol: 0.5, verb: false }); };
+    if (!UI.wCat) {
+      // step 1: types
+      const cats = CATS.filter((c) => TL.WEAPONS.some((d) => d.kind === c));
+      const th = M.clamp((bottom - 150 * s - gap * (cats.length - 1)) / cats.length, 64 * s, 96 * s);
+      let y = bottom - cats.length * th - (cats.length - 1) * gap;
+      for (const c of cats) {
+        const has = TL.WEAPONS.some((d) => d.kind === c && inLoadout(d, lo) && d.kind !== 'launcher');
+        if (gunTile('wc:' + c, { x: x0, y, w: tw, h: th }, upper(t('k_' + c)), CAT_ICON[c], { dot: has })) { UI.wCat = c; UI.wPick = null; click(); }
+        y += th + gap;
       }
-      if (clicked('w:' + d.id, r)) { UI.weaponSel = d.id; if (TL.Audio) TL.Audio.play('uiClick', null, { vol: 0.5, verb: false }); }
-    });
-    // the chosen gun: picture, name, characteristics
-    const d = TL.weaponById(UI.weaponSel) || list[0], top = 118 * s, bot = gy - 24 * s, ah = bot - top;
-    const pw = Math.min(UI.w * 0.52, ah * 2.236), ph = pw / 2.236, px = x0, py = top + (ah - ph) / 2;
+      return;
+    }
+    // step 2: the guns of this type
+    const guns = TL.WEAPONS.filter((d) => d.kind === UI.wCat), th = 96 * s;
+    let y = bottom - guns.length * th - (guns.length - 1) * gap;
+    label(t('cat_' + UI.wCat), x0, y - 26 * s, { color: rgba(OR, 1) });
+    for (const d of guns) {
+      if (gunTile('w:' + d.id, { x: x0, y, w: tw, h: th }, d.name, d.id, { sel: UI.wPick === d.id, dot: inLoadout(d, lo) })) { UI.wPick = d.id; click(); }
+      y += th + gap;
+    }
+    // step 3: the chosen gun, its name and characteristics
+    const d = UI.wPick && TL.weaponById(UI.wPick);
+    if (!d) return;
+    const ax = x0 + tw + 56 * s, aw = UI.w - ax - 48 * s, top = 130 * s;
+    const pw = Math.min(aw, (UI.h * 0.46) * 2.236), ph = pw / 2.236;
     const pic = UI.wthumbs[d.id];
-    if (pic && pic.width) { X.save(); X.globalCompositeOperation = 'lighter'; X.drawImage(pic, px, py, pw, ph); X.restore(); }
-    const rx = px + pw + 40 * s, rw = UI.w - rx - 48 * s;
-    let yy = top + Math.max(0, (ah - 400 * s) / 2) + 34 * s;
-    fit(d.name, 56 * s, 24 * s, rw, 700, FT, 3); text(d.name, rx, yy, { sp: 3 * s }); yy += 46 * s;
-    label(t('cat_' + d.kind), rx, yy, { color: rgba(OR, 1) }); yy += 44 * s;
-    const bx = rx + 200 * s, bw = Math.max(120 * s, rw - 210 * s);
+    if (pic && pic.width) { X.save(); X.globalCompositeOperation = 'lighter'; X.drawImage(pic, ax + (aw - pw) / 2, top, pw, ph); X.restore(); }
+    let yy = top + ph + 30 * s;
+    fit(d.name, 56 * s, 24 * s, aw, 700, FT, 3); text(d.name, ax, yy, { sp: 3 * s });
+    label(t('cat_' + d.kind), ax, yy + 40 * s, { color: rgba(OR, 1) });
+    yy += 86 * s;
+    const colW = Math.min(aw * 0.62, 640 * s), bx = ax + 200 * s, bw = colW - 200 * s;
     const bars = d.kind === 'grenade' ? [['st_damage', 1]] : stat(d);
     for (const [k, v] of bars) {
-      font(16 * s, 600); text(t(k), rx, yy, { color: '#cfcac3' });
+      font(16 * s, 600); text(t(k), ax, yy, { color: '#cfcac3' });
       for (let q = 0; q < 10; q++) rect(bx + q * (bw / 10), yy - 5 * s, bw / 10 - 3 * s, 10 * s, q < Math.round(v * 10) ? rgba(OR, 1) : 'rgba(255,255,255,0.12)');
-      yy += 34 * s;
+      yy += 32 * s;
     }
-    font(16 * s, 600); text(t('st_mag'), rx, yy, { color: '#cfcac3' });
-    font(22 * s, 700); text(d.kind === 'grenade' ? '×2' : d.mag + ' / ' + d.reserve, bx, yy); yy += 44 * s;
-    const equipped = inLoadout(d, lo);
-    if (tile('w:equip', { x: rx, y: Math.min(yy, bot - 62 * s), w: Math.min(rw, 420 * s), h: 62 * s }, equipped ? t('equipped') : t('equip'), { primary: !equipped, active: equipped, size: 22 * s, sp: 2 })) {
+    font(16 * s, 600); text(t('st_mag'), ax, yy, { color: '#cfcac3' });
+    font(22 * s, 700); text(d.kind === 'grenade' ? '×2' : d.mag + ' / ' + d.reserve, bx, yy);
+    const equipped = inLoadout(d, lo), er = { x: ax + colW + 30 * s, y: yy - 110 * s, w: Math.max(200 * s, aw - colW - 30 * s), h: 64 * s };
+    if (er.x + er.w > UI.w - 40 * s) er.w = UI.w - 40 * s - er.x;
+    if (tile('w:equip', er, equipped ? t('equipped') : t('equip'), { primary: !equipped, active: equipped, size: 22 * s, sp: 2 })) {
       if (!equipped) {
         if (d.kind === 'pistol') lo.secondary = d.id; else if (d.kind === 'grenade') lo.grenade = d.id; else lo.primary = d.id;
         UI.saveCfg(); if (TL.Audio) TL.Audio.play('magIn', null, { verb: false });
@@ -7682,6 +7705,7 @@ version=版本
   // ---------- public ----------
   UI.go = function (scr) {
     UI.screen = scr; UI.focus = null; UI.drag = null;
+    if (scr === 'weapons') { UI.wCat = null; UI.wPick = null; }
     if (scr === 'online') TL.Net.enterScreen();
   };
   let saveT = 0;
