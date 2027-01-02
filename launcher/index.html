@@ -292,7 +292,11 @@ h2{margin:0 0 6px;font-size:28px}
 #loading .llogo .red{color:#e2452f}#loading .llogo .studio-tag{font-size:.26em;align-self:center;width:100%}
 #loading .lrow{display:flex;align-items:center;gap:14px;font-size:13px;color:#cfc4b0}#loading .lrow .bar{flex:1;height:6px}
 #loading .ltip{font-size:clamp(12px,1.9vh,15px);color:rgba(230,220,200,.75);min-height:2.6em}
-@media (max-height:420px){.tile small{display:none}.tile.main small{display:block}#menu .msub{display:none}}
+#menu .logo{transform:skewX(-7deg)}
+#menu .logo span{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#f6ecd9;filter:none;text-shadow:0 3px 0 #3a0d08,0 0 26px rgba(240,110,50,.25)}
+#menu .logo span+span{color:#ff6a2b;text-shadow:0 3px 0 #4a0b06,0 0 30px rgba(255,90,30,.45)}
+.sbody #mList{max-height:none;overflow:visible}
+@media (max-height:420px){.tile small{display:none}.tile.main small{display:block}#menu .msub{display:none}.tile{min-height:26vh}.tile .ti{width:18px;height:18px;top:9px}.tile.main .tm{top:8px;font-size:12px}}
 </style></head>
 <body><div id="stage"><canvas id="view"></canvas><div id="touch"></div><div id="ui"></div></div>
 <script>/* ==== engine/math.js ==== */
@@ -8542,23 +8546,36 @@ void main(){
         if (dm === 'rain') { g.forceWeather = 'rain'; if (g.weather) { g.weather.k = 1; g.weather.wet = 1; g.weather.fog = 0.45; } else g.updateWeather(0), Object.assign(g.weather, { k: 1, wet: 1, fog: 0.45 }); }
         if (/diag=menu/.test(location.search)) { this.showMenu(); if (/menu=(mis|set|cred)/.test(location.search)) this.openSheet(location.search.match(/menu=(mis|set|cred)/)[1]); if (/menu=new/.test(location.search)) this.askNew(); }
         if (/diag=menutest/.test(location.search)) (async () => { // automatic check of the main menu logic (title gets the result)
-          const R = {}, vis = (q) => !$(q).classList.contains('hidden'), key = (c) => window.dispatchEvent(new KeyboardEvent('keydown', { code: c, key: c }));
+          const R = {}, show = () => { document.title = 'DIAG MENU ' + JSON.stringify(R); }, vis = (q) => !$(q).classList.contains('hidden'), key = (c) => window.dispatchEvent(new KeyboardEvent('keydown', { code: c, key: c }));
           try {
             store.set('pvu_prog', '15'); R.prog15 = this.progress() === 15; store.set('pvu_prog', '99'); R.progCap = this.progress() === Y.MISSIONS.length;
+            show();
             store.set('pvu_prog', '5'); store.set('pvu_money', '777');
             this.showMenu(); R.menuOn = vis('#menu') && this.mode === 'menu'; R.contLive = /./.test($('#tContS').textContent) && vis('#tNew');
+            show();
             this.openSheet('mis'); R.misRows = $('#mList').querySelectorAll('.mrow').length; R.misInSheet = $('#mList').parentNode.id === 'sBody';
+            show();
             key('Escape'); R.sheetClosed = !vis('#sheet') && $('#mList').parentNode.id === 'pSlot' && vis('#menu');
+            show();
             this.openSheet('set'); R.setInSheet = $('#mSet').parentNode.id === 'sBody' && vis('#mSet'); this.closeSheet(); R.setBack = $('#mSet').parentNode.id === 'pSlot' && !vis('#mSet');
+            show();
             this.openSheet('cred'); R.cred = /yompix/.test($('#credText').textContent) && !/Audionautix|Hip Hop/.test($('#credText').textContent); this.closeSheet();
+            show();
             $('#tNew').click(); R.confirmOn = vis('#mConfirm'); key('Escape'); R.confirmEsc = !vis('#mConfirm') && vis('#menu');
+            show();
             await this.startGame(); R.resumePlay = this.mode === 'play' && vis('#hud') && !vis('#menu');
+            show();
             this.pause(true); $('#bMenu').click(); R.pauseToMenu = this.mode === 'menu' && vis('#menu') && !vis('#pause') && this.inSession();
+            show();
             R.noRadio = !Y.LOAD_MUSIC && !Y.LOAD_ART;
+            show();
             $('#tNew').click(); $('#cfYes').click(); await new Promise((r) => setTimeout(r, 50)); await this.loading; await new Promise((r) => setTimeout(r, 300));
             R.newGame = store.get('pvu_prog', 'x') === 'x' && store.get('pvu_money', 'x') === 'x' && this.mode === 'play' && this.game && this.game.stage !== 'menu';
+            show();
             this.pause(true); $('#bMenu').click(); R.afterNew = $('#tContS').textContent;
+            show();
             R.exitHidden = !vis('#tExit') === !this.canExit();
+            show();
           } catch (e) { R.err = String(e && e.message || e); }
           R.ok = Object.keys(R).filter((k) => R[k] === false || k === 'err').length === 0 && R.misRows === Y.MISSIONS.length;
           document.title = 'DIAG MENU ' + JSON.stringify(R);

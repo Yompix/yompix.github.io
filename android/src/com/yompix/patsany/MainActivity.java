@@ -11,6 +11,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.JavascriptInterface;
 
 /* Пацаны в ударе for Android: the same game as the test page, from the app's own files, offline. */
 public class MainActivity extends Activity {
@@ -38,6 +39,10 @@ public class MainActivity extends Activity {
       // the game never leaves its own page: links to the internet are not opened inside the app
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !r.getUrl().toString().startsWith("file:///android_asset/"); }
     });
+    // the main menu's «Выход» closes the app; the page is only ever the game's own file, so this one call is all it can reach
+    web.addJavascriptInterface(new Object() {
+      @JavascriptInterface public void exit() { runOnUiThread(new Runnable() { public void run() { finishAndRemoveTask(); } }); }
+    }, "PVUApp");
     setContentView(web);
     hideBars();
     if (b != null) web.restoreState(b);
@@ -55,7 +60,7 @@ public class MainActivity extends Activity {
   @Override protected void onResume() { super.onResume(); web.onResume(); hideBars(); }
   @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 
-  // the Back button opens the game's pause menu (same as Esc on a PC)
+  // the Back button works like Esc on a PC: pause in the game, back out of menu pages, twice in the main menu quits
   @Override public void onBackPressed() {
     web.evaluateJavascript("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',key:'Escape'}));", null);
   }

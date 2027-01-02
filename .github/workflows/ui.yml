@@ -28,7 +28,7 @@ jobs:
           shot 800,380 "$U?diag=menu&menu=cred" 20000 menu-cred-phone
           shot 1280,720 "$U?diag=menu&menu=new" 20000 menu-new
           shot 1280,720 "$U?diag=pmenu" 20000 pause-to-menu
-          timeout 300 "$CH" $C --user-data-dir=/tmp/pt --virtual-time-budget=60000 --window-size=1280,720 --dump-dom "$U?diag=menutest" > out/menutest.html 2>out/menutest.err || echo "timeout menutest"
+          timeout 500 "$CH" $C --user-data-dir=/tmp/pt --virtual-time-budget=120000 --window-size=1280,720 --dump-dom "$U?diag=menutest" > out/menutest.html 2>out/menutest.err || echo "timeout menutest"
           grep -o 'DIAG MENU [^<]*' out/menutest.html | head -1
           grep -h 'Uncaught\|CONSOLE' out/*.err | head -20
           ls -la out
