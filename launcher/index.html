@@ -3190,7 +3190,9 @@ void main(){
   let cache = {}, cacheR = null, matCache = {};
   function model(id, r, lo) {
     if (r && r !== cacheR) { cache = {}; matCache = {}; cacheR = r; }
-    const key = id + (lo ? '@lo' : '');
+    // a model asked for without a renderer (only its points, e.g. for hit boxes) is kept apart,
+    // so it can never stand in for the drawable one
+    const key = id + (lo ? '@lo' : '') + (r ? '' : '@raw');
     if (cache[key]) return cache[key];
     const m = new Model(lo);
     (BUILD[id] || BUILD.kobra)(m);
@@ -7388,15 +7390,23 @@ version=版本
       const age = g.time - k.t; if (age > 7) continue;
       const a = Math.min(1, (7 - age) / 0.6);
       font(16 * s, 700);
-      const wn = k.w === 'fall' ? '✕' : (TL.weaponById(k.w) || { name: k.w }).name + (k.head ? ' ⌖' : '');
+      const wn = k.w === 'fall' ? '✕' : (TL.weaponById(k.w) || { name: k.w }).name;
+      const hsW = k.head ? 22 * s : 0; // headshot mark, drawn (a font may not have a symbol for it)
       const parts = [[k.k, k.kt], [' ' + wn + ' ', -2], [k.v, k.vt]];
-      let tw = 0; for (const [str] of parts) tw += X.measureText(str).width;
+      let tw = hsW; for (const [str] of parts) tw += X.measureText(str).width;
       let x = UI.w - 24 * s - tw - 20 * s;
       chamfer(x - 4 * s, ky - 14 * s, tw + 28 * s, 30 * s, 6 * s); X.fillStyle = 'rgba(0,0,0,' + 0.5 * a + ')'; X.fill();
       x += 10 * s;
       for (const [str, tm] of parts) {
         const col = tm === -2 ? 'rgba(210,205,198,' + a + ')' : g.mode === 'tdm' && tm >= 0 ? rgba(TEAMC[tm], a) : (P.me && (str === P.me.name) ? rgba(OR, a) : 'rgba(240,236,230,' + a + ')');
         x += text(str, x, ky, { color: col });
+        if (tm === -2 && hsW) {
+          const hx = x + 7 * s, hy = ky + 1 * s, hr = 6.5 * s;
+          X.strokeStyle = rgba(OR, a); X.lineWidth = 2 * s; X.beginPath(); X.arc(hx, hy, hr, 0, Math.PI * 2);
+          X.moveTo(hx - hr - 3 * s, hy); X.lineTo(hx - 2 * s, hy); X.moveTo(hx + 2 * s, hy); X.lineTo(hx + hr + 3 * s, hy);
+          X.moveTo(hx, hy - hr - 3 * s); X.lineTo(hx, hy - 2 * s); X.moveTo(hx, hy + 2 * s); X.lineTo(hx, hy + hr + 3 * s); X.stroke();
+          x += hsW;
+        }
       }
       ky += 36 * s;
     }
