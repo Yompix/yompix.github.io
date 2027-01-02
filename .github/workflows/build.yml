@@ -90,7 +90,7 @@ jobs:
           $o = (Resolve-Path out).Path
           $common = @('--headless=new','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-first-run',"--user-data-dir=$env:RUNNER_TEMP\edgeprof",'--virtual-time-budget=30000','--enable-logging=stderr','--v=0','--lang=ru')
           function Run([string[]]$a, [string]$log) { $p = Start-Process -FilePath $edge -ArgumentList ($common + $a) -RedirectStandardOutput "$o\$log.out.txt" -RedirectStandardError "$o\$log.err.txt" -PassThru; if (-not $p.WaitForExit(240000)) { $p.Kill() } }
-          foreach ($d in @('menu','play','online','weapons','settings','credits','game','tdm','bunker','outpost')) {
+          foreach ($d in @('menu','play','online','weapons','settings','credits','game','tdm','bunker','outpost','bomb')) {
             Run @('--window-size=1280,720', "--screenshot=$o\$d.png", "$url`?diag=$d") $d
             Run @('--window-size=1280,720', '--dump-dom', "$url`?diag=$d") "$d-dom"
             Select-String -Path "$o\$d-dom.out.txt" -Pattern 'DIAG [^<]*' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -First 1
