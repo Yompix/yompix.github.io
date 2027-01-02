@@ -231,6 +231,7 @@ static void onRequest(Conn *c, char *req) {
   char path[256] = { 0 }; if (sscanf(req, "GET %255s HTTP/1.", path) != 1) { notFound(c); return; }
   if (!c->room) {
     /* local page server: only our own page may use it (blocks other sites and DNS tricks) */
+    char *qm = strchr(path, '?'); if (qm) *qm = 0; /* "/?diag=menu" is the page too */
     char host[128], origin[160], want[64];
     snprintf(want, sizeof want, "127.0.0.1:%d", localPort);
     if (!hdr(req, "Host", host, sizeof host) || strcmp(host, want) != 0) { notFound(c); return; }
