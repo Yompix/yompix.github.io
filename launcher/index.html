@@ -8546,7 +8546,7 @@ void main(){
         if (dm === 'rain') { g.forceWeather = 'rain'; if (g.weather) { g.weather.k = 1; g.weather.wet = 1; g.weather.fog = 0.45; } else g.updateWeather(0), Object.assign(g.weather, { k: 1, wet: 1, fog: 0.45 }); }
         if (/diag=menu/.test(location.search)) { this.showMenu(); if (/menu=(mis|set|cred)/.test(location.search)) this.openSheet(location.search.match(/menu=(mis|set|cred)/)[1]); if (/menu=new/.test(location.search)) this.askNew(); }
         if (/diag=menutest/.test(location.search)) (async () => { // automatic check of the main menu logic (title gets the result)
-          const R = {}, show = () => { document.title = 'DIAG MENU ' + JSON.stringify(R); }, vis = (q) => !$(q).classList.contains('hidden'), key = (c) => window.dispatchEvent(new KeyboardEvent('keydown', { code: c, key: c }));
+          const R = {}, show = () => { let d = document.getElementById('diagMenu'); if (!d) { d = document.createElement('pre'); d.id = 'diagMenu'; d.style.display = 'none'; document.body.appendChild(d); } d.textContent = 'DIAGMENU ' + JSON.stringify(R) + ' ENDDIAG'; }, vis = (q) => !$(q).classList.contains('hidden'), key = (c) => window.dispatchEvent(new KeyboardEvent('keydown', { code: c, key: c }));
           try {
             store.set('pvu_prog', '15'); R.prog15 = this.progress() === 15; store.set('pvu_prog', '99'); R.progCap = this.progress() === Y.MISSIONS.length;
             show();
@@ -8578,7 +8578,7 @@ void main(){
             show();
           } catch (e) { R.err = String(e && e.message || e); }
           R.ok = Object.keys(R).filter((k) => R[k] === false || k === 'err').length === 0 && R.misRows === Y.MISSIONS.length;
-          document.title = 'DIAG MENU ' + JSON.stringify(R);
+          show();
         })();
         if (/diag=pmenu/.test(location.search)) { this.pause(true); $('#bMenu').click(); }
         if (/diag=cred/.test(location.search)) { this.pause(true); $('#mSet').classList.remove('hidden'); }

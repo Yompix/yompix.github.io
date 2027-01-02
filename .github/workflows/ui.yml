@@ -19,17 +19,11 @@ jobs:
           mkdir -p out; U="file://$PWD/launcher/index.html"
           C="--headless=new --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist --no-first-run --no-sandbox --lang=ru-RU --hide-scrollbars"
           shot() { timeout 200 "$CH" $C --user-data-dir=/tmp/p$RANDOM --virtual-time-budget=$3 --window-size=$1 --screenshot="$PWD/out/$4.png" "$2" >/dev/null 2>"out/$4.err" || echo "timeout $4"; }
-          shot 1280,720 "$U" 9000 menu-fresh
           shot 800,380 "$U" 9000 menu-fresh-phone
-          shot 1280,720 "$U?diag=menu" 20000 menu-live
           shot 800,380 "$U?diag=menu" 20000 menu-live-phone
           shot 1280,720 "$U?diag=menu&menu=mis" 20000 menu-mis
-          shot 1280,720 "$U?diag=menu&menu=set" 20000 menu-set
-          shot 800,380 "$U?diag=menu&menu=cred" 20000 menu-cred-phone
-          shot 1280,720 "$U?diag=menu&menu=new" 20000 menu-new
-          shot 1280,720 "$U?diag=pmenu" 20000 pause-to-menu
           timeout 500 "$CH" $C --user-data-dir=/tmp/pt --virtual-time-budget=120000 --window-size=1280,720 --dump-dom "$U?diag=menutest" > out/menutest.html 2>out/menutest.err || echo "timeout menutest"
-          grep -o 'DIAG MENU [^<]*' out/menutest.html | head -1
+          grep -o 'DIAGMENU .* ENDDIAG' out/menutest.html | head -1
           grep -h 'Uncaught\|CONSOLE' out/*.err | head -20
           ls -la out
           for f in out/*.png; do
