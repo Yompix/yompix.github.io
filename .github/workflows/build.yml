@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: triggerline-windows
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -119,5 +122,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          gh release delete triggerline-windows --repo "$REPO" --yes --cleanup-tag || true
-          gh release create triggerline-windows TRIGGERLINE.exe TRIGGERLINE.exe.sha256 --repo "$REPO" --target "$GITHUB_SHA" --title "TRIGGERLINE 0.1 (Windows)" --notes "TRIGGERLINE 0.1 для Windows 10/11. Скачай TRIGGERLINE.exe и запусти. Игра откроется в отдельном окне (через Microsoft Edge), установка и права администратора не нужны. Игра по сети: все в одной Wi-Fi, при первом создании комнаты Windows спросит про сеть, нажми «Разрешить». Сборка ${GITHUB_SHA::7}."
+          NOTES="TRIGGERLINE 0.1 для Windows 10/11. Скачай TRIGGERLINE.exe и запусти. Игра откроется в отдельном окне (через Microsoft Edge), установка и права администратора не нужны. Игра по сети: все в одной Wi-Fi, при первом создании комнаты Windows спросит про сеть, нажми «Разрешить». Сборка ${GITHUB_SHA::7}."
+          for i in 1 2 3 4; do
+            gh release delete triggerline-windows --repo "$REPO" --yes --cleanup-tag || true
+            sleep 3
+            if gh release create triggerline-windows TRIGGERLINE.exe TRIGGERLINE.exe.sha256 --repo "$REPO" --target "$GITHUB_SHA" --title "TRIGGERLINE 0.1 (Windows)" --notes "$NOTES"; then exit 0; fi
+            echo "release failed, retry $i"; sleep $((i * 10))
+          done
+          exit 1
